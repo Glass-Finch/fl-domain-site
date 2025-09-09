@@ -18,7 +18,7 @@
 
 /* Semi-transparent backdrops for text readability */
 .disclaimer-backdrop {
-    background: rgba(0, 0, 0, 0.7);
+    background: linear-gradient(135deg, rgba(81, 108, 241, 0.8), rgba(141, 79, 241, 0.8));
 }
 
 /* Dynamic backdrop that stays within banner bounds */
@@ -27,7 +27,7 @@
     top: -4px; /* Top of banner */
     bottom: 0; /* Bottom of banner */
     height: calc(100vh / 18); /* Full height of banner */
-    left: -20px; /* 20px padding on left */
+    left: 0px; /* 20px padding on left */
     right: 0; /* Align with content container */
     background: rgba(0, 0, 0, 0.7);
     padding: 5px;
