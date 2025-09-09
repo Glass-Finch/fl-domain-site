@@ -41,10 +41,11 @@
             theme: {
                 extend: {
                     colors: {
-                        'purple-brand': '#6a5acd',
-                        'purple-hover': '#8a7ce8',
-                        'purple-dark': '#4a3a7a',
-                        'purple-darker': '#3a2a5a'
+                        'pink-primary': '#FF4E8A',
+                        'pink-gradient-end': '#E91E63',
+                        'blue-secondary': '#516CF1',
+                        'blue-gradient-start': '#5F7BF1',
+                        'blue-gradient-end': '#8D4FF1'
                     }
                 }
             }
@@ -54,20 +55,19 @@
     <script src="config.js"></script>
     <script src="seo-config.js"></script>
 </head>
-<body class="bg-purple-darker text-purple-100 h-screen flex flex-col overflow-hidden">
-    <header class="bg-gradient-to-r from-purple-dark to-purple-darker border-b border-purple-brand px-4 py-2">
-        <div class="max-w-6xl mx-auto flex items-center justify-between text-sm">
-            <span class="text-purple-100 font-medium"><a href="https://franklisk.com">franklisk.com</a></span>
-            <div class="flex items-center space-x-4 text-purple-200">
-                <span class="text-xs">Want to own this domain? Contact:</span>
-                <a href="mailto:owner@franklisk.com" class="bg-purple-brand hover:bg-purple-hover text-white px-2 py-1 rounded text-xs transition-colors">
-                    owner@franklisk.com
+<body class="bg-gradient-to-br from-blue-gradient-start to-blue-gradient-end text-white h-screen flex flex-col overflow-hidden font-sans">
+    <header class="banner-header bg-gradient-to-br from-pink-primary to-pink-gradient-end py-2 px-4 shadow-xl">
+        <div class="h-full flex items-center justify-center">
+            <div class="text-white text-sm font-medium flex items-center gap-3">
+                <span>✨<a href="https://franklisk.com" class="hover:underline">FrankLisk.com</a> — Want to own this domain?</span>
+                <a href="mailto:owner@franklisk.com" class="bg-blue-secondary hover:bg-blue-600 text-white px-2.5 py-1.5 rounded font-semibold text-xs transition-colors">
+                    Contact Admin
                 </a>
             </div>
         </div>
     </header>
     
-    <main class="flex-1 bg-purple-darker">
+    <main class="flex-1">
         <iframe id="embedded-content" src="" frameborder="0" allowfullscreen 
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
                 class="w-full h-full"></iframe>

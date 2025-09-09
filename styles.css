@@ -1,4 +1,10 @@
-/* Minimal custom styles - most styling now handled by Tailwind */
+/* Custom styles for elements that need specific CSS values */
+
+/* Banner header height - uses CSS calc for viewport-based sizing */
+.banner-header {
+    height: calc(100vh / 18);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
 
 /* Focus states for accessibility */
 .focus\:outline-purple:focus {
