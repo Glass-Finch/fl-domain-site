@@ -35,6 +35,9 @@
     <script type="application/ld+json" id="business-schema"></script>
     <script type="application/ld+json" id="faq-schema"></script>
     
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -46,6 +49,9 @@
                         'blue-secondary': '#516CF1',
                         'blue-gradient-start': '#5F7BF1',
                         'blue-gradient-end': '#8D4FF1'
+                    },
+                    fontFamily: {
+                        'sans': ['Poppins', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif']
                     }
                 }
             }
@@ -56,18 +62,19 @@
     <script src="seo-config.js"></script>
 </head>
 <body class="bg-gradient-to-br from-blue-gradient-start to-blue-gradient-end text-white h-screen flex flex-col overflow-hidden font-sans">
-    <header class="banner-header bg-gradient-to-br from-pink-primary to-pink-gradient-end py-2 px-4 shadow-xl">
-        <div class="h-full flex items-center justify-between">
-            <div class="text-white text-xs italic">
-                <span>*FrankLisk.com is not affiliated with the content below</span>
+    <header class="banner-header mushroom-bg py-1 pl-4 pr-0 shadow-xl relative">
+        <div class="h-full flex items-center justify-between relative z-10">
+            <div class="disclaimer-backdrop px-3 py-1">
+                <span class="text-white text-xs italic">*FrankLisk.com is not affiliated with the content below</span>
             </div>
-            <div class="text-white text-sm font-medium flex items-center gap-3">
-                <span>Reserved for Owner – Reach Out for Transfer</span>
-                <a href="mailto:admin@franklisk.com" class="bg-blue-secondary hover:bg-blue-600 text-white px-2.5 py-1.5 rounded font-semibold text-xs transition-colors">
+            <div class="flex items-center gap-3 px-5">
+                <span class="text-white text-sm font-medium">Reserved for Owner – Reach Out for Transfer</span>
+                <a href="mailto:admin@franklisk.com" class="contact-button px-3 py-1.5 rounded font-semibold text-xs transition-all hover:scale-105">
                     Contact Admin
                 </a>
             </div>
         </div>
+        <div class="content-backdrop-full"></div>
     </header>
     
     <main class="flex-1">
