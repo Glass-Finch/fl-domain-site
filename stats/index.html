@@ -6,607 +6,361 @@
     <title>FrankLisk.com Analytics Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <script src="config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'pink-primary': '#FF4E8A',
+                        'pink-gradient-end': '#E91E63',
+                        'blue-secondary': '#516CF1',
+                        'blue-gradient-start': '#5F7BF1',
+                        'blue-gradient-end': '#8D4FF1'
+                    },
+                    fontFamily: {
+                        'sans': ['Poppins', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        .mushroom-bg {
+            background-image: url('../mushroom_art.png');
+            background-size: auto 180%;
+            background-position: center;
+            background-repeat: repeat-x;
+            background-color: white;
         }
-
-        body {
-            font-family: 'Poppins', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            color: #333;
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #5F7BF1 0%, #8D4FF1 100%);
         }
-
-        .login-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
+        
+        .card-shadow {
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
-
-        .login-box {
-            background: white;
-            padding: 40px;
-            border-radius: 15px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-            width: 100%;
-            max-width: 400px;
+        
+        .chart-container canvas {
+            max-height: 300px !important;
         }
-
-        .login-box h1 {
-            text-align: center;
-            margin-bottom: 30px;
-            color: #333;
-            font-weight: 600;
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            transition: transform 0.3s ease;
         }
-
-        .form-group {
-            margin-bottom: 20px;
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #FF4E8A;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
         }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: 500;
-            color: #555;
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
         }
-
-        .form-group input {
-            width: 100%;
-            padding: 12px;
-            border: 2px solid #e1e5e9;
-            border-radius: 8px;
-            font-size: 16px;
-            transition: border-color 0.3s;
-        }
-
-        .form-group input:focus {
-            outline: none;
-            border-color: #667eea;
-        }
-
-        .login-btn {
-            width: 100%;
-            padding: 12px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
+        
+        .error-message {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
             color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
-
-        .login-btn:hover {
-            transform: translateY(-2px);
-        }
-
-        .dashboard {
-            display: none;
-            padding: 20px;
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-
-        .dashboard-header {
-            background: white;
-            padding: 30px;
-            border-radius: 15px;
-            margin-bottom: 30px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-        }
-
-        .dashboard-header h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-weight: 600;
-        }
-
-        .dashboard-header p {
-            color: #666;
-        }
-
-        .logout-btn {
-            float: right;
-            padding: 10px 20px;
-            background: #ff4757;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 500;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .stat-card {
-            background: white;
-            padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            text-align: center;
-        }
-
-        .stat-number {
-            font-size: 2.5em;
-            font-weight: 700;
-            color: #667eea;
-            margin-bottom: 10px;
-        }
-
-        .stat-label {
-            color: #666;
-            font-weight: 500;
-            text-transform: uppercase;
-            font-size: 0.9em;
-            letter-spacing: 1px;
-        }
-
-        .charts-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-            gap: 30px;
-            margin-bottom: 30px;
-        }
-
-        .chart-container {
-            background: white;
-            padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-        }
-
-        .chart-container h3 {
-            margin-bottom: 20px;
-            color: #333;
-            font-weight: 600;
-        }
-
-        .data-table {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            overflow: hidden;
-        }
-
-        .data-table h3 {
-            padding: 25px;
-            margin: 0;
-            background: #f8f9fa;
-            color: #333;
-            font-weight: 600;
-        }
-
-        .table-container {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th, td {
             padding: 15px;
-            text-align: left;
-            border-bottom: 1px solid #e1e5e9;
+            border-radius: 10px;
+            margin: 10px 0;
         }
-
-        th {
-            background: #f8f9fa;
-            font-weight: 600;
-            color: #555;
+        
+        .success-message {
+            background: linear-gradient(135deg, #00d2d3, #54a0ff);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
         }
-
-        .loading {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 200px;
-            color: #666;
-        }
-
-        .error {
-            color: #ff4757;
-            text-align: center;
-            padding: 20px;
-        }
-
-        @media (max-width: 768px) {
-            .charts-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .stats-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
+        
+        .table-hover:hover {
+            background-color: rgba(95, 123, 241, 0.05);
         }
     </style>
 </head>
-<body>
+<body class="gradient-bg text-white h-screen flex flex-col overflow-hidden font-sans">
     <!-- Login Form -->
-    <div id="loginContainer" class="login-container">
-        <div class="login-box">
-            <h1>Analytics Dashboard</h1>
-            <form id="loginForm">
-                <div class="form-group">
-                    <label for="username">Username:</label>
-                    <input type="text" id="username" required>
+    <div id="loginContainer" class="min-h-screen flex items-center justify-center p-4">
+        <div class="mushroom-bg rounded-2xl p-8 max-w-md w-full relative overflow-hidden">
+            <!-- Semi-transparent overlay -->
+            <div class="absolute inset-0 bg-black bg-opacity-70 rounded-2xl"></div>
+            
+            <div class="relative z-10">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-white mb-2">Analytics Dashboard</h1>
+                    <p class="text-gray-200">FrankLisk.com Visitor Analytics</p>
                 </div>
-                <div class="form-group">
-                    <label for="password">Password:</label>
-                    <input type="password" id="password" required>
-                </div>
-                <button type="submit" class="login-btn">Login</button>
-            </form>
-            <div id="loginError" class="error" style="display: none;"></div>
+                
+                <form id="loginForm" class="space-y-6">
+                    <div>
+                        <label for="username" class="block text-sm font-medium text-gray-200 mb-2">Username</label>
+                        <input type="text" id="username" required 
+                               class="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-primary focus:border-transparent">
+                    </div>
+                    <div>
+                        <label for="password" class="block text-sm font-medium text-gray-200 mb-2">Password</label>
+                        <input type="password" id="password" required 
+                               class="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-primary focus:border-transparent">
+                    </div>
+                    <button type="submit" 
+                            class="w-full py-3 bg-gradient-to-r from-pink-primary to-pink-gradient-end text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-pink-primary focus:ring-offset-2">
+                        Access Dashboard
+                    </button>
+                </form>
+                
+                <div id="loginError" class="error-message hidden mt-4"></div>
+            </div>
         </div>
     </div>
 
     <!-- Dashboard -->
-    <div id="dashboard" class="dashboard">
-        <div class="dashboard-header">
-            <button onclick="logout()" class="logout-btn">Logout</button>
-            <h1>FrankLisk.com Analytics</h1>
-            <p>Real-time visitor analytics and engagement metrics</p>
-        </div>
+    <div id="dashboard" class="hidden min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="mushroom-bg border-b border-white border-opacity-20 relative flex-shrink-0">
+            <div class="absolute inset-0 bg-black bg-opacity-70"></div>
+            <div class="relative z-10 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-2xl font-bold text-white">FrankLisk.com Analytics</h1>
+                        <p class="text-gray-200 text-sm">Real-time visitor analytics and engagement metrics</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-right text-sm text-gray-200">
+                            <div>Last updated: <span id="lastUpdated">Loading...</span></div>
+                            <div>Auto-refresh: <span class="text-green-400">ON</span></div>
+                        </div>
+                        <button onclick="logout()" 
+                                class="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
 
-        <!-- Key Stats -->
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-number" id="totalVisitors">-</div>
-                <div class="stat-label">Total Visitors</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number" id="todayVisitors">-</div>
-                <div class="stat-label">Today's Visitors</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number" id="avgSessionTime">-</div>
-                <div class="stat-label">Avg Session (min)</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number" id="totalPageViews">-</div>
-                <div class="stat-label">Page Views</div>
-            </div>
-        </div>
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-6 space-y-6">
+            <!-- Key Metrics -->
+            <section>
+                <h2 class="text-xl font-semibold text-white mb-4">Key Metrics</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                        <div class="text-3xl font-bold text-blue-secondary mb-2" id="totalVisitors">
+                            <div class="loading-spinner mx-auto"></div>
+                        </div>
+                        <div class="text-gray-600 font-medium">Total Visitors</div>
+                        <div class="text-sm text-gray-500 mt-1" id="totalVisitorsChange">All time</div>
+                    </div>
+                    
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                        <div class="text-3xl font-bold text-pink-primary mb-2" id="todayVisitors">
+                            <div class="loading-spinner mx-auto"></div>
+                        </div>
+                        <div class="text-gray-600 font-medium">Today's Visitors</div>
+                        <div class="text-sm text-gray-500 mt-1" id="todayChange">vs yesterday</div>
+                    </div>
+                    
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                        <div class="text-3xl font-bold text-blue-gradient-end mb-2" id="avgSessionTime">
+                            <div class="loading-spinner mx-auto"></div>
+                        </div>
+                        <div class="text-gray-600 font-medium">Avg Session</div>
+                        <div class="text-sm text-gray-500 mt-1">minutes</div>
+                    </div>
+                    
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                        <div class="text-3xl font-bold text-green-500 mb-2" id="totalPageViews">
+                            <div class="loading-spinner mx-auto"></div>
+                        </div>
+                        <div class="text-gray-600 font-medium">Page Views</div>
+                        <div class="text-sm text-gray-500 mt-1" id="pageViewsChange">last 30 days</div>
+                    </div>
+                </div>
+            </section>
 
-        <!-- Charts -->
-        <div class="charts-grid">
-            <div class="chart-container">
-                <h3>Daily Visitors (Last 7 Days)</h3>
-                <canvas id="dailyVisitorsChart"></canvas>
-            </div>
-            <div class="chart-container">
-                <h3>Device Types</h3>
-                <canvas id="deviceChart"></canvas>
-            </div>
-            <div class="chart-container">
-                <h3>Top Countries</h3>
-                <canvas id="countryChart"></canvas>
-            </div>
-            <div class="chart-container">
-                <h3>Browser Distribution</h3>
-                <canvas id="browserChart"></canvas>
-            </div>
-        </div>
+            <!-- Quick Stats -->
+            <section>
+                <h2 class="text-xl font-semibold text-white mb-4">Quick Insights</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-3">Visitor Types</h3>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600">New Visitors</span>
+                                <span class="font-semibold text-blue-secondary" id="newVisitors">-</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600">Returning</span>
+                                <span class="font-semibold text-pink-primary" id="returningVisitors">-</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-gradient-to-r from-blue-secondary to-pink-primary h-2 rounded-full" 
+                                     style="width: 0%" id="returningPercentBar"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-3">Most Active Time</h3>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold text-blue-gradient-end" id="peakHour">-</div>
+                            <div class="text-gray-600">Peak Hour</div>
+                            <div class="text-sm text-gray-500 mt-2" id="peakHourVisitors">- visitors</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-3">Contact Engagement</h3>
+                        <div class="text-center">
+                            <div class="text-2xl font-bold text-pink-primary" id="contactClicks">-</div>
+                            <div class="text-gray-600">Contact Clicks</div>
+                            <div class="text-sm text-gray-500 mt-2" id="contactConversion">-% click rate</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-        <!-- Data Tables -->
-        <div class="data-table">
-            <h3>Recent Sessions</h3>
-            <div class="table-container">
-                <table id="sessionsTable">
-                    <thead>
-                        <tr>
-                            <th>Time</th>
-                            <th>Location</th>
-                            <th>Device</th>
-                            <th>Browser</th>
-                            <th>Duration</th>
-                            <th>Pages</th>
-                        </tr>
-                    </thead>
-                    <tbody id="sessionsTableBody">
-                        <tr><td colspan="6" class="loading">Loading sessions...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+            <!-- Charts -->
+            <section>
+                <h2 class="text-xl font-semibold text-white mb-4">Analytics Charts</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-4">Daily Visitors (Last 14 Days)</h3>
+                        <div class="chart-container">
+                            <canvas id="dailyVisitorsChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-4">Device Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="deviceChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-4">Top Countries</h3>
+                        <div class="chart-container">
+                            <canvas id="countryChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6 card-shadow">
+                        <h3 class="font-semibold text-gray-800 mb-4">Browser Usage</h3>
+                        <div class="chart-container">
+                            <canvas id="browserChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Detailed Tables -->
+            <section>
+                <h2 class="text-xl font-semibold text-white mb-4">Detailed Analytics</h2>
+                
+                <!-- Recent Sessions -->
+                <div class="bg-white rounded-xl card-shadow overflow-hidden mb-6">
+                    <div class="bg-gradient-to-r from-blue-gradient-start to-blue-gradient-end text-white p-6">
+                        <h3 class="text-lg font-semibold">Recent Visitor Sessions</h3>
+                        <p class="text-blue-100 text-sm">Latest visitor activity and engagement</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Device</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Browser</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pages</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sessionsTableBody" class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="7" class="px-6 py-8 text-center">
+                                        <div class="loading-spinner mx-auto"></div>
+                                        <div class="text-gray-500 mt-2">Loading sessions...</div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Top Pages -->
+                <div class="bg-white rounded-xl card-shadow overflow-hidden mb-6">
+                    <div class="bg-gradient-to-r from-pink-primary to-pink-gradient-end text-white p-6">
+                        <h3 class="text-lg font-semibold">Most Viewed Pages</h3>
+                        <p class="text-pink-100 text-sm">Page performance and engagement metrics</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Page</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Views</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unique Visitors</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Avg Time</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bounce Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pagesTableBody" class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="5" class="px-6 py-8 text-center">
+                                        <div class="loading-spinner mx-auto"></div>
+                                        <div class="text-gray-500 mt-2">Loading page data...</div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Click Events -->
+                <div class="bg-white rounded-xl card-shadow overflow-hidden">
+                    <div class="bg-gradient-to-r from-blue-gradient-end to-purple-600 text-white p-6">
+                        <h3 class="text-lg font-semibold">User Interactions</h3>
+                        <p class="text-purple-100 text-sm">Click events and user engagement</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Element</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Clicks</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unique Users</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Click Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clicksTableBody" class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="4" class="px-6 py-8 text-center">
+                                        <div class="loading-spinner mx-auto"></div>
+                                        <div class="text-gray-500 mt-2">Loading interaction data...</div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
     </div>
 
-    <script>
-        // Configuration
-        const SUPABASE_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co';
-        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U';
-
-        // Simple hardcoded credentials (change these!)
-        const VALID_USERNAME = 'admin';
-        const VALID_PASSWORD = 'franklisk2025';
-
-        let supabase;
-
-        // Initialize Supabase
-        document.addEventListener('DOMContentLoaded', function() {
-            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-            
-            // Check if already logged in
-            if (localStorage.getItem('analyticsLoggedIn') === 'true') {
-                showDashboard();
-            }
-        });
-
-        // Login handling
-        document.getElementById('loginForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            
-            if (username === VALID_USERNAME && password === VALID_PASSWORD) {
-                localStorage.setItem('analyticsLoggedIn', 'true');
-                showDashboard();
-            } else {
-                document.getElementById('loginError').textContent = 'Invalid credentials';
-                document.getElementById('loginError').style.display = 'block';
-            }
-        });
-
-        function logout() {
-            localStorage.removeItem('analyticsLoggedIn');
-            document.getElementById('loginContainer').style.display = 'flex';
-            document.getElementById('dashboard').style.display = 'none';
-        }
-
-        function showDashboard() {
-            document.getElementById('loginContainer').style.display = 'none';
-            document.getElementById('dashboard').style.display = 'block';
-            loadAnalyticsData();
-        }
-
-        async function loadAnalyticsData() {
-            try {
-                await Promise.all([
-                    loadKeyStats(),
-                    loadDailyVisitorsChart(),
-                    loadDeviceChart(),
-                    loadCountryChart(),
-                    loadBrowserChart(),
-                    loadRecentSessions()
-                ]);
-            } catch (error) {
-                console.error('Error loading analytics data:', error);
-            }
-        }
-
-        async function loadKeyStats() {
-            try {
-                // Total visitors
-                const { data: totalVisitors } = await supabase
-                    .from('visitor_sessions')
-                    .select('session_id', { count: 'exact' });
-
-                // Today's visitors
-                const today = new Date().toISOString().split('T')[0];
-                const { data: todayVisitors } = await supabase
-                    .from('visitor_sessions')
-                    .select('session_id', { count: 'exact' })
-                    .gte('created_at', today);
-
-                // Average session time
-                const { data: avgSession } = await supabase
-                    .from('visitor_sessions')
-                    .select('total_time_seconds')
-                    .not('total_time_seconds', 'is', null);
-
-                const avgTime = avgSession?.reduce((sum, session) => sum + (session.total_time_seconds || 0), 0) / (avgSession?.length || 1);
-
-                // Total page views
-                const { data: totalPages } = await supabase
-                    .from('page_views')
-                    .select('id', { count: 'exact' });
-
-                document.getElementById('totalVisitors').textContent = totalVisitors?.length || 0;
-                document.getElementById('todayVisitors').textContent = todayVisitors?.length || 0;
-                document.getElementById('avgSessionTime').textContent = Math.round((avgTime || 0) / 60);
-                document.getElementById('totalPageViews').textContent = totalPages?.length || 0;
-
-            } catch (error) {
-                console.error('Error loading key stats:', error);
-            }
-        }
-
-        async function loadDailyVisitorsChart() {
-            try {
-                const sevenDaysAgo = new Date();
-                sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-                const { data } = await supabase
-                    .from('visitor_sessions')
-                    .select('created_at')
-                    .gte('created_at', sevenDaysAgo.toISOString());
-
-                const dailyData = {};
-                data?.forEach(session => {
-                    const date = new Date(session.created_at).toLocaleDateString();
-                    dailyData[date] = (dailyData[date] || 0) + 1;
-                });
-
-                const ctx = document.getElementById('dailyVisitorsChart').getContext('2d');
-                new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        labels: Object.keys(dailyData),
-                        datasets: [{
-                            label: 'Visitors',
-                            data: Object.values(dailyData),
-                            borderColor: '#667eea',
-                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
-                            tension: 0.4
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        scales: {
-                            y: {
-                                beginAtZero: true
-                            }
-                        }
-                    }
-                });
-            } catch (error) {
-                console.error('Error loading daily visitors chart:', error);
-            }
-        }
-
-        async function loadDeviceChart() {
-            try {
-                const { data } = await supabase
-                    .from('visitor_sessions')
-                    .select('device_type');
-
-                const deviceCounts = {};
-                data?.forEach(session => {
-                    const device = session.device_type || 'Unknown';
-                    deviceCounts[device] = (deviceCounts[device] || 0) + 1;
-                });
-
-                const ctx = document.getElementById('deviceChart').getContext('2d');
-                new Chart(ctx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: Object.keys(deviceCounts),
-                        datasets: [{
-                            data: Object.values(deviceCounts),
-                            backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe']
-                        }]
-                    },
-                    options: {
-                        responsive: true
-                    }
-                });
-            } catch (error) {
-                console.error('Error loading device chart:', error);
-            }
-        }
-
-        async function loadCountryChart() {
-            try {
-                const { data } = await supabase
-                    .from('visitor_sessions')
-                    .select('country')
-                    .not('country', 'is', null)
-                    .limit(10);
-
-                const countryCounts = {};
-                data?.forEach(session => {
-                    const country = session.country || 'Unknown';
-                    countryCounts[country] = (countryCounts[country] || 0) + 1;
-                });
-
-                const ctx = document.getElementById('countryChart').getContext('2d');
-                new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: Object.keys(countryCounts),
-                        datasets: [{
-                            label: 'Visitors',
-                            data: Object.values(countryCounts),
-                            backgroundColor: '#667eea'
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        scales: {
-                            y: {
-                                beginAtZero: true
-                            }
-                        }
-                    }
-                });
-            } catch (error) {
-                console.error('Error loading country chart:', error);
-            }
-        }
-
-        async function loadBrowserChart() {
-            try {
-                const { data } = await supabase
-                    .from('visitor_sessions')
-                    .select('browser');
-
-                const browserCounts = {};
-                data?.forEach(session => {
-                    const browser = session.browser || 'Unknown';
-                    browserCounts[browser] = (browserCounts[browser] || 0) + 1;
-                });
-
-                const ctx = document.getElementById('browserChart').getContext('2d');
-                new Chart(ctx, {
-                    type: 'pie',
-                    data: {
-                        labels: Object.keys(browserCounts),
-                        datasets: [{
-                            data: Object.values(browserCounts),
-                            backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#43e97b']
-                        }]
-                    },
-                    options: {
-                        responsive: true
-                    }
-                });
-            } catch (error) {
-                console.error('Error loading browser chart:', error);
-            }
-        }
-
-        async function loadRecentSessions() {
-            try {
-                const { data } = await supabase
-                    .from('visitor_sessions')
-                    .select('*')
-                    .order('created_at', { ascending: false })
-                    .limit(20);
-
-                const tbody = document.getElementById('sessionsTableBody');
-                tbody.innerHTML = '';
-
-                if (!data || data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="loading">No sessions found</td></tr>';
-                    return;
-                }
-
-                data.forEach(session => {
-                    const row = document.createElement('tr');
-                    row.innerHTML = `
-                        <td>${new Date(session.created_at).toLocaleString()}</td>
-                        <td>${session.city || 'Unknown'}, ${session.country || 'Unknown'}</td>
-                        <td>${session.device_type || 'Unknown'}</td>
-                        <td>${session.browser || 'Unknown'}</td>
-                        <td>${Math.round((session.total_time_seconds || 0) / 60)}m</td>
-                        <td>${session.page_views || 0}</td>
-                    `;
-                    tbody.appendChild(row);
-                });
-            } catch (error) {
-                console.error('Error loading recent sessions:', error);
-                document.getElementById('sessionsTableBody').innerHTML = 
-                    '<tr><td colspan="6" class="error">Error loading sessions</td></tr>';
-            }
-        }
-
-        // Refresh data every 5 minutes
-        setInterval(loadAnalyticsData, 5 * 60 * 1000);
-    </script>
+    <script src="dashboard.js"></script>
 </body>
 </html>
