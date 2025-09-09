@@ -1,0 +1,26 @@
+/* Minimal custom styles - most styling now handled by Tailwind */
+
+/* Focus states for accessibility */
+.focus\:outline-purple:focus {
+    outline: 2px solid #b19cd9;
+    outline-offset: 2px;
+}
+
+/* Print styles */
+@media print {
+    header {
+        background: white !important;
+        color: black !important;
+        border-bottom: 2px solid black !important;
+    }
+    
+    header * {
+        color: black !important;
+    }
+    
+    a {
+        background: white !important;
+        color: black !important;
+        border: 2px solid black !important;
+    }
+}

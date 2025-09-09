@@ -1,0 +1,10 @@
+// Configuration file for easy updates
+const CONFIG = {
+    // Change this URL to update what appears in the iframe
+    iframeUrl: 'https://secretblog.shubadub.com',
+    
+    // You can also add other configurable options here in the future
+    contactEmail: 'owner@franklisk.com',
+    domainOwner: 'Frank Lisk',
+    location: 'Cedar Rapids, Iowa'
+};
