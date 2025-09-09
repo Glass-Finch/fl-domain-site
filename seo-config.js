@@ -10,7 +10,7 @@ const SEO_CONFIG = {
     },
     
     // Contact Information
-    email: "owner@franklisk.com",
+    email: "admin@franklisk.com",
     domains: ["franklisk.com", "franklinlisk.com"],
     
     // Professions/Interests (for keyword targeting)
@@ -27,7 +27,7 @@ const SEO_CONFIG = {
     
     // SEO Metadata
     seo: {
-        title: "Frank Lisk - Artist, Electrician, Drummer | Cedar Rapids, Iowa",
+        title: "FrankLisk.com",
         description: "Frank Lisk (Franklin Lisk) - Professional artist, licensed electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa. Domain available for transfer.",
         
         // Long-tail keyword combinations
@@ -45,7 +45,9 @@ const SEO_CONFIG = {
             "Cedar Rapids artist Frank Lisk",
             "Cedar Rapids electrician Franklin Lisk",
             "Iowa drummer Frank Lisk",
-            "Iowa artist Franklin Lisk"
+            "Iowa artist Franklin Lisk",
+            "Frank Lisk Cedar Rapids Iowa",
+            "Franklin Lisk Cedar Rapids Iowa"
         ],
         
         // Canonical URLs
@@ -76,7 +78,7 @@ const SEO_CONFIG = {
             },
             "contactPoint": {
                 "@type": "ContactPoint",
-                "email": "owner@franklisk.com",
+                "email": "admin@franklisk.com",
                 "contactType": "business inquiries"
             },
             "priceRange": "$$",
@@ -103,7 +105,7 @@ const SEO_CONFIG = {
             },
             "contactPoint": {
                 "@type": "ContactPoint",
-                "email": "owner@franklisk.com",
+                "email": "admin@franklisk.com",
                 "contactType": "personal"
             },
             "url": "https://franklisk.com",
@@ -130,7 +132,7 @@ const SEO_CONFIG = {
                     "name": "How can I contact Frank Lisk?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "You can contact Frank Lisk at owner@franklisk.com for domain transfer inquiries."
+                        "text": "You can contact the domain registrant at admin@franklisk.com for domain transfer inquiries."
                     }
                 },
                 {
