@@ -21,14 +21,28 @@
     background: rgba(0, 0, 0, 0.7);
 }
 
-.content-backdrop-full {
+/* Dynamic backdrop that stays within banner bounds */
+.content-backdrop-dynamic {
+    position: absolute;
+    top: -4px; /* Top of banner */
+    bottom: 0; /* Bottom of banner */
+    height: calc(100vh / 18); /* Full height of banner */
+    left: -20px; /* 20px padding on left */
+    right: 0; /* Align with content container */
+    background: rgba(0, 0, 0, 0.7);
+    padding: 5px;
+    z-index: 1;
+}
+
+/* Extend the backdrop all the way to the right edge of banner */
+.content-backdrop-dynamic::after {
+    content: '';
     position: absolute;
     top: 0;
-    right: 0;
     bottom: 0;
+    left: 100%; /* Start where the main backdrop ends */
+    right: -100vw; /* Extend to cover right edge */
     background: rgba(0, 0, 0, 0.7);
-    width: auto;
-    left: 62%; /* Adjust this to control where the backdrop starts */
 }
 
 /* Updated contact button styling */
@@ -42,6 +56,18 @@
 .contact-button:hover {
     background: linear-gradient(135deg, rgba(81, 108, 241, 1), rgba(141, 79, 241, 1));
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Ensure proper iframe sizing */
+#embedded-content {
+    min-height: 100%;
+    min-width: 100%;
+    display: block;
+}
+
+/* Ensure main container takes full available space */
+main {
+    min-height: 0; /* Important for flexbox to work properly */
 }
 
 /* Focus states for accessibility */

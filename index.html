@@ -62,25 +62,25 @@
     <script src="seo-config.js"></script>
 </head>
 <body class="bg-gradient-to-br from-blue-gradient-start to-blue-gradient-end text-white h-screen flex flex-col overflow-hidden font-sans">
-    <header class="banner-header mushroom-bg py-1 pl-4 pr-0 shadow-xl relative">
-        <div class="h-full flex items-center justify-between relative z-10">
-            <div class="disclaimer-backdrop px-3 py-1">
-                <span class="text-white text-xs italic">*FrankLisk.com is not affiliated with the content below</span>
+    <header class="banner-header mushroom-bg py-1 px-2 sm:pl-4 sm:pr-0 shadow-xl relative">
+        <div class="h-full flex items-center justify-between relative z-10 min-w-0">
+            <div class="disclaimer-backdrop px-2 sm:px-3 py-1 flex-shrink-0">
+                <span class="text-white text-xs italic whitespace-nowrap">*FrankLisk.com is not affiliated with the content below</span>
             </div>
-            <div class="flex items-center gap-3 px-5">
-                <span class="text-white text-sm font-medium">Reserved for Owner – Reach Out for Transfer</span>
-                <a href="mailto:admin@franklisk.com" class="contact-button px-3 py-1.5 rounded font-semibold text-xs transition-all hover:scale-105">
+            <div class="flex items-center gap-2 sm:gap-3 px-2 sm:px-5 min-w-0 flex-shrink relative h-full">
+                <div class="content-backdrop-dynamic"></div>
+                <span class="text-white text-xs sm:text-sm font-medium truncate relative z-10">Reserved for Owner – Reach Out for Transfer</span>
+                <a href="mailto:admin@franklisk.com" class="contact-button px-2 sm:px-3 py-1.5 rounded font-semibold text-xs transition-all hover:scale-105 flex-shrink-0 relative z-10">
                     Contact Admin
                 </a>
             </div>
         </div>
-        <div class="content-backdrop-full"></div>
     </header>
     
-    <main class="flex-1">
+    <main class="flex-1 overflow-hidden">
         <iframe id="embedded-content" src="" frameborder="0" allowfullscreen 
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-                class="w-full h-full"></iframe>
+                class="w-full h-full border-0 display-block"></iframe>
     </main>
     
     <script>
