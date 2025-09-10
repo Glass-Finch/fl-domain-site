@@ -50,9 +50,14 @@
             max-height: 300px !important;
         }
         
+        .stat-card {
+            cursor: pointer;
+        }
+        
         .stat-card:hover {
-            transform: translateY(-5px);
+            transform: translateY(-2px);
             transition: transform 0.3s ease;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
         }
         
         .loading-spinner {
@@ -235,12 +240,12 @@
             <!-- Controls -->
             <section>
                 <div class="bg-white rounded-xl p-4 lg:p-6 card-shadow">
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                    <div class="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-4">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-end gap-4 flex-1">
                             <div>
                                 <label for="timePeriod" class="block text-sm font-medium text-gray-700 mb-1">Time Period:</label>
                                 <select id="timePeriod" onchange="changeTimePeriod()" 
-                                        class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-secondary focus:border-transparent">
+                                        class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-secondary focus:border-transparent bg-white text-gray-900">
                                     <option value="1">Last 24 Hours</option>
                                     <option value="7">Last 7 Days</option>
                                     <option value="30" selected>Last 30 Days</option>
@@ -249,21 +254,35 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Timezone:</label>
-                                <div class="text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded-lg" id="timezoneDisplay">
-                                    Loading...
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Date Range:</label>
+                                <div class="flex gap-2">
+                                    <input type="date" id="startDate" onchange="updateCustomDateRange()"
+                                           class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 w-36">
+                                    <span class="flex items-center text-gray-500 text-sm">to</span>
+                                    <input type="date" id="endDate" onchange="updateCustomDateRange()"
+                                           class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 w-36">
                                 </div>
                             </div>
                         </div>
-                        <div class="flex items-center gap-3">
-                            <button onclick="refreshData()" 
-                                    class="px-4 py-2 bg-gradient-to-r from-blue-secondary to-blue-gradient-end text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
-                                Refresh Data
-                            </button>
-                            <button onclick="resetData()" 
-                                    class="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
-                                Reset Data
-                            </button>
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                            <div>
+                                <label for="timezoneSelect" class="block text-sm font-medium text-gray-700 mb-1">Timezone:</label>
+                                <select id="timezoneSelect" onchange="changeTimezone()" 
+                                        class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-secondary focus:border-transparent bg-white text-gray-900">
+                                    <option value="auto">Auto (Browser)</option>
+                                    <option value="America/New_York">Eastern (EST/EDT)</option>
+                                    <option value="America/Chicago">Central (CST/CDT)</option>
+                                    <option value="America/Denver">Mountain (MST/MDT)</option>
+                                    <option value="America/Los_Angeles">Pacific (PST/PDT)</option>
+                                    <option value="UTC">UTC</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button onclick="resetData()" 
+                                        class="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
+                                    Reset Data
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -273,7 +292,7 @@
             <section>
                 <h2 class="text-lg lg:text-xl font-semibold text-white mb-3 lg:mb-4">Key Metrics</h2>
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
-                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow" onclick="drillDownMetric('totalVisitors')">
                         <div class="text-3xl font-bold text-blue-secondary mb-2" id="totalVisitors">
                             <div class="loading-spinner mx-auto"></div>
                         </div>
@@ -281,7 +300,7 @@
                         <div class="text-sm text-gray-500 mt-1" id="totalVisitorsChange">All time</div>
                     </div>
                     
-                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow" onclick="drillDownMetric('todayVisitors')">
                         <div class="text-3xl font-bold text-pink-primary mb-2" id="todayVisitors">
                             <div class="loading-spinner mx-auto"></div>
                         </div>
@@ -289,7 +308,7 @@
                         <div class="text-sm text-gray-500 mt-1" id="todayChange">vs yesterday</div>
                     </div>
                     
-                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow" onclick="drillDownMetric('avgSessionTime')">
                         <div class="text-3xl font-bold text-blue-gradient-end mb-2" id="avgSessionTime">
                             <div class="loading-spinner mx-auto"></div>
                         </div>
@@ -297,7 +316,7 @@
                         <div class="text-sm text-gray-500 mt-1">minutes</div>
                     </div>
                     
-                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
+                    <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow" onclick="drillDownMetric('totalPageViews')">
                         <div class="text-3xl font-bold text-green-500 mb-2" id="totalPageViews">
                             <div class="loading-spinner mx-auto"></div>
                         </div>
@@ -512,6 +531,9 @@
 
         // Global variables for filtering
         let currentTimePeriod = 30; // days
+        let selectedTimezone = 'auto';
+        let customStartDate = null;
+        let customEndDate = null;
         
         // Initialize when DOM is ready
         document.addEventListener('DOMContentLoaded', function() {
@@ -522,10 +544,6 @@
                 DASHBOARD_CONFIG.supabase.url, 
                 DASHBOARD_CONFIG.supabase.key
             );
-            
-            // Display timezone
-            document.getElementById('timezoneDisplay').textContent = 
-                Intl.DateTimeFormat().resolvedOptions().timeZone + ' (' + new Date().toLocaleString('en-US', {timeZoneName: 'short'}).split(' ').pop() + ')';
             
             // Set up login form listener
             const loginForm = document.getElementById('loginForm');
@@ -862,8 +880,11 @@
                     .order('created_at', { ascending: false });
 
                 const dateFilter = getDateFilter();
-                if (dateFilter) {
-                    query = query.gte('created_at', dateFilter);
+                if (dateFilter && dateFilter.start) {
+                    query = query.gte('created_at', dateFilter.start);
+                }
+                if (dateFilter && dateFilter.end) {
+                    query = query.lte('created_at', dateFilter.end);
                 }
 
                 const { data } = await query.limit(50);
@@ -894,7 +915,7 @@
                     row.className = 'table-hover';
                     row.innerHTML = `
                         <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900">
-                            ${new Date(session.created_at).toLocaleString()}
+                            ${formatDateWithTimezone(session.created_at)}
                         </td>
                         <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900 font-mono">
                             ${session.ip_address || 'Unknown'}
@@ -925,16 +946,77 @@
             }
         }
 
+        // Initialize date inputs when DOM loads
+        document.addEventListener('DOMContentLoaded', function() {
+            updateDateInputsForPeriod();
+        });
+
         // New control functions
         function changeTimePeriod() {
-            currentTimePeriod = document.getElementById('timePeriod').value;
-            console.log('Time period changed to:', currentTimePeriod);
+            const value = document.getElementById('timePeriod').value;
+            currentTimePeriod = value;
+            updateDateInputsForPeriod();
             loadAnalyticsData();
         }
 
-        function refreshData() {
-            console.log('Manual data refresh triggered');
+        function updateDateInputsForPeriod() {
+            const endDate = new Date();
+            let startDate = new Date();
+            
+            switch(currentTimePeriod) {
+                case '1':
+                    startDate.setDate(endDate.getDate() - 1);
+                    break;
+                case '7':
+                    startDate.setDate(endDate.getDate() - 7);
+                    break;
+                case '30':
+                    startDate.setDate(endDate.getDate() - 30);
+                    break;
+                case '90':
+                    startDate.setDate(endDate.getDate() - 90);
+                    break;
+                case 'all':
+                    startDate = new Date('2024-01-01'); // Far back date
+                    break;
+                default:
+                    startDate.setDate(endDate.getDate() - 30);
+            }
+            
+            document.getElementById('startDate').value = startDate.toISOString().split('T')[0];
+            document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+            
+            customStartDate = document.getElementById('startDate').value;
+            customEndDate = document.getElementById('endDate').value;
+        }
+
+        function updateCustomDateRange() {
+            customStartDate = document.getElementById('startDate').value;
+            customEndDate = document.getElementById('endDate').value;
+            console.log('Custom date range:', customStartDate, 'to', customEndDate);
             loadAnalyticsData();
+        }
+
+        function changeTimezone() {
+            selectedTimezone = document.getElementById('timezoneSelect').value;
+            console.log('Timezone changed to:', selectedTimezone);
+            loadAnalyticsData();
+        }
+
+        function drillDownMetric(metricType) {
+            // Scroll to relevant section based on metric clicked
+            switch(metricType) {
+                case 'totalVisitors':
+                case 'todayVisitors':
+                    document.querySelector('#sessionsTableBody').closest('.data-table, .bg-white').scrollIntoView({ behavior: 'smooth' });
+                    break;
+                case 'avgSessionTime':
+                    document.getElementById('dailyVisitorsChart').scrollIntoView({ behavior: 'smooth' });
+                    break;
+                case 'totalPageViews':
+                    document.querySelector('#pagesTableBody').closest('.data-table, .bg-white').scrollIntoView({ behavior: 'smooth' });
+                    break;
+            }
         }
 
         async function resetData() {
@@ -964,9 +1046,29 @@
                 return null; // No date filter
             }
             
-            const date = new Date();
-            date.setDate(date.getDate() - parseInt(currentTimePeriod));
-            return date.toISOString();
+            // Always use the date inputs for filtering
+            return {
+                start: customStartDate ? new Date(customStartDate).toISOString() : null,
+                end: customEndDate ? new Date(customEndDate + 'T23:59:59').toISOString() : null
+            };
+        }
+
+        // Helper function to format dates with selected timezone
+        function formatDateWithTimezone(dateString) {
+            const date = new Date(dateString);
+            
+            if (selectedTimezone === 'auto') {
+                return date.toLocaleString();
+            }
+            
+            return date.toLocaleString('en-US', {
+                timeZone: selectedTimezone,
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
         }
     </script>
 </body>

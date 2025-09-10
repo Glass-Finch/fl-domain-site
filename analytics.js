@@ -203,6 +203,12 @@ class AnalyticsTracker {
     }
 
     async trackSession(deviceInfo, locationInfo) {
+        // Don't track visits to the stats dashboard
+        if (window.location.pathname.includes('/stats')) {
+            console.log('Skipping analytics tracking for stats page');
+            return;
+        }
+        
         const sessionData = {
             session_id: this.sessionId,
             ...deviceInfo,
@@ -227,6 +233,11 @@ class AnalyticsTracker {
     }
 
     async trackPageView() {
+        // Don't track page views for the stats dashboard
+        if (window.location.pathname.includes('/stats')) {
+            return;
+        }
+        
         const pageData = {
             session_id: this.sessionId,
             page_url: window.location.href,
