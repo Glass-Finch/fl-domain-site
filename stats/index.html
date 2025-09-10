@@ -10,7 +10,28 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="config.js"></script>
+    <script>
+        // Embedded config to avoid loading issues
+        window.DASHBOARD_CONFIG = {
+            credentials: { username: 'admin', password: 'franklisk2025' },
+            supabase: {
+                url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
+                key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
+            },
+            settings: {
+                autoRefreshInterval: 5 * 60 * 1000,
+                maxRecentSessions: 50,
+                sessionTimeout: 24 * 60 * 60 * 1000
+            },
+            colors: {
+                primary: '#F92672',
+                secondary: '#66D9EF',
+                purple: '#AE81FF',
+                green: '#A6E22E',
+                orange: '#FD971F'
+            }
+        };
+    </script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -635,24 +656,39 @@
         });
 
         function initializeDashboard() {
-            supabase = window.supabase.createClient(
-                DASHBOARD_CONFIG.supabase.url, 
-                DASHBOARD_CONFIG.supabase.key
-            );
+            console.log('Initializing dashboard...');
+            console.log('Config:', DASHBOARD_CONFIG);
             
-            updateDateInputsForPeriod();
-            
-            if (localStorage.getItem('analyticsLoggedIn') === 'true') {
-                showDashboard();
+            try {
+                supabase = window.supabase.createClient(
+                    DASHBOARD_CONFIG.supabase.url, 
+                    DASHBOARD_CONFIG.supabase.key
+                );
+                console.log('Supabase client created:', supabase);
+                
+                updateDateInputsForPeriod();
+                
+                if (localStorage.getItem('analyticsLoggedIn') === 'true') {
+                    showDashboard();
+                }
+            } catch (error) {
+                console.error('Error initializing dashboard:', error);
             }
         }
 
         function setupEventListeners() {
             // Login form
-            document.getElementById('loginForm').addEventListener('submit', function(e) {
-                e.preventDefault();
-                handleLogin();
-            });
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                console.log('Setting up login form listener');
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    console.log('Login form submitted');
+                    handleLogin();
+                });
+            } else {
+                console.error('Login form not found');
+            }
 
             // Sidebar navigation
             document.querySelectorAll('.sidebar-item').forEach(item => {
@@ -672,14 +708,20 @@
         }
 
         function handleLogin() {
+            console.log('handleLogin called');
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
             
+            console.log('Attempting login with:', username);
+            console.log('Expected credentials:', DASHBOARD_CONFIG.credentials.username, DASHBOARD_CONFIG.credentials.password);
+            
             if (username === DASHBOARD_CONFIG.credentials.username && 
                 password === DASHBOARD_CONFIG.credentials.password) {
+                console.log('Login successful');
                 localStorage.setItem('analyticsLoggedIn', 'true');
                 showDashboard();
             } else {
+                console.log('Login failed - invalid credentials');
                 showError('Invalid credentials. Please try again.');
             }
         }
@@ -699,9 +741,13 @@
         }
 
         function showDashboard() {
+            console.log('Showing dashboard...');
             document.getElementById('loginContainer').classList.add('hidden');
             document.getElementById('dashboard').classList.remove('hidden');
+            
+            console.log('Loading analytics data...');
             loadAnalyticsData();
+            
             refreshInterval = setInterval(loadAnalyticsData, DASHBOARD_CONFIG.settings.autoRefreshInterval);
         }
 
@@ -821,12 +867,19 @@
 
         async function loadAnalyticsData() {
             try {
+                console.log('loadAnalyticsData called');
                 updateLastUpdated();
-                await Promise.all([
-                    loadKeyMetrics(),
-                    loadCharts(),
-                    loadTables()
-                ]);
+                
+                console.log('Loading key metrics...');
+                await loadKeyMetrics();
+                
+                console.log('Loading charts...');
+                await loadCharts();
+                
+                console.log('Loading tables...');
+                await loadTables();
+                
+                console.log('Analytics data loaded successfully');
             } catch (error) {
                 console.error('Error loading analytics data:', error);
             }
@@ -885,7 +938,7 @@
                 const avgTime = sessionsResult.data?.length > 0 ? 
                     sessionsResult.data.reduce((sum, s) => sum + (s.total_time_seconds || 0), 0) / sessionsResult.data.length : 0;
 
-                this.updateUI({
+                updateUI({
                     totalVisitors: (totalResult.count || 0).toLocaleString(),
                     todayVisitors: (todayResult.count || 0).toLocaleString(),
                     avgSessionTime: Math.round(avgTime / 60),
@@ -897,7 +950,7 @@
             }
         }
 
-        updateUI(metrics) {
+        function updateUI(metrics) {
             Object.entries(metrics).forEach(([key, value]) => {
                 const element = document.getElementById(key);
                 if (element) element.textContent = value;
@@ -915,11 +968,11 @@
 
         async function loadDailyTrafficChart() {
             try {
-                const { data } = await this.getFilteredData('visitor_sessions', 'created_at', 14);
-                const dailyData = this.processTimeSeriesData(data, 14);
+                const { data } = await getFilteredData('visitor_sessions', 'created_at', 14);
+                const dailyData = processTimeSeriesData(data, 14);
 
-                this.destroyChart('dailyTraffic');
-                charts.dailyTraffic = this.createChart('dailyTrafficChart', {
+                destroyChart('dailyTraffic');
+                charts.dailyTraffic = createChart('dailyTrafficChart', {
                     type: 'line',
                     data: {
                         labels: Object.keys(dailyData),
@@ -933,7 +986,7 @@
                             pointHoverBackgroundColor: '#F92672'
                         }]
                     },
-                    options: this.getChartOptions()
+                    options: getChartOptions()
                 });
             } catch (error) {
                 console.error('Error loading daily traffic chart:', error);
@@ -956,7 +1009,7 @@
             return query;
         }
 
-        processTimeSeriesData(data, days) {
+        function processTimeSeriesData(data, days) {
             const result = {};
             for (let i = days - 1; i >= 0; i--) {
                 const date = new Date();
@@ -972,16 +1025,16 @@
             return result;
         }
 
-        destroyChart(chartKey) {
+        function destroyChart(chartKey) {
             if (charts[chartKey]) charts[chartKey].destroy();
         }
 
-        createChart(canvasId, config) {
+        function createChart(canvasId, config) {
             const ctx = document.getElementById(canvasId).getContext('2d');
             return new Chart(ctx, config);
         }
 
-        getChartOptions(type = 'default') {
+        function getChartOptions(type = 'default') {
             const base = {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -1018,10 +1071,10 @@
         async function loadDeviceChart() {
             try {
                 const { data } = await supabase.from('visitor_sessions').select('device_type');
-                const deviceCounts = this.processDeviceData(data);
+                const deviceCounts = processDeviceData(data);
 
-                this.destroyChart('device');
-                charts.device = this.createChart('deviceChart', {
+                destroyChart('device');
+                charts.device = createChart('deviceChart', {
                     type: 'doughnut',
                     data: {
                         labels: ['Mobile', 'Desktop', 'Tablet'],
@@ -1031,14 +1084,14 @@
                             borderWidth: 0
                         }]
                     },
-                    options: this.getChartOptions('doughnut')
+                    options: getChartOptions('doughnut')
                 });
             } catch (error) {
                 console.error('Error loading device chart:', error);
             }
         }
 
-        processDeviceData(data) {
+        function processDeviceData(data) {
             const counts = { mobile: 0, desktop: 0, tablet: 0 };
             data?.forEach(session => {
                 const device = session.device_type || 'desktop';
