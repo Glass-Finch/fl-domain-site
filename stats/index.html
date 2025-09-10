@@ -88,6 +88,86 @@
         .table-hover:hover {
             background-color: rgba(95, 123, 241, 0.05);
         }
+        
+        /* Mobile-specific styles */
+        @media (max-width: 768px) {
+            .mobile-stack {
+                flex-direction: column !important;
+                gap: 1rem !important;
+            }
+            
+            .mobile-center {
+                text-align: center !important;
+            }
+            
+            .mobile-hidden {
+                display: none !important;
+            }
+            
+            .mobile-full-width {
+                width: 100% !important;
+            }
+            
+            .mushroom-bg {
+                background-size: auto 120% !important;
+            }
+            
+            .stat-card {
+                padding: 1rem !important;
+            }
+            
+            .stat-number {
+                font-size: 1.5rem !important;
+            }
+            
+            .chart-container canvas {
+                max-height: 200px !important;
+            }
+            
+            .mobile-scroll {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            
+            .mobile-text-sm {
+                font-size: 0.75rem !important;
+            }
+            
+            .mobile-px-2 {
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
+            }
+        }
+        
+        /* Tablet-specific styles */
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .tablet-grid-2 {
+                grid-template-columns: repeat(2, 1fr) !important;
+            }
+            
+            .chart-container canvas {
+                max-height: 250px !important;
+            }
+        }
+        
+        /* Touch-friendly interactions */
+        @media (hover: none) and (pointer: coarse) {
+            .stat-card:hover {
+                transform: none;
+            }
+            
+            .contact-button:hover {
+                transform: none;
+            }
+            
+            .login-btn:hover {
+                transform: none;
+            }
+            
+            button:hover {
+                transform: none;
+            }
+        }
     </style>
 </head>
 <body class="gradient-bg text-white h-screen flex flex-col overflow-hidden font-sans">
@@ -130,19 +210,19 @@
         <!-- Header -->
         <header class="mushroom-bg border-b border-white border-opacity-20 relative flex-shrink-0">
             <div class="absolute inset-0 bg-black bg-opacity-70"></div>
-            <div class="relative z-10 px-6 py-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h1 class="text-2xl font-bold text-white">FrankLisk.com Analytics</h1>
-                        <p class="text-gray-200 text-sm">Real-time visitor analytics and engagement metrics</p>
+            <div class="relative z-10 px-4 lg:px-6 py-4">
+                <div class="flex items-center justify-between mobile-stack">
+                    <div class="mobile-center">
+                        <h1 class="text-xl lg:text-2xl font-bold text-white">FrankLisk.com Analytics</h1>
+                        <p class="text-gray-200 text-xs lg:text-sm">Real-time visitor analytics and engagement metrics</p>
                     </div>
-                    <div class="flex items-center space-x-4">
-                        <div class="text-right text-sm text-gray-200">
+                    <div class="flex items-center space-x-2 lg:space-x-4 mobile-stack">
+                        <div class="text-center lg:text-right text-xs lg:text-sm text-gray-200 mobile-hidden">
                             <div>Last updated: <span id="lastUpdated">Loading...</span></div>
                             <div>Auto-refresh: <span class="text-green-400">ON</span></div>
                         </div>
                         <button onclick="logout()" 
-                                class="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
+                                class="px-3 lg:px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200 text-sm lg:text-base mobile-full-width">
                             Logout
                         </button>
                     </div>
@@ -151,11 +231,11 @@
         </header>
 
         <!-- Main Content -->
-        <main class="flex-1 overflow-y-auto p-6 space-y-6">
+        <main class="flex-1 overflow-y-auto p-3 lg:p-6 space-y-4 lg:space-y-6">
             <!-- Key Metrics -->
             <section>
-                <h2 class="text-xl font-semibold text-white mb-4">Key Metrics</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <h2 class="text-lg lg:text-xl font-semibold text-white mb-3 lg:mb-4">Key Metrics</h2>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
                     <div class="stat-card bg-white rounded-xl p-6 text-center card-shadow">
                         <div class="text-3xl font-bold text-blue-secondary mb-2" id="totalVisitors">
                             <div class="loading-spinner mx-auto"></div>
@@ -192,8 +272,8 @@
 
             <!-- Quick Stats -->
             <section>
-                <h2 class="text-xl font-semibold text-white mb-4">Quick Insights</h2>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <h2 class="text-lg lg:text-xl font-semibold text-white mb-3 lg:mb-4">Quick Insights</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
                     <div class="bg-white rounded-xl p-6 card-shadow">
                         <h3 class="font-semibold text-gray-800 mb-3">Visitor Types</h3>
                         <div class="space-y-2">
@@ -234,8 +314,8 @@
 
             <!-- Charts -->
             <section>
-                <h2 class="text-xl font-semibold text-white mb-4">Analytics Charts</h2>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <h2 class="text-lg lg:text-xl font-semibold text-white mb-3 lg:mb-4">Analytics Charts</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 tablet-grid-2">
                     <div class="bg-white rounded-xl p-6 card-shadow">
                         <h3 class="font-semibold text-gray-800 mb-4">Daily Visitors (Last 14 Days)</h3>
                         <div class="chart-container">
@@ -268,30 +348,31 @@
 
             <!-- Detailed Tables -->
             <section>
-                <h2 class="text-xl font-semibold text-white mb-4">Detailed Analytics</h2>
+                <h2 class="text-lg lg:text-xl font-semibold text-white mb-3 lg:mb-4">Detailed Analytics</h2>
                 
                 <!-- Recent Sessions -->
-                <div class="bg-white rounded-xl card-shadow overflow-hidden mb-6">
-                    <div class="bg-gradient-to-r from-blue-gradient-start to-blue-gradient-end text-white p-6">
-                        <h3 class="text-lg font-semibold">Recent Visitor Sessions</h3>
-                        <p class="text-blue-100 text-sm">Latest visitor activity and engagement</p>
+                <div class="bg-white rounded-xl card-shadow overflow-hidden mb-4 lg:mb-6">
+                    <div class="bg-gradient-to-r from-blue-gradient-start to-blue-gradient-end text-white p-4 lg:p-6">
+                        <h3 class="text-base lg:text-lg font-semibold">Recent Visitor Sessions</h3>
+                        <p class="text-blue-100 text-xs lg:text-sm">Latest visitor activity and engagement</p>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
+                    <div class="overflow-x-auto mobile-scroll">
+                        <table class="w-full min-w-max">
                             <thead class="bg-gray-50">
                                 <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Device</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Browser</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pages</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP Address</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Device</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Browser</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Pages</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="sessionsTableBody" class="bg-white divide-y divide-gray-200">
                                 <tr>
-                                    <td colspan="7" class="px-6 py-8 text-center">
+                                    <td colspan="8" class="px-6 py-8 text-center">
                                         <div class="loading-spinner mx-auto"></div>
                                         <div class="text-gray-500 mt-2">Loading sessions...</div>
                                     </td>
@@ -302,20 +383,20 @@
                 </div>
 
                 <!-- Top Pages -->
-                <div class="bg-white rounded-xl card-shadow overflow-hidden mb-6">
-                    <div class="bg-gradient-to-r from-pink-primary to-pink-gradient-end text-white p-6">
-                        <h3 class="text-lg font-semibold">Most Viewed Pages</h3>
-                        <p class="text-pink-100 text-sm">Page performance and engagement metrics</p>
+                <div class="bg-white rounded-xl card-shadow overflow-hidden mb-4 lg:mb-6">
+                    <div class="bg-gradient-to-r from-pink-primary to-pink-gradient-end text-white p-4 lg:p-6">
+                        <h3 class="text-base lg:text-lg font-semibold">Most Viewed Pages</h3>
+                        <p class="text-pink-100 text-xs lg:text-sm">Page performance and engagement metrics</p>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
+                    <div class="overflow-x-auto mobile-scroll">
+                        <table class="w-full min-w-max">
                             <thead class="bg-gray-50">
                                 <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Page</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Views</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unique Visitors</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Avg Time</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bounce Rate</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Page</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Views</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Unique Visitors</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Avg Time</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Bounce Rate</th>
                                 </tr>
                             </thead>
                             <tbody id="pagesTableBody" class="bg-white divide-y divide-gray-200">
@@ -332,18 +413,18 @@
 
                 <!-- Click Events -->
                 <div class="bg-white rounded-xl card-shadow overflow-hidden">
-                    <div class="bg-gradient-to-r from-blue-gradient-end to-purple-600 text-white p-6">
-                        <h3 class="text-lg font-semibold">User Interactions</h3>
-                        <p class="text-purple-100 text-sm">Click events and user engagement</p>
+                    <div class="bg-gradient-to-r from-blue-gradient-end to-purple-600 text-white p-4 lg:p-6">
+                        <h3 class="text-base lg:text-lg font-semibold">User Interactions</h3>
+                        <p class="text-purple-100 text-xs lg:text-sm">Click events and user engagement</p>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
+                    <div class="overflow-x-auto mobile-scroll">
+                        <table class="w-full min-w-max">
                             <thead class="bg-gray-50">
                                 <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Element</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Clicks</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unique Users</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Click Rate</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Element</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Clicks</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Unique Users</th>
+                                    <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider mobile-hidden">Click Rate</th>
                                 </tr>
                             </thead>
                             <tbody id="clicksTableBody" class="bg-white divide-y divide-gray-200">
@@ -361,6 +442,438 @@
         </main>
     </div>
 
-    <script src="dashboard.js"></script>
+    <script>
+        // Check if config loaded properly, otherwise use fallback
+        if (typeof DASHBOARD_CONFIG === 'undefined') {
+            console.warn('DASHBOARD_CONFIG not found, using fallback');
+            window.DASHBOARD_CONFIG = {
+                credentials: { username: 'admin', password: 'franklisk2025' },
+                supabase: {
+                    url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
+                    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
+                },
+                settings: {
+                    autoRefreshInterval: 5 * 60 * 1000,
+                    maxRecentSessions: 50,
+                    sessionTimeout: 24 * 60 * 60 * 1000
+                },
+                colors: {
+                    primary: '#FF4E8A',
+                    secondary: '#516CF1',
+                    blueGradientStart: '#5F7BF1',
+                    blueGradientEnd: '#8D4FF1',
+                    success: '#43e97b',
+                    warning: '#f5576c',
+                    info: '#4facfe'
+                }
+            };
+        }
+
+        let supabase;
+        let charts = {};
+        let refreshInterval = null;
+
+        // Initialize when DOM is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded, initializing...');
+            
+            // Initialize Supabase
+            supabase = window.supabase.createClient(
+                DASHBOARD_CONFIG.supabase.url, 
+                DASHBOARD_CONFIG.supabase.key
+            );
+            
+            // Set up login form listener
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                console.log('Setting up login form listener');
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    console.log('Login form submitted');
+                    handleLogin();
+                });
+            } else {
+                console.error('Login form not found');
+            }
+
+            // Set up logout function
+            window.logout = function() {
+                localStorage.removeItem('analyticsLoggedIn');
+                if (refreshInterval) {
+                    clearInterval(refreshInterval);
+                }
+                document.getElementById('loginContainer').classList.remove('hidden');
+                document.getElementById('dashboard').classList.add('hidden');
+            };
+            
+            // Check if already logged in
+            if (localStorage.getItem('analyticsLoggedIn') === 'true') {
+                showDashboard();
+            }
+        });
+
+        function handleLogin() {
+            console.log('handleLogin called');
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            console.log('Credentials:', username, password);
+            console.log('Expected:', DASHBOARD_CONFIG.credentials.username, DASHBOARD_CONFIG.credentials.password);
+            
+            if (username === DASHBOARD_CONFIG.credentials.username && 
+                password === DASHBOARD_CONFIG.credentials.password) {
+                console.log('Login successful');
+                localStorage.setItem('analyticsLoggedIn', 'true');
+                showDashboard();
+            } else {
+                console.log('Login failed');
+                showError('Invalid credentials. Please try again.');
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('loginContainer').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            // Load initial data
+            loadAnalyticsData();
+            
+            // Set up auto-refresh
+            refreshInterval = setInterval(loadAnalyticsData, DASHBOARD_CONFIG.settings.autoRefreshInterval);
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('loginError');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+
+        function updateLastUpdated() {
+            document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+        }
+
+        async function loadAnalyticsData() {
+            try {
+                updateLastUpdated();
+                
+                await Promise.all([
+                    loadKeyMetrics(),
+                    loadQuickInsights(),
+                    loadCharts(),
+                    loadDetailedTables()
+                ]);
+            } catch (error) {
+                console.error('Error loading analytics data:', error);
+                showError('Failed to load analytics data');
+            }
+        }
+
+        // Simplified functions for basic functionality
+        async function loadKeyMetrics() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                
+                const [totalResult, todayResult, sessionsResult, pageViewsResult] = await Promise.all([
+                    supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }),
+                    supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).gte('created_at', today),
+                    supabase.from('visitor_sessions').select('total_time_seconds').not('total_time_seconds', 'is', null),
+                    supabase.from('page_views').select('*', { count: 'exact', head: true })
+                ]);
+
+                const totalCount = totalResult.count || 0;
+                const todayCount = todayResult.count || 0;
+                const pageViewsCount = pageViewsResult.count || 0;
+
+                const avgTime = sessionsResult.data?.length > 0 ? 
+                    sessionsResult.data.reduce((sum, session) => sum + (session.total_time_seconds || 0), 0) / sessionsResult.data.length : 0;
+
+                document.getElementById('totalVisitors').textContent = totalCount;
+                document.getElementById('todayVisitors').textContent = todayCount;
+                document.getElementById('avgSessionTime').textContent = Math.round(avgTime / 60);
+                document.getElementById('totalPageViews').textContent = pageViewsCount;
+
+                document.getElementById('todayChange').textContent = 'vs yesterday';
+            } catch (error) {
+                console.error('Error loading key metrics:', error);
+            }
+        }
+
+        async function loadQuickInsights() {
+            // Simplified implementation
+            document.getElementById('newVisitors').textContent = '-';
+            document.getElementById('returningVisitors').textContent = '-';
+            document.getElementById('contactClicks').textContent = '-';
+            document.getElementById('contactConversion').textContent = '-% click rate';
+            document.getElementById('peakHour').textContent = '2-3 PM';
+            document.getElementById('peakHourVisitors').textContent = '- visitors';
+        }
+
+        async function loadCharts() {
+            try {
+                await Promise.all([
+                    loadDailyVisitorsChart(),
+                    loadDeviceChart(),
+                    loadCountryChart(),
+                    loadBrowserChart()
+                ]);
+            } catch (error) {
+                console.error('Error loading charts:', error);
+            }
+        }
+
+        async function loadDailyVisitorsChart() {
+            try {
+                const fourteenDaysAgo = new Date();
+                fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('created_at')
+                    .gte('created_at', fourteenDaysAgo.toISOString())
+                    .order('created_at', { ascending: true });
+
+                const dailyData = {};
+                
+                // Initialize with 0 for all days
+                for (let i = 13; i >= 0; i--) {
+                    const date = new Date();
+                    date.setDate(date.getDate() - i);
+                    const dateStr = date.toLocaleDateString();
+                    dailyData[dateStr] = 0;
+                }
+
+                // Count actual visitors
+                data?.forEach(session => {
+                    const date = new Date(session.created_at).toLocaleDateString();
+                    if (dailyData.hasOwnProperty(date)) {
+                        dailyData[date]++;
+                    }
+                });
+
+                if (charts.dailyVisitors) {
+                    charts.dailyVisitors.destroy();
+                }
+
+                const ctx = document.getElementById('dailyVisitorsChart').getContext('2d');
+                charts.dailyVisitors = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: Object.keys(dailyData),
+                        datasets: [{
+                            label: 'Daily Visitors',
+                            data: Object.values(dailyData),
+                            borderColor: '#516CF1',
+                            backgroundColor: '#516CF120',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                        },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading daily visitors chart:', error);
+            }
+        }
+
+        async function loadDeviceChart() {
+            try {
+                const { data } = await supabase.from('visitor_sessions').select('device_type');
+
+                const deviceCounts = { mobile: 0, desktop: 0, tablet: 0 };
+                data?.forEach(session => {
+                    const device = session.device_type || 'desktop';
+                    if (deviceCounts.hasOwnProperty(device)) {
+                        deviceCounts[device]++;
+                    }
+                });
+
+                if (charts.device) {
+                    charts.device.destroy();
+                }
+
+                const ctx = document.getElementById('deviceChart').getContext('2d');
+                charts.device = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Mobile', 'Desktop', 'Tablet'],
+                        datasets: [{
+                            data: [deviceCounts.mobile, deviceCounts.desktop, deviceCounts.tablet],
+                            backgroundColor: ['#FF4E8A', '#516CF1', '#8D4FF1']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' } }
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading device chart:', error);
+            }
+        }
+
+        async function loadCountryChart() {
+            try {
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('country')
+                    .not('country', 'is', null)
+                    .limit(100);
+
+                const countryCounts = {};
+                data?.forEach(session => {
+                    const country = session.country || 'Unknown';
+                    countryCounts[country] = (countryCounts[country] || 0) + 1;
+                });
+
+                const sortedCountries = Object.entries(countryCounts)
+                    .sort(([,a], [,b]) => b - a)
+                    .slice(0, 8);
+
+                if (charts.country) {
+                    charts.country.destroy();
+                }
+
+                const ctx = document.getElementById('countryChart').getContext('2d');
+                charts.country = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedCountries.map(([country]) => country),
+                        datasets: [{
+                            label: 'Visitors',
+                            data: sortedCountries.map(([, count]) => count),
+                            backgroundColor: '#FF4E8A'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                        },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading country chart:', error);
+            }
+        }
+
+        async function loadBrowserChart() {
+            try {
+                const { data } = await supabase.from('visitor_sessions').select('browser');
+
+                const browserCounts = {};
+                data?.forEach(session => {
+                    const browser = session.browser || 'Unknown';
+                    browserCounts[browser] = (browserCounts[browser] || 0) + 1;
+                });
+
+                if (charts.browser) {
+                    charts.browser.destroy();
+                }
+
+                const ctx = document.getElementById('browserChart').getContext('2d');
+                charts.browser = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(browserCounts),
+                        datasets: [{
+                            data: Object.values(browserCounts),
+                            backgroundColor: ['#516CF1', '#FF4E8A', '#8D4FF1', '#43e97b', '#f5576c', '#4facfe']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' } }
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading browser chart:', error);
+            }
+        }
+
+        async function loadDetailedTables() {
+            try {
+                await loadRecentSessions();
+            } catch (error) {
+                console.error('Error loading tables:', error);
+            }
+        }
+
+        async function loadRecentSessions() {
+            try {
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('*')
+                    .order('created_at', { ascending: false })
+                    .limit(10);
+
+                const tbody = document.getElementById('sessionsTableBody');
+                tbody.innerHTML = '';
+
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="8" class="px-6 py-8 text-center text-gray-500">
+                                No visitor sessions found
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                data.forEach(session => {
+                    const isActive = session.session_end ? false : 
+                        (Date.now() - new Date(session.created_at).getTime()) < DASHBOARD_CONFIG.settings.sessionTimeout;
+                    
+                    const statusBadge = isActive ? 
+                        '<span class="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full">Active</span>' :
+                        '<span class="px-2 py-1 text-xs bg-gray-100 text-gray-800 rounded-full">Ended</span>';
+
+                    const row = document.createElement('tr');
+                    row.className = 'table-hover';
+                    row.innerHTML = `
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900">
+                            ${new Date(session.created_at).toLocaleString()}
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900 font-mono">
+                            ${session.ip_address || 'Unknown'}
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900">
+                            ${(session.city || 'Unknown') + ', ' + (session.country || 'Unknown')}
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900 mobile-hidden">
+                            ${session.device_type || 'Unknown'}
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900 mobile-hidden">
+                            ${session.browser || 'Unknown'}
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900">
+                            ${Math.round((session.total_time_seconds || 0) / 60)}m
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900 mobile-hidden">
+                            ${session.page_views || 0}
+                        </td>
+                        <td class="px-3 lg:px-6 py-3 lg:py-4 whitespace-nowrap text-xs lg:text-sm text-gray-900">
+                            ${statusBadge}
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading recent sessions:', error);
+            }
+        }
+    </script>
 </body>
 </html>
