@@ -862,37 +862,46 @@
                 const dateFilter = getDateFilter();
                 const today = new Date().toISOString().split('T')[0];
                 
-                let queries = [
-                    supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }),
-                    supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).gte('created_at', today),
-                    supabase.from('visitor_sessions').select('total_time_seconds').not('total_time_seconds', 'is', null),
-                    supabase.from('page_views').select('*', { count: 'exact', head: true })
-                ];
+                let totalQuery = supabase.from('visitor_sessions').select('*', { count: 'exact', head: true });
+                let todayQuery = supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).gte('created_at', today);
+                let sessionsQuery = supabase.from('visitor_sessions').select('total_time_seconds').not('total_time_seconds', 'is', null);
+                let pageViewsQuery = supabase.from('page_views').select('*', { count: 'exact', head: true });
 
-                if (dateFilter && dateFilter.start) {
-                    queries = queries.map(query => query.gte('created_at', dateFilter.start));
+                if (dateFilter?.start) {
+                    totalQuery = totalQuery.gte('created_at', dateFilter.start);
+                    sessionsQuery = sessionsQuery.gte('created_at', dateFilter.start);
+                    pageViewsQuery = pageViewsQuery.gte('created_at', dateFilter.start);
                 }
-                if (dateFilter && dateFilter.end) {
-                    queries = queries.map(query => query.lte('created_at', dateFilter.end));
+                if (dateFilter?.end) {
+                    totalQuery = totalQuery.lte('created_at', dateFilter.end);
+                    sessionsQuery = sessionsQuery.lte('created_at', dateFilter.end);
+                    pageViewsQuery = pageViewsQuery.lte('created_at', dateFilter.end);
                 }
 
-                const [totalResult, todayResult, sessionsResult, pageViewsResult] = await Promise.all(queries);
-
-                const totalCount = totalResult.count || 0;
-                const todayCount = todayResult.count || 0;
-                const pageViewsCount = pageViewsResult.count || 0;
+                const [totalResult, todayResult, sessionsResult, pageViewsResult] = await Promise.all([
+                    totalQuery, todayQuery, sessionsQuery, pageViewsQuery
+                ]);
 
                 const avgTime = sessionsResult.data?.length > 0 ? 
-                    sessionsResult.data.reduce((sum, session) => sum + (session.total_time_seconds || 0), 0) / sessionsResult.data.length : 0;
+                    sessionsResult.data.reduce((sum, s) => sum + (s.total_time_seconds || 0), 0) / sessionsResult.data.length : 0;
 
-                document.getElementById('totalVisitors').textContent = totalCount.toLocaleString();
-                document.getElementById('todayVisitors').textContent = todayCount.toLocaleString();
-                document.getElementById('avgSessionTime').textContent = Math.round(avgTime / 60);
-                document.getElementById('totalPageViews').textContent = pageViewsCount.toLocaleString();
+                this.updateUI({
+                    totalVisitors: (totalResult.count || 0).toLocaleString(),
+                    todayVisitors: (todayResult.count || 0).toLocaleString(),
+                    avgSessionTime: Math.round(avgTime / 60),
+                    totalPageViews: (pageViewsResult.count || 0).toLocaleString()
+                });
 
             } catch (error) {
                 console.error('Error loading key metrics:', error);
             }
+        }
+
+        updateUI(metrics) {
+            Object.entries(metrics).forEach(([key, value]) => {
+                const element = document.getElementById(key);
+                if (element) element.textContent = value;
+            });
         }
 
         async function loadCharts() {
@@ -906,35 +915,11 @@
 
         async function loadDailyTrafficChart() {
             try {
-                const fourteenDaysAgo = new Date();
-                fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+                const { data } = await this.getFilteredData('visitor_sessions', 'created_at', 14);
+                const dailyData = this.processTimeSeriesData(data, 14);
 
-                let query = supabase
-                    .from('visitor_sessions')
-                    .select('created_at')
-                    .gte('created_at', fourteenDaysAgo.toISOString())
-                    .order('created_at', { ascending: true });
-
-                const { data } = await query;
-
-                const dailyData = {};
-                for (let i = 13; i >= 0; i--) {
-                    const date = new Date();
-                    date.setDate(date.getDate() - i);
-                    dailyData[date.toLocaleDateString()] = 0;
-                }
-
-                data?.forEach(session => {
-                    const date = new Date(session.created_at).toLocaleDateString();
-                    if (dailyData.hasOwnProperty(date)) {
-                        dailyData[date]++;
-                    }
-                });
-
-                if (charts.dailyTraffic) charts.dailyTraffic.destroy();
-
-                const ctx = document.getElementById('dailyTrafficChart').getContext('2d');
-                charts.dailyTraffic = new Chart(ctx, {
+                this.destroyChart('dailyTraffic');
+                charts.dailyTraffic = this.createChart('dailyTrafficChart', {
                     type: 'line',
                     data: {
                         labels: Object.keys(dailyData),
@@ -945,51 +930,98 @@
                             backgroundColor: 'rgba(102, 217, 239, 0.1)',
                             tension: 0.4,
                             fill: true,
-                            pointBackgroundColor: '#66D9EF',
-                            pointBorderColor: '#66D9EF',
                             pointHoverBackgroundColor: '#F92672'
                         }]
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { display: false }
-                        },
-                        scales: {
-                            y: { 
-                                beginAtZero: true,
-                                grid: { color: '#4A4A4F' },
-                                ticks: { color: '#858585', stepSize: 1 }
-                            },
-                            x: {
-                                grid: { color: '#4A4A4F' },
-                                ticks: { color: '#858585' }
-                            }
-                        }
-                    }
+                    options: this.getChartOptions()
                 });
             } catch (error) {
                 console.error('Error loading daily traffic chart:', error);
             }
         }
 
+        async function getFilteredData(table, dateField, daysBack = null) {
+            let query = supabase.from(table).select('*');
+            
+            if (daysBack) {
+                const startDate = new Date();
+                startDate.setDate(startDate.getDate() - daysBack);
+                query = query.gte(dateField, startDate.toISOString());
+            }
+            
+            const dateFilter = getDateFilter();
+            if (dateFilter?.start) query = query.gte(dateField, dateFilter.start);
+            if (dateFilter?.end) query = query.lte(dateField, dateFilter.end);
+            
+            return query;
+        }
+
+        processTimeSeriesData(data, days) {
+            const result = {};
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                result[date.toLocaleDateString()] = 0;
+            }
+            
+            data?.forEach(item => {
+                const date = new Date(item.created_at).toLocaleDateString();
+                if (result.hasOwnProperty(date)) result[date]++;
+            });
+            
+            return result;
+        }
+
+        destroyChart(chartKey) {
+            if (charts[chartKey]) charts[chartKey].destroy();
+        }
+
+        createChart(canvasId, config) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            return new Chart(ctx, config);
+        }
+
+        getChartOptions(type = 'default') {
+            const base = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        beginAtZero: true,
+                        grid: { color: '#4A4A4F' },
+                        ticks: { color: '#858585', stepSize: 1 }
+                    },
+                    x: {
+                        grid: { color: '#4A4A4F' },
+                        ticks: { color: '#858585' }
+                    }
+                }
+            };
+
+            if (type === 'doughnut' || type === 'pie') {
+                return {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#CCCCCC', padding: 15 }
+                        }
+                    }
+                };
+            }
+
+            return base;
+        }
+
         async function loadDeviceChart() {
             try {
                 const { data } = await supabase.from('visitor_sessions').select('device_type');
+                const deviceCounts = this.processDeviceData(data);
 
-                const deviceCounts = { mobile: 0, desktop: 0, tablet: 0 };
-                data?.forEach(session => {
-                    const device = session.device_type || 'desktop';
-                    if (deviceCounts.hasOwnProperty(device)) {
-                        deviceCounts[device]++;
-                    }
-                });
-
-                if (charts.device) charts.device.destroy();
-
-                const ctx = document.getElementById('deviceChart').getContext('2d');
-                charts.device = new Chart(ctx, {
+                this.destroyChart('device');
+                charts.device = this.createChart('deviceChart', {
                     type: 'doughnut',
                     data: {
                         labels: ['Mobile', 'Desktop', 'Tablet'],
@@ -999,20 +1031,20 @@
                             borderWidth: 0
                         }]
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: { color: '#CCCCCC', padding: 20 }
-                            }
-                        }
-                    }
+                    options: this.getChartOptions('doughnut')
                 });
             } catch (error) {
                 console.error('Error loading device chart:', error);
             }
+        }
+
+        processDeviceData(data) {
+            const counts = { mobile: 0, desktop: 0, tablet: 0 };
+            data?.forEach(session => {
+                const device = session.device_type || 'desktop';
+                if (counts.hasOwnProperty(device)) counts[device]++;
+            });
+            return counts;
         }
 
         async function loadCountryChart() {
