@@ -125,18 +125,58 @@ class AnalyticsTracker {
 
     async getLocationInfo() {
         try {
-            // Try IPv4-specific endpoint first, then fallback to general
-            let data;
+            // Try multiple IPv4-specific services
+            let data = null;
             
+            // Method 1: ipv4.ipapi.co (forces IPv4)
             try {
-                // Force IPv4 by using ipv4.ipapi.co subdomain
+                console.log('Trying IPv4-specific endpoint...');
                 const ipv4Response = await fetch('https://ipv4.ipapi.co/json/');
                 data = await ipv4Response.json();
+                console.log('IPv4 endpoint response:', data);
+                
+                // Verify it's actually IPv4
+                if (data.ip && this.isIPv4(data.ip)) {
+                    console.log('Successfully got IPv4 address:', data.ip);
+                } else {
+                    console.log('IPv4 endpoint returned non-IPv4 address:', data.ip);
+                    data = null;
+                }
             } catch (ipv4Error) {
-                // Fallback to general endpoint
-                console.log('IPv4 endpoint failed, using general endpoint:', ipv4Error);
+                console.log('IPv4 endpoint failed:', ipv4Error);
+            }
+            
+            // Method 2: Fallback to alternative IPv4 service
+            if (!data) {
+                try {
+                    console.log('Trying alternative IPv4 service...');
+                    const altResponse = await fetch('https://api.ipify.org?format=json');
+                    const altData = await altResponse.json();
+                    
+                    if (altData.ip && this.isIPv4(altData.ip)) {
+                        // Get location data from ipapi with the IPv4 address
+                        const locationResponse = await fetch(`https://ipapi.co/${altData.ip}/json/`);
+                        const locationData = await locationResponse.json();
+                        
+                        data = {
+                            ip: altData.ip,
+                            country_name: locationData.country_name,
+                            region: locationData.region,
+                            city: locationData.city
+                        };
+                        console.log('Alternative IPv4 service response:', data);
+                    }
+                } catch (altError) {
+                    console.log('Alternative IPv4 service failed:', altError);
+                }
+            }
+            
+            // Method 3: Final fallback to general endpoint
+            if (!data) {
+                console.log('Using general endpoint as final fallback...');
                 const response = await fetch('https://ipapi.co/json/');
                 data = await response.json();
+                console.log('General endpoint response:', data);
             }
             
             return {
@@ -154,6 +194,12 @@ class AnalyticsTracker {
                 city: null
             };
         }
+    }
+
+    // Helper function to check if IP is IPv4
+    isIPv4(ip) {
+        const ipv4Regex = /^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$/;
+        return ipv4Regex.test(ip);
     }
 
     async trackSession(deviceInfo, locationInfo) {
