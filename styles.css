@@ -2,7 +2,7 @@
 
 /* Banner header height - uses CSS calc for viewport-based sizing */
 .banner-header {
-    height: calc(100vh / 18);
+    height: calc(100vh / 16.4);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     border-bottom: 1px solid #4a4a4a;
 }
