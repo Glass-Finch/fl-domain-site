@@ -1,253 +1,596 @@
 # FrankLisk.com Domain Site
 
-A modern domain parking page with integrated visitor analytics, featuring a custom mushroom art banner and comprehensive tracking capabilities.
+A modern domain parking page with integrated visitor analytics, featuring custom mushroom art design and comprehensive real-time tracking capabilities.
 
-## 🚀 Features
+## 🚀 Quick Start
 
-- **Responsive Design**: Mobile-first design with custom mushroom artwork background
-- **Real-time Analytics**: Comprehensive visitor tracking with Supabase integration
-- **SEO Optimized**: Dynamic meta tags, structured data, and search engine optimization
-- **Contact Integration**: Direct email contact with admin functionality
-- **Password-Protected Dashboard**: Analytics dashboard at `/stats` route
+### Prerequisites
+- Modern web browser
+- Local web server (Python, Node.js, or PHP)
+- Supabase account (free tier sufficient)
 
-## 📊 Analytics System
+### 5-Minute Setup
+1. Clone/download this repository
+2. Run `python3 -m http.server 8000` in the project directory
+3. Visit `http://localhost:8000` to see the site
+4. Visit `http://localhost:8000/stats` for analytics dashboard
+5. Login with: `admin` / `franklisk2025`
 
-### Overview
-The site includes a comprehensive analytics system that tracks visitor behavior, device information, and engagement metrics using Supabase as the backend database.
+## 📊 Features Overview
 
-### What We Track
-- **Visitor Sessions**: Unique sessions with device and location data
-- **Page Views**: Individual page visits with time tracking
-- **Click Events**: User interactions and button clicks
-- **Device Info**: Browser, OS, screen resolution, device type
-- **Geographic Data**: Country, region, city (via IP geolocation)
-- **Behavioral Data**: Time on site, returning vs new visitors
+### 🎨 **Main Domain Site**
+- **Responsive Design**: Mobile-first with custom mushroom artwork banner
+- **SEO Optimized**: Dynamic meta tags, structured data for search engines
+- **Contact Integration**: Direct email contact with customizable admin email
+- **Professional Layout**: Semi-transparent panels, gradient styling, Poppins font
 
-### IP Geolocation
-The system uses **ipapi.co** (free tier) for IP geolocation:
-- **Service**: https://ipapi.co/json/
-- **Rate Limits**: 1,000 requests/day (free tier)
-- **Data Collected**: IP address, country, region, city
-- **Privacy**: No API key required, anonymous requests
-- **Fallback**: Gracefully handles API failures
+### 📈 **Analytics System**  
+- **Real-time Tracking**: Visitor sessions, page views, click events
+- **Device Detection**: Browser, OS, screen resolution, device type
+- **Geographic Tracking**: IP-based location (country, region, city)
+- **Behavioral Analysis**: Time on site, returning visitors, interaction tracking
 
-*Note: For production with high traffic, consider upgrading to ipapi.co paid plan or switching to alternatives like IPStack or MaxMind.*
+### 📋 **Analytics Dashboard**
+- **Password Protected**: Configurable username/password authentication
+- **Comprehensive Metrics**: 20+ data points with visualizations
+- **Mobile Responsive**: Optimized for all device sizes
+- **Live Updates**: Auto-refresh every 5 minutes with status indicators
 
 ## 🛠 Setup Instructions
 
-### 1. Supabase Database Setup
+### 1. Database Setup (Required for Analytics)
 
-1. **Create a Supabase Project**
-   - Go to [supabase.com](https://supabase.com)
-   - Create a new project
-   - Note your project URL and anon key
+**Create Supabase Project:**
+1. Go to [supabase.com](https://supabase.com) and create free account
+2. Create new project and note your:
+   - Project URL (looks like: `https://xxx.supabase.co`)
+   - Anon public key (starts with `eyJhbGciOi...`)
 
-2. **Run the Database Schema**
-   - Open your Supabase dashboard
-   - Go to the SQL Editor
-   - Copy and paste the contents of `setup-analytics.sql`
-   - Execute the SQL to create all necessary tables and indexes
+**Run Database Schema:**
+1. Open Supabase dashboard → SQL Editor
+2. Copy entire contents of `setup-analytics.sql`
+3. Paste and execute to create all tables and indexes
 
-3. **Verify Tables Created**
-   ```sql
-   -- Run these queries to verify setup
-   SELECT COUNT(*) as total_sessions FROM visitor_sessions;
-   SELECT COUNT(*) as total_page_views FROM page_views;
-   SELECT COUNT(*) as total_clicks FROM click_events;
-   ```
+**Verify Setup:**
+```sql
+-- Run these queries to confirm setup worked
+SELECT COUNT(*) as total_sessions FROM visitor_sessions;
+SELECT COUNT(*) as total_page_views FROM page_views;  
+SELECT COUNT(*) as total_clicks FROM click_events;
+```
 
 ### 2. Configuration
 
-Update the following files with your Supabase credentials:
-
-**analytics.js** (lines 6-7):
+**Update Analytics Tracking** (`analytics.js` lines 6-7):
 ```javascript
-this.supabaseUrl = 'YOUR_SUPABASE_URL';
-this.supabaseKey = 'YOUR_SUPABASE_ANON_KEY';
+this.supabaseUrl = 'https://your-project.supabase.co';
+this.supabaseKey = 'your-anon-key-here';
 ```
 
-**stats/index.html** (lines 130-131):
+**Update Dashboard Config** (`stats/config.js`):
 ```javascript
-const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-const SUPABASE_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const DASHBOARD_CONFIG = {
+    credentials: {
+        username: 'your_username',    // Change from 'admin'
+        password: 'your_password'     // Change from 'franklisk2025'
+    },
+    supabase: {
+        url: 'https://your-project.supabase.co',
+        key: 'your-anon-key-here'
+    }
+    // ... other settings
+};
 ```
 
-### 3. Dashboard Access
+### 3. Content Customization
 
-**Default Credentials** (⚠️ Change these immediately!):
-- Username: `admin`
-- Password: `franklisk2025`
+**Main Site Content** (`index.html`):
+- Banner text: Line 65 - "Reserved for Owner – Reach Out to Reclaim"
+- Contact email: Line 66 - `admin@franklisk.com`
+- Browser title: Controlled by `seo-config.js`
 
-**To Change Credentials**:
-Edit `stats/index.html` lines 136-137:
+**SEO Configuration** (`seo-config.js`):
 ```javascript
-const VALID_USERNAME = 'your_username';
-const VALID_PASSWORD = 'your_secure_password';
+// Update contact email
+email: "your-email@yourdomain.com",
+
+// Update page title
+seo: {
+    title: "YourDomain.com",
+    // ... other SEO settings
+}
 ```
 
-## 📁 File Structure
+**Banner Artwork** (`mushroom_art.png`):
+- Replace with your own artwork (maintain white/light background)
+- Recommended: Horizontal line art that tiles well
+- Current size optimization: 180% of banner height
+
+## 📁 Project Structure
 
 ```
 fl-domain-site/
-├── index.html              # Main domain page
-├── analytics.js             # Analytics tracking system
-├── config.js               # Site configuration
-├── seo-config.js           # SEO and meta data configuration
-├── styles.css              # Custom styles
-├── mushroom_art.png        # Banner background artwork
-├── setup-analytics.sql     # Database schema for Supabase
-├── stats/
-│   └── index.html          # Password-protected analytics dashboard
-├── sitemap.xml             # Search engine sitemap
-├── robots.txt              # Search engine crawling rules
-└── README.md               # This file
+├── 🌐 MAIN SITE
+│   ├── index.html              # Main domain parking page
+│   ├── styles.css              # Site styling (banner, responsiveness)
+│   ├── config.js               # Site configuration settings
+│   ├── seo-config.js           # SEO metadata and structured data
+│   ├── analytics.js             # Visitor tracking system
+│   └── mushroom_art.png        # Banner background artwork
+│
+├── 📊 ANALYTICS DASHBOARD  
+│   └── stats/
+│       ├── index.html          # Complete dashboard (HTML+CSS+JS embedded)
+│       └── config.js           # Dashboard credentials and settings
+│
+├── 🗄️ DATABASE
+│   └── setup-analytics.sql     # Supabase schema (tables, indexes, views)
+│
+└── 📄 SEO & CONFIG
+    ├── sitemap.xml             # Search engine sitemap
+    ├── robots.txt              # Crawling instructions
+    ├── vercel.json             # Vercel deployment config
+    └── README.md               # This documentation
 ```
 
 ## 🔧 Local Development
 
-### Running Locally
+### Running the Site
 
-Choose one of these methods to run a local server:
-
-**Option 1: Python (recommended)**
+**Option 1: Python (Recommended)**
 ```bash
+cd fl-domain-site
 python3 -m http.server 8000
+# Visit: http://localhost:8000
 ```
 
 **Option 2: Node.js**
 ```bash
+cd fl-domain-site  
 npx serve .
+# Visit: http://localhost:3000
 ```
 
 **Option 3: PHP**
 ```bash
+cd fl-domain-site
 php -S localhost:8000
+# Visit: http://localhost:8000
 ```
 
-Then visit `http://localhost:8000` in your browser.
+**Option 4: Live Server (VS Code)**
+- Install "Live Server" extension
+- Right-click `index.html` → "Open with Live Server"
 
-### Accessing Analytics Dashboard
+### Accessing Analytics
+- **Main Site**: `http://localhost:8000`
+- **Analytics Dashboard**: `http://localhost:8000/stats`
+- **Default Login**: `admin` / `franklisk2025`
 
-Visit `http://localhost:8000/stats` and use the login credentials to access the dashboard.
+## 📊 Analytics Data Collected
 
-## 📈 Analytics Dashboard Features
+### 📱 **Device & Technical Data**
+```javascript
+{
+  device_type: 'mobile|desktop|tablet',
+  browser: 'Chrome|Firefox|Safari|Edge',
+  operating_system: 'Windows|macOS|Linux|Android|iOS',
+  screen_resolution: '1920x1080',
+  language: 'en-US',
+  timezone: 'America/New_York'
+}
+```
 
-### Key Metrics
-- Total visitors count
-- Today's visitor count
-- Average session duration
-- Total page views
+### 🌍 **Geographic Data** (via ipapi.co)
+```javascript
+{
+  ip_address: '192.168.1.1',
+  country: 'United States', 
+  region: 'Iowa',
+  city: 'Cedar Rapids'
+}
+```
 
-### Visualizations
-- **Daily Visitors Chart**: Line chart showing visitor trends over the last 7 days
-- **Device Types**: Doughnut chart showing mobile vs desktop vs tablet usage
-- **Geographic Distribution**: Bar chart showing top countries
-- **Browser Distribution**: Pie chart showing browser usage
+### 👥 **Session & Behavioral Data**
+```javascript
+{
+  session_id: 'unique_identifier',
+  is_returning_visitor: true|false,
+  referrer: 'https://google.com',
+  landing_page: 'https://franklisk.com',
+  session_start: '2025-09-10T14:30:00Z',
+  session_end: '2025-09-10T14:45:00Z', 
+  total_time_seconds: 900,
+  page_views: 3
+}
+```
 
-### Data Tables
-- **Recent Sessions**: Real-time table showing latest visitor sessions with location, device, and duration
+### 🖱️ **Interaction Data**
+```javascript
+{
+  element_type: 'button|link|custom_event',
+  element_text: 'Contact Admin',
+  element_url: 'mailto:admin@franklisk.com',
+  click_position: {x: 150, y: 200},
+  timestamp: '2025-09-10T14:35:00Z'
+}
+```
 
-### Auto-Refresh
-- Dashboard automatically refreshes every 5 minutes
-- Real-time session tracking
+## 📈 Dashboard Features
 
-## 🔒 Security Considerations
+### 📊 **Key Metrics Cards**
+- **Total Visitors**: All-time count with growth indicators
+- **Today's Visitors**: Daily count with yesterday comparison  
+- **Average Session**: Time spent on site in minutes
+- **Page Views**: Total page view count
 
-### Production Recommendations
+### 💡 **Quick Insights**
+- **Visitor Types**: New vs returning with visual progress bar
+- **Peak Hours**: Most active time periods  
+- **Contact Engagement**: Email contact conversion rates
 
-1. **Change Default Credentials**: Update dashboard username/password
-2. **Enable Supabase RLS**: Uncomment Row Level Security policies in `setup-analytics.sql`
-3. **HTTPS Only**: Ensure site runs on HTTPS in production
-4. **Rate Limiting**: Consider implementing rate limiting for analytics endpoints
-5. **API Keys**: Store sensitive keys in environment variables
+### 📈 **Interactive Charts** 
+- **Daily Visitors**: 14-day trend line with area fill
+- **Device Distribution**: Mobile/Desktop/Tablet doughnut chart
+- **Geographic Analysis**: Top countries bar chart
+- **Browser Usage**: Browser distribution pie chart
 
-### Privacy Compliance
+### 📋 **Detailed Tables**
+- **Recent Sessions**: Live visitor activity with IP addresses
+- **Page Analytics**: Most viewed pages with engagement metrics
+- **User Interactions**: Click events and conversion tracking
 
-For GDPR/CCPA compliance, consider:
-- Adding cookie consent banner
-- Implementing opt-out mechanisms
-- Data retention policies
-- User data deletion capabilities
+## 🔒 Security & Privacy
 
-## 🎨 Customization
+### 🛡️ **Security Features**
+- **Password Protection**: Dashboard requires authentication
+- **Configurable Credentials**: Easy to change username/password
+- **Session Management**: Automatic logout and session cleanup
+- **Error Handling**: Graceful failure without exposing internals
 
-### Banner Design
-- **Background Image**: Replace `mushroom_art.png` with your own artwork
-- **Text Colors**: Modify gradient colors in `styles.css`
-- **Layout**: Adjust panel positioning and sizing
+### 🌐 **Privacy Considerations**
+```javascript
+// Current data collection:
+✅ IP addresses (for analytics)
+✅ Device fingerprinting (browser, OS, screen size)
+✅ Geographic location (city-level via IP)
+✅ Behavioral tracking (clicks, time on site)
 
-### Content Updates
-- **Domain Text**: Update banner text in `index.html`
-- **Contact Email**: Change email address in `index.html` and `seo-config.js`
-- **SEO Data**: Modify metadata in `seo-config.js`
+// For GDPR/CCPA compliance add:
+🔄 Cookie consent banner
+🔄 Opt-out mechanisms  
+🔄 Data retention policies
+🔄 User data deletion
+```
 
-### Analytics Customization
-- **Custom Events**: Use `trackCustomEvent(eventName, eventData)` function
-- **Additional Metrics**: Add new tables/fields to track specific data
-- **Dashboard Styling**: Customize charts and layout in `stats/index.html`
-
-## 🚀 Deployment
-
-### Vercel Deployment
-The site includes `vercel.json` for easy Vercel deployment:
-
+### 🔐 **Production Security Checklist**
 ```bash
-vercel --prod
+# 1. Change default credentials
+stats/config.js → Update username/password
+
+# 2. Enable Supabase RLS (Row Level Security)
+# Uncomment RLS policies in setup-analytics.sql
+
+# 3. Environment variables (recommended)
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+DASHBOARD_USERNAME=your-secure-username
+DASHBOARD_PASSWORD=your-secure-password
+
+# 4. HTTPS deployment
+# Ensure site runs on HTTPS in production
+
+# 5. Rate limiting
+# Consider CloudFlare or similar for DDoS protection
 ```
 
-### Other Platforms
-- **Netlify**: Drag and drop the entire folder
-- **GitHub Pages**: Push to GitHub and enable Pages
-- **Traditional Hosting**: Upload all files via FTP/SFTP
+## 🚀 Deployment Options
 
-## 📞 Support
+### ⚡ **Vercel (Recommended)**
+```bash
+npm install -g vercel
+vercel --prod
+# Automatically deploys with vercel.json config
+```
 
-### Troubleshooting
+### 🐙 **Netlify**
+1. Drag and drop entire folder to Netlify dashboard
+2. Custom domain setup automatic
+3. HTTPS enabled by default
 
-**Analytics Not Working?**
-1. Check browser console for errors
-2. Verify Supabase credentials are correct
-3. Ensure database tables were created successfully
-4. Check if ipapi.co is accessible (may be blocked by some networks)
+### 📄 **GitHub Pages**
+```bash
+git add .
+git commit -m "Deploy FrankLisk.com site"
+git push origin main
+# Enable Pages in repository settings
+```
 
-**Dashboard Access Issues?**
-1. Verify you're using correct username/password
-2. Clear browser localStorage: `localStorage.clear()`
-3. Check browser console for authentication errors
+### 🌐 **Traditional Hosting**
+1. Upload all files via FTP/SFTP
+2. Ensure server supports:
+   - Static file serving
+   - Subdirectory access (`/stats`)
+   - Modern JavaScript (ES6+)
 
-### Common Issues
+## 🧪 Testing & Development
 
-**IP Geolocation Failures**:
-- ipapi.co may be rate-limited or blocked
-- Analytics will continue working, location will show as "Unknown"
-- Consider upgrading to paid plan for higher limits
+### 📊 **Analytics Testing**
+```bash
+# 1. Verify data collection
+Visit main site → Check browser console for "Analytics tracking initialized"
 
-**Database Connection Errors**:
-- Verify Supabase URL and key are correct
-- Check if Supabase project is active
-- Ensure tables exist in database
+# 2. Generate test data  
+Click around the site → Check Supabase dashboard for new records
 
-## 📊 Data Export
+# 3. Test dashboard
+Visit /stats → Login → Verify charts load with real data
 
-To export analytics data from Supabase:
+# 4. Test responsiveness
+Resize browser → Check mobile layout adapts properly
+```
 
+### 🔍 **Common Issues & Solutions**
+
+**❌ Charts not loading?**
+```javascript
+// Check browser console for errors
+// Verify Supabase credentials in analytics.js
+// Ensure database tables exist and have data
+```
+
+**❌ Dashboard login failing?**  
+```javascript
+// Check credentials in stats/config.js
+// Clear localStorage: localStorage.clear()
+// Check browser console for authentication errors
+```
+
+**❌ No analytics data?**
+```javascript
+// Check if analytics.js is loading: View Page Source
+// Verify Supabase connection: Check Network tab in DevTools  
+// Confirm database setup: Run verification queries
+```
+
+**❌ Mobile layout issues?**
+```css
+/* Check responsive breakpoints */
+@media (max-width: 768px) { /* Mobile */ }
+@media (min-width: 769px) and (max-width: 1024px) { /* Tablet */ }
+```
+
+## 🎨 Customization Guide
+
+### 🎭 **Design Customization**
+```css
+/* Update colors in styles.css and stats/index.html */
+:root {
+  --pink-primary: #FF4E8A;
+  --blue-secondary: #516CF1;  
+  --blue-gradient-start: #5F7BF1;
+  --blue-gradient-end: #8D4FF1;
+}
+
+/* Banner background */
+.mushroom-bg {
+  background-image: url('your-artwork.png');
+  background-size: auto 180%; /* Adjust zoom level */
+}
+```
+
+### 📝 **Content Updates**
+```html
+<!-- Banner text (index.html:65) -->
+<span>Your Custom Text Here</span>
+
+<!-- Contact email (index.html:66 + seo-config.js:13) -->
+<a href="mailto:your-email@domain.com">
+```
+
+### ⚙️ **Analytics Customization**
+```javascript
+// Track custom events
+trackCustomEvent('newsletter_signup', {source: 'footer', email: 'user@example.com'});
+
+// Add new tracking
+document.getElementById('special-button').addEventListener('click', () => {
+  trackCustomEvent('special_button_clicked', {page: window.location.pathname});
+});
+```
+
+## 📊 Data Export & Analysis
+
+### 📥 **Export Data from Supabase**
 ```sql
--- Export all sessions
-COPY (SELECT * FROM visitor_sessions) TO 'sessions.csv' WITH CSV HEADER;
+-- Export visitor sessions
+COPY (
+  SELECT * FROM visitor_sessions 
+  WHERE created_at >= CURRENT_DATE - INTERVAL '30 days'
+) TO 'sessions.csv' WITH CSV HEADER;
 
 -- Export page views
-COPY (SELECT * FROM page_views) TO 'pageviews.csv' WITH CSV HEADER;
+COPY (
+  SELECT * FROM page_views 
+  WHERE timestamp >= CURRENT_DATE - INTERVAL '30 days'  
+) TO 'pageviews.csv' WITH CSV HEADER;
 
 -- Export click events
-COPY (SELECT * FROM click_events) TO 'clicks.csv' WITH CSV HEADER;
+COPY (
+  SELECT * FROM click_events
+  WHERE timestamp >= CURRENT_DATE - INTERVAL '30 days'
+) TO 'clicks.csv' WITH CSV HEADER;
 ```
+
+### 📈 **Advanced Analytics Queries**
+```sql
+-- Daily conversion rates
+SELECT 
+  DATE(vs.created_at) as date,
+  COUNT(DISTINCT vs.session_id) as visitors,
+  COUNT(DISTINCT ce.session_id) as contact_clicks,
+  ROUND(COUNT(DISTINCT ce.session_id)::decimal / COUNT(DISTINCT vs.session_id) * 100, 2) as conversion_rate
+FROM visitor_sessions vs
+LEFT JOIN click_events ce ON vs.session_id = ce.session_id 
+  AND ce.element_text ILIKE '%contact%'
+WHERE vs.created_at >= CURRENT_DATE - INTERVAL '30 days'
+GROUP BY DATE(vs.created_at)
+ORDER BY date DESC;
+
+-- Geographic performance
+SELECT 
+  country,
+  COUNT(DISTINCT session_id) as visitors,
+  AVG(total_time_seconds) as avg_session_duration,
+  COUNT(CASE WHEN is_returning_visitor THEN 1 END) as returning_visitors
+FROM visitor_sessions 
+WHERE created_at >= CURRENT_DATE - INTERVAL '30 days'
+  AND country IS NOT NULL
+GROUP BY country
+ORDER BY visitors DESC;
+```
+
+## 🔧 Advanced Configuration
+
+### 🌐 **Environment Variables** (Production)
+```bash
+# Create .env file (don't commit to git!)
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+DASHBOARD_USERNAME=your-secure-username  
+DASHBOARD_PASSWORD=your-secure-password
+ADMIN_EMAIL=admin@yourdomain.com
+
+# Load in JavaScript:
+const config = {
+  supabaseUrl: process.env.SUPABASE_URL || 'fallback-url',
+  supabaseKey: process.env.SUPABASE_ANON_KEY || 'fallback-key'
+};
+```
+
+### 🔄 **Auto-Deployment** (GitHub Actions)
+```yaml
+# .github/workflows/deploy.yml
+name: Deploy to Production
+on:
+  push:
+    branches: [ main ]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v2
+    - name: Deploy to Vercel
+      uses: amondnet/vercel-action@v20
+      with:
+        vercel-token: ${{ secrets.VERCEL_TOKEN }}
+        vercel-org-id: ${{ secrets.ORG_ID }}
+        vercel-project-id: ${{ secrets.PROJECT_ID }}
+```
+
+## 🆘 Troubleshooting
+
+### 🚨 **Common Issues**
+
+**"Analytics not tracking visitors"**
+```bash
+✅ Check browser console for JavaScript errors
+✅ Verify Supabase credentials in analytics.js  
+✅ Confirm database tables exist and are accessible
+✅ Test with different browsers/devices
+✅ Check if ad blockers are interfering
+```
+
+**"Dashboard shows no data"**
+```bash
+✅ Generate test data by visiting main site first
+✅ Check Supabase dashboard for actual data in tables
+✅ Verify dashboard config.js has correct credentials
+✅ Look for network errors in browser DevTools
+```
+
+**"Site not loading properly"**
+```bash
+✅ Ensure web server is serving subdirectories (/stats)
+✅ Check file permissions (readable by web server)
+✅ Verify all files are in correct locations
+✅ Test with different local server options
+```
+
+**"Mobile layout broken"**
+```bash
+✅ Clear browser cache and reload
+✅ Test in browser DevTools responsive mode
+✅ Check CSS media queries are loading
+✅ Verify Tailwind CSS is loading from CDN
+```
+
+### 🆘 **Emergency Fixes**
+
+**Reset Dashboard Access:**
+```javascript
+// Run in browser console on /stats page
+localStorage.clear();
+location.reload();
+```
+
+**Test Database Connection:**
+```javascript
+// Run in browser console on main site
+console.log('Analytics tracker:', window.analyticsTracker);
+// Should show object with sessionId
+```
+
+**Bypass Authentication** (Emergency Only):
+```javascript
+// Temporarily edit stats/index.html line 524-526
+if (true) { // Change login condition temporarily
+  localStorage.setItem('analyticsLoggedIn', 'true');
+  showDashboard();
+}
+```
+
+## 📞 Support & Contribution
+
+### 🤝 **Contributing**
+1. Fork the repository
+2. Create feature branch: `git checkout -b feature/amazing-feature`
+3. Commit changes: `git commit -m 'Add amazing feature'`
+4. Push to branch: `git push origin feature/amazing-feature`
+5. Open Pull Request
+
+### 📋 **Issue Reporting**
+When reporting issues, please include:
+- Browser and version
+- Device type (mobile/desktop)
+- Console error messages
+- Steps to reproduce
+- Expected vs actual behavior
+
+### 💡 **Feature Requests**
+Current roadmap considerations:
+- A/B testing capabilities
+- Advanced funnel analysis
+- Real-time visitor heatmaps
+- Email notification system
+- API endpoints for external tools
 
 ## 🔄 Version History
 
-- **v1.0.0**: Initial domain parking page
-- **v1.1.0**: Added analytics system with Supabase integration
-- **v1.2.0**: Added password-protected dashboard with visualizations
+- **v1.0.0**: Initial domain parking page with mushroom artwork
+- **v1.1.0**: Added comprehensive analytics system with Supabase integration  
+- **v1.2.0**: Added password-protected dashboard with visualizations and charts
+- **v1.3.0**: Enhanced responsive design, class-based architecture, and mobile optimization
+- **v1.4.0**: Embedded dashboard JavaScript, added IP tracking, fixed chart rendering
 
 ---
 
-**Need Help?** Contact admin@franklisk.com for support.
+## 📞 **Need Help?** 
+
+**For domain transfer inquiries**: admin@franklisk.com  
+**For technical support**: Create an issue in this repository  
+**For customization requests**: Fork and submit pull request
+
+---
+
+**Built with ❤️ for domain parking and analytics tracking**

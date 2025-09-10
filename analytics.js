@@ -125,9 +125,19 @@ class AnalyticsTracker {
 
     async getLocationInfo() {
         try {
-            // Get IP and location info from a free service
-            const response = await fetch('https://ipapi.co/json/');
-            const data = await response.json();
+            // Try IPv4-specific endpoint first, then fallback to general
+            let data;
+            
+            try {
+                // Force IPv4 by using ipv4.ipapi.co subdomain
+                const ipv4Response = await fetch('https://ipv4.ipapi.co/json/');
+                data = await ipv4Response.json();
+            } catch (ipv4Error) {
+                // Fallback to general endpoint
+                console.log('IPv4 endpoint failed, using general endpoint:', ipv4Error);
+                const response = await fetch('https://ipapi.co/json/');
+                data = await response.json();
+            }
             
             return {
                 ip_address: data.ip,
