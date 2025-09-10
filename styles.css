@@ -2,7 +2,7 @@
 
 /* Banner header height - uses CSS calc for viewport-based sizing */
 .banner-header {
-    height: calc(100vh / 16.4);
+    height: 7.5vh;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     border-bottom: 1px solid #4a4a4a;
 }
@@ -10,7 +10,7 @@
 /* Mushroom art background */
 .mushroom-bg {
     background-image: url('mushroom_art.png');
-    background-size: auto 180%; /* Make it 180% of the banner height */
+    background-size: auto 115%; /* Zoom out to show more artwork */
     background-position: center;
     background-repeat: repeat-x;
     background-color: white; /* Fallback to match image background */
