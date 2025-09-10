@@ -232,6 +232,43 @@
 
         <!-- Main Content -->
         <main class="flex-1 overflow-y-auto p-3 lg:p-6 space-y-4 lg:space-y-6">
+            <!-- Controls -->
+            <section>
+                <div class="bg-white rounded-xl p-4 lg:p-6 card-shadow">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                            <div>
+                                <label for="timePeriod" class="block text-sm font-medium text-gray-700 mb-1">Time Period:</label>
+                                <select id="timePeriod" onchange="changeTimePeriod()" 
+                                        class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-secondary focus:border-transparent">
+                                    <option value="1">Last 24 Hours</option>
+                                    <option value="7">Last 7 Days</option>
+                                    <option value="30" selected>Last 30 Days</option>
+                                    <option value="90">Last 90 Days</option>
+                                    <option value="all">All Time</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Timezone:</label>
+                                <div class="text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded-lg" id="timezoneDisplay">
+                                    Loading...
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button onclick="refreshData()" 
+                                    class="px-4 py-2 bg-gradient-to-r from-blue-secondary to-blue-gradient-end text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
+                                Refresh Data
+                            </button>
+                            <button onclick="resetData()" 
+                                    class="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200">
+                                Reset Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Key Metrics -->
             <section>
                 <h2 class="text-lg lg:text-xl font-semibold text-white mb-3 lg:mb-4">Key Metrics</h2>
@@ -356,9 +393,9 @@
                         <h3 class="text-base lg:text-lg font-semibold">Recent Visitor Sessions</h3>
                         <p class="text-blue-100 text-xs lg:text-sm">Latest visitor activity and engagement</p>
                     </div>
-                    <div class="overflow-x-auto mobile-scroll">
+                    <div class="overflow-x-auto mobile-scroll" style="max-height: 400px; overflow-y: auto;">
                         <table class="w-full min-w-max">
-                            <thead class="bg-gray-50">
+                            <thead class="bg-gray-50 sticky top-0">
                                 <tr>
                                     <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
                                     <th class="px-3 lg:px-6 py-2 lg:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP Address</th>
@@ -473,6 +510,9 @@
         let charts = {};
         let refreshInterval = null;
 
+        // Global variables for filtering
+        let currentTimePeriod = 30; // days
+        
         // Initialize when DOM is ready
         document.addEventListener('DOMContentLoaded', function() {
             console.log('DOM loaded, initializing...');
@@ -482,6 +522,10 @@
                 DASHBOARD_CONFIG.supabase.url, 
                 DASHBOARD_CONFIG.supabase.key
             );
+            
+            // Display timezone
+            document.getElementById('timezoneDisplay').textContent = 
+                Intl.DateTimeFormat().resolvedOptions().timeZone + ' (' + new Date().toLocaleString('en-US', {timeZoneName: 'short'}).split(' ').pop() + ')';
             
             // Set up login form listener
             const loginForm = document.getElementById('loginForm');
@@ -812,11 +856,17 @@
 
         async function loadRecentSessions() {
             try {
-                const { data } = await supabase
+                let query = supabase
                     .from('visitor_sessions')
                     .select('*')
-                    .order('created_at', { ascending: false })
-                    .limit(10);
+                    .order('created_at', { ascending: false });
+
+                const dateFilter = getDateFilter();
+                if (dateFilter) {
+                    query = query.gte('created_at', dateFilter);
+                }
+
+                const { data } = await query.limit(50);
 
                 const tbody = document.getElementById('sessionsTableBody');
                 tbody.innerHTML = '';
@@ -873,6 +923,50 @@
             } catch (error) {
                 console.error('Error loading recent sessions:', error);
             }
+        }
+
+        // New control functions
+        function changeTimePeriod() {
+            currentTimePeriod = document.getElementById('timePeriod').value;
+            console.log('Time period changed to:', currentTimePeriod);
+            loadAnalyticsData();
+        }
+
+        function refreshData() {
+            console.log('Manual data refresh triggered');
+            loadAnalyticsData();
+        }
+
+        async function resetData() {
+            if (!confirm('Are you sure you want to delete ALL analytics data? This cannot be undone.')) {
+                return;
+            }
+
+            try {
+                // Delete all data from tables
+                await Promise.all([
+                    supabase.from('click_events').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+                    supabase.from('page_views').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+                    supabase.from('visitor_sessions').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+                ]);
+
+                alert('All analytics data has been reset successfully!');
+                loadAnalyticsData(); // Refresh to show empty state
+            } catch (error) {
+                console.error('Error resetting data:', error);
+                alert('Error resetting data. Check console for details.');
+            }
+        }
+
+        // Update data loading functions to use time period filter
+        function getDateFilter() {
+            if (currentTimePeriod === 'all') {
+                return null; // No date filter
+            }
+            
+            const date = new Date();
+            date.setDate(date.getDate() - parseInt(currentTimePeriod));
+            return date.toISOString();
         }
     </script>
 </body>
