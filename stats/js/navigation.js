@@ -1,0 +1,88 @@
+// Navigation Module
+// Handles sidebar navigation, section switching, and mobile menu
+
+import { state, updateDateInputsForPeriod } from './utils.js';
+import { loadAnalyticsData } from './analytics.js';
+
+export function setupNavigation() {
+    // Sidebar navigation
+    document.querySelectorAll('.sidebar-item').forEach(item => {
+        item.addEventListener('click', function() {
+            const section = this.getAttribute('data-section');
+            switchSection(section);
+        });
+    });
+
+    // Mobile menu
+    document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+    document.getElementById('sidebarClose').addEventListener('click', toggleSidebar);
+    document.getElementById('mobileMenuOverlay').addEventListener('click', toggleSidebar);
+}
+
+export function initializeDashboard() {
+    updateDateInputsForPeriod();
+    loadAnalyticsData();
+    state.refreshInterval = setInterval(loadAnalyticsData, DASHBOARD_CONFIG.settings.autoRefreshInterval);
+}
+
+export function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('mobileMenuOverlay');
+    
+    if (sidebar.classList.contains('-translate-x-full')) {
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+    } else {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+    }
+}
+
+export function switchSection(section) {
+    // Update active sidebar item
+    document.querySelectorAll('.sidebar-item').forEach(item => {
+        item.classList.remove('active');
+    });
+    document.querySelector(`[data-section="${section}"]`).classList.add('active');
+    
+    // Hide all sections
+    document.querySelectorAll('main section').forEach(sec => {
+        sec.classList.add('hidden');
+    });
+    
+    // Show selected section
+    document.getElementById(`${section}-section`).classList.remove('hidden');
+    
+    // Update title
+    const titles = {
+        overview: 'Overview',
+        visitors: 'Visitor Analysis',
+        geographic: 'Geographic Distribution', 
+        devices: 'Device & Browser Analysis',
+        interactions: 'User Interactions',
+        settings: 'Dashboard Settings'
+    };
+    document.getElementById('sectionTitle').textContent = titles[section];
+    
+    state.currentSection = section;
+    
+    // Close mobile menu if open
+    if (window.innerWidth < 1024) {
+        toggleSidebar();
+    }
+}
+
+export function drillDownMetric(metricType) {
+    switch(metricType) {
+        case 'uniqueVisitors':
+        case 'totalSessions':
+            switchSection('visitors');
+            break;
+        case 'avgSessionTime':
+            switchSection('visitors');
+            break;
+        case 'totalPageViews':
+            switchSection('interactions');
+            break;
+    }
+}

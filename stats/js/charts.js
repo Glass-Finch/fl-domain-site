@@ -1,0 +1,217 @@
+// Charts Module
+// Handles all chart creation and visualization logic
+
+import { state, getFilteredData, processTimeSeriesData, processDeviceData, updateLastUpdated } from './utils.js';
+
+// Chart creation utilities
+export function destroyChart(chartKey) {
+    if (state.charts[chartKey]) state.charts[chartKey].destroy();
+}
+
+export function createChart(canvasId, config) {
+    const ctx = document.getElementById(canvasId)?.getContext('2d');
+    if (!ctx) {
+        console.error(`Canvas ${canvasId} not found`);
+        return null;
+    }
+    return new Chart(ctx, config);
+}
+
+export function getChartOptions(type = 'default') {
+    const base = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { 
+                beginAtZero: true,
+                grid: { color: '#4A4A4F' },
+                ticks: { color: '#858585', stepSize: 1 }
+            },
+            x: {
+                grid: { color: '#4A4A4F' },
+                ticks: { color: '#858585' }
+            }
+        }
+    };
+
+    const chartTypes = {
+        'doughnut': {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#CCCCCC', padding: 15 } }
+            }
+        },
+        'pie': {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#CCCCCC', padding: 15 } }
+            }
+        },
+        'bar': {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: '#4A4A4F' }, ticks: { color: '#858585', stepSize: 1 } },
+                x: { grid: { display: false }, ticks: { color: '#858585' } }
+            }
+        }
+    };
+
+    return chartTypes[type] || base;
+}
+
+// Chart loading functions
+export async function loadAllCharts() {
+    try {
+        await Promise.all([
+            loadDailyTrafficChart(),
+            loadDeviceChart(),
+            loadCountryChart(),
+            loadBrowserChart(),
+            loadSessionChart()
+        ]);
+    } catch (error) {
+        console.error('Error loading charts:', error);
+    }
+}
+
+export async function loadDailyTrafficChart() {
+    try {
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', 14);
+        const dailyData = processTimeSeriesData(data, 14);
+
+        destroyChart('dailyTraffic');
+        state.charts.dailyTraffic = createChart('dailyTrafficChart', {
+            type: 'line',
+            data: {
+                labels: Object.keys(dailyData),
+                datasets: [{
+                    label: 'Visitors',
+                    data: Object.values(dailyData),
+                    borderColor: '#66D9EF',
+                    backgroundColor: 'rgba(102, 217, 239, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    pointHoverBackgroundColor: '#F92672'
+                }]
+            },
+            options: getChartOptions()
+        });
+    } catch (error) {
+        console.error('Error loading daily traffic chart:', error);
+    }
+}
+
+export async function loadDeviceChart() {
+    try {
+        const { data } = await state.supabase.from('visitor_sessions').select('device_type');
+        const deviceCounts = processDeviceData(data);
+
+        destroyChart('device');
+        state.charts.device = createChart('deviceChart', {
+            type: 'doughnut',
+            data: {
+                labels: ['Mobile', 'Desktop', 'Tablet'],
+                datasets: [{
+                    data: [deviceCounts.mobile, deviceCounts.desktop, deviceCounts.tablet],
+                    backgroundColor: ['#F92672', '#66D9EF', '#AE81FF'],
+                    borderWidth: 0
+                }]
+            },
+            options: getChartOptions('doughnut')
+        });
+    } catch (error) {
+        console.error('Error loading device chart:', error);
+    }
+}
+
+export async function loadCountryChart() {
+    try {
+        const { data } = await state.supabase
+            .from('visitor_sessions')
+            .select('country')
+            .not('country', 'is', null);
+
+        const countryCounts = {};
+        data?.forEach(session => {
+            const country = session.country || 'Unknown';
+            countryCounts[country] = (countryCounts[country] || 0) + 1;
+        });
+
+        const sortedCountries = Object.entries(countryCounts)
+            .sort(([,a], [,b]) => b - a)
+            .slice(0, 8);
+
+        destroyChart('country');
+        state.charts.country = createChart('countryChart', {
+            type: 'bar',
+            data: {
+                labels: sortedCountries.map(([country]) => country),
+                datasets: [{
+                    label: 'Visitors',
+                    data: sortedCountries.map(([, count]) => count),
+                    backgroundColor: '#66D9EF',
+                    borderRadius: 4
+                }]
+            },
+            options: getChartOptions('bar')
+        });
+    } catch (error) {
+        console.error('Error loading country chart:', error);
+    }
+}
+
+export async function loadBrowserChart() {
+    try {
+        const { data } = await state.supabase.from('visitor_sessions').select('browser');
+
+        const browserCounts = {};
+        data?.forEach(session => {
+            const browser = session.browser || 'Unknown';
+            browserCounts[browser] = (browserCounts[browser] || 0) + 1;
+        });
+
+        destroyChart('browser');
+        state.charts.browser = createChart('browserChart', {
+            type: 'pie',
+            data: {
+                labels: Object.keys(browserCounts),
+                datasets: [{
+                    data: Object.values(browserCounts),
+                    backgroundColor: ['#66D9EF', '#F92672', '#AE81FF', '#A6E22E', '#FD971F']
+                }]
+            },
+            options: getChartOptions('pie')
+        });
+    } catch (error) {
+        console.error('Error loading browser chart:', error);
+    }
+}
+
+export async function loadSessionChart() {
+    try {
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', 7);
+        const sessionData = processTimeSeriesData(data, 7);
+
+        destroyChart('sessionChart');
+        state.charts.sessionChart = createChart('sessionChart', {
+            type: 'bar',
+            data: {
+                labels: Object.keys(sessionData),
+                datasets: [{
+                    label: 'Sessions',
+                    data: Object.values(sessionData),
+                    backgroundColor: '#66D9EF',
+                    borderRadius: 4
+                }]
+            },
+            options: getChartOptions('bar')
+        });
+    } catch (error) {
+        console.error('Error loading session chart:', error);
+    }
+}

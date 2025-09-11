@@ -1,0 +1,85 @@
+/* TailAdmin-Inspired Dashboard Styles */
+/* Extracted from stats/index.html for better organization */
+
+@keyframes slideIn {
+    from { transform: translateX(-100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.sidebar-item:hover {
+    background-color: rgba(102, 217, 239, 0.1);
+    border-left: 3px solid #66D9EF;
+}
+
+.sidebar-item.active {
+    background-color: rgba(102, 217, 239, 0.15);
+    border-left: 3px solid #66D9EF;
+    color: #66D9EF;
+}
+
+.stat-card {
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.chart-container {
+    background: #2D2D30;
+    border-radius: 12px;
+    padding: 1.5rem;
+}
+
+.loading-spinner {
+    border: 2px solid rgba(204, 204, 204, 0.3);
+    border-top: 2px solid #66D9EF;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    animation: spin 1s linear infinite;
+}
+
+.mobile-menu-overlay {
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+}
+
+/* Leaflet map dark theme customization */
+.leaflet-popup-content-wrapper {
+    background: #2D2D30 !important;
+    color: #CCCCCC !important;
+    border-radius: 8px !important;
+}
+
+.leaflet-popup-tip {
+    background: #2D2D30 !important;
+}
+
+.leaflet-control-attribution {
+    background: rgba(45, 45, 48, 0.8) !important;
+    color: #858585 !important;
+}
+
+.leaflet-control-zoom a {
+    background: #2D2D30 !important;
+    color: #CCCCCC !important;
+    border: 1px solid #4A4A4F !important;
+}
+
+.leaflet-control-zoom a:hover {
+    background: #3E3E42 !important;
+    color: #66D9EF !important;
+}
