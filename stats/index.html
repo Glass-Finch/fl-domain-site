@@ -334,9 +334,10 @@
                                         <option value="UTC">UTC</option>
                                     </select>
                                 </div>
-                                <div class="flex items-end">
+                                <div>
+                                    <label class="block text-sm font-medium text-dark-text mb-1">Actions</label>
                                     <button onclick="resetData()" 
-                                            class="px-4 py-2 bg-gradient-to-r from-error to-red-600 text-white font-medium rounded-lg hover:scale-105 transform transition-all duration-200">
+                                            class="px-3 py-2 bg-gradient-to-r from-error to-red-600 text-white font-medium rounded-lg hover:scale-105 transform transition-all duration-200 text-sm h-10 min-w-24">
                                         Reset Data
                                     </button>
                                 </div>
@@ -350,9 +351,7 @@
                             <div class="flex items-start justify-between">
                                 <div class="flex-1">
                                     <p class="text-sm font-medium text-dark-muted mb-1">Unique Visitors</p>
-                                    <p class="text-3xl font-bold text-white" id="uniqueVisitors">
-                                        <div class="loading-spinner"></div>
-                                    </p>
+                                    <p class="text-3xl font-bold text-white" id="uniqueVisitors">0</p>
                                     <p class="text-sm text-dark-muted mt-1" id="uniqueVisitorsChange">Current period</p>
                                 </div>
                                 <div class="w-12 h-12 bg-gradient-to-r from-brand-blue to-brand-purple rounded-lg flex items-center justify-center">
@@ -367,9 +366,7 @@
                             <div class="flex items-start justify-between">
                                 <div class="flex-1">
                                     <p class="text-sm font-medium text-dark-muted mb-1">Total Sessions</p>
-                                    <p class="text-3xl font-bold text-white" id="totalSessions">
-                                        <div class="loading-spinner"></div>
-                                    </p>
+                                    <p class="text-3xl font-bold text-white" id="totalSessions">0</p>
                                     <p class="text-sm mt-1" id="sessionsChange">vs unique visitors</p>
                                 </div>
                                 <div class="w-12 h-12 bg-gradient-to-r from-brand-pink to-brand-purple rounded-lg flex items-center justify-center">
@@ -384,9 +381,7 @@
                             <div class="flex items-start justify-between">
                                 <div class="flex-1">
                                     <p class="text-sm font-medium text-dark-muted mb-1">Avg Session Time</p>
-                                    <p class="text-3xl font-bold text-white" id="avgSessionTime">
-                                        <div class="loading-spinner"></div>
-                                    </p>
+                                    <p class="text-3xl font-bold text-white" id="avgSessionTime">0</p>
                                     <p class="text-sm text-dark-muted mt-1">minutes</p>
                                 </div>
                                 <div class="w-12 h-12 bg-gradient-to-r from-brand-green to-green-500 rounded-lg flex items-center justify-center">
@@ -401,9 +396,7 @@
                             <div class="flex items-start justify-between">
                                 <div class="flex-1">
                                     <p class="text-sm font-medium text-dark-muted mb-1">Page Views</p>
-                                    <p class="text-3xl font-bold text-white" id="totalPageViews">
-                                        <div class="loading-spinner"></div>
-                                    </p>
+                                    <p class="text-3xl font-bold text-white" id="totalPageViews">0</p>
                                     <p class="text-sm text-dark-muted mt-1" id="pageViewsChange">Current period</p>
                                 </div>
                                 <div class="w-12 h-12 bg-gradient-to-r from-brand-orange to-yellow-500 rounded-lg flex items-center justify-center">
@@ -534,6 +527,56 @@
                             <h3 class="text-lg font-semibold text-white mb-4">Session Analytics</h3>
                             <div class="h-48">
                                 <canvas id="sessionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Unique Visitor Analysis Table -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl overflow-hidden">
+                        <div class="p-6 border-b border-dark-border">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-semibold text-white">Unique Visitor Analysis</h3>
+                                    <p class="text-sm text-dark-muted mt-1">Detailed statistics for each unique visitor by IP address</p>
+                                </div>
+                                <div>
+                                    <select id="visitorRowCount" onchange="changeVisitorRowCount()" 
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue">
+                                        <option value="25">25</option>
+                                        <option value="50" selected>50</option>
+                                        <option value="100">100</option>
+                                        <option value="all">All</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
+                                <table class="w-full">
+                                    <thead class="bg-dark-elevated border-b border-dark-border sticky top-0">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">IP Address</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Location</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Device</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Browser</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Sessions</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Total Time</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Avg/Session</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Pages</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">First Visit</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Last Visit</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Type</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="uniqueVisitorsTableBody" class="divide-y divide-dark-border">
+                                        <tr>
+                                            <td colspan="11" class="px-6 py-8 text-center">
+                                                <div class="loading-spinner mx-auto mb-2"></div>
+                                                <div class="text-dark-muted">Loading unique visitor data...</div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -696,6 +739,7 @@
         let customEndDate = null;
         let currentSection = 'overview';
         let maxRows = 50;
+        let maxVisitorRows = 50;
 
         // Initialize
         document.addEventListener('DOMContentLoaded', function() {
@@ -903,6 +947,13 @@
             maxRows = value === 'all' ? 1000 : parseInt(value);
             console.log('Row count changed to:', maxRows);
             loadRecentSessions(); // Reload just the sessions table
+        }
+
+        function changeVisitorRowCount() {
+            const value = document.getElementById('visitorRowCount').value;
+            maxVisitorRows = value === 'all' ? 1000 : parseInt(value);
+            console.log('Visitor row count changed to:', maxVisitorRows);
+            loadUniqueVisitorTable(); // Reload unique visitor table
         }
 
         function drillDownMetric(metricType) {
@@ -1313,7 +1364,9 @@
                 loadGeographicDistribution(),
                 loadOperatingSystems(),
                 loadVisitorAnalytics(),
-                loadVisitorMap()
+                loadVisitorMap(),
+                loadClickEvents(),
+                loadUniqueVisitorTable()
             ]);
         }
 
@@ -1596,6 +1649,221 @@
                         </div>
                     </div>
                 `;
+            }
+        }
+
+        async function loadClickEvents() {
+            try {
+                const { data } = await supabase
+                    .from('click_events')
+                    .select('element_type, element_text, element_url, session_id, timestamp')
+                    .order('timestamp', { ascending: false });
+
+                console.log('Click events data:', data);
+
+                // Process click data
+                const clickStats = {};
+                data?.forEach(click => {
+                    const key = click.element_text || click.element_url || `${click.element_type}_unknown`;
+                    if (!clickStats[key]) {
+                        clickStats[key] = {
+                            type: click.element_type,
+                            text: click.element_text || click.element_url || 'Unknown',
+                            clicks: 0,
+                            uniqueUsers: new Set()
+                        };
+                    }
+                    clickStats[key].clicks++;
+                    if (click.session_id) {
+                        clickStats[key].uniqueUsers.add(click.session_id);
+                    }
+                });
+
+                const tbody = document.getElementById('clicksTableBody');
+                tbody.innerHTML = '';
+
+                const sortedClicks = Object.entries(clickStats)
+                    .sort(([,a], [,b]) => b.clicks - a.clicks)
+                    .slice(0, 20);
+
+                if (sortedClicks.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="4" class="px-6 py-8 text-center text-dark-muted">
+                                No interaction data found for the selected period
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                sortedClicks.forEach(([key, stats]) => {
+                    const clickRate = stats.uniqueUsers.size > 0 ? 
+                        Math.round(stats.clicks / stats.uniqueUsers.size * 100) : 0;
+                    
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-dark-elevated transition-colors';
+                    row.innerHTML = `
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 text-xs bg-brand-blue bg-opacity-20 text-brand-blue rounded capitalize">
+                                    ${stats.type}
+                                </span>
+                                <span class="truncate max-w-xs" title="${stats.text}">
+                                    ${stats.text}
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-sm font-bold text-brand-pink">
+                            ${stats.clicks}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${stats.uniqueUsers.size}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-brand-green">
+                            ${clickRate}%
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading click events:', error);
+            }
+        }
+
+        async function loadUniqueVisitorTable() {
+            try {
+                console.log('Loading unique visitor table...');
+                
+                // Get all session data for analysis
+                let query = supabase
+                    .from('visitor_sessions')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                const dateFilter = getDateFilter();
+                if (dateFilter && dateFilter.start) {
+                    query = query.gte('created_at', dateFilter.start);
+                }
+                if (dateFilter && dateFilter.end) {
+                    query = query.lte('created_at', dateFilter.end);
+                }
+
+                const { data } = await query;
+
+                // Process data by IP address
+                const visitorStats = {};
+                data?.forEach(session => {
+                    const ip = session.ip_address;
+                    if (!ip) return;
+
+                    if (!visitorStats[ip]) {
+                        visitorStats[ip] = {
+                            ip: ip,
+                            country: session.country || 'Unknown',
+                            region: session.region || 'Unknown', 
+                            city: session.city || 'Unknown',
+                            device_type: session.device_type || 'Unknown',
+                            browser: session.browser || 'Unknown',
+                            operating_system: session.operating_system || 'Unknown',
+                            sessions: [],
+                            totalTime: 0,
+                            totalPageViews: 0,
+                            isReturning: session.is_returning_visitor,
+                            firstVisit: session.created_at,
+                            lastVisit: session.created_at
+                        };
+                    }
+
+                    const stats = visitorStats[ip];
+                    stats.sessions.push(session);
+                    stats.totalTime += session.total_time_seconds || 0;
+                    stats.totalPageViews += session.page_views || 0;
+                    
+                    // Update visit dates
+                    if (new Date(session.created_at) < new Date(stats.firstVisit)) {
+                        stats.firstVisit = session.created_at;
+                    }
+                    if (new Date(session.created_at) > new Date(stats.lastVisit)) {
+                        stats.lastVisit = session.created_at;
+                    }
+                });
+
+                // Sort by most recent activity and apply row limit
+                const sortedVisitors = Object.values(visitorStats)
+                    .sort((a, b) => new Date(b.lastVisit) - new Date(a.lastVisit))
+                    .slice(0, maxVisitorRows === 1000 ? visitorStats.length : maxVisitorRows);
+
+                const tbody = document.getElementById('uniqueVisitorsTableBody');
+                tbody.innerHTML = '';
+
+                if (sortedVisitors.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="11" class="px-6 py-8 text-center text-dark-muted">
+                                No unique visitor data found for the selected period
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                sortedVisitors.forEach(visitor => {
+                    const sessionCount = visitor.sessions.length;
+                    const avgSessionTime = sessionCount > 0 ? Math.round(visitor.totalTime / sessionCount / 60) : 0;
+                    const totalMinutes = Math.round(visitor.totalTime / 60);
+                    const daysBetween = Math.ceil((new Date(visitor.lastVisit) - new Date(visitor.firstVisit)) / (1000 * 60 * 60 * 24)) || 0;
+                    
+                    const visitorType = sessionCount > 3 ? 'High' : sessionCount > 1 ? 'Medium' : 'Low';
+                    const typeColor = sessionCount > 3 ? 'text-brand-pink' : sessionCount > 1 ? 'text-brand-blue' : 'text-brand-green';
+
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-dark-elevated transition-colors';
+                    row.innerHTML = `
+                        <td class="px-4 py-3 text-sm text-brand-blue font-mono">
+                            ${visitor.ip}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            <div>${visitor.city}, ${visitor.region}</div>
+                            <div class="text-xs text-dark-muted">${visitor.country}</div>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            <div>${visitor.device_type}</div>
+                            <div class="text-xs text-dark-muted">${visitor.operating_system}</div>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${visitor.browser}
+                        </td>
+                        <td class="px-4 py-3 text-sm font-bold text-brand-orange">
+                            ${sessionCount}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${totalMinutes}m
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${avgSessionTime}m
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${visitor.totalPageViews}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${formatDateWithTimezone(visitor.firstVisit)}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${formatDateWithTimezone(visitor.lastVisit)}
+                        </td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="px-2 py-1 text-xs bg-opacity-20 rounded-full ${typeColor.replace('text-', 'bg-')} ${typeColor}">
+                                ${visitorType}
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                console.log(`Loaded ${sortedVisitors.length} unique visitors`);
+            } catch (error) {
+                console.error('Error loading unique visitor table:', error);
             }
         }
 

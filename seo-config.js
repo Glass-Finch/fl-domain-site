@@ -27,7 +27,7 @@ const SEO_CONFIG = {
     
     // SEO Metadata
     seo: {
-        title: "FrankLisk.com",
+        title: "FrankLisk.com | Cedar Rapids, IA",
         description: "Frank Lisk (Franklin Lisk) - Professional artist, licensed electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa. Domain available for transfer.",
         
         // Long-tail keyword combinations
