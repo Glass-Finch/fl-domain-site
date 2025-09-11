@@ -1,8 +1,7 @@
 // Authentication Module
 // Handles login, logout, and session management
 
-import { state, showError } from './utils.js';
-import { initializeDashboard } from './navigation.js';
+import { state, showError, initializeSupabase } from './utils.js';
 
 export function setupAuth() {
     const loginForm = document.getElementById('loginForm');
@@ -58,5 +57,9 @@ export function showDashboard() {
     document.getElementById('dashboard').classList.remove('hidden');
     
     console.log('Loading analytics data...');
-    initializeDashboard();
+    // Import and initialize dashboard data loading
+    import('./analytics.js').then(module => {
+        module.loadAnalyticsData();
+        state.refreshInterval = setInterval(module.loadAnalyticsData, DASHBOARD_CONFIG.settings.autoRefreshInterval);
+    });
 }
