@@ -429,9 +429,224 @@
                     </div>
                 </section>
 
-                <!-- All other sections (Visitors, Geographic, Devices, Interactions, Settings) -->
-                <!-- Keeping identical structure as current working version -->
-                <!-- Placeholder for other sections - will be identical to current HTML -->
+                <!-- Visitors Section -->
+                <section id="visitors-section" class="space-y-6 hidden">
+                    <!-- Unique Visitor Stats -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Visitor Types</h3>
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted">New Visitors</span>
+                                    <span class="text-xl font-bold text-brand-green" id="newVisitors">-</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted">Returning</span>
+                                    <span class="text-xl font-bold text-brand-blue" id="returningVisitors">-</span>
+                                </div>
+                                <div class="w-full bg-dark-elevated rounded-full h-2">
+                                    <div class="bg-gradient-to-r from-brand-green to-brand-blue h-2 rounded-full transition-all duration-500" 
+                                         style="width: 0%" id="returningPercentBar"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Unique Visitor Insights</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted text-sm">Total Unique IPs</span>
+                                    <span class="text-lg font-bold text-brand-purple" id="uniqueIPCount">-</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted text-sm">Avg Sessions/Visitor</span>
+                                    <span class="text-lg font-bold text-brand-orange" id="avgSessionsPerVisitor">-</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted text-sm">Most Active IP</span>
+                                    <span class="text-lg font-bold text-brand-pink font-mono" id="mostActiveIP">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Session Analytics</h3>
+                            <div class="h-48">
+                                <canvas id="sessionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Unique Visitor Analysis Table -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl overflow-hidden">
+                        <div class="p-6 border-b border-dark-border">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-semibold text-white">Unique Visitor Analysis</h3>
+                                    <p class="text-sm text-dark-muted mt-1">Detailed statistics for each unique visitor by IP address</p>
+                                </div>
+                                <div>
+                                    <select id="visitorRowCount" onchange="changeVisitorRowCount()" 
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue">
+                                        <option value="25">25</option>
+                                        <option value="50" selected>50</option>
+                                        <option value="100">100</option>
+                                        <option value="all">All</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
+                                <table class="w-full">
+                                    <thead class="bg-dark-elevated border-b border-dark-border sticky top-0">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">IP Address</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Location</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Device</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Browser</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Sessions</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Total Time</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Avg/Session</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Pages</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">First Visit</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Last Visit</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Type</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="uniqueVisitorsTableBody" class="divide-y divide-dark-border">
+                                        <tr>
+                                            <td colspan="11" class="px-6 py-8 text-center">
+                                                <div class="loading-spinner mx-auto mb-2"></div>
+                                                <div class="text-dark-muted">Loading unique visitor data...</div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Geographic Section -->
+                <section id="geographic-section" class="space-y-6 hidden">
+                    <!-- Visitor Map -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Unique Visitors by Location</h3>
+                        <div class="h-96 rounded-lg overflow-hidden" id="visitorMap">
+                            <div class="flex items-center justify-center h-full bg-dark-elevated">
+                                <div class="text-center">
+                                    <div class="loading-spinner mx-auto mb-2"></div>
+                                    <div class="text-dark-muted">Loading map...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Top Countries</h3>
+                            <div class="h-64">
+                                <canvas id="countryChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Geographic Distribution</h3>
+                            <div class="space-y-3" id="geographicList">
+                                <div class="loading-spinner mx-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Devices Section -->
+                <section id="devices-section" class="space-y-6 hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Browser Distribution</h3>
+                            <div class="h-64">
+                                <canvas id="browserChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Operating Systems</h3>
+                            <div class="space-y-3" id="osList">
+                                <div class="loading-spinner mx-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Interactions Section -->
+                <section id="interactions-section" class="space-y-6 hidden">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Click Events & User Interactions</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead class="border-b border-dark-border">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Element</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Clicks</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Users</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="clicksTableBody" class="divide-y divide-dark-border">
+                                    <tr>
+                                        <td colspan="4" class="px-4 py-8 text-center">
+                                            <div class="loading-spinner mx-auto mb-2"></div>
+                                            <div class="text-dark-muted">Loading interactions...</div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Settings Section -->
+                <section id="settings-section" class="space-y-6 hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Dashboard Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-dark-text mb-2">Auto-refresh Interval</label>
+                                    <select class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
+                                        <option>Every 5 minutes</option>
+                                        <option>Every 10 minutes</option>
+                                        <option>Every 30 minutes</option>
+                                        <option>Disabled</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-dark-text mb-2">Data Retention</label>
+                                    <select class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
+                                        <option>30 Days</option>
+                                        <option>90 Days</option>
+                                        <option>1 Year</option>
+                                        <option>Unlimited</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Data Management</h3>
+                            <div class="space-y-4">
+                                <button class="w-full px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white font-medium rounded-lg transition-colors">
+                                    Export Data (CSV)
+                                </button>
+                                <button onclick="resetData()" 
+                                        class="w-full px-4 py-2 bg-error hover:bg-red-600 text-white font-medium rounded-lg transition-colors">
+                                    Reset All Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </main>
         </div>
     </div>
@@ -445,12 +660,13 @@
             try {
                 // Load all modules dynamically
                 console.log('Loading modules...');
-                const [utils, auth, navigation, dateControls, analytics] = await Promise.all([
+                const [utils, auth, navigation, dateControls, analytics, maps] = await Promise.all([
                     import('/stats/js/utils.js'),
                     import('/stats/js/auth.js'), 
                     import('/stats/js/navigation.js'),
                     import('/stats/components/date-controls.js'),
-                    import('/stats/js/analytics.js')
+                    import('/stats/js/analytics.js'),
+                    import('/stats/components/maps.js')
                 ]);
                 
                 console.log('All modules loaded successfully');

@@ -12,6 +12,14 @@ export async function loadAllTables() {
         loadClickEvents(),
         loadUniqueVisitorTable()
     ]);
+    
+    // Load map separately since it's in a different module
+    try {
+        const maps = await import('../components/maps.js');
+        await maps.loadVisitorMap();
+    } catch (error) {
+        console.error('Error loading map module:', error);
+    }
 }
 
 export async function loadUniqueVisitorTable() {
