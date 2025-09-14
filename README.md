@@ -165,7 +165,7 @@ Resize browser → Check mobile layouts
 
 ## 📞 Support
 
-- **Domain inquiries**: admin@franklisk.com
+- **Domain inquiries**: adolf@franklisk.com
 - **Technical issues**: Create GitHub issue
 - **Documentation**: See inline code comments
 

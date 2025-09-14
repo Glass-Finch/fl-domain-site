@@ -10,7 +10,7 @@ const SEO_CONFIG = {
     },
     
     // Contact Information
-    email: "admin@franklisk.com",
+    email: "adolf@franklisk.com",
     domains: ["franklisk.com", "franklinlisk.com"],
     
     // Professions/Interests (for keyword targeting)
@@ -78,7 +78,7 @@ const SEO_CONFIG = {
             },
             "contactPoint": {
                 "@type": "ContactPoint",
-                "email": "admin@franklisk.com",
+                "email": "adolf@franklisk.com",
                 "contactType": "business inquiries"
             },
             "priceRange": "$$",
@@ -105,7 +105,7 @@ const SEO_CONFIG = {
             },
             "contactPoint": {
                 "@type": "ContactPoint",
-                "email": "admin@franklisk.com",
+                "email": "adolf@franklisk.com",
                 "contactType": "personal"
             },
             "url": "https://franklisk.com",
@@ -132,7 +132,7 @@ const SEO_CONFIG = {
                     "name": "How can I contact Frank Lisk?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "You can contact the domain registrant at admin@franklisk.com for domain transfer inquiries."
+                        "text": "You can contact the domain registrant at adolf@franklisk.com for domain transfer inquiries."
                     }
                 },
                 {
