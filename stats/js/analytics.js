@@ -9,31 +9,42 @@ export async function loadAnalyticsData() {
     try {
         console.log('loadAnalyticsData called');
         updateLastUpdated();
-        
+
         console.log('Loading key metrics...');
         await loadKeyMetrics();
-        
+
         console.log('Loading charts...');
         await loadAllCharts();
-        
+
         console.log('Loading tables...');
         await loadAllTables();
-        
+
         console.log('Analytics data loaded successfully');
     } catch (error) {
         console.error('Error loading analytics data:', error);
     }
 }
 
+// Alias for IP filter apply
+export const loadAllData = loadAnalyticsData;
+
 export async function loadKeyMetrics() {
     try {
         const dateFilter = getDateFilter();
-        
+
         // Base queries for unique visitors (using ip_address as unique identifier)
         let uniqueQuery = state.supabase.from('visitor_sessions').select('ip_address');
         let totalSessionsQuery = state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true });
         let sessionsQuery = state.supabase.from('visitor_sessions').select('total_time_seconds').not('total_time_seconds', 'is', null);
         let pageViewsQuery = state.supabase.from('page_views').select('*', { count: 'exact', head: true });
+
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            uniqueQuery = uniqueQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+            totalSessionsQuery = totalSessionsQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+            sessionsQuery = sessionsQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+            pageViewsQuery = pageViewsQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
 
         // Apply date filters
         if (dateFilter?.start) {

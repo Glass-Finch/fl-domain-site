@@ -2,6 +2,7 @@
 // Handles all chart creation and visualization logic
 
 import { state, getFilteredData, processTimeSeriesData, processDeviceData, updateLastUpdated } from './utils.js';
+import { ChartColors } from '../../shared/colors.js';
 
 // Chart creation utilities
 export function destroyChart(chartKey) {
@@ -23,14 +24,14 @@ export function getChartOptions(type = 'default') {
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-            y: { 
+            y: {
                 beginAtZero: true,
-                grid: { color: '#4A4A4F' },
-                ticks: { color: '#858585', stepSize: 1 }
+                grid: { color: ChartColors.gridColor },
+                ticks: { color: ChartColors.textColor, stepSize: 1 }
             },
             x: {
-                grid: { color: '#4A4A4F' },
-                ticks: { color: '#858585' }
+                grid: { color: ChartColors.gridColor },
+                ticks: { color: ChartColors.textColor }
             }
         }
     };
@@ -81,7 +82,7 @@ export async function loadAllCharts() {
 
 export async function loadDailyTrafficChart() {
     try {
-        const { data } = await getFilteredData('visitor_sessions', 'created_at', 14);
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', 14, 'ip_address');
         const dailyData = processTimeSeriesData(data, 14);
 
         destroyChart('dailyTraffic');
@@ -93,7 +94,7 @@ export async function loadDailyTrafficChart() {
                     label: 'Visitors',
                     data: Object.values(dailyData),
                     borderColor: '#66D9EF',
-                    backgroundColor: 'rgba(102, 217, 239, 0.1)',
+                    backgroundColor: ChartColors.backgroundColor,
                     tension: 0.4,
                     fill: true,
                     pointHoverBackgroundColor: '#F92672'
@@ -108,7 +109,11 @@ export async function loadDailyTrafficChart() {
 
 export async function loadDeviceChart() {
     try {
-        const { data } = await state.supabase.from('visitor_sessions').select('device_type');
+        let query = state.supabase.from('visitor_sessions').select('device_type');
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+        const { data } = await query;
         const deviceCounts = processDeviceData(data);
 
         destroyChart('device');
@@ -131,10 +136,14 @@ export async function loadDeviceChart() {
 
 export async function loadCountryChart() {
     try {
-        const { data } = await state.supabase
+        let query = state.supabase
             .from('visitor_sessions')
             .select('country')
             .not('country', 'is', null);
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+        const { data } = await query;
 
         const countryCounts = {};
         data?.forEach(session => {
@@ -167,7 +176,11 @@ export async function loadCountryChart() {
 
 export async function loadBrowserChart() {
     try {
-        const { data } = await state.supabase.from('visitor_sessions').select('browser');
+        let query = state.supabase.from('visitor_sessions').select('browser');
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+        const { data } = await query;
 
         const browserCounts = {};
         data?.forEach(session => {
@@ -194,7 +207,7 @@ export async function loadBrowserChart() {
 
 export async function loadSessionChart() {
     try {
-        const { data } = await getFilteredData('visitor_sessions', 'created_at', 7);
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', 7, 'ip_address');
         const sessionData = processTimeSeriesData(data, 7);
 
         destroyChart('sessionChart');

@@ -1,6 +1,8 @@
 // Utility Functions for Analytics Dashboard
 // Common helper functions used across modules
 
+import supabaseConfig from '../../js/supabase-config.js';
+
 // Global state variables
 export const state = {
     supabase: null,
@@ -12,39 +14,14 @@ export const state = {
     customEndDate: null,
     currentSection: 'overview',
     maxRows: 50,
-    maxVisitorRows: 50
+    maxVisitorRows: 50,
+    filteredIPs: []
 };
 
 // Initialize Supabase client
-export function initializeSupabase() {
-    if (typeof DASHBOARD_CONFIG === 'undefined') {
-        console.warn('DASHBOARD_CONFIG not found, using fallback');
-        window.DASHBOARD_CONFIG = {
-            credentials: { username: 'admin', password: 'franklisk2025' },
-            supabase: {
-                url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
-                key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
-            },
-            settings: {
-                autoRefreshInterval: 5 * 60 * 1000,
-                maxRecentSessions: 50,
-                sessionTimeout: 24 * 60 * 60 * 1000
-            },
-            colors: {
-                primary: '#F92672',
-                secondary: '#66D9EF',
-                purple: '#AE81FF',
-                green: '#A6E22E',
-                orange: '#FD971F'
-            }
-        };
-    }
-
-    state.supabase = window.supabase.createClient(
-        DASHBOARD_CONFIG.supabase.url, 
-        DASHBOARD_CONFIG.supabase.key
-    );
-    
+export async function initializeSupabase() {
+    // Use the centralized supabase configuration
+    state.supabase = await supabaseConfig.getClient();
     return state.supabase;
 }
 
@@ -131,20 +108,61 @@ export function processDeviceData(data) {
     return counts;
 }
 
+// IP filtering utilities
+export function loadFilteredIPs() {
+    const saved = localStorage.getItem('filteredIPs');
+    if (saved) {
+        try {
+            state.filteredIPs = JSON.parse(saved);
+        } catch (e) {
+            state.filteredIPs = [];
+        }
+    }
+}
+
+export function saveFilteredIPs() {
+    localStorage.setItem('filteredIPs', JSON.stringify(state.filteredIPs));
+}
+
+export function addFilteredIP(ip) {
+    if (!state.filteredIPs.includes(ip)) {
+        state.filteredIPs.push(ip);
+        saveFilteredIPs();
+    }
+}
+
+export function removeFilteredIP(ip) {
+    const index = state.filteredIPs.indexOf(ip);
+    if (index > -1) {
+        state.filteredIPs.splice(index, 1);
+        saveFilteredIPs();
+    }
+}
+
+export function clearFilteredIPs() {
+    state.filteredIPs = [];
+    saveFilteredIPs();
+}
+
 // Database query utilities
-export async function getFilteredData(table, dateField, daysBack = null) {
+export async function getFilteredData(table, dateField, daysBack = null, ipField = null) {
     let query = state.supabase.from(table).select('*');
-    
+
     if (daysBack) {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() - daysBack);
         query = query.gte(dateField, startDate.toISOString());
     }
-    
+
     const dateFilter = getDateFilter();
     if (dateFilter?.start) query = query.gte(dateField, dateFilter.start);
     if (dateFilter?.end) query = query.lte(dateField, dateFilter.end);
-    
+
+    // Apply IP filtering if field is specified and IPs are filtered
+    if (ipField && state.filteredIPs.length > 0) {
+        query = query.not(ipField, 'in', `(${state.filteredIPs.join(',')})`);
+    }
+
     return query;
 }
 

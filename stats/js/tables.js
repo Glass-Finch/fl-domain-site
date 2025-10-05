@@ -1,8 +1,14 @@
 // Tables Module
 // Handles all table loading, rendering, and data display
 
-import { state, getDateFilter, formatDateWithTimezone } from './utils.js';
+import { state, getDateFilter } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
+import { DateUtils } from '../../shared/utils.js';
+import { TableClasses } from '../../shared/table-styles.js';
+import DASHBOARD_CONFIG from '../config.js';
+
+// Use shared formatDateWithTimezone
+const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
 
 // Default column widths for tables
 const SESSIONS_TABLE_WIDTHS = ['15%', '15%', '20%', '10%', '10%', '10%', '10%', '10%'];
@@ -50,12 +56,17 @@ export async function loadAllTables() {
 export async function loadUniqueVisitorTable() {
     try {
         console.log('Loading unique visitor table...');
-        
+
         // Get all session data for analysis
         let query = state.supabase
             .from('visitor_sessions')
             .select('*')
             .order('created_at', { ascending: false });
+
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
 
         const dateFilter = getDateFilter();
         if (dateFilter && dateFilter.start) {
@@ -162,7 +173,7 @@ function renderUniqueVisitorsTable(data) {
             const typeColor = sessionCount > 3 ? 'text-brand-pink' : sessionCount > 1 ? 'text-brand-blue' : 'text-brand-green';
 
             const row = document.createElement('tr');
-            row.className = 'hover:bg-dark-elevated transition-colors';
+            row.className = TableClasses.tr;
             row.innerHTML = `
                 <td class="px-4 py-3 text-sm text-brand-blue font-mono">
                     ${visitor.ip}
@@ -215,6 +226,11 @@ export async function loadRecentSessions() {
             .select('*')
             .order('created_at', { ascending: false });
 
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+
         const dateFilter = getDateFilter();
         if (dateFilter && dateFilter.start) {
             query = query.gte('created_at', dateFilter.start);
@@ -257,7 +273,7 @@ function renderSessionsTable(data) {
     if (!data || data.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" class="px-6 py-8 text-center text-dark-muted">
+                <td colspan="8" class="${TableClasses.emptyRow}">
                     No visitor sessions found for the selected period
                 </td>
             </tr>
@@ -274,7 +290,7 @@ function renderSessionsTable(data) {
                 '<span class="px-2 py-1 text-xs bg-dark-elevated text-dark-muted rounded-full">Ended</span>';
 
             const row = document.createElement('tr');
-            row.className = 'hover:bg-dark-elevated transition-colors';
+            row.className = TableClasses.tr;
             row.innerHTML = `
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
                     ${formatDateWithTimezone(session.created_at)}
@@ -307,10 +323,17 @@ function renderSessionsTable(data) {
 
 export async function loadGeographicDistribution() {
     try {
-        const { data } = await state.supabase
+        let query = state.supabase
             .from('visitor_sessions')
             .select('country, region, city, ip_address')
             .not('country', 'is', null);
+
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+
+        const { data } = await query;
 
         const locationStats = {};
         data?.forEach(session => {
@@ -355,9 +378,16 @@ export async function loadGeographicDistribution() {
 
 export async function loadOperatingSystems() {
     try {
-        const { data } = await state.supabase
+        let query = state.supabase
             .from('visitor_sessions')
             .select('operating_system');
+
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+
+        const { data } = await query;
 
         const osStats = {};
         data?.forEach(session => {
@@ -403,9 +433,16 @@ export async function loadOperatingSystems() {
 export async function loadVisitorAnalytics() {
     try {
         // Get comprehensive visitor data
-        const { data: allSessions } = await state.supabase
+        let query = state.supabase
             .from('visitor_sessions')
             .select('ip_address, is_returning_visitor, session_id');
+
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+
+        const { data: allSessions } = await query;
 
         // Calculate unique visitor metrics
         const ipStats = {};
@@ -428,10 +465,16 @@ export async function loadVisitorAnalytics() {
             .sort(([,a], [,b]) => b.sessions - a.sessions)[0];
 
         // Load visitor type data
-        const [newResult, returningResult] = await Promise.all([
-            state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', false),
-            state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', true)
-        ]);
+        let newQuery = state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', false);
+        let returningQuery = state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', true);
+
+        // Apply IP filtering
+        if (state.filteredIPs.length > 0) {
+            newQuery = newQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+            returningQuery = returningQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+
+        const [newResult, returningResult] = await Promise.all([newQuery, returningQuery]);
 
         const newCount = newResult.count || 0;
         const returningCount = returningResult.count || 0;
@@ -464,10 +507,38 @@ export async function loadVisitorAnalytics() {
 
 export async function loadClickEvents() {
     try {
-        const { data } = await state.supabase
+        // If IPs are filtered, get valid session IDs first
+        let validSessionIds = null;
+        if (state.filteredIPs.length > 0) {
+            let sessionsQuery = state.supabase
+                .from('visitor_sessions')
+                .select('session_id')
+                .not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+
+            const { data: sessions } = await sessionsQuery;
+            validSessionIds = sessions ? sessions.map(s => s.session_id) : [];
+        }
+
+        let query = state.supabase
             .from('click_events')
             .select('element_type, element_text, element_url, session_id, timestamp')
             .order('timestamp', { ascending: false });
+
+        // Filter click events by valid session IDs if IPs are filtered
+        let data;
+        if (validSessionIds !== null) {
+            if (validSessionIds.length === 0) {
+                // No valid sessions, return empty
+                data = [];
+            } else {
+                query = query.in('session_id', validSessionIds);
+                const result = await query;
+                data = result.data;
+            }
+        } else {
+            const result = await query;
+            data = result.data;
+        }
 
         console.log('Click events data:', data);
 
@@ -541,7 +612,7 @@ function renderInteractionsTable(data) {
                 Math.round((stats.uniqueUsers / stats.clicks) * 100) : 0;
             
             const row = document.createElement('tr');
-            row.className = 'hover:bg-dark-elevated transition-colors';
+            row.className = TableClasses.tr;
             row.innerHTML = `
                 <td class="px-4 py-3 text-sm text-dark-text">
                     <div class="flex items-center space-x-2">
