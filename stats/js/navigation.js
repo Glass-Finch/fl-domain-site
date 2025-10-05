@@ -3,6 +3,7 @@
 
 import { state, updateDateInputsForPeriod } from './utils.js';
 import { loadAnalyticsData } from './analytics.js';
+import DASHBOARD_CONFIG from '../config.js';
 
 export function setupNavigation() {
     // Sidebar navigation

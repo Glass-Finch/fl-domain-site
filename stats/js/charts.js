@@ -82,7 +82,7 @@ export async function loadAllCharts() {
 
 export async function loadDailyTrafficChart() {
     try {
-        const { data } = await getFilteredData('visitor_sessions', 'created_at', 14);
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', 14, 'ip_address');
         const dailyData = processTimeSeriesData(data, 14);
 
         destroyChart('dailyTraffic');
@@ -109,7 +109,11 @@ export async function loadDailyTrafficChart() {
 
 export async function loadDeviceChart() {
     try {
-        const { data } = await state.supabase.from('visitor_sessions').select('device_type');
+        let query = state.supabase.from('visitor_sessions').select('device_type');
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+        const { data } = await query;
         const deviceCounts = processDeviceData(data);
 
         destroyChart('device');
@@ -132,10 +136,14 @@ export async function loadDeviceChart() {
 
 export async function loadCountryChart() {
     try {
-        const { data } = await state.supabase
+        let query = state.supabase
             .from('visitor_sessions')
             .select('country')
             .not('country', 'is', null);
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+        const { data } = await query;
 
         const countryCounts = {};
         data?.forEach(session => {
@@ -168,7 +176,11 @@ export async function loadCountryChart() {
 
 export async function loadBrowserChart() {
     try {
-        const { data } = await state.supabase.from('visitor_sessions').select('browser');
+        let query = state.supabase.from('visitor_sessions').select('browser');
+        if (state.filteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        }
+        const { data } = await query;
 
         const browserCounts = {};
         data?.forEach(session => {
@@ -195,7 +207,7 @@ export async function loadBrowserChart() {
 
 export async function loadSessionChart() {
     try {
-        const { data } = await getFilteredData('visitor_sessions', 'created_at', 7);
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', 7, 'ip_address');
         const sessionData = processTimeSeriesData(data, 7);
 
         destroyChart('sessionChart');

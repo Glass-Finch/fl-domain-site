@@ -2,6 +2,9 @@
 // Handles login, logout, and session management
 
 import { state, showError, initializeSupabase } from './utils.js';
+import DASHBOARD_CONFIG from '../config.js';
+
+console.log('Auth module loaded, DASHBOARD_CONFIG:', DASHBOARD_CONFIG);
 
 export function setupAuth() {
     const loginForm = document.getElementById('loginForm');
@@ -29,12 +32,25 @@ function handleLogin() {
     console.log('handleLogin called');
     const username = document.getElementById('username').value;
     const password = document.getElementById('password').value;
-    
+
+    // Use module import or fallback to window.DASHBOARD_CONFIG
+    const config = DASHBOARD_CONFIG || window.DASHBOARD_CONFIG;
+
     console.log('Attempting login with:', username);
-    console.log('Expected credentials:', DASHBOARD_CONFIG.credentials.username, DASHBOARD_CONFIG.credentials.password);
-    
-    if (username === DASHBOARD_CONFIG.credentials.username && 
-        password === DASHBOARD_CONFIG.credentials.password) {
+    console.log('Config available:', !!config);
+    console.log('DASHBOARD_CONFIG from module:', DASHBOARD_CONFIG);
+    console.log('window.DASHBOARD_CONFIG:', window.DASHBOARD_CONFIG);
+
+    if (!config) {
+        console.error('DASHBOARD_CONFIG not available!');
+        showError('Configuration error. Please refresh the page.');
+        return;
+    }
+
+    console.log('Expected credentials:', config.credentials.username, config.credentials.password);
+
+    if (username === config.credentials.username &&
+        password === config.credentials.password) {
         console.log('Login successful');
         localStorage.setItem('analyticsLoggedIn', 'true');
         showDashboard();
@@ -55,11 +71,15 @@ export function showDashboard() {
     console.log('Showing dashboard...');
     document.getElementById('loginContainer').classList.add('hidden');
     document.getElementById('dashboard').classList.remove('hidden');
-    
+
+    const config = DASHBOARD_CONFIG || window.DASHBOARD_CONFIG;
+
     console.log('Loading analytics data...');
     // Import and initialize dashboard data loading
     import('./analytics.js').then(module => {
         module.loadAnalyticsData();
-        state.refreshInterval = setInterval(module.loadAnalyticsData, DASHBOARD_CONFIG.settings.autoRefreshInterval);
+        if (config && config.settings) {
+            state.refreshInterval = setInterval(module.loadAnalyticsData, config.settings.autoRefreshInterval);
+        }
     });
 }

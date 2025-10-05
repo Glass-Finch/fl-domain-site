@@ -14,7 +14,8 @@ export const state = {
     customEndDate: null,
     currentSection: 'overview',
     maxRows: 50,
-    maxVisitorRows: 50
+    maxVisitorRows: 50,
+    filteredIPs: []
 };
 
 // Initialize Supabase client
@@ -107,20 +108,61 @@ export function processDeviceData(data) {
     return counts;
 }
 
+// IP filtering utilities
+export function loadFilteredIPs() {
+    const saved = localStorage.getItem('filteredIPs');
+    if (saved) {
+        try {
+            state.filteredIPs = JSON.parse(saved);
+        } catch (e) {
+            state.filteredIPs = [];
+        }
+    }
+}
+
+export function saveFilteredIPs() {
+    localStorage.setItem('filteredIPs', JSON.stringify(state.filteredIPs));
+}
+
+export function addFilteredIP(ip) {
+    if (!state.filteredIPs.includes(ip)) {
+        state.filteredIPs.push(ip);
+        saveFilteredIPs();
+    }
+}
+
+export function removeFilteredIP(ip) {
+    const index = state.filteredIPs.indexOf(ip);
+    if (index > -1) {
+        state.filteredIPs.splice(index, 1);
+        saveFilteredIPs();
+    }
+}
+
+export function clearFilteredIPs() {
+    state.filteredIPs = [];
+    saveFilteredIPs();
+}
+
 // Database query utilities
-export async function getFilteredData(table, dateField, daysBack = null) {
+export async function getFilteredData(table, dateField, daysBack = null, ipField = null) {
     let query = state.supabase.from(table).select('*');
-    
+
     if (daysBack) {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() - daysBack);
         query = query.gte(dateField, startDate.toISOString());
     }
-    
+
     const dateFilter = getDateFilter();
     if (dateFilter?.start) query = query.gte(dateField, dateFilter.start);
     if (dateFilter?.end) query = query.lte(dateField, dateFilter.end);
-    
+
+    // Apply IP filtering if field is specified and IPs are filtered
+    if (ipField && state.filteredIPs.length > 0) {
+        query = query.not(ipField, 'in', `(${state.filteredIPs.join(',')})`);
+    }
+
     return query;
 }
 

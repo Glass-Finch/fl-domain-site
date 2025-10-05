@@ -39,4 +39,24 @@ class SupabaseConfig {
 
 // Export singleton instance
 const supabaseConfig = new SupabaseConfig();
+
+// Export dashboard config separately for easier access
+export const DASHBOARD_CONFIG = {
+    // Authentication credentials
+    credentials: {
+        username: 'admin',
+        password: 'franklisk2025'
+    },
+    // Dashboard settings
+    settings: {
+        autoRefreshInterval: 5 * 60 * 1000, // 5 minutes in milliseconds
+        defaultDateRange: 30, // days
+        maxRecentSessions: 50,
+        sessionTimeout: 24 * 60 * 60 * 1000 // 24 hours in milliseconds
+    }
+};
+
+// Also attach to the instance for consistency
+supabaseConfig.dashboard = DASHBOARD_CONFIG;
+
 export default supabaseConfig;
