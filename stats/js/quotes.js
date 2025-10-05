@@ -10,6 +10,10 @@ let allQuotes = [];
 // Default column widths for quotes table
 const QUOTES_DEFAULT_WIDTHS = ['35%', '20%', '15%', '10%', '10%', '10%'];
 
+// Sort state for columns
+let sortColumn = null;
+let sortDirection = 'asc';
+
 export async function loadQuotesData() {
     try {
         // Load all quotes
@@ -135,12 +139,66 @@ async function displayQuotesTable(quotes) {
 
     const currentDailyId = settings?.current_quote_id;
 
+    // Custom sort function
+    const sortQuotes = (quotesArray) => {
+        const sorted = [...quotesArray];
+
+        // First, separate notifications, current daily quote, and others
+        const notifications = sorted.filter(q => q.type === 'notification');
+        const currentDaily = sorted.find(q => q.id === currentDailyId && q.type !== 'notification');
+        const others = sorted.filter(q => q.type !== 'notification' && q.id !== currentDailyId);
+
+        // Apply column sorting to each group if a column is selected
+        if (sortColumn) {
+            const sortFn = (a, b) => {
+                let aVal = a[sortColumn];
+                let bVal = b[sortColumn];
+
+                // Handle null/undefined values
+                if (aVal === null || aVal === undefined) aVal = '';
+                if (bVal === null || bVal === undefined) bVal = '';
+
+                // Convert to lowercase for string comparison
+                if (typeof aVal === 'string') aVal = aVal.toLowerCase();
+                if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+
+                if (sortDirection === 'asc') {
+                    return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+                } else {
+                    return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
+                }
+            };
+
+            notifications.sort(sortFn);
+            others.sort(sortFn);
+        } else {
+            // Default sorting by author when no column is selected
+            const authorSort = (a, b) => {
+                const aAuthor = (a.author || '').toLowerCase();
+                const bAuthor = (b.author || '').toLowerCase();
+                return aAuthor < bAuthor ? -1 : aAuthor > bAuthor ? 1 : 0;
+            };
+
+            notifications.sort(authorSort);
+            others.sort(authorSort);
+        }
+
+        // Combine in the desired order
+        const result = [...notifications];
+        if (currentDaily) result.push(currentDaily);
+        result.push(...others);
+
+        return result;
+    };
+
+    const sortedQuotes = sortQuotes(quotes);
+
     if (isMobile()) {
         // Mobile card layout
         tbody.innerHTML = '<tr><td colspan="6" class="p-0"><div id="quotesCardContainer" class="space-y-3 p-4"></div></td></tr>';
         const container = document.getElementById('quotesCardContainer');
 
-        quotes.forEach(quote => {
+        sortedQuotes.forEach(quote => {
             const card = document.createElement('div');
             card.className = 'bg-dark-elevated border border-dark-border rounded-lg p-4 space-y-3';
             card.dataset.quoteId = quote.id;
@@ -222,9 +280,16 @@ async function displayQuotesTable(quotes) {
         });
     } else {
         // Desktop table layout
-        quotes.forEach(quote => {
+        sortedQuotes.forEach(quote => {
             const row = document.createElement('tr');
-            row.className = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
+            // Highlight notifications and current daily quote
+            let rowClass = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
+            if (quote.type === 'notification') {
+                rowClass += ' bg-orange-500/5';
+            } else if (quote.id === currentDailyId) {
+                rowClass += ' bg-purple-500/5';
+            }
+            row.className = rowClass;
             row.dataset.quoteId = quote.id;
 
             const truncatedText = quote.text.length > 60 ? quote.text.substring(0, 60) + '...' : quote.text;
@@ -320,7 +385,44 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
+// Function to handle column header clicks for sorting
+function sortByColumn(column) {
+    if (sortColumn === column) {
+        // Toggle direction if clicking same column
+        sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+    } else {
+        // New column, default to ascending
+        sortColumn = column;
+        sortDirection = 'asc';
+    }
+
+    // Update header icons
+    updateSortIcons();
+
+    // Reload the table with new sort
+    displayQuotesTable(allQuotes);
+}
+
+// Update sort icons in headers
+function updateSortIcons() {
+    // Remove all existing sort indicators
+    document.querySelectorAll('.sort-indicator').forEach(el => {
+        el.textContent = ' ↕';
+        el.classList.remove('text-brand-purple');
+    });
+
+    // Add active sort indicator
+    if (sortColumn) {
+        const indicator = document.querySelector(`[data-sort-column="${sortColumn}"] .sort-indicator`);
+        if (indicator) {
+            indicator.textContent = sortDirection === 'asc' ? ' ↑' : ' ↓';
+            indicator.classList.add('text-brand-purple');
+        }
+    }
+}
+
 // Global functions for onclick handlers
+window.sortByColumn = sortByColumn;
 window.refreshCurrentQuote = async function() {
     try {
         // Get all active quotes

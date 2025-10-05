@@ -104,6 +104,32 @@
         }
         .table-resizable {
             position: relative;
+            overflow: hidden;
+        }
+
+        /* Ensure flex containers within headers don't overflow */
+        .analytics-table-th > div,
+        .analytics-table-th-center > div {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .analytics-table-th > div > span:first-child,
+        .analytics-table-th-center > div > span:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* Ensure table cells respect their column width */
+        #sessionsTable td,
+        #uniqueVisitorsTable td,
+        #interactionsTable td,
+        #quotesTable td {
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         /* Resize handle styles for all tables */
@@ -498,38 +524,64 @@
                         </div>
                         <div class="overflow-hidden">
                             <div class="overflow-x-auto" style="max-height: 400px; overflow-y: auto;">
-                                <table class="w-full" id="sessionsTable">
+                                <table class="w-full" id="sessionsTable" style="table-layout: fixed;">
                                     <thead class="analytics-table-header sticky top-0">
                                         <tr>
-                                            <th class="analytics-table-th table-resizable" style="width: 15%">
-                                                Time
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated relative" style="width: 15%; position: relative;" data-sort-column="created_at">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Time</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 15%">
-                                                IP Address
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 15%; position: relative;" data-sort-column="ip_address">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>IP Address</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 20%">
-                                                Location
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 20%; position: relative;" data-sort-column="country">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Location</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%">
-                                                Device
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated hidden lg:table-cell" style="width: 10%; position: relative;" data-sort-column="device_type">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Device</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%">
-                                                Browser
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated hidden lg:table-cell" style="width: 10%; position: relative;" data-sort-column="browser">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Browser</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 10%">
-                                                Duration
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%; position: relative;" data-sort-column="total_time_seconds">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Duration</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%">
-                                                Pages
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated hidden lg:table-cell" style="width: 10%; position: relative;" data-sort-column="page_views">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Pages</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th" style="width: 10%">Status</th>
+                                            <th class="analytics-table-th cursor-pointer hover:bg-dark-elevated" style="width: 10%" data-sort-column="session_end">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Status</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody id="sessionsTableBody" class="divide-y divide-dark-border">
@@ -615,50 +667,85 @@
                         </div>
                         <div class="overflow-hidden">
                             <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
-                                <table class="w-full" id="uniqueVisitorsTable">
+                                <table class="w-full" id="uniqueVisitorsTable" style="table-layout: fixed;">
                                     <thead class="analytics-table-header sticky top-0">
                                         <tr>
-                                            <th class="analytics-table-th table-resizable" style="width: 12%">
-                                                IP Address
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 12%" data-sort-column="ip">
+                                                <div class="flex items-center justify-between">
+                                                    <span>IP Address</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 15%">
-                                                Location
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="country">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Location</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 8%">
-                                                Device
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 8%" data-sort-column="device_type">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Device</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 8%">
-                                                Browser
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 8%" data-sort-column="browser">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Browser</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 8%">
-                                                Sessions
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 8%" data-sort-column="sessions.length">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Sessions</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 10%">
-                                                Total Time
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%" data-sort-column="totalTime">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Total Time</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 10%">
-                                                Avg/Session
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%" data-sort-column="avgTime">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Avg/Session</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 7%">
-                                                Pages
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 7%" data-sort-column="totalPageViews">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Pages</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 10%">
-                                                First Visit
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%" data-sort-column="firstVisit">
+                                                <div class="flex items-center justify-between">
+                                                    <span>First Visit</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th table-resizable" style="width: 10%">
-                                                Last Visit
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%" data-sort-column="lastVisit">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Last Visit</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
-                                            <th class="analytics-table-th" style="width: 8%">Type</th>
+                                            <th class="analytics-table-th cursor-pointer hover:bg-dark-elevated" style="width: 8%" data-sort-column="isReturning">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Type</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody id="uniqueVisitorsTableBody" class="divide-y divide-dark-border">
@@ -731,22 +818,36 @@
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                         <h3 class="text-lg font-semibold text-white mb-4">Click Events & User Interactions</h3>
                         <div class="overflow-x-auto">
-                            <table class="w-full" id="interactionsTable">
+                            <table class="w-full" id="interactionsTable" style="table-layout: fixed;">
                                 <thead class="analytics-table-header">
                                     <tr>
-                                        <th class="analytics-table-th table-resizable" style="width: 50%">
-                                            Element
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 50%" data-sort-column="text">
+                                            <div class="flex items-center justify-between">
+                                                <span>Element</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
-                                        <th class="analytics-table-th table-resizable" style="width: 20%">
-                                            Clicks
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 20%" data-sort-column="clicks">
+                                            <div class="flex items-center justify-between">
+                                                <span>Clicks</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
-                                        <th class="analytics-table-th table-resizable" style="width: 15%">
-                                            Users
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="uniqueUsers">
+                                            <div class="flex items-center justify-between">
+                                                <span>Users</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
-                                        <th class="analytics-table-th" style="width: 15%">Rate</th>
+                                        <th class="analytics-table-th cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="rate">
+                                            <div class="flex items-center justify-between">
+                                                <span>Rate</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody id="clicksTableBody" class="divide-y divide-dark-border">
@@ -859,23 +960,35 @@
 
                         <!-- Quotes Table -->
                         <div class="overflow-x-auto rounded-lg border border-dark-border">
-                            <table class="w-full" id="quotesTable">
+                            <table class="w-full" id="quotesTable" style="table-layout: fixed;">
                                 <thead class="analytics-table-header hidden lg:table-header-group">
                                     <tr>
-                                        <th class="analytics-table-th table-resizable" style="width: 35%">
-                                            Quote
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 35%" data-sort-column="text" onclick="sortByColumn('text')">
+                                            <div class="flex items-center justify-between">
+                                                <span>Quote</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
-                                        <th class="analytics-table-th table-resizable" style="width: 20%">
-                                            Author
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 20%" data-sort-column="author" onclick="sortByColumn('author')">
+                                            <div class="flex items-center justify-between">
+                                                <span>Author</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
-                                        <th class="analytics-table-th table-resizable" style="width: 15%">
-                                            Type
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="type" onclick="sortByColumn('type')">
+                                            <div class="flex items-center justify-between">
+                                                <span>Type</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
-                                        <th class="analytics-table-th table-resizable" style="width: 10%">
-                                            Active
+                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%" data-sort-column="active" onclick="sortByColumn('active')">
+                                            <div class="flex items-center justify-between">
+                                                <span>Active</span>
+                                                <span class="sort-indicator text-dark-muted"> ↕</span>
+                                            </div>
                                             <div class="table-resize-handle"></div>
                                         </th>
                                         <th class="analytics-table-th-center" style="width: 10%">Daily</th>
