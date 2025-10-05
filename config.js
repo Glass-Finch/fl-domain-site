@@ -4,7 +4,7 @@ const CONFIG = {
     iframeUrl: 'https://secretblog.shubadub.com',
     
     // You can also add other configurable options here in the future
-    contactEmail: 'adolf@franklisk.com',
+    contactEmail: 'admin@franklisk.com',
     domainOwner: 'Frank Lisk',
     location: 'Cedar Rapids, Iowa'
 };
