@@ -6,6 +6,151 @@ import { state } from './utils.js';
 // Store all quotes for editing
 let allQuotes = [];
 
+// Initialize column resizing for the quotes table
+function initializeColumnResizing() {
+    const table = document.getElementById('quotesTable');
+    if (!table) return;
+
+    // Set table layout to fixed for better control
+    table.style.tableLayout = 'fixed';
+
+    const resizeHandles = table.querySelectorAll('.resize-handle');
+
+    resizeHandles.forEach(handle => {
+        let startX = 0;
+        let startWidth = 0;
+        let column = null;
+        let nextColumn = null;
+        let nextStartWidth = 0;
+
+        handle.addEventListener('mousedown', (e) => {
+            column = handle.parentElement;
+            nextColumn = column.nextElementSibling;
+
+            startX = e.pageX;
+            startWidth = column.offsetWidth;
+
+            if (nextColumn) {
+                nextStartWidth = nextColumn.offsetWidth;
+            }
+
+            // Add active resizing styles
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+
+            // Add visual feedback
+            handle.style.backgroundColor = 'rgba(255, 78, 138, 0.3)';
+
+            // Prevent text selection during resize
+            e.preventDefault();
+
+            const handleMouseMove = (e) => {
+                const diff = e.pageX - startX;
+                const newWidth = Math.max(80, startWidth + diff); // Minimum width of 80px for usability
+
+                // Set the new width
+                column.style.width = `${newWidth}px`;
+
+                // Adjust next column to maintain table width if it exists
+                if (nextColumn && nextColumn.classList.contains('resizable')) {
+                    const newNextWidth = Math.max(80, nextStartWidth - diff);
+                    nextColumn.style.width = `${newNextWidth}px`;
+                }
+            };
+
+            const handleMouseUp = () => {
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+                handle.style.backgroundColor = '';
+
+                document.removeEventListener('mousemove', handleMouseMove);
+                document.removeEventListener('mouseup', handleMouseUp);
+
+                // Save column widths to localStorage
+                saveColumnWidths();
+            };
+
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+        });
+    });
+
+    // Restore saved column widths
+    restoreColumnWidths();
+}
+
+// Save column widths to localStorage
+function saveColumnWidths() {
+    const table = document.getElementById('quotesTable');
+    if (!table) return;
+
+    const columns = table.querySelectorAll('th.resizable');
+    const widths = {};
+
+    columns.forEach((col, index) => {
+        widths[`col${index}`] = col.style.width;
+    });
+
+    localStorage.setItem('quotesTableColumnWidths', JSON.stringify(widths));
+}
+
+// Restore column widths from localStorage
+function restoreColumnWidths() {
+    const table = document.getElementById('quotesTable');
+    if (!table) return;
+
+    const savedWidths = localStorage.getItem('quotesTableColumnWidths');
+    if (!savedWidths) {
+        // Set default widths if no saved widths
+        setDefaultColumnWidths();
+        return;
+    }
+
+    try {
+        const widths = JSON.parse(savedWidths);
+        const columns = table.querySelectorAll('th.resizable');
+
+        // Validate that we have reasonable widths
+        let totalWidth = 0;
+        columns.forEach((col, index) => {
+            const width = parseInt(widths[`col${index}`]) || 0;
+            totalWidth += width;
+        });
+
+        // If widths seem corrupted (too small total), reset to defaults
+        if (totalWidth < 400) {
+            console.log('Resetting column widths due to corrupted values');
+            localStorage.removeItem('quotesTableColumnWidths');
+            setDefaultColumnWidths();
+            return;
+        }
+
+        columns.forEach((col, index) => {
+            if (widths[`col${index}`]) {
+                col.style.width = widths[`col${index}`];
+            }
+        });
+    } catch (e) {
+        console.error('Error restoring column widths:', e);
+        setDefaultColumnWidths();
+    }
+}
+
+// Set default column widths
+function setDefaultColumnWidths() {
+    const table = document.getElementById('quotesTable');
+    if (!table) return;
+
+    const columns = table.querySelectorAll('th');
+    const defaultWidths = ['35%', '20%', '15%', '10%', '10%', '10%'];
+
+    columns.forEach((col, index) => {
+        if (defaultWidths[index]) {
+            col.style.width = defaultWidths[index];
+        }
+    });
+}
+
 export async function loadQuotesData() {
     try {
         // Load all quotes
@@ -42,6 +187,13 @@ export async function loadQuotesData() {
         // Display quotes in table
         displayQuotesTable(quotes);
 
+        // Initialize column resizing for desktop
+        if (window.innerWidth >= 1024) {
+            setTimeout(() => {
+                initializeColumnResizing();
+            }, 100);
+        }
+
     } catch (error) {
         console.error('Error loading quotes data:', error);
     }
@@ -62,66 +214,248 @@ function displayCurrentQuote(quote) {
     }
 }
 
-function displayQuotesTable(quotes) {
+// Debounce function for auto-save
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+
+// Auto-save function with debouncing
+const autoSaveField = debounce(async (quoteId, field, value) => {
+    try {
+        const updateData = {};
+        updateData[field] = value;
+
+        // Handle boolean conversions
+        if (field === 'active') {
+            updateData[field] = value === 'true' || value === true;
+        }
+
+        const { error } = await state.supabase
+            .from('quotes')
+            .update(updateData)
+            .eq('id', quoteId);
+
+        if (error) throw error;
+
+        // Show visual feedback (brief green border)
+        const element = document.querySelector(`[data-quote-id="${quoteId}"][data-field="${field}"]`);
+        if (element) {
+            element.classList.add('border-green-500');
+            setTimeout(() => element.classList.remove('border-green-500'), 1000);
+        }
+    } catch (error) {
+        console.error('Error auto-saving:', error);
+        // Show error feedback (brief red border)
+        const element = document.querySelector(`[data-quote-id="${quoteId}"][data-field="${field}"]`);
+        if (element) {
+            element.classList.add('border-red-500');
+            setTimeout(() => element.classList.remove('border-red-500'), 2000);
+        }
+    }
+}, 500);
+
+async function displayQuotesTable(quotes) {
     const tbody = document.getElementById('quotesTableBody');
     if (!tbody) return;
 
     tbody.innerHTML = '';
 
-    quotes.forEach(quote => {
-        const row = document.createElement('tr');
-        row.className = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
+    // Get current daily quote ID
+    const { data: settings } = await state.supabase
+        .from('quote_settings')
+        .select('current_quote_id')
+        .single();
 
-        // Truncate quote text for display
-        const truncatedText = quote.text.length > 50
-            ? quote.text.substring(0, 50) + '...'
-            : quote.text;
+    const currentDailyId = settings?.current_quote_id;
 
-        row.innerHTML = `
-            <td class="py-3 px-4">
-                <div class="text-dark-text text-sm">${escapeHtml(truncatedText)}</div>
-            </td>
-            <td class="py-3 px-4">
-                <div class="text-dark-muted text-sm">${escapeHtml(quote.author || '—')}</div>
-            </td>
-            <td class="py-3 px-4">
-                <span class="px-2 py-1 text-xs font-medium rounded ${
-                    quote.type === 'notification'
-                        ? 'bg-orange-500/20 text-brand-orange'
-                        : 'bg-blue-500/20 text-brand-blue'
-                }">
-                    ${quote.type}
-                </span>
-            </td>
-            <td class="py-3 px-4">
-                <span class="px-2 py-1 text-xs font-medium rounded ${
-                    quote.active
-                        ? 'bg-green-500/20 text-brand-green'
-                        : 'bg-gray-500/20 text-dark-muted'
-                }">
-                    ${quote.active ? 'Active' : 'Inactive'}
-                </span>
-            </td>
-            <td class="py-3 px-4">
-                <div class="flex space-x-2">
-                    <button onclick="setAsDaily('${quote.id}')"
-                            class="px-2 py-1 text-xs bg-dark-elevated hover:bg-brand-purple text-white rounded transition-colors">
-                        Daily
-                    </button>
-                    <button onclick="editQuote('${quote.id}')"
-                            class="px-2 py-1 text-xs bg-dark-elevated hover:bg-brand-blue text-white rounded transition-colors">
-                        Edit
-                    </button>
-                    <button onclick="deleteQuote('${quote.id}')"
-                            class="px-2 py-1 text-xs bg-dark-elevated hover:bg-brand-pink text-white rounded transition-colors">
+    // Check if we're on mobile
+    const isMobile = window.innerWidth < 1024;
+
+    if (isMobile) {
+        // Mobile card layout
+        tbody.innerHTML = '<tr><td colspan="6" class="p-0"><div id="quotesCardContainer" class="space-y-3 p-4"></div></td></tr>';
+        const container = document.getElementById('quotesCardContainer');
+
+        quotes.forEach(quote => {
+            const card = document.createElement('div');
+            card.className = 'bg-dark-elevated border border-dark-border rounded-lg p-4 space-y-3';
+            card.dataset.quoteId = quote.id;
+
+            const truncatedText = quote.text.length > 80 ? quote.text.substring(0, 80) + '...' : quote.text;
+
+            card.innerHTML = `
+                <div class="space-y-2">
+                    <div
+                        data-quote-id="${quote.id}"
+                        data-field="text"
+                        data-full-text="${escapeHtml(quote.text)}"
+                        class="quote-text-field w-full px-2 py-1 text-dark-text text-sm cursor-pointer hover:bg-dark-surface rounded transition-all"
+                        onclick="expandQuoteField(this, '${quote.id}')"
+                    >
+                        ${escapeHtml(truncatedText)}
+                    </div>
+                    <input
+                        type="text"
+                        data-quote-id="${quote.id}"
+                        data-field="author"
+                        value="${escapeHtml(quote.author || '')}"
+                        placeholder="Author"
+                        class="w-full px-2 py-1 bg-dark-surface text-dark-muted text-sm border border-transparent hover:border-dark-border focus:border-brand-purple rounded transition-all"
+                        onblur="autoSaveField('${quote.id}', 'author', this.value || null)"
+                    />
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <select
+                        data-quote-id="${quote.id}"
+                        data-field="type"
+                        class="px-2 py-1 bg-dark-surface text-sm border border-transparent hover:border-dark-border focus:border-brand-purple rounded transition-all ${
+                            quote.type === 'notification' ? 'text-brand-orange' : 'text-brand-blue'
+                        }"
+                        onchange="autoSaveField('${quote.id}', 'type', this.value); this.className = this.value === 'notification' ? this.className.replace('text-brand-blue', 'text-brand-orange') : this.className.replace('text-brand-orange', 'text-brand-blue')"
+                    >
+                        <option value="quote" ${quote.type === 'quote' ? 'selected' : ''}>Quote</option>
+                        <option value="notification" ${quote.type === 'notification' ? 'selected' : ''}>Notification</option>
+                    </select>
+
+                    <select
+                        data-quote-id="${quote.id}"
+                        data-field="active"
+                        class="px-2 py-1 bg-dark-surface text-sm border border-transparent hover:border-dark-border focus:border-brand-purple rounded transition-all ${
+                            quote.active ? 'text-brand-green' : 'text-dark-muted'
+                        }"
+                        onchange="autoSaveField('${quote.id}', 'active', this.value); this.className = this.value === 'true' ? this.className.replace('text-dark-muted', 'text-brand-green') : this.className.replace('text-brand-green', 'text-dark-muted')"
+                    >
+                        <option value="true" ${quote.active ? 'selected' : ''}>Active</option>
+                        <option value="false" ${!quote.active ? 'selected' : ''}>Inactive</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-dark-border">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-sm text-dark-muted">Daily:</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input
+                                type="checkbox"
+                                ${currentDailyId === quote.id ? 'checked' : ''}
+                                class="sr-only peer"
+                                onchange="setAsDaily('${quote.id}')"
+                            >
+                            <div class="w-11 h-6 bg-dark-border rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-purple"></div>
+                        </label>
+                    </div>
+
+                    <button
+                        onclick="confirmDeleteQuote('${quote.id}')"
+                        class="px-3 py-1 text-sm bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded transition-all"
+                    >
                         Delete
                     </button>
                 </div>
-            </td>
-        `;
+            `;
 
-        tbody.appendChild(row);
-    });
+            container.appendChild(card);
+        });
+    } else {
+        // Desktop table layout
+        quotes.forEach(quote => {
+            const row = document.createElement('tr');
+            row.className = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
+            row.dataset.quoteId = quote.id;
+
+            const truncatedText = quote.text.length > 60 ? quote.text.substring(0, 60) + '...' : quote.text;
+
+            row.innerHTML = `
+                <td class="py-3 px-4 min-w-0">
+                    <div
+                        data-quote-id="${quote.id}"
+                        data-field="text"
+                        data-full-text="${escapeHtml(quote.text)}"
+                        class="quote-text-field min-w-0 px-2 py-1 text-dark-text text-sm cursor-pointer hover:bg-dark-surface rounded transition-all truncate"
+                        onclick="expandQuoteField(this, '${quote.id}')"
+                        title="${escapeHtml(quote.text)}"
+                    >
+                        ${escapeHtml(truncatedText)}
+                    </div>
+                </td>
+                <td class="py-3 px-4 min-w-0">
+                    <input
+                        type="text"
+                        data-quote-id="${quote.id}"
+                        data-field="author"
+                        value="${escapeHtml(quote.author || '')}"
+                        placeholder="—"
+                        class="w-full max-w-[150px] px-2 py-1 bg-transparent text-dark-muted text-sm border border-transparent hover:border-dark-border focus:border-brand-purple focus:bg-dark-surface rounded transition-all"
+                        onblur="autoSaveField('${quote.id}', 'author', this.value || null)"
+                    />
+                </td>
+                <td class="py-3 px-4">
+                    <select
+                        data-quote-id="${quote.id}"
+                        data-field="type"
+                        class="px-2 py-1 bg-dark-surface text-sm border border-transparent hover:border-dark-border focus:border-brand-purple rounded transition-all ${
+                            quote.type === 'notification' ? 'text-brand-orange' : 'text-brand-blue'
+                        }"
+                        onchange="autoSaveField('${quote.id}', 'type', this.value); this.className = this.value === 'notification' ? this.className.replace('text-brand-blue', 'text-brand-orange') : this.className.replace('text-brand-orange', 'text-brand-blue')"
+                    >
+                        <option value="quote" ${quote.type === 'quote' ? 'selected' : ''}>Quote</option>
+                        <option value="notification" ${quote.type === 'notification' ? 'selected' : ''}>Notification</option>
+                    </select>
+                </td>
+                <td class="py-3 px-4">
+                    <select
+                        data-quote-id="${quote.id}"
+                        data-field="active"
+                        class="px-2 py-1 bg-dark-surface text-sm border border-transparent hover:border-dark-border focus:border-brand-purple rounded transition-all ${
+                            quote.active ? 'text-brand-green' : 'text-dark-muted'
+                        }"
+                        onchange="autoSaveField('${quote.id}', 'active', this.value); this.className = this.value === 'true' ? this.className.replace('text-dark-muted', 'text-brand-green') : this.className.replace('text-brand-green', 'text-dark-muted')"
+                    >
+                        <option value="true" ${quote.active ? 'selected' : ''}>Active</option>
+                        <option value="false" ${!quote.active ? 'selected' : ''}>Inactive</option>
+                    </select>
+                </td>
+                <td class="py-3 px-4 text-center">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input
+                            type="checkbox"
+                            ${currentDailyId === quote.id ? 'checked' : ''}
+                            class="sr-only peer"
+                            onchange="setAsDaily('${quote.id}')"
+                        >
+                        <div class="w-11 h-6 bg-dark-border rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-purple"></div>
+                    </label>
+                </td>
+                <td class="py-3 px-4 text-center">
+                    <button
+                        onclick="confirmDeleteQuote('${quote.id}')"
+                        class="text-xl text-dark-muted hover:text-red-500 transition-all hover:scale-110"
+                        title="Delete quote"
+                    >
+                        ×
+                    </button>
+                </td>
+            `;
+
+            tbody.appendChild(row);
+        });
+    }
+
+    // Add resize listener to re-render on screen size changes
+    if (!window.quotesResizeListener) {
+        window.quotesResizeListener = debounce(() => {
+            loadQuotesData();
+        }, 250);
+        window.addEventListener('resize', window.quotesResizeListener);
+    }
 }
 
 function escapeHtml(text) {
@@ -163,8 +497,74 @@ window.refreshCurrentQuote = async function() {
     }
 };
 
+// Function to expand quote field for editing
+window.expandQuoteField = function(element, quoteId) {
+    const fullText = element.dataset.fullText;
+    const isMobile = window.innerWidth < 1024;
+    const maxLength = isMobile ? 80 : 60;
+
+    // Create textarea
+    const textarea = document.createElement('textarea');
+    textarea.value = fullText;
+    textarea.dataset.quoteId = quoteId;
+    textarea.dataset.field = 'text';
+    textarea.className = 'w-full min-h-[60px] px-2 py-1 bg-dark-surface text-dark-text text-sm border border-brand-purple rounded resize-none transition-all';
+
+    // Auto-resize to fit content
+    textarea.style.height = 'auto';
+    setTimeout(() => {
+        textarea.style.height = textarea.scrollHeight + 'px';
+    }, 0);
+
+    // Handle blur event to save and revert to truncated display
+    textarea.onblur = function() {
+        autoSaveField(quoteId, 'text', this.value);
+
+        // Create the div element again
+        const newDiv = document.createElement('div');
+        newDiv.dataset.quoteId = quoteId;
+        newDiv.dataset.field = 'text';
+        newDiv.dataset.fullText = this.value;
+
+        if (isMobile) {
+            newDiv.className = 'quote-text-field w-full px-2 py-1 text-dark-text text-sm cursor-pointer hover:bg-dark-surface rounded transition-all';
+        } else {
+            newDiv.className = 'quote-text-field min-w-0 px-2 py-1 text-dark-text text-sm cursor-pointer hover:bg-dark-surface rounded transition-all truncate';
+            newDiv.title = this.value;
+        }
+
+        newDiv.onclick = function() { expandQuoteField(this, quoteId); };
+
+        // Create truncated version
+        const truncatedText = this.value.length > maxLength ? this.value.substring(0, maxLength) + '...' : this.value;
+        newDiv.innerHTML = escapeHtml(truncatedText);
+
+        // Replace textarea with new div
+        this.parentNode.replaceChild(newDiv, this);
+    };
+
+    // Handle auto-resize on input
+    textarea.oninput = function() {
+        this.style.height = 'auto';
+        this.style.height = this.scrollHeight + 'px';
+    };
+
+    // Replace div with textarea
+    element.parentNode.replaceChild(textarea, element);
+    textarea.focus();
+    textarea.select();
+};
+
 window.setAsDaily = async function(quoteId) {
     try {
+        // First, ensure the quote is set as active
+        const { error: activeError } = await state.supabase
+            .from('quotes')
+            .update({ active: true })
+            .eq('id', quoteId);
+
+        if (activeError) throw activeError;
+
         // Update the quote_settings table
         const { error } = await state.supabase
             .from('quote_settings')
@@ -175,82 +575,74 @@ window.setAsDaily = async function(quoteId) {
             .eq('id', 1);
 
         if (!error) {
-            loadQuotesData(); // Reload everything
+            // Update all toggle switches
+            document.querySelectorAll('input[type="checkbox"][onchange^="setAsDaily"]').forEach(checkbox => {
+                const checkboxQuoteId = checkbox.getAttribute('onchange').match(/'([^']+)'/)[1];
+                checkbox.checked = (checkboxQuoteId === quoteId);
+            });
+
+            // Update the active status dropdown if it exists
+            const activeSelect = document.querySelector(`[data-quote-id="${quoteId}"][data-field="active"]`);
+            if (activeSelect && activeSelect.value !== 'true') {
+                activeSelect.value = 'true';
+                activeSelect.className = activeSelect.className.replace('text-dark-muted', 'text-brand-green');
+            }
+
+            // Update the current quote display
+            const quote = allQuotes.find(q => q.id === quoteId);
+            if (quote) {
+                quote.active = true; // Update local data
+                displayCurrentQuote(quote);
+            }
         }
     } catch (error) {
         console.error('Error setting daily quote:', error);
     }
 };
 
-// Form management functions
-window.showAddQuoteForm = function() {
-    document.getElementById('quoteForm').classList.remove('hidden');
-    document.getElementById('quoteFormTitle').textContent = 'Add New Quote';
-    document.getElementById('quoteId').value = '';
-    document.getElementById('quoteText').value = '';
-    document.getElementById('quoteAuthor').value = '';
-    document.getElementById('quoteType').value = 'quote';
-    document.getElementById('quoteActive').value = 'true';
-};
-
-window.editQuote = function(quoteId) {
-    const quote = allQuotes.find(q => q.id === quoteId);
-    if (!quote) return;
-
-    document.getElementById('quoteForm').classList.remove('hidden');
-    document.getElementById('quoteFormTitle').textContent = 'Edit Quote';
-    document.getElementById('quoteId').value = quote.id;
-    document.getElementById('quoteText').value = quote.text;
-    document.getElementById('quoteAuthor').value = quote.author || '';
-    document.getElementById('quoteType').value = quote.type;
-    document.getElementById('quoteActive').value = quote.active.toString();
-};
-
-window.cancelQuoteForm = function() {
-    document.getElementById('quoteForm').classList.add('hidden');
-};
-
-window.saveQuote = async function() {
-    const id = document.getElementById('quoteId').value;
-    const text = document.getElementById('quoteText').value.trim();
-    const author = document.getElementById('quoteAuthor').value.trim();
-    const type = document.getElementById('quoteType').value;
-    const active = document.getElementById('quoteActive').value === 'true';
-
-    if (!text) {
-        alert('Please enter quote text');
-        return;
-    }
-
+// Add new quote row
+window.addNewQuoteRow = async function() {
     try {
-        if (id) {
-            // Update existing quote
-            const { error } = await state.supabase
-                .from('quotes')
-                .update({ text, author: author || null, type, active })
-                .eq('id', id);
+        // Create a new quote with default values
+        const newQuote = {
+            text: 'New quote...',
+            author: null,
+            type: 'quote',
+            active: true
+        };
 
-            if (error) throw error;
-        } else {
-            // Create new quote
-            const { error } = await state.supabase
-                .from('quotes')
-                .insert([{ text, author: author || null, type, active }]);
+        const { data, error } = await state.supabase
+            .from('quotes')
+            .insert([newQuote])
+            .select()
+            .single();
 
-            if (error) throw error;
-        }
+        if (error) throw error;
 
-        cancelQuoteForm();
-        loadQuotesData();
+        // Reload the table to show the new quote
+        await loadQuotesData();
+
+        // Focus on the new quote's text field
+        setTimeout(() => {
+            const newTextarea = document.querySelector(`[data-quote-id="${data.id}"][data-field="text"]`);
+            if (newTextarea) {
+                newTextarea.focus();
+                newTextarea.select();
+            }
+        }, 100);
     } catch (error) {
-        console.error('Error saving quote:', error);
-        alert('Error saving quote: ' + error.message);
+        console.error('Error adding new quote:', error);
+        alert('Error adding new quote: ' + error.message);
+    }
+};
+
+window.confirmDeleteQuote = function(quoteId) {
+    if (confirm('Are you sure you want to delete this quote? This action cannot be undone.')) {
+        deleteQuote(quoteId);
     }
 };
 
 window.deleteQuote = async function(quoteId) {
-    if (!confirm('Are you sure you want to delete this quote?')) return;
-
     try {
         const { error } = await state.supabase
             .from('quotes')
@@ -263,6 +655,16 @@ window.deleteQuote = async function(quoteId) {
         console.error('Error deleting quote:', error);
         alert('Error deleting quote: ' + error.message);
     }
+};
+
+// Make autoSaveField global
+window.autoSaveField = autoSaveField;
+
+// Reset column widths to defaults
+window.resetColumnWidths = function() {
+    localStorage.removeItem('quotesTableColumnWidths');
+    setDefaultColumnWidths();
+    saveColumnWidths(); // Save the defaults
 };
 
 // Overview widget functions

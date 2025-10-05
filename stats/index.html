@@ -689,12 +689,19 @@
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                         <div class="flex items-center justify-between mb-6">
                             <h3 class="text-lg font-semibold text-white">Daily Quotes Management</h3>
-                            <button onclick="showAddQuoteForm()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg flex items-center space-x-2">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                                </svg>
-                                <span>Add Quote</span>
-                            </button>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="resetColumnWidths()" class="px-3 py-2 bg-dark-elevated hover:bg-dark-border text-white text-sm rounded-lg hidden lg:block" title="Reset column widths">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                                    </svg>
+                                </button>
+                                <button onclick="addNewQuoteRow()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg flex items-center space-x-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                    </svg>
+                                    <span>Add Quote</span>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Current Quote Display -->
@@ -711,46 +718,6 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                                     </svg>
                                 </button>
-                            </div>
-                        </div>
-
-                        <!-- Add/Edit Quote Form (hidden by default) -->
-                        <div id="quoteForm" class="mb-6 p-4 bg-dark-elevated border border-brand-purple rounded-lg hidden">
-                            <h4 class="text-white font-semibold mb-4" id="quoteFormTitle">Add New Quote</h4>
-                            <div class="space-y-4">
-                                <input type="hidden" id="quoteId" value="">
-                                <div>
-                                    <label class="block text-sm text-dark-muted mb-1">Quote Text *</label>
-                                    <textarea id="quoteText" rows="3" class="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-white" placeholder="Enter quote text..."></textarea>
-                                </div>
-                                <div>
-                                    <label class="block text-sm text-dark-muted mb-1">Author</label>
-                                    <input type="text" id="quoteAuthor" class="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-white" placeholder="Enter author name...">
-                                </div>
-                                <div class="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-sm text-dark-muted mb-1">Type</label>
-                                        <select id="quoteType" class="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-white">
-                                            <option value="quote">Quote</option>
-                                            <option value="notification">Notification</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="block text-sm text-dark-muted mb-1">Active</label>
-                                        <select id="quoteActive" class="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-white">
-                                            <option value="true">Yes</option>
-                                            <option value="false">No</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="flex justify-end space-x-2">
-                                    <button onclick="cancelQuoteForm()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white rounded-lg">
-                                        Cancel
-                                    </button>
-                                    <button onclick="saveQuote()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white rounded-lg">
-                                        Save Quote
-                                    </button>
-                                </div>
                             </div>
                         </div>
 
@@ -771,15 +738,44 @@
                         </div>
 
                         <!-- Quotes Table -->
-                        <div class="overflow-x-auto">
-                            <table class="w-full">
-                                <thead>
+                        <style>
+                            .resize-handle::after {
+                                content: '⋮';
+                                position: absolute;
+                                top: 50%;
+                                left: 50%;
+                                transform: translate(-50%, -50%);
+                                color: rgba(255, 255, 255, 0.3);
+                                font-size: 12px;
+                                line-height: 1;
+                                pointer-events: none;
+                            }
+                            .resize-handle:hover::after {
+                                color: rgba(255, 78, 138, 0.8);
+                            }
+                        </style>
+                        <div class="overflow-x-auto rounded-lg border border-dark-border">
+                            <table class="w-full" id="quotesTable">
+                                <thead class="hidden lg:table-header-group">
                                     <tr class="border-b border-dark-border">
-                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium">Quote</th>
-                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium">Author</th>
-                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium">Type</th>
-                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium">Status</th>
-                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium">Actions</th>
+                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium relative resizable" style="width: 35%">
+                                            Quote
+                                            <div class="resize-handle absolute top-0 bottom-0 w-2 cursor-col-resize hover:bg-brand-purple/30 transition-colors" style="right: -3px; z-index: 10;"></div>
+                                        </th>
+                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium relative resizable" style="width: 20%">
+                                            Author
+                                            <div class="resize-handle absolute top-0 bottom-0 w-2 cursor-col-resize hover:bg-brand-purple/30 transition-colors" style="right: -3px; z-index: 10;"></div>
+                                        </th>
+                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium relative resizable" style="width: 15%">
+                                            Type
+                                            <div class="resize-handle absolute top-0 bottom-0 w-2 cursor-col-resize hover:bg-brand-purple/30 transition-colors" style="right: -3px; z-index: 10;"></div>
+                                        </th>
+                                        <th class="text-left py-3 px-4 text-dark-muted text-sm font-medium relative resizable" style="width: 10%">
+                                            Active
+                                            <div class="resize-handle absolute top-0 bottom-0 w-2 cursor-col-resize hover:bg-brand-purple/30 transition-colors" style="right: -3px; z-index: 10;"></div>
+                                        </th>
+                                        <th class="text-center py-3 px-4 text-dark-muted text-sm font-medium" style="width: 10%">Daily</th>
+                                        <th class="text-center py-3 px-4 text-dark-muted text-sm font-medium" style="width: 10%">Delete</th>
                                     </tr>
                                 </thead>
                                 <tbody id="quotesTableBody">
