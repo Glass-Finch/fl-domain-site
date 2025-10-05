@@ -10,21 +10,28 @@ class BannerQuotes {
         this.maxChars = this.calculateMaxChars(); // Dynamic based on screen size
         this.init();
 
-        // Update max chars on window resize
+        // Update max chars on window resize with debouncing
+        let resizeTimeout;
         window.addEventListener('resize', () => {
-            this.maxChars = this.calculateMaxChars();
-            if (this.currentQuote) {
-                this.displayQuote();
-            }
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                this.maxChars = this.calculateMaxChars();
+                if (this.currentQuote) {
+                    this.displayQuote();
+                }
+            }, 100); // Debounce resize events
         });
     }
 
     calculateMaxChars() {
         const width = window.innerWidth;
-        if (width < 400) return 40;  // Very small mobile
-        if (width < 640) return 50;  // Mobile
-        if (width < 768) return 60;  // Large mobile/small tablet
-        return 80; // Desktop
+        // Increased character counts to use ~90% of width (vs previous ~80%)
+        if (width < 400) return 45;   // Very small mobile
+        if (width < 640) return 65;   // Mobile
+        if (width < 768) return 85;   // Large mobile/small tablet
+        if (width < 1024) return 110; // Tablet
+        if (width < 1440) return 140; // Small desktop
+        return 170; // Large desktop
     }
 
     async init() {
