@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FrankLisk.com Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        // Embedded config to avoid loading issues
+        window.DASHBOARD_CONFIG = {
+            credentials: { username: 'admin', password: 'franklisk2025' },
+            supabase: {
+                url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
+                key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
+            },
+            settings: {
+                autoRefreshInterval: 5 * 60 * 1000,
+                maxRecentSessions: 50,
+                sessionTimeout: 24 * 60 * 60 * 1000
+            },
+            colors: {
+                primary: '#F92672',
+                secondary: '#66D9EF',
+                purple: '#AE81FF',
+                green: '#A6E22E',
+                orange: '#FD971F'
+            }
+        };
+    </script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        // Monokai Dark Base
+                        'dark-bg': '#1E1E1E',
+                        'dark-surface': '#2D2D30', 
+                        'dark-elevated': '#3E3E42',
+                        'dark-border': '#4A4A4F',
+                        'dark-text': '#CCCCCC',
+                        'dark-muted': '#858585',
+                        
+                        // Frank Lisk Brand Colors (adapted for dark theme)
+                        'brand-pink': '#F92672',      // Monokai pink
+                        'brand-blue': '#66D9EF',      // Monokai cyan-blue  
+                        'brand-purple': '#AE81FF',    // Monokai purple
+                        'brand-green': '#A6E22E',     // Monokai green
+                        'brand-orange': '#FD971F',    // Monokai orange
+                        'brand-yellow': '#E6DB74',    // Monokai yellow
+                        
+                        // Semantic Colors
+                        'success': '#A6E22E',
+                        'warning': '#FD971F', 
+                        'error': '#F92672',
+                        'info': '#66D9EF'
+                    },
+                    fontFamily: {
+                        'sans': ['Inter', 'system-ui', 'sans-serif']
+                    },
+                    animation: {
+                        'slide-in': 'slideIn 0.3s ease-out',
+                        'fade-in': 'fadeIn 0.5s ease-out'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .sidebar-item:hover {
+            background-color: rgba(102, 217, 239, 0.1);
+            border-left: 3px solid #66D9EF;
+        }
+        
+        .sidebar-item.active {
+            background-color: rgba(102, 217, 239, 0.15);
+            border-left: 3px solid #66D9EF;
+            color: #66D9EF;
+        }
+        
+        .stat-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .chart-container {
+            background: #2D2D30;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .loading-spinner {
+            border: 2px solid rgba(204, 204, 204, 0.3);
+            border-top: 2px solid #66D9EF;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .mobile-menu-overlay {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="bg-dark-bg text-dark-text font-sans">
+    <!-- Mobile Menu Overlay -->
+    <div id="mobileMenuOverlay" class="fixed inset-0 mobile-menu-overlay z-40 lg:hidden hidden"></div>
+    
+    <!-- Login Form -->
+    <div id="loginContainer" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-dark-bg via-dark-surface to-dark-elevated">
+        <div class="bg-dark-surface border border-dark-border rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-gradient-to-r from-brand-pink to-brand-purple rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"></path>
+                    </svg>
+                </div>
+                <h1 class="text-3xl font-bold text-white mb-2">Analytics Dashboard</h1>
+                <p class="text-dark-muted">FrankLisk.com Visitor Analytics</p>
+            </div>
+            
+            <form id="loginForm" class="space-y-6">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-dark-text mb-2">Username</label>
+                    <input type="text" id="username" required 
+                           class="w-full px-4 py-3 bg-dark-elevated border border-dark-border rounded-lg text-dark-text placeholder-dark-muted focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-dark-text mb-2">Password</label>
+                    <input type="password" id="password" required 
+                           class="w-full px-4 py-3 bg-dark-elevated border border-dark-border rounded-lg text-dark-text placeholder-dark-muted focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                </div>
+                <button type="submit" 
+                        class="w-full py-3 bg-gradient-to-r from-brand-pink to-brand-purple text-white font-semibold rounded-lg hover:scale-105 transform transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-brand-pink focus:ring-offset-2 focus:ring-offset-dark-surface">
+                    Access Dashboard
+                </button>
+            </form>
+            
+            <div id="loginError" class="hidden mt-4 p-3 bg-red-900 bg-opacity-50 border border-red-500 text-red-200 rounded-lg text-sm"></div>
+        </div>
+    </div>
+
+    <!-- Dashboard Layout -->
+    <div id="dashboard" class="hidden">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 bg-dark-surface border-r border-dark-border w-64 lg:w-64 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out z-30">
+            <!-- Logo -->
+            <div class="flex items-center justify-between p-6 border-b border-dark-border">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-brand-pink to-brand-purple rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Analytics</h2>
+                        <p class="text-xs text-dark-muted">FrankLisk.com</p>
+                    </div>
+                </div>
+                <button id="sidebarClose" class="lg:hidden p-2 rounded-lg hover:bg-dark-elevated">
+                    <svg class="w-5 h-5 text-dark-muted" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Navigation -->
+            <nav class="p-4 space-y-2">
+                <div class="sidebar-item active px-4 py-3 rounded-lg cursor-pointer" data-section="overview">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"></path>
+                        </svg>
+                        <span class="font-medium">Overview</span>
+                    </div>
+                </div>
+                
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="visitors">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z"></path>
+                        </svg>
+                        <span class="font-medium">Visitors</span>
+                    </div>
+                </div>
+                
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="geographic">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z"></path>
+                        </svg>
+                        <span class="font-medium">Geographic</span>
+                    </div>
+                </div>
+                
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="devices">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M3 5a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2h-2.22l.123.489.804.804A1 1 0 0113 18H7a1 1 0 01-.707-1.707l.804-.804L7.22 15H5a2 2 0 01-2-2V5zm5.771 7H5V5h10v7H8.771z"></path>
+                        </svg>
+                        <span class="font-medium">Devices</span>
+                    </div>
+                </div>
+                
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="interactions">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"></path>
+                        </svg>
+                        <span class="font-medium">Interactions</span>
+                    </div>
+                </div>
+                
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="settings">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z"></path>
+                        </svg>
+                        <span class="font-medium">Settings</span>
+                    </div>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="lg:ml-64">
+            <!-- Top Bar -->
+            <header class="bg-dark-surface border-b border-dark-border px-4 lg:px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <button id="sidebarToggle" class="lg:hidden p-2 rounded-lg hover:bg-dark-elevated">
+                            <svg class="w-6 h-6 text-dark-text" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z"></path>
+                            </svg>
+                        </button>
+                        <div>
+                            <h1 class="text-xl lg:text-2xl font-bold text-white" id="sectionTitle">Overview</h1>
+                            <p class="text-sm text-dark-muted">Real-time website analytics</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <div class="text-right text-xs text-dark-muted">
+                            <div>Updated: <span id="lastUpdated">--:--</span></div>
+                            <div class="flex items-center justify-end space-x-1">
+                                <div class="w-2 h-2 bg-success rounded-full animate-pulse"></div>
+                                <span>Live</span>
+                            </div>
+                        </div>
+                        <button onclick="logout()" 
+                                class="p-2 bg-dark-elevated hover:bg-red-600 text-dark-muted hover:text-white rounded-lg transition-colors">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Content Area -->
+            <main class="p-4 lg:p-6 space-y-6 min-h-screen">
+                <!-- Overview Section -->
+                <section id="overview-section" class="space-y-6">
+                    <!-- Control Panel -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-4 lg:p-6">
+                        <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div>
+                                    <label for="timePeriod" class="block text-sm font-medium text-dark-text mb-1">Time Period</label>
+                                    <select id="timePeriod" onchange="changeTimePeriod()" 
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                                        <option value="1">Last 24 Hours</option>
+                                        <option value="7">Last 7 Days</option>
+                                        <option value="30" selected>Last 30 Days</option>
+                                        <option value="90">Last 90 Days</option>
+                                        <option value="all">All Time</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <div>
+                                        <label for="startDate" class="block text-sm font-medium text-dark-text mb-1">From</label>
+                                        <input type="date" id="startDate" onchange="updateCustomDateRange()"
+                                               class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue">
+                                    </div>
+                                    <div class="pt-6">
+                                        <span class="text-dark-muted">—</span>
+                                    </div>
+                                    <div>
+                                        <label for="endDate" class="block text-sm font-medium text-dark-text mb-1">To</label>
+                                        <input type="date" id="endDate" onchange="updateCustomDateRange()"
+                                               class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <div>
+                                    <label for="timezoneSelect" class="block text-sm font-medium text-dark-text mb-1">Timezone</label>
+                                    <select id="timezoneSelect" onchange="changeTimezone()" 
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                                        <option value="auto">Auto (Browser)</option>
+                                        <option value="America/New_York">Eastern</option>
+                                        <option value="America/Chicago">Central</option>
+                                        <option value="America/Denver">Mountain</option>
+                                        <option value="America/Los_Angeles">Pacific</option>
+                                        <option value="UTC">UTC</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-dark-text mb-1">Actions</label>
+                                    <button onclick="resetData()" 
+                                            class="px-3 py-2 bg-gradient-to-r from-error to-red-600 text-white font-medium rounded-lg hover:scale-105 transform transition-all duration-200 text-sm h-10 min-w-24">
+                                        Reset Data
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+                        <div class="stat-card bg-dark-surface border border-dark-border rounded-xl p-6" onclick="drillDownMetric('uniqueVisitors')">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium text-dark-muted mb-1">Unique Visitors</p>
+                                    <p class="text-3xl font-bold text-white" id="uniqueVisitors">0</p>
+                                    <p class="text-sm text-dark-muted mt-1" id="uniqueVisitorsChange">Current period</p>
+                                </div>
+                                <div class="w-12 h-12 bg-gradient-to-r from-brand-blue to-brand-purple rounded-lg flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stat-card bg-dark-surface border border-dark-border rounded-xl p-6" onclick="drillDownMetric('totalSessions')">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium text-dark-muted mb-1">Total Sessions</p>
+                                    <p class="text-3xl font-bold text-white" id="totalSessions">0</p>
+                                    <p class="text-sm mt-1" id="sessionsChange">vs unique visitors</p>
+                                </div>
+                                <div class="w-12 h-12 bg-gradient-to-r from-brand-pink to-brand-purple rounded-lg flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stat-card bg-dark-surface border border-dark-border rounded-xl p-6" onclick="drillDownMetric('avgSessionTime')">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium text-dark-muted mb-1">Avg Session Time</p>
+                                    <p class="text-3xl font-bold text-white" id="avgSessionTime">0</p>
+                                    <p class="text-sm text-dark-muted mt-1">minutes</p>
+                                </div>
+                                <div class="w-12 h-12 bg-gradient-to-r from-brand-green to-green-500 rounded-lg flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stat-card bg-dark-surface border border-dark-border rounded-xl p-6" onclick="drillDownMetric('totalPageViews')">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium text-dark-muted mb-1">Page Views</p>
+                                    <p class="text-3xl font-bold text-white" id="totalPageViews">0</p>
+                                    <p class="text-sm text-dark-muted mt-1" id="pageViewsChange">Current period</p>
+                                </div>
+                                <div class="w-12 h-12 bg-gradient-to-r from-brand-orange to-yellow-500 rounded-lg flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Daily Traffic Chart -->
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <div class="flex items-center justify-between mb-6">
+                                <h3 class="text-lg font-semibold text-white">Daily Traffic</h3>
+                                <div class="text-sm text-dark-muted">Last 14 days</div>
+                            </div>
+                            <div class="h-64">
+                                <canvas id="dailyTrafficChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Device Distribution -->
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <div class="flex items-center justify-between mb-6">
+                                <h3 class="text-lg font-semibold text-white">Device Types</h3>
+                                <div class="text-sm text-dark-muted">Current period</div>
+                            </div>
+                            <div class="h-64 flex items-center justify-center">
+                                <canvas id="deviceChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity Table -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl overflow-hidden">
+                        <div class="p-6 border-b border-dark-border">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-semibold text-white">Recent Visitor Sessions</h3>
+                                    <p class="text-sm text-dark-muted mt-1">Live visitor activity and engagement</p>
+                                </div>
+                                <div>
+                                    <label for="rowCount" class="block text-sm font-medium text-dark-text mb-1">Show Rows</label>
+                                    <select id="rowCount" onchange="changeRowCount()" 
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                                        <option value="25">25</option>
+                                        <option value="50" selected>50</option>
+                                        <option value="100">100</option>
+                                        <option value="250">250</option>
+                                        <option value="all">All</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="overflow-x-auto" style="max-height: 400px; overflow-y: auto;">
+                                <table class="w-full">
+                                    <thead class="bg-dark-elevated border-b border-dark-border sticky top-0">
+                                        <tr>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Time</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">IP Address</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Location</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider hidden lg:table-cell">Device</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider hidden lg:table-cell">Browser</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Duration</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider hidden lg:table-cell">Pages</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sessionsTableBody" class="divide-y divide-dark-border">
+                                        <tr>
+                                            <td colspan="8" class="px-6 py-8 text-center">
+                                                <div class="loading-spinner mx-auto mb-2"></div>
+                                                <div class="text-dark-muted">Loading sessions...</div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Visitors Section -->
+                <section id="visitors-section" class="space-y-6 hidden">
+                    <!-- Unique Visitor Stats -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Visitor Types</h3>
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted">New Visitors</span>
+                                    <span class="text-xl font-bold text-brand-green" id="newVisitors">-</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted">Returning</span>
+                                    <span class="text-xl font-bold text-brand-blue" id="returningVisitors">-</span>
+                                </div>
+                                <div class="w-full bg-dark-elevated rounded-full h-2">
+                                    <div class="bg-gradient-to-r from-brand-green to-brand-blue h-2 rounded-full transition-all duration-500" 
+                                         style="width: 0%" id="returningPercentBar"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Unique Visitor Insights</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted text-sm">Total Unique IPs</span>
+                                    <span class="text-lg font-bold text-brand-purple" id="uniqueIPCount">-</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted text-sm">Avg Sessions/Visitor</span>
+                                    <span class="text-lg font-bold text-brand-orange" id="avgSessionsPerVisitor">-</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-dark-muted text-sm">Most Active IP</span>
+                                    <span class="text-lg font-bold text-brand-pink font-mono" id="mostActiveIP">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Session Analytics</h3>
+                            <div class="h-48">
+                                <canvas id="sessionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Unique Visitor Analysis Table -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl overflow-hidden">
+                        <div class="p-6 border-b border-dark-border">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-semibold text-white">Unique Visitor Analysis</h3>
+                                    <p class="text-sm text-dark-muted mt-1">Detailed statistics for each unique visitor by IP address</p>
+                                </div>
+                                <div>
+                                    <select id="visitorRowCount" onchange="changeVisitorRowCount()" 
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue">
+                                        <option value="25">25</option>
+                                        <option value="50" selected>50</option>
+                                        <option value="100">100</option>
+                                        <option value="all">All</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
+                                <table class="w-full">
+                                    <thead class="bg-dark-elevated border-b border-dark-border sticky top-0">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">IP Address</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Location</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Device</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Browser</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Sessions</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Total Time</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Avg/Session</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Pages</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">First Visit</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Last Visit</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Type</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="uniqueVisitorsTableBody" class="divide-y divide-dark-border">
+                                        <tr>
+                                            <td colspan="11" class="px-6 py-8 text-center">
+                                                <div class="loading-spinner mx-auto mb-2"></div>
+                                                <div class="text-dark-muted">Loading unique visitor data...</div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Geographic Section -->
+                <section id="geographic-section" class="space-y-6 hidden">
+                    <!-- Visitor Map -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Unique Visitors by Location</h3>
+                        <div class="h-96 rounded-lg overflow-hidden" id="visitorMap">
+                            <div class="flex items-center justify-center h-full bg-dark-elevated">
+                                <div class="text-center">
+                                    <div class="loading-spinner mx-auto mb-2"></div>
+                                    <div class="text-dark-muted">Loading map...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Top Countries</h3>
+                            <div class="h-64">
+                                <canvas id="countryChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Geographic Distribution</h3>
+                            <div class="space-y-3" id="geographicList">
+                                <div class="loading-spinner mx-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Devices Section -->
+                <section id="devices-section" class="space-y-6 hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Browser Distribution</h3>
+                            <div class="h-64">
+                                <canvas id="browserChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Operating Systems</h3>
+                            <div class="space-y-3" id="osList">
+                                <div class="loading-spinner mx-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Interactions Section -->
+                <section id="interactions-section" class="space-y-6 hidden">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Click Events & User Interactions</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead class="border-b border-dark-border">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Element</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Clicks</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Users</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="clicksTableBody" class="divide-y divide-dark-border">
+                                    <tr>
+                                        <td colspan="4" class="px-4 py-8 text-center">
+                                            <div class="loading-spinner mx-auto mb-2"></div>
+                                            <div class="text-dark-muted">Loading interactions...</div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Settings Section -->
+                <section id="settings-section" class="space-y-6 hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Dashboard Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-dark-text mb-2">Auto-refresh Interval</label>
+                                    <select class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
+                                        <option>Every 5 minutes</option>
+                                        <option>Every 10 minutes</option>
+                                        <option>Every 30 minutes</option>
+                                        <option>Disabled</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-dark-text mb-2">Data Retention</label>
+                                    <select class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
+                                        <option>30 Days</option>
+                                        <option>90 Days</option>
+                                        <option>1 Year</option>
+                                        <option>Unlimited</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4">Data Management</h3>
+                            <div class="space-y-4">
+                                <button class="w-full px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white font-medium rounded-lg transition-colors">
+                                    Export Data (CSV)
+                                </button>
+                                <button onclick="resetData()" 
+                                        class="w-full px-4 py-2 bg-error hover:bg-red-600 text-white font-medium rounded-lg transition-colors">
+                                    Reset All Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // Check if config loaded properly, otherwise use fallback
+        if (typeof DASHBOARD_CONFIG === 'undefined') {
+            console.warn('DASHBOARD_CONFIG not found, using fallback');
+            window.DASHBOARD_CONFIG = {
+                credentials: { username: 'admin', password: 'franklisk2025' },
+                supabase: {
+                    url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
+                    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
+                },
+                settings: {
+                    autoRefreshInterval: 5 * 60 * 1000,
+                    maxRecentSessions: 50,
+                    sessionTimeout: 24 * 60 * 60 * 1000
+                },
+                colors: {
+                    primary: '#F92672',
+                    secondary: '#66D9EF',
+                    purple: '#AE81FF',
+                    green: '#A6E22E',
+                    orange: '#FD971F'
+                }
+            };
+        }
+
+        let supabase;
+        let charts = {};
+        let refreshInterval = null;
+        let currentTimePeriod = 30;
+        let selectedTimezone = 'auto';
+        let customStartDate = null;
+        let customEndDate = null;
+        let currentSection = 'overview';
+        let maxRows = 50;
+        let maxVisitorRows = 50;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDashboard();
+            setupEventListeners();
+        });
+
+        function initializeDashboard() {
+            console.log('Initializing dashboard...');
+            console.log('Config:', DASHBOARD_CONFIG);
+            
+            try {
+                supabase = window.supabase.createClient(
+                    DASHBOARD_CONFIG.supabase.url, 
+                    DASHBOARD_CONFIG.supabase.key
+                );
+                console.log('Supabase client created:', supabase);
+                
+                updateDateInputsForPeriod();
+                
+                if (localStorage.getItem('analyticsLoggedIn') === 'true') {
+                    showDashboard();
+                }
+            } catch (error) {
+                console.error('Error initializing dashboard:', error);
+            }
+        }
+
+        function setupEventListeners() {
+            // Login form
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                console.log('Setting up login form listener');
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    console.log('Login form submitted');
+                    handleLogin();
+                });
+            } else {
+                console.error('Login form not found');
+            }
+
+            // Sidebar navigation
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    const section = this.getAttribute('data-section');
+                    switchSection(section);
+                });
+            });
+
+            // Mobile menu
+            document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+            document.getElementById('sidebarClose').addEventListener('click', toggleSidebar);
+            document.getElementById('mobileMenuOverlay').addEventListener('click', toggleSidebar);
+
+            // Logout
+            window.logout = logout;
+        }
+
+        function handleLogin() {
+            console.log('handleLogin called');
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            console.log('Attempting login with:', username);
+            console.log('Expected credentials:', DASHBOARD_CONFIG.credentials.username, DASHBOARD_CONFIG.credentials.password);
+            
+            if (username === DASHBOARD_CONFIG.credentials.username && 
+                password === DASHBOARD_CONFIG.credentials.password) {
+                console.log('Login successful');
+                localStorage.setItem('analyticsLoggedIn', 'true');
+                showDashboard();
+            } else {
+                console.log('Login failed - invalid credentials');
+                showError('Invalid credentials. Please try again.');
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('loginError');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+
+        function logout() {
+            localStorage.removeItem('analyticsLoggedIn');
+            if (refreshInterval) clearInterval(refreshInterval);
+            document.getElementById('loginContainer').classList.remove('hidden');
+            document.getElementById('dashboard').classList.add('hidden');
+        }
+
+        function showDashboard() {
+            console.log('Showing dashboard...');
+            document.getElementById('loginContainer').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            console.log('Loading analytics data...');
+            loadAnalyticsData();
+            
+            refreshInterval = setInterval(loadAnalyticsData, DASHBOARD_CONFIG.settings.autoRefreshInterval);
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobileMenuOverlay');
+            
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function switchSection(section) {
+            // Update active sidebar item
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelector(`[data-section="${section}"]`).classList.add('active');
+            
+            // Hide all sections
+            document.querySelectorAll('main section').forEach(sec => {
+                sec.classList.add('hidden');
+            });
+            
+            // Show selected section
+            document.getElementById(`${section}-section`).classList.remove('hidden');
+            
+            // Update title
+            const titles = {
+                overview: 'Overview',
+                visitors: 'Visitor Analysis',
+                geographic: 'Geographic Distribution', 
+                devices: 'Device & Browser Analysis',
+                interactions: 'User Interactions',
+                settings: 'Dashboard Settings'
+            };
+            document.getElementById('sectionTitle').textContent = titles[section];
+            
+            currentSection = section;
+            
+            // Close mobile menu if open
+            if (window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+        }
+
+        function updateLastUpdated() {
+            document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+        }
+
+        function changeTimePeriod() {
+            currentTimePeriod = document.getElementById('timePeriod').value;
+            updateDateInputsForPeriod();
+            loadAnalyticsData();
+        }
+
+        function updateDateInputsForPeriod() {
+            const endDate = new Date();
+            let startDate = new Date();
+            
+            switch(currentTimePeriod) {
+                case '1':
+                    startDate.setDate(endDate.getDate() - 1);
+                    break;
+                case '7':
+                    startDate.setDate(endDate.getDate() - 7);
+                    break;
+                case '30':
+                    startDate.setDate(endDate.getDate() - 30);
+                    break;
+                case '90':
+                    startDate.setDate(endDate.getDate() - 90);
+                    break;
+                case 'all':
+                    startDate = new Date('2024-01-01');
+                    break;
+                default:
+                    startDate.setDate(endDate.getDate() - 30);
+            }
+            
+            document.getElementById('startDate').value = startDate.toISOString().split('T')[0];
+            document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+            
+            customStartDate = document.getElementById('startDate').value;
+            customEndDate = document.getElementById('endDate').value;
+        }
+
+        function updateCustomDateRange() {
+            customStartDate = document.getElementById('startDate').value;
+            customEndDate = document.getElementById('endDate').value;
+            loadAnalyticsData();
+        }
+
+        function changeTimezone() {
+            selectedTimezone = document.getElementById('timezoneSelect').value;
+            loadAnalyticsData();
+        }
+
+        function changeRowCount() {
+            const value = document.getElementById('rowCount').value;
+            maxRows = value === 'all' ? 1000 : parseInt(value);
+            console.log('Row count changed to:', maxRows);
+            loadRecentSessions(); // Reload just the sessions table
+        }
+
+        function changeVisitorRowCount() {
+            const value = document.getElementById('visitorRowCount').value;
+            maxVisitorRows = value === 'all' ? 1000 : parseInt(value);
+            console.log('Visitor row count changed to:', maxVisitorRows);
+            loadUniqueVisitorTable(); // Reload unique visitor table
+        }
+
+        function drillDownMetric(metricType) {
+            switch(metricType) {
+                case 'uniqueVisitors':
+                case 'totalSessions':
+                    switchSection('visitors');
+                    break;
+                case 'avgSessionTime':
+                    switchSection('visitors');
+                    break;
+                case 'totalPageViews':
+                    switchSection('interactions');
+                    break;
+            }
+        }
+
+        async function loadAnalyticsData() {
+            try {
+                console.log('loadAnalyticsData called');
+                updateLastUpdated();
+                
+                console.log('Loading key metrics...');
+                await loadKeyMetrics();
+                
+                console.log('Loading charts...');
+                await loadCharts();
+                
+                console.log('Loading tables...');
+                await loadTables();
+                
+                console.log('Analytics data loaded successfully');
+            } catch (error) {
+                console.error('Error loading analytics data:', error);
+            }
+        }
+
+        function getDateFilter() {
+            if (currentTimePeriod === 'all') return null;
+            
+            return {
+                start: customStartDate ? new Date(customStartDate).toISOString() : null,
+                end: customEndDate ? new Date(customEndDate + 'T23:59:59').toISOString() : null
+            };
+        }
+
+        function formatDateWithTimezone(dateString) {
+            const date = new Date(dateString);
+            
+            if (selectedTimezone === 'auto') {
+                return date.toLocaleString();
+            }
+            
+            return date.toLocaleString('en-US', {
+                timeZone: selectedTimezone,
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        async function loadKeyMetrics() {
+            try {
+                const dateFilter = getDateFilter();
+                
+                // Base queries for unique visitors (using ip_address as unique identifier)
+                let uniqueQuery = supabase.from('visitor_sessions').select('ip_address');
+                let totalSessionsQuery = supabase.from('visitor_sessions').select('*', { count: 'exact', head: true });
+                let sessionsQuery = supabase.from('visitor_sessions').select('total_time_seconds').not('total_time_seconds', 'is', null);
+                let pageViewsQuery = supabase.from('page_views').select('*', { count: 'exact', head: true });
+
+                // Apply date filters
+                if (dateFilter?.start) {
+                    uniqueQuery = uniqueQuery.gte('created_at', dateFilter.start);
+                    totalSessionsQuery = totalSessionsQuery.gte('created_at', dateFilter.start);
+                    sessionsQuery = sessionsQuery.gte('created_at', dateFilter.start);
+                    pageViewsQuery = pageViewsQuery.gte('created_at', dateFilter.start);
+                }
+                if (dateFilter?.end) {
+                    uniqueQuery = uniqueQuery.lte('created_at', dateFilter.end);
+                    totalSessionsQuery = totalSessionsQuery.lte('created_at', dateFilter.end);
+                    sessionsQuery = sessionsQuery.lte('created_at', dateFilter.end);
+                    pageViewsQuery = pageViewsQuery.lte('created_at', dateFilter.end);
+                }
+
+                const [uniqueResult, totalSessionsResult, sessionsResult, pageViewsResult] = await Promise.all([
+                    uniqueQuery, totalSessionsQuery, sessionsQuery, pageViewsQuery
+                ]);
+
+                // Calculate unique visitors by counting distinct IP addresses
+                const uniqueIPs = new Set();
+                uniqueResult.data?.forEach(session => {
+                    if (session.ip_address) {
+                        uniqueIPs.add(session.ip_address);
+                    }
+                });
+
+                const avgTime = sessionsResult.data?.length > 0 ? 
+                    sessionsResult.data.reduce((sum, s) => sum + (s.total_time_seconds || 0), 0) / sessionsResult.data.length : 0;
+
+                const uniqueCount = uniqueIPs.size;
+                const totalSessions = totalSessionsResult.count || 0;
+                const sessionsPerVisitor = uniqueCount > 0 ? (totalSessions / uniqueCount).toFixed(1) : '0';
+
+                updateUI({
+                    uniqueVisitors: uniqueCount.toLocaleString(),
+                    totalSessions: totalSessions.toLocaleString(),
+                    avgSessionTime: Math.round(avgTime / 60),
+                    totalPageViews: (pageViewsResult.count || 0).toLocaleString()
+                });
+
+                // Update change indicators
+                document.getElementById('sessionsChange').textContent = `${sessionsPerVisitor} sessions/visitor`;
+
+            } catch (error) {
+                console.error('Error loading key metrics:', error);
+            }
+        }
+
+        function updateUI(metrics) {
+            Object.entries(metrics).forEach(([key, value]) => {
+                const element = document.getElementById(key);
+                if (element) {
+                    // Clear any loading spinners first
+                    element.innerHTML = '';
+                    element.textContent = value;
+                    console.log(`Updated ${key}:`, value);
+                }
+            });
+        }
+
+        async function loadCharts() {
+            await Promise.all([
+                loadDailyTrafficChart(),
+                loadDeviceChart(),
+                loadCountryChart(),
+                loadBrowserChart(),
+                loadSessionChart()
+            ]);
+        }
+
+        async function loadSessionChart() {
+            try {
+                const { data } = await getFilteredData('visitor_sessions', 'created_at', 7);
+                const sessionData = processTimeSeriesData(data, 7);
+
+                destroyChart('sessionChart');
+                charts.sessionChart = createChart('sessionChart', {
+                    type: 'bar',
+                    data: {
+                        labels: Object.keys(sessionData),
+                        datasets: [{
+                            label: 'Sessions',
+                            data: Object.values(sessionData),
+                            backgroundColor: '#66D9EF',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: getChartOptions('bar')
+                });
+            } catch (error) {
+                console.error('Error loading session chart:', error);
+            }
+        }
+
+        async function loadDailyTrafficChart() {
+            try {
+                const { data } = await getFilteredData('visitor_sessions', 'created_at', 14);
+                const dailyData = processTimeSeriesData(data, 14);
+
+                destroyChart('dailyTraffic');
+                charts.dailyTraffic = createChart('dailyTrafficChart', {
+                    type: 'line',
+                    data: {
+                        labels: Object.keys(dailyData),
+                        datasets: [{
+                            label: 'Visitors',
+                            data: Object.values(dailyData),
+                            borderColor: '#66D9EF',
+                            backgroundColor: 'rgba(102, 217, 239, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            pointHoverBackgroundColor: '#F92672'
+                        }]
+                    },
+                    options: getChartOptions()
+                });
+            } catch (error) {
+                console.error('Error loading daily traffic chart:', error);
+            }
+        }
+
+        async function getFilteredData(table, dateField, daysBack = null) {
+            let query = supabase.from(table).select('*');
+            
+            if (daysBack) {
+                const startDate = new Date();
+                startDate.setDate(startDate.getDate() - daysBack);
+                query = query.gte(dateField, startDate.toISOString());
+            }
+            
+            const dateFilter = getDateFilter();
+            if (dateFilter?.start) query = query.gte(dateField, dateFilter.start);
+            if (dateFilter?.end) query = query.lte(dateField, dateFilter.end);
+            
+            return query;
+        }
+
+        function processTimeSeriesData(data, days) {
+            const result = {};
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                result[date.toLocaleDateString()] = 0;
+            }
+            
+            data?.forEach(item => {
+                const date = new Date(item.created_at).toLocaleDateString();
+                if (result.hasOwnProperty(date)) result[date]++;
+            });
+            
+            return result;
+        }
+
+        function destroyChart(chartKey) {
+            if (charts[chartKey]) charts[chartKey].destroy();
+        }
+
+        function createChart(canvasId, config) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            return new Chart(ctx, config);
+        }
+
+        function getChartOptions(type = 'default') {
+            const base = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        beginAtZero: true,
+                        grid: { color: '#4A4A4F' },
+                        ticks: { color: '#858585', stepSize: 1 }
+                    },
+                    x: {
+                        grid: { color: '#4A4A4F' },
+                        ticks: { color: '#858585' }
+                    }
+                }
+            };
+
+            const chartTypes = {
+                'doughnut': {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#CCCCCC', padding: 15 } }
+                    }
+                },
+                'pie': {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#CCCCCC', padding: 15 } }
+                    }
+                },
+                'bar': {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#4A4A4F' }, ticks: { color: '#858585', stepSize: 1 } },
+                        x: { grid: { display: false }, ticks: { color: '#858585' } }
+                    }
+                }
+            };
+
+            return chartTypes[type] || base;
+        }
+
+        async function loadDeviceChart() {
+            try {
+                const { data } = await supabase.from('visitor_sessions').select('device_type');
+                const deviceCounts = processDeviceData(data);
+
+                destroyChart('device');
+                charts.device = createChart('deviceChart', {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Mobile', 'Desktop', 'Tablet'],
+                        datasets: [{
+                            data: [deviceCounts.mobile, deviceCounts.desktop, deviceCounts.tablet],
+                            backgroundColor: ['#F92672', '#66D9EF', '#AE81FF'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: getChartOptions('doughnut')
+                });
+            } catch (error) {
+                console.error('Error loading device chart:', error);
+            }
+        }
+
+        function processDeviceData(data) {
+            const counts = { mobile: 0, desktop: 0, tablet: 0 };
+            data?.forEach(session => {
+                const device = session.device_type || 'desktop';
+                if (counts.hasOwnProperty(device)) counts[device]++;
+            });
+            return counts;
+        }
+
+        async function loadCountryChart() {
+            try {
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('country')
+                    .not('country', 'is', null);
+
+                const countryCounts = {};
+                data?.forEach(session => {
+                    const country = session.country || 'Unknown';
+                    countryCounts[country] = (countryCounts[country] || 0) + 1;
+                });
+
+                const sortedCountries = Object.entries(countryCounts)
+                    .sort(([,a], [,b]) => b - a)
+                    .slice(0, 8);
+
+                if (charts.country) charts.country.destroy();
+
+                const ctx = document.getElementById('countryChart').getContext('2d');
+                charts.country = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedCountries.map(([country]) => country),
+                        datasets: [{
+                            label: 'Visitors',
+                            data: sortedCountries.map(([, count]) => count),
+                            backgroundColor: '#66D9EF',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { 
+                                beginAtZero: true,
+                                grid: { color: '#4A4A4F' },
+                                ticks: { color: '#858585', stepSize: 1 }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: '#858585' }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading country chart:', error);
+            }
+        }
+
+        async function loadBrowserChart() {
+            try {
+                const { data } = await supabase.from('visitor_sessions').select('browser');
+
+                const browserCounts = {};
+                data?.forEach(session => {
+                    const browser = session.browser || 'Unknown';
+                    browserCounts[browser] = (browserCounts[browser] || 0) + 1;
+                });
+
+                if (charts.browser) charts.browser.destroy();
+
+                const ctx = document.getElementById('browserChart').getContext('2d');
+                charts.browser = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(browserCounts),
+                        datasets: [{
+                            data: Object.values(browserCounts),
+                            backgroundColor: ['#66D9EF', '#F92672', '#AE81FF', '#A6E22E', '#FD971F']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: '#CCCCCC', padding: 15 }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading browser chart:', error);
+            }
+        }
+
+        async function loadTables() {
+            await Promise.all([
+                loadRecentSessions(),
+                loadGeographicDistribution(),
+                loadOperatingSystems(),
+                loadVisitorAnalytics(),
+                loadVisitorMap(),
+                loadClickEvents(),
+                loadUniqueVisitorTable()
+            ]);
+        }
+
+        async function loadGeographicDistribution() {
+            try {
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('country, region, city, ip_address')
+                    .not('country', 'is', null);
+
+                const locationStats = {};
+                data?.forEach(session => {
+                    const key = `${session.country}, ${session.region || 'Unknown'}`;
+                    if (!locationStats[key]) {
+                        locationStats[key] = { count: 0, cities: new Set() };
+                    }
+                    locationStats[key].count++;
+                    if (session.city) locationStats[key].cities.add(session.city);
+                });
+
+                const sortedLocations = Object.entries(locationStats)
+                    .sort(([,a], [,b]) => b.count - a.count)
+                    .slice(0, 10);
+
+                const container = document.getElementById('geographicList');
+                container.innerHTML = '';
+
+                if (sortedLocations.length === 0) {
+                    container.innerHTML = '<div class="text-dark-muted text-center">No geographic data found</div>';
+                    return;
+                }
+
+                sortedLocations.forEach(([location, stats]) => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center justify-between p-3 bg-dark-elevated rounded-lg';
+                    div.innerHTML = `
+                        <div>
+                            <div class="text-dark-text font-medium">${location}</div>
+                            <div class="text-xs text-dark-muted">${stats.cities.size} cities</div>
+                        </div>
+                        <div class="text-brand-blue font-bold">${stats.count}</div>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error('Error loading geographic distribution:', error);
+            }
+        }
+
+        async function loadOperatingSystems() {
+            try {
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('operating_system');
+
+                const osStats = {};
+                data?.forEach(session => {
+                    const os = session.operating_system || 'Unknown';
+                    osStats[os] = (osStats[os] || 0) + 1;
+                });
+
+                const sortedOS = Object.entries(osStats)
+                    .sort(([,a], [,b]) => b - a)
+                    .slice(0, 10);
+
+                const container = document.getElementById('osList');
+                container.innerHTML = '';
+
+                if (sortedOS.length === 0) {
+                    container.innerHTML = '<div class="text-dark-muted text-center">No operating system data found</div>';
+                    return;
+                }
+
+                sortedOS.forEach(([os, count]) => {
+                    const percentage = data?.length > 0 ? Math.round((count / data.length) * 100) : 0;
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center justify-between p-3 bg-dark-elevated rounded-lg';
+                    div.innerHTML = `
+                        <div class="flex items-center space-x-3">
+                            <div class="w-3 h-3 bg-brand-purple rounded-full"></div>
+                            <span class="text-dark-text font-medium">${os}</span>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-brand-purple font-bold">${count}</div>
+                            <div class="text-xs text-dark-muted">${percentage}%</div>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error('Error loading operating systems:', error);
+            }
+        }
+
+        async function loadVisitorAnalytics() {
+            try {
+                // Get comprehensive visitor data
+                const { data: allSessions } = await supabase
+                    .from('visitor_sessions')
+                    .select('ip_address, is_returning_visitor, session_id');
+
+                // Calculate unique visitor metrics
+                const ipStats = {};
+                allSessions?.forEach(session => {
+                    const ip = session.ip_address;
+                    if (ip) {
+                        if (!ipStats[ip]) {
+                            ipStats[ip] = { sessions: 0, isReturning: session.is_returning_visitor };
+                        }
+                        ipStats[ip].sessions++;
+                    }
+                });
+
+                const uniqueIPs = Object.keys(ipStats).length;
+                const totalSessions = allSessions?.length || 0;
+                const avgSessionsPerVisitor = uniqueIPs > 0 ? (totalSessions / uniqueIPs).toFixed(1) : '0';
+
+                // Find most active IP
+                const mostActiveIP = Object.entries(ipStats)
+                    .sort(([,a], [,b]) => b.sessions - a.sessions)[0];
+
+                // Load visitor type data
+                const [newResult, returningResult] = await Promise.all([
+                    supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', false),
+                    supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', true)
+                ]);
+
+                const newCount = newResult.count || 0;
+                const returningCount = returningResult.count || 0;
+                const total = newCount + returningCount;
+                const returningPercent = total > 0 ? Math.round((returningCount / total) * 100) : 0;
+
+                // Update UI elements
+                document.getElementById('newVisitors').textContent = newCount.toLocaleString();
+                document.getElementById('returningVisitors').textContent = returningCount.toLocaleString();
+                document.getElementById('returningPercentBar').style.width = `${returningPercent}%`;
+                
+                document.getElementById('uniqueIPCount').textContent = uniqueIPs.toLocaleString();
+                document.getElementById('avgSessionsPerVisitor').textContent = avgSessionsPerVisitor;
+                document.getElementById('mostActiveIP').textContent = mostActiveIP ? mostActiveIP[0] : 'None';
+
+            } catch (error) {
+                console.error('Error loading visitor analytics:', error);
+            }
+        }
+
+        async function loadVisitorMap() {
+            try {
+                const { data } = await supabase
+                    .from('visitor_sessions')
+                    .select('country, ip_address, city')
+                    .not('country', 'is', null);
+
+                // Count unique visitors by country
+                const countryVisitors = {};
+                data?.forEach(session => {
+                    const country = session.country;
+                    if (country && session.ip_address) {
+                        if (!countryVisitors[country]) {
+                            countryVisitors[country] = new Set();
+                        }
+                        countryVisitors[country].add(session.ip_address);
+                    }
+                });
+
+                const mapContainer = document.getElementById('visitorMap');
+                mapContainer.innerHTML = '<div id="worldMap" style="height: 100%; width: 100%;"></div>';
+
+                if (Object.keys(countryVisitors).length === 0) {
+                    mapContainer.innerHTML = `
+                        <div class="flex items-center justify-center h-full text-dark-muted">
+                            <div class="text-center">
+                                <svg class="w-16 h-16 mx-auto mb-4 text-dark-border" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z"></path>
+                                </svg>
+                                <div>No geographic data available</div>
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Initialize Leaflet map
+                const map = L.map('worldMap', {
+                    preferCanvas: true,
+                    zoomControl: true,
+                    attributionControl: false
+                }).setView([20, 0], 2);
+
+                // Add dark tile layer
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                    subdomains: 'abcd',
+                    maxZoom: 19
+                }).addTo(map);
+
+                // Country coordinates (simplified mapping)
+                const countryCoords = {
+                    'United States': [39.8283, -98.5795],
+                    'Canada': [56.1304, -106.3468],
+                    'United Kingdom': [55.3781, -3.4360],
+                    'Germany': [51.1657, 10.4515],
+                    'France': [46.6034, 1.8883],
+                    'Japan': [36.2048, 138.2529],
+                    'Australia': [-25.2744, 133.7751],
+                    'Brazil': [-14.2350, -51.9253],
+                    'India': [20.5937, 78.9629],
+                    'China': [35.8617, 104.1954],
+                    'Spain': [40.4637, -3.7492],
+                    'Italy': [41.8719, 12.5674],
+                    'Netherlands': [52.1326, 5.2913],
+                    'Sweden': [60.1282, 18.6435],
+                    'Norway': [60.4720, 8.4689],
+                    'Denmark': [56.2639, 9.5018],
+                    'Finland': [61.9241, 25.7482],
+                    'Mexico': [23.6345, -102.5528],
+                    'Argentina': [-38.4161, -63.6167],
+                    'South Africa': [-30.5595, 22.9375],
+                    'Russia': [61.5240, 105.3188],
+                    'South Korea': [35.9078, 127.7669]
+                };
+
+                // Add markers for each country with unique visitors
+                Object.entries(countryVisitors).forEach(([country, ips]) => {
+                    const coords = countryCoords[country];
+                    if (coords) {
+                        const uniqueCount = ips.size;
+                        
+                        // Create custom marker based on visitor count
+                        const markerSize = Math.min(Math.max(uniqueCount * 3, 10), 50);
+                        const markerColor = uniqueCount > 5 ? '#F92672' : uniqueCount > 2 ? '#66D9EF' : '#A6E22E';
+                        
+                        const marker = L.circleMarker(coords, {
+                            radius: markerSize / 2,
+                            fillColor: markerColor,
+                            color: '#ffffff',
+                            weight: 2,
+                            opacity: 0.8,
+                            fillOpacity: 0.7
+                        });
+
+                        marker.bindPopup(`
+                            <div style="color: #333; font-family: Inter, sans-serif;">
+                                <strong style="color: #F92672;">${country}</strong><br>
+                                <span style="color: #666;">Unique Visitors: <strong>${uniqueCount}</strong></span>
+                            </div>
+                        `);
+
+                        marker.addTo(map);
+                    }
+                });
+
+                // Add legend
+                const legend = L.control({ position: 'bottomright' });
+                legend.onAdd = function(map) {
+                    const div = L.DomUtil.create('div', 'info legend');
+                    div.style.background = 'rgba(45, 45, 48, 0.9)';
+                    div.style.color = '#CCCCCC';
+                    div.style.padding = '10px';
+                    div.style.borderRadius = '8px';
+                    div.style.fontSize = '12px';
+                    div.innerHTML = `
+                        <div><strong>Unique Visitors</strong></div>
+                        <div><span style="color: #A6E22E;">●</span> 1-2 visitors</div>
+                        <div><span style="color: #66D9EF;">●</span> 3-5 visitors</div>
+                        <div><span style="color: #F92672;">●</span> 5+ visitors</div>
+                    `;
+                    return div;
+                };
+                legend.addTo(map);
+
+            } catch (error) {
+                console.error('Error loading visitor map:', error);
+                const mapContainer = document.getElementById('visitorMap');
+                mapContainer.innerHTML = `
+                    <div class="flex items-center justify-center h-full text-error">
+                        <div class="text-center">
+                            <div>Error loading map visualization</div>
+                            <div class="text-sm text-dark-muted mt-2">Check console for details</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        async function loadClickEvents() {
+            try {
+                const { data } = await supabase
+                    .from('click_events')
+                    .select('element_type, element_text, element_url, session_id, timestamp')
+                    .order('timestamp', { ascending: false });
+
+                console.log('Click events data:', data);
+
+                // Process click data
+                const clickStats = {};
+                data?.forEach(click => {
+                    const key = click.element_text || click.element_url || `${click.element_type}_unknown`;
+                    if (!clickStats[key]) {
+                        clickStats[key] = {
+                            type: click.element_type,
+                            text: click.element_text || click.element_url || 'Unknown',
+                            clicks: 0,
+                            uniqueUsers: new Set()
+                        };
+                    }
+                    clickStats[key].clicks++;
+                    if (click.session_id) {
+                        clickStats[key].uniqueUsers.add(click.session_id);
+                    }
+                });
+
+                const tbody = document.getElementById('clicksTableBody');
+                tbody.innerHTML = '';
+
+                const sortedClicks = Object.entries(clickStats)
+                    .sort(([,a], [,b]) => b.clicks - a.clicks)
+                    .slice(0, 20);
+
+                if (sortedClicks.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="4" class="px-6 py-8 text-center text-dark-muted">
+                                No interaction data found for the selected period
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                sortedClicks.forEach(([key, stats]) => {
+                    const clickRate = stats.uniqueUsers.size > 0 ? 
+                        Math.round(stats.clicks / stats.uniqueUsers.size * 100) : 0;
+                    
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-dark-elevated transition-colors';
+                    row.innerHTML = `
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 text-xs bg-brand-blue bg-opacity-20 text-brand-blue rounded capitalize">
+                                    ${stats.type}
+                                </span>
+                                <span class="truncate max-w-xs" title="${stats.text}">
+                                    ${stats.text}
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-sm font-bold text-brand-pink">
+                            ${stats.clicks}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${stats.uniqueUsers.size}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-brand-green">
+                            ${clickRate}%
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading click events:', error);
+            }
+        }
+
+        async function loadUniqueVisitorTable() {
+            try {
+                console.log('Loading unique visitor table...');
+                
+                // Get all session data for analysis
+                let query = supabase
+                    .from('visitor_sessions')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                const dateFilter = getDateFilter();
+                if (dateFilter && dateFilter.start) {
+                    query = query.gte('created_at', dateFilter.start);
+                }
+                if (dateFilter && dateFilter.end) {
+                    query = query.lte('created_at', dateFilter.end);
+                }
+
+                const { data } = await query;
+
+                // Process data by IP address
+                const visitorStats = {};
+                data?.forEach(session => {
+                    const ip = session.ip_address;
+                    if (!ip) return;
+
+                    if (!visitorStats[ip]) {
+                        visitorStats[ip] = {
+                            ip: ip,
+                            country: session.country || 'Unknown',
+                            region: session.region || 'Unknown', 
+                            city: session.city || 'Unknown',
+                            device_type: session.device_type || 'Unknown',
+                            browser: session.browser || 'Unknown',
+                            operating_system: session.operating_system || 'Unknown',
+                            sessions: [],
+                            totalTime: 0,
+                            totalPageViews: 0,
+                            isReturning: session.is_returning_visitor,
+                            firstVisit: session.created_at,
+                            lastVisit: session.created_at
+                        };
+                    }
+
+                    const stats = visitorStats[ip];
+                    stats.sessions.push(session);
+                    stats.totalTime += session.total_time_seconds || 0;
+                    stats.totalPageViews += session.page_views || 0;
+                    
+                    // Update visit dates
+                    if (new Date(session.created_at) < new Date(stats.firstVisit)) {
+                        stats.firstVisit = session.created_at;
+                    }
+                    if (new Date(session.created_at) > new Date(stats.lastVisit)) {
+                        stats.lastVisit = session.created_at;
+                    }
+                });
+
+                // Sort by most recent activity and apply row limit
+                const sortedVisitors = Object.values(visitorStats)
+                    .sort((a, b) => new Date(b.lastVisit) - new Date(a.lastVisit))
+                    .slice(0, maxVisitorRows === 1000 ? visitorStats.length : maxVisitorRows);
+
+                const tbody = document.getElementById('uniqueVisitorsTableBody');
+                tbody.innerHTML = '';
+
+                if (sortedVisitors.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="11" class="px-6 py-8 text-center text-dark-muted">
+                                No unique visitor data found for the selected period
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                sortedVisitors.forEach(visitor => {
+                    const sessionCount = visitor.sessions.length;
+                    const avgSessionTime = sessionCount > 0 ? Math.round(visitor.totalTime / sessionCount / 60) : 0;
+                    const totalMinutes = Math.round(visitor.totalTime / 60);
+                    const daysBetween = Math.ceil((new Date(visitor.lastVisit) - new Date(visitor.firstVisit)) / (1000 * 60 * 60 * 24)) || 0;
+                    
+                    const visitorType = sessionCount > 3 ? 'High' : sessionCount > 1 ? 'Medium' : 'Low';
+                    const typeColor = sessionCount > 3 ? 'text-brand-pink' : sessionCount > 1 ? 'text-brand-blue' : 'text-brand-green';
+
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-dark-elevated transition-colors';
+                    row.innerHTML = `
+                        <td class="px-4 py-3 text-sm text-brand-blue font-mono">
+                            ${visitor.ip}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            <div>${visitor.city}, ${visitor.region}</div>
+                            <div class="text-xs text-dark-muted">${visitor.country}</div>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            <div>${visitor.device_type}</div>
+                            <div class="text-xs text-dark-muted">${visitor.operating_system}</div>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${visitor.browser}
+                        </td>
+                        <td class="px-4 py-3 text-sm font-bold text-brand-orange">
+                            ${sessionCount}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${totalMinutes}m
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${avgSessionTime}m
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${visitor.totalPageViews}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${formatDateWithTimezone(visitor.firstVisit)}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-dark-text">
+                            ${formatDateWithTimezone(visitor.lastVisit)}
+                        </td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="px-2 py-1 text-xs bg-opacity-20 rounded-full ${typeColor.replace('text-', 'bg-')} ${typeColor}">
+                                ${visitorType}
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                console.log(`Loaded ${sortedVisitors.length} unique visitors`);
+            } catch (error) {
+                console.error('Error loading unique visitor table:', error);
+            }
+        }
+
+        async function loadRecentSessions() {
+            try {
+                let query = supabase
+                    .from('visitor_sessions')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                const dateFilter = getDateFilter();
+                if (dateFilter && dateFilter.start) {
+                    query = query.gte('created_at', dateFilter.start);
+                }
+                if (dateFilter && dateFilter.end) {
+                    query = query.lte('created_at', dateFilter.end);
+                }
+
+                const { data } = await (maxRows === 1000 ? query : query.limit(maxRows));
+
+                const tbody = document.getElementById('sessionsTableBody');
+                tbody.innerHTML = '';
+
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="8" class="px-6 py-8 text-center text-dark-muted">
+                                No visitor sessions found for the selected period
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                data.forEach(session => {
+                    const isActive = session.session_end ? false : 
+                        (Date.now() - new Date(session.created_at).getTime()) < DASHBOARD_CONFIG.settings.sessionTimeout;
+                    
+                    const statusBadge = isActive ? 
+                        '<span class="px-2 py-1 text-xs bg-success bg-opacity-20 text-success rounded-full">Active</span>' :
+                        '<span class="px-2 py-1 text-xs bg-dark-elevated text-dark-muted rounded-full">Ended</span>';
+
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-dark-elevated transition-colors';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
+                            ${formatDateWithTimezone(session.created_at)}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-blue font-mono">
+                            ${session.ip_address || 'Unknown'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
+                            ${(session.city || 'Unknown')}, ${(session.country || 'Unknown')}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text hidden lg:table-cell">
+                            ${session.device_type || 'Unknown'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text hidden lg:table-cell">
+                            ${session.browser || 'Unknown'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
+                            ${Math.round((session.total_time_seconds || 0) / 60)}m
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text hidden lg:table-cell">
+                            ${session.page_views || 0}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            ${statusBadge}
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading recent sessions:', error);
+            }
+        }
+
+        async function resetData() {
+            if (!confirm('⚠️ This will permanently delete ALL analytics data.\n\nAre you absolutely sure you want to continue?')) {
+                return;
+            }
+
+            try {
+                await Promise.all([
+                    supabase.from('click_events').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+                    supabase.from('page_views').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+                    supabase.from('visitor_sessions').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+                ]);
+
+                alert('✅ All analytics data has been reset successfully!');
+                loadAnalyticsData();
+            } catch (error) {
+                console.error('Error resetting data:', error);
+                alert('❌ Error resetting data. Check console for details.');
+            }
+        }
+    </script>
+</body>
+</html>

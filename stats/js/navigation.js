@@ -44,36 +44,28 @@ export function switchSection(section) {
         item.classList.remove('active');
     });
     document.querySelector(`[data-section="${section}"]`).classList.add('active');
-
+    
     // Hide all sections
     document.querySelectorAll('main section').forEach(sec => {
         sec.classList.add('hidden');
     });
-
+    
     // Show selected section
     document.getElementById(`${section}-section`).classList.remove('hidden');
-
+    
     // Update title
     const titles = {
         overview: 'Overview',
         visitors: 'Visitor Analysis',
-        geographic: 'Geographic Distribution',
+        geographic: 'Geographic Distribution', 
         devices: 'Device & Browser Analysis',
         interactions: 'User Interactions',
-        quotes: 'Daily Quotes',
         settings: 'Dashboard Settings'
     };
     document.getElementById('sectionTitle').textContent = titles[section];
-
+    
     state.currentSection = section;
-
-    // Load quotes data when switching to quotes section
-    if (section === 'quotes') {
-        import('./quotes.js').then(module => {
-            module.loadQuotesData();
-        });
-    }
-
+    
     // Close mobile menu if open
     if (window.innerWidth < 1024) {
         toggleSidebar();

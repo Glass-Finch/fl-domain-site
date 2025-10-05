@@ -1,10 +1,10 @@
 // Supabase Analytics Tracking System
 // Comprehensive visitor analytics for FrankLisk.com
 
-import supabaseConfig from './api/supabase-config.js';
-
 class AnalyticsTracker {
     constructor() {
+        this.supabaseUrl = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co';
+        this.supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U';
         this.supabase = null;
         this.sessionId = null;
         this.sessionStartTime = Date.now();
@@ -15,8 +15,8 @@ class AnalyticsTracker {
     }
 
     async init() {
-        // Get Supabase client
-        this.supabase = await supabaseConfig.getClient();
+        // Load Supabase client
+        await this.loadSupabase();
         
         // Generate or retrieve session ID
         this.sessionId = this.generateSessionId();
@@ -40,6 +40,20 @@ class AnalyticsTracker {
         console.log('Analytics tracking initialized for session:', this.sessionId);
     }
 
+    async loadSupabase() {
+        // Load Supabase from CDN
+        if (!window.supabase) {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+            document.head.appendChild(script);
+            
+            await new Promise((resolve) => {
+                script.onload = resolve;
+            });
+        }
+        
+        this.supabase = window.supabase.createClient(this.supabaseUrl, this.supabaseKey);
+    }
 
     generateSessionId() {
         // Check if session already exists (within 30 minutes)
