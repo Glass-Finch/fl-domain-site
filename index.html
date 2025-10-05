@@ -61,12 +61,14 @@
     <script src="config.js"></script>
     <script src="seo-config.js"></script>
     <script src="analytics.js"></script>
+    <script type="module" src="banner-quotes.js"></script>
 </head>
 <body class="bg-gradient-to-br from-blue-gradient-start to-blue-gradient-end text-white h-screen flex flex-col overflow-hidden font-sans">
     <header class="banner-header mushroom-bg py-1 px-2 sm:pl-4 sm:pr-0 shadow-xl relative">
         <div class="h-full flex items-center justify-center relative z-10 min-w-0">
             <div class="disclaimer-backdrop px-2 sm:px-3 py-1 flex-shrink min-w-0 overflow-hidden">
-                <a href="mailto:admin@franklisk.com" class="text-white text-xs truncate hover:underline" onclick="trackCustomEvent('contact_admin_clicked', {source: 'banner_disclaimer'})">Contact <span class="font-bold">admin@franklisk.com</span> to claim this domain</a>
+                <!-- Quote will be loaded here by banner-quotes.js -->
+                <span class="text-white text-xs">Loading...</span>
             </div>
         </div>
     </header>
