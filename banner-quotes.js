@@ -1,6 +1,6 @@
 // Banner Quotes System - Handles quote display with truncation and modal
 
-import quotesAPI from './api/quotes.js';
+import quotesAPI from './js/quotes.js';
 import { quoteModal } from './components/quote-modal.js';
 
 class BannerQuotes {

@@ -1,7 +1,7 @@
 // Supabase Analytics Tracking System
 // Comprehensive visitor analytics for FrankLisk.com
 
-import supabaseConfig from './api/supabase-config.js';
+import supabaseConfig from './js/supabase-config.js';
 
 class AnalyticsTracker {
     constructor() {
