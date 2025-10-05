@@ -2,6 +2,12 @@
 // Handles all table loading, rendering, and data display
 
 import { state, getDateFilter, formatDateWithTimezone } from './utils.js';
+import { initializeTableResizing } from './table-utils.js';
+
+// Default column widths for tables
+const SESSIONS_TABLE_WIDTHS = ['15%', '15%', '20%', '10%', '10%', '10%', '10%', '10%'];
+const UNIQUE_VISITORS_WIDTHS = ['12%', '15%', '8%', '8%', '8%', '10%', '10%', '7%', '10%', '10%', '8%'];
+const INTERACTIONS_TABLE_WIDTHS = ['50%', '20%', '15%', '15%'];
 
 export async function loadAllTables() {
     await Promise.all([
@@ -12,7 +18,16 @@ export async function loadAllTables() {
         loadClickEvents(),
         loadUniqueVisitorTable()
     ]);
-    
+
+    // Initialize table resizing for desktop
+    if (window.innerWidth >= 1024) {
+        setTimeout(() => {
+            initializeTableResizing('sessionsTable', SESSIONS_TABLE_WIDTHS);
+            initializeTableResizing('uniqueVisitorsTable', UNIQUE_VISITORS_WIDTHS);
+            initializeTableResizing('interactionsTable', INTERACTIONS_TABLE_WIDTHS);
+        }, 100);
+    }
+
     // Load map separately since it's in a different module
     try {
         const maps = await import('../components/maps.js');
