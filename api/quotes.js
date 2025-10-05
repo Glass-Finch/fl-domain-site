@@ -1,31 +1,15 @@
 // Quotes API - Handles fetching and managing quotes from Supabase
 
+import supabaseConfig from './supabase-config.js';
+
 class QuotesAPI {
     constructor() {
-        this.supabaseUrl = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co';
-        this.supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U';
         this.supabase = null;
-        this.initialized = false;
     }
 
     async init() {
-        if (this.initialized) return;
-
-        // Wait for Supabase to load
-        if (!window.supabase) {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-            document.head.appendChild(script);
-
-            await new Promise((resolve) => {
-                script.onload = resolve;
-            });
-        }
-
-        // Initialize Supabase client
-        const { createClient } = window.supabase;
-        this.supabase = createClient(this.supabaseUrl, this.supabaseKey);
-        this.initialized = true;
+        if (this.supabase) return;
+        this.supabase = await supabaseConfig.getClient();
     }
 
     // Get the daily quote from the database
@@ -55,7 +39,6 @@ class QuotesAPI {
 
             return display;
         } catch (error) {
-            console.error('Error fetching daily quote:', error);
             return { text: 'Contact admin@franklisk.com to claim this domain', author: null, type: 'fallback' };
         }
     }
@@ -87,7 +70,6 @@ class QuotesAPI {
 
             return { success: true, data: quote };
         } catch (error) {
-            console.error('Error setting daily quote:', error);
             return { success: false, error: error.message };
         }
     }
@@ -103,10 +85,9 @@ class QuotesAPI {
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
-            return data;
+            return { success: true, data, error: null };
         } catch (error) {
-            console.error('Error fetching all quotes:', error);
-            return [];
+            return { success: false, data: [], error: error.message };
         }
     }
 
@@ -123,8 +104,7 @@ class QuotesAPI {
             if (error) throw error;
             return { success: true, data };
         } catch (error) {
-            console.error('Error creating quote:', error);
-            return { success: false, error: error.message };
+            return { success: false, data: null, error: error.message };
         }
     }
 
@@ -142,8 +122,7 @@ class QuotesAPI {
             if (error) throw error;
             return { success: true, data };
         } catch (error) {
-            console.error('Error updating quote:', error);
-            return { success: false, error: error.message };
+            return { success: false, data: null, error: error.message };
         }
     }
 
@@ -157,10 +136,9 @@ class QuotesAPI {
                 .eq('id', id);
 
             if (error) throw error;
-            return { success: true };
+            return { success: true, data: null, error: null };
         } catch (error) {
-            console.error('Error deleting quote:', error);
-            return { success: false, error: error.message };
+            return { success: false, data: null, error: error.message };
         }
     }
 
