@@ -2,12 +2,22 @@
 // Handles all table loading, rendering, and data display
 
 import { state, getDateFilter, formatDateWithTimezone } from './utils.js';
-import { initializeTableResizing } from './table-utils.js';
+import { initializeTableResizing, TableSorter } from './table-utils.js';
 
 // Default column widths for tables
 const SESSIONS_TABLE_WIDTHS = ['15%', '15%', '20%', '10%', '10%', '10%', '10%', '10%'];
 const UNIQUE_VISITORS_WIDTHS = ['12%', '15%', '8%', '8%', '8%', '10%', '10%', '7%', '10%', '10%', '8%'];
 const INTERACTIONS_TABLE_WIDTHS = ['50%', '20%', '15%', '15%'];
+
+// Table sorters
+let sessionsSorter = null;
+let uniqueVisitorsSorter = null;
+let interactionsSorter = null;
+
+// Store data for sorting
+let sessionsData = [];
+let uniqueVisitorsData = [];
+let interactionsData = [];
 
 export async function loadAllTables() {
     await Promise.all([
@@ -95,17 +105,44 @@ export async function loadUniqueVisitorTable() {
             }
         });
 
-        // Sort by most recent activity and apply row limit
-        const sortedVisitors = Object.values(visitorStats)
-            .sort((a, b) => new Date(b.lastVisit) - new Date(a.lastVisit))
-            .slice(0, state.maxVisitorRows === 1000 ? Object.keys(visitorStats).length : state.maxVisitorRows);
+        // Convert to array for sorting
+        uniqueVisitorsData = Object.values(visitorStats);
 
-        const tbody = document.getElementById('uniqueVisitorsTableBody');
-        if (!tbody) return;
-        
-        tbody.innerHTML = '';
+        // Add computed field for average time
+        uniqueVisitorsData.forEach(visitor => {
+            visitor.avgTime = visitor.sessions.length > 0 ? visitor.totalTime / visitor.sessions.length : 0;
+        });
 
-        if (sortedVisitors.length === 0) {
+        // Initialize sorter if not exists
+        if (!uniqueVisitorsSorter) {
+            uniqueVisitorsSorter = new TableSorter(
+                'uniqueVisitorsTable',
+                uniqueVisitorsData,
+                renderUniqueVisitorsTable,
+                { column: 'lastVisit', direction: 'desc' } // Default sort by last visit descending
+            );
+            setTimeout(() => uniqueVisitorsSorter.initializeSortHandlers(), 100);
+        } else {
+            uniqueVisitorsSorter.updateData(uniqueVisitorsData);
+        }
+
+        // Render table (sorter will handle sorting)
+        renderUniqueVisitorsTable(uniqueVisitorsData);
+    } catch (error) {
+        console.error('Error loading unique visitor table:', error);
+    }
+}
+
+function renderUniqueVisitorsTable(data) {
+    const tbody = document.getElementById('uniqueVisitorsTableBody');
+    if (!tbody) return;
+
+    // Apply row limit after sorting
+    const displayData = data.slice(0, state.maxVisitorRows === 1000 ? data.length : state.maxVisitorRows);
+
+    tbody.innerHTML = '';
+
+    if (displayData.length === 0) {
             tbody.innerHTML = `
                 <tr>
                     <td colspan="11" class="px-6 py-8 text-center text-dark-muted">
@@ -116,7 +153,7 @@ export async function loadUniqueVisitorTable() {
             return;
         }
 
-        sortedVisitors.forEach(visitor => {
+        displayData.forEach(visitor => {
             const sessionCount = visitor.sessions.length;
             const avgSessionTime = sessionCount > 0 ? Math.round(visitor.totalTime / sessionCount / 60) : 0;
             const totalMinutes = Math.round(visitor.totalTime / 60);
@@ -168,10 +205,7 @@ export async function loadUniqueVisitorTable() {
             tbody.appendChild(row);
         });
 
-        console.log(`Loaded ${sortedVisitors.length} unique visitors`);
-    } catch (error) {
-        console.error('Error loading unique visitor table:', error);
-    }
+        console.log(`Loaded ${displayData.length} unique visitors`);
 }
 
 export async function loadRecentSessions() {
@@ -191,23 +225,47 @@ export async function loadRecentSessions() {
 
         const { data } = await (state.maxRows === 1000 ? query : query.limit(state.maxRows));
 
-        const tbody = document.getElementById('sessionsTableBody');
-        if (!tbody) return;
-        
-        tbody.innerHTML = '';
+        // Store data for sorting
+        sessionsData = data || [];
 
-        if (!data || data.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="8" class="px-6 py-8 text-center text-dark-muted">
-                        No visitor sessions found for the selected period
-                    </td>
-                </tr>
-            `;
-            return;
+        // Initialize sorter if not exists
+        if (!sessionsSorter) {
+            sessionsSorter = new TableSorter(
+                'sessionsTable',
+                sessionsData,
+                renderSessionsTable,
+                { column: 'created_at', direction: 'desc' } // Default sort by time descending
+            );
+            setTimeout(() => sessionsSorter.initializeSortHandlers(), 100);
+        } else {
+            sessionsSorter.updateData(sessionsData);
         }
 
-        data.forEach(session => {
+        // Render table
+        renderSessionsTable(sessionsData);
+    } catch (error) {
+        console.error('Error loading recent sessions:', error);
+    }
+}
+
+function renderSessionsTable(data) {
+    const tbody = document.getElementById('sessionsTableBody');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="px-6 py-8 text-center text-dark-muted">
+                    No visitor sessions found for the selected period
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    data.forEach(session => {
             const isActive = session.session_end ? false : 
                 (Date.now() - new Date(session.created_at).getTime()) < DASHBOARD_CONFIG.settings.sessionTimeout;
             
@@ -224,13 +282,13 @@ export async function loadRecentSessions() {
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-blue font-mono">
                     ${session.ip_address || 'Unknown'}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
+                <td class="px-6 py-4 text-sm text-dark-text truncate max-w-[200px]" title="${(session.city || 'Unknown')}, ${(session.country || 'Unknown')}">
                     ${(session.city || 'Unknown')}, ${(session.country || 'Unknown')}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text hidden lg:table-cell">
+                <td class="px-6 py-4 text-sm text-dark-text truncate max-w-[100px] hidden lg:table-cell" title="${session.device_type || 'Unknown'}">
                     ${session.device_type || 'Unknown'}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text hidden lg:table-cell">
+                <td class="px-6 py-4 text-sm text-dark-text truncate max-w-[100px] hidden lg:table-cell" title="${session.browser || 'Unknown'}">
                     ${session.browser || 'Unknown'}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
@@ -245,9 +303,6 @@ export async function loadRecentSessions() {
             `;
             tbody.appendChild(row);
         });
-    } catch (error) {
-        console.error('Error loading recent sessions:', error);
-    }
 }
 
 export async function loadGeographicDistribution() {
@@ -434,16 +489,43 @@ export async function loadClickEvents() {
             }
         });
 
-        const tbody = document.getElementById('clicksTableBody');
-        if (!tbody) return;
-        
-        tbody.innerHTML = '';
+        // Convert to array and finalize unique user counts
+        interactionsData = Object.values(clickStats).map(stat => ({
+            ...stat,
+            uniqueUsers: stat.uniqueUsers.size,
+            rate: stat.clicks > 0 ? ((stat.uniqueUsers.size / stat.clicks) * 100).toFixed(1) : '0'
+        }));
 
-        const sortedClicks = Object.entries(clickStats)
-            .sort(([,a], [,b]) => b.clicks - a.clicks)
-            .slice(0, 20);
+        // Initialize sorter if not exists
+        if (!interactionsSorter) {
+            interactionsSorter = new TableSorter(
+                'interactionsTable',
+                interactionsData,
+                renderInteractionsTable,
+                { column: 'clicks', direction: 'desc' } // Default sort by clicks descending
+            );
+            setTimeout(() => interactionsSorter.initializeSortHandlers(), 100);
+        } else {
+            interactionsSorter.updateData(interactionsData);
+        }
 
-        if (sortedClicks.length === 0) {
+        // Render table
+        renderInteractionsTable(interactionsData);
+    } catch (error) {
+        console.error('Error loading click events:', error);
+    }
+}
+
+function renderInteractionsTable(data) {
+    const tbody = document.getElementById('clicksTableBody');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+
+    // Apply limit
+    const displayData = data.slice(0, 20);
+
+    if (displayData.length === 0) {
             tbody.innerHTML = `
                 <tr>
                     <td colspan="4" class="px-6 py-8 text-center text-dark-muted">
@@ -454,9 +536,9 @@ export async function loadClickEvents() {
             return;
         }
 
-        sortedClicks.forEach(([key, stats]) => {
-            const clickRate = stats.uniqueUsers.size > 0 ? 
-                Math.round(stats.clicks / stats.uniqueUsers.size * 100) : 0;
+        displayData.forEach(stats => {
+            const clickRate = stats.uniqueUsers > 0 ?
+                Math.round((stats.uniqueUsers / stats.clicks) * 100) : 0;
             
             const row = document.createElement('tr');
             row.className = 'hover:bg-dark-elevated transition-colors';
@@ -475,7 +557,7 @@ export async function loadClickEvents() {
                     ${stats.clicks}
                 </td>
                 <td class="px-4 py-3 text-sm text-dark-text">
-                    ${stats.uniqueUsers.size}
+                    ${stats.uniqueUsers}
                 </td>
                 <td class="px-4 py-3 text-sm text-brand-green">
                     ${clickRate}%
@@ -483,7 +565,4 @@ export async function loadClickEvents() {
             `;
             tbody.appendChild(row);
         });
-    } catch (error) {
-        console.error('Error loading click events:', error);
-    }
 }
