@@ -2,154 +2,13 @@
 // Handles loading and displaying quotes data
 
 import { state } from './utils.js';
+import { initializeTableResizing, resetTableColumnWidths, isMobile } from './table-utils.js';
 
 // Store all quotes for editing
 let allQuotes = [];
 
-// Initialize column resizing for the quotes table
-function initializeColumnResizing() {
-    const table = document.getElementById('quotesTable');
-    if (!table) return;
-
-    // Set table layout to fixed for better control
-    table.style.tableLayout = 'fixed';
-
-    const resizeHandles = table.querySelectorAll('.resize-handle');
-
-    resizeHandles.forEach(handle => {
-        let startX = 0;
-        let startWidth = 0;
-        let column = null;
-        let nextColumn = null;
-        let nextStartWidth = 0;
-
-        handle.addEventListener('mousedown', (e) => {
-            column = handle.parentElement;
-            nextColumn = column.nextElementSibling;
-
-            startX = e.pageX;
-            startWidth = column.offsetWidth;
-
-            if (nextColumn) {
-                nextStartWidth = nextColumn.offsetWidth;
-            }
-
-            // Add active resizing styles
-            document.body.style.cursor = 'col-resize';
-            document.body.style.userSelect = 'none';
-
-            // Add visual feedback
-            handle.style.backgroundColor = 'rgba(255, 78, 138, 0.3)';
-
-            // Prevent text selection during resize
-            e.preventDefault();
-
-            const handleMouseMove = (e) => {
-                const diff = e.pageX - startX;
-                const newWidth = Math.max(80, startWidth + diff); // Minimum width of 80px for usability
-
-                // Set the new width
-                column.style.width = `${newWidth}px`;
-
-                // Adjust next column to maintain table width if it exists
-                if (nextColumn && nextColumn.classList.contains('resizable')) {
-                    const newNextWidth = Math.max(80, nextStartWidth - diff);
-                    nextColumn.style.width = `${newNextWidth}px`;
-                }
-            };
-
-            const handleMouseUp = () => {
-                document.body.style.cursor = '';
-                document.body.style.userSelect = '';
-                handle.style.backgroundColor = '';
-
-                document.removeEventListener('mousemove', handleMouseMove);
-                document.removeEventListener('mouseup', handleMouseUp);
-
-                // Save column widths to localStorage
-                saveColumnWidths();
-            };
-
-            document.addEventListener('mousemove', handleMouseMove);
-            document.addEventListener('mouseup', handleMouseUp);
-        });
-    });
-
-    // Restore saved column widths
-    restoreColumnWidths();
-}
-
-// Save column widths to localStorage
-function saveColumnWidths() {
-    const table = document.getElementById('quotesTable');
-    if (!table) return;
-
-    const columns = table.querySelectorAll('th.resizable');
-    const widths = {};
-
-    columns.forEach((col, index) => {
-        widths[`col${index}`] = col.style.width;
-    });
-
-    localStorage.setItem('quotesTableColumnWidths', JSON.stringify(widths));
-}
-
-// Restore column widths from localStorage
-function restoreColumnWidths() {
-    const table = document.getElementById('quotesTable');
-    if (!table) return;
-
-    const savedWidths = localStorage.getItem('quotesTableColumnWidths');
-    if (!savedWidths) {
-        // Set default widths if no saved widths
-        setDefaultColumnWidths();
-        return;
-    }
-
-    try {
-        const widths = JSON.parse(savedWidths);
-        const columns = table.querySelectorAll('th.resizable');
-
-        // Validate that we have reasonable widths
-        let totalWidth = 0;
-        columns.forEach((col, index) => {
-            const width = parseInt(widths[`col${index}`]) || 0;
-            totalWidth += width;
-        });
-
-        // If widths seem corrupted (too small total), reset to defaults
-        if (totalWidth < 400) {
-            console.log('Resetting column widths due to corrupted values');
-            localStorage.removeItem('quotesTableColumnWidths');
-            setDefaultColumnWidths();
-            return;
-        }
-
-        columns.forEach((col, index) => {
-            if (widths[`col${index}`]) {
-                col.style.width = widths[`col${index}`];
-            }
-        });
-    } catch (e) {
-        console.error('Error restoring column widths:', e);
-        setDefaultColumnWidths();
-    }
-}
-
-// Set default column widths
-function setDefaultColumnWidths() {
-    const table = document.getElementById('quotesTable');
-    if (!table) return;
-
-    const columns = table.querySelectorAll('th');
-    const defaultWidths = ['35%', '20%', '15%', '10%', '10%', '10%'];
-
-    columns.forEach((col, index) => {
-        if (defaultWidths[index]) {
-            col.style.width = defaultWidths[index];
-        }
-    });
-}
+// Default column widths for quotes table
+const QUOTES_DEFAULT_WIDTHS = ['35%', '20%', '15%', '10%', '10%', '10%'];
 
 export async function loadQuotesData() {
     try {
@@ -188,9 +47,9 @@ export async function loadQuotesData() {
         displayQuotesTable(quotes);
 
         // Initialize column resizing for desktop
-        if (window.innerWidth >= 1024) {
+        if (!isMobile()) {
             setTimeout(() => {
-                initializeColumnResizing();
+                initializeTableResizing('quotesTable', QUOTES_DEFAULT_WIDTHS);
             }, 100);
         }
 
@@ -276,10 +135,7 @@ async function displayQuotesTable(quotes) {
 
     const currentDailyId = settings?.current_quote_id;
 
-    // Check if we're on mobile
-    const isMobile = window.innerWidth < 1024;
-
-    if (isMobile) {
+    if (isMobile()) {
         // Mobile card layout
         tbody.innerHTML = '<tr><td colspan="6" class="p-0"><div id="quotesCardContainer" class="space-y-3 p-4"></div></td></tr>';
         const container = document.getElementById('quotesCardContainer');
@@ -662,9 +518,7 @@ window.autoSaveField = autoSaveField;
 
 // Reset column widths to defaults
 window.resetColumnWidths = function() {
-    localStorage.removeItem('quotesTableColumnWidths');
-    setDefaultColumnWidths();
-    saveColumnWidths(); // Save the defaults
+    resetTableColumnWidths('quotesTable', QUOTES_DEFAULT_WIDTHS);
 };
 
 // Overview widget functions
