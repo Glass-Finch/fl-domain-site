@@ -76,6 +76,65 @@
             }
         }
     </script>
+    <style>
+        /* Standardized table styles */
+        .analytics-table-header {
+            background-color: #2D2D30;
+            border-bottom: 1px solid #4A4A4F;
+        }
+        .analytics-table-th {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #858585;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            position: relative;
+        }
+        .analytics-table-th-center {
+            padding: 0.75rem 1rem;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #858585;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            position: relative;
+        }
+        .table-resizable {
+            position: relative;
+        }
+
+        /* Resize handle styles for all tables */
+        .table-resize-handle {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            right: -3px;
+            width: 8px;
+            cursor: col-resize;
+            z-index: 10;
+            transition: background-color 0.2s;
+        }
+        .table-resize-handle:hover {
+            background-color: rgba(255, 78, 138, 0.3);
+        }
+        .table-resize-handle::after {
+            content: '⋮';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 12px;
+            line-height: 1;
+            pointer-events: none;
+        }
+        .table-resize-handle:hover::after {
+            color: rgba(255, 78, 138, 0.8);
+        }
+    </style>
 </head>
 <body class="bg-dark-bg text-dark-text font-sans">
     <!-- Mobile Menu Overlay -->
@@ -120,7 +179,7 @@
         <!-- Sidebar -->
         <aside id="sidebar" class="fixed inset-y-0 left-0 bg-dark-surface border-r border-dark-border w-64 lg:w-64 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out z-30">
             <!-- Logo -->
-            <div class="flex items-center justify-between p-6 border-b border-dark-border">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-dark-border" style="height: 73px;">
                 <div class="flex items-center space-x-3">
                     <div class="w-10 h-10 bg-gradient-to-r from-brand-pink to-brand-purple rounded-lg flex items-center justify-center">
                         <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -186,6 +245,15 @@
                     </div>
                 </div>
                 
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="quotes">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 3a1 1 0 00-1.447-.894L8.763 6H5a3 3 0 000 6h.28l1.771 5.316A1 1 0 008 18h1a1 1 0 001-1v-4.382l6.553 3.276A1 1 0 0018 15V3z"></path>
+                        </svg>
+                        <span class="font-medium">Quotes</span>
+                    </div>
+                </div>
+
                 <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="settings">
                     <div class="flex items-center space-x-3">
                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -200,8 +268,8 @@
         <!-- Main Content -->
         <div class="lg:ml-64">
             <!-- Top Bar -->
-            <header class="bg-dark-surface border-b border-dark-border px-4 lg:px-6 py-4">
-                <div class="flex items-center justify-between">
+            <header class="bg-dark-surface border-b border-dark-border px-4 lg:px-6 py-4" style="height: 73px;">
+                <div class="flex items-center justify-between h-full">
                     <div class="flex items-center space-x-4">
                         <button id="sidebarToggle" class="lg:hidden p-2 rounded-lg hover:bg-dark-elevated">
                             <svg class="w-6 h-6 text-dark-text" fill="currentColor" viewBox="0 0 20 20">
@@ -379,6 +447,34 @@
                         </div>
                     </div>
 
+                    <!-- Daily Quote Widget -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-white">Daily Quote</h3>
+                            <button onclick="switchSection('quotes')"
+                                    class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                Manage Quotes
+                            </button>
+                        </div>
+                        <div class="p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                            <blockquote id="overviewQuoteDisplay" class="text-white italic mb-2">
+                                Loading quote...
+                            </blockquote>
+                            <p id="overviewQuoteAuthor" class="text-dark-muted text-sm"></p>
+                        </div>
+                        <div class="mt-4 flex items-center justify-between text-sm">
+                            <div class="text-dark-muted">
+                                <span id="overviewTotalQuotes">0</span> total quotes •
+                                <span id="overviewActiveQuotes">0</span> active
+                            </div>
+                            <button onclick="refreshOverviewQuote()" class="p-2 bg-dark-elevated hover:bg-brand-purple text-white rounded-lg">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Recent Activity Table -->
                     <div class="bg-dark-surface border border-dark-border rounded-xl overflow-hidden">
                         <div class="p-6 border-b border-dark-border">
@@ -402,17 +498,38 @@
                         </div>
                         <div class="overflow-hidden">
                             <div class="overflow-x-auto" style="max-height: 400px; overflow-y: auto;">
-                                <table class="w-full">
-                                    <thead class="bg-dark-elevated border-b border-dark-border sticky top-0">
+                                <table class="w-full" id="sessionsTable">
+                                    <thead class="analytics-table-header sticky top-0">
                                         <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Time</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">IP Address</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Location</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider hidden lg:table-cell">Device</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider hidden lg:table-cell">Browser</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Duration</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider hidden lg:table-cell">Pages</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-dark-muted uppercase tracking-wider">Status</th>
+                                            <th class="analytics-table-th table-resizable" style="width: 15%">
+                                                Time
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 15%">
+                                                IP Address
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 20%">
+                                                Location
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%">
+                                                Device
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%">
+                                                Browser
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 10%">
+                                                Duration
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%">
+                                                Pages
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th" style="width: 10%">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody id="sessionsTableBody" class="divide-y divide-dark-border">
@@ -498,20 +615,50 @@
                         </div>
                         <div class="overflow-hidden">
                             <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
-                                <table class="w-full">
-                                    <thead class="bg-dark-elevated border-b border-dark-border sticky top-0">
+                                <table class="w-full" id="uniqueVisitorsTable">
+                                    <thead class="analytics-table-header sticky top-0">
                                         <tr>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">IP Address</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Location</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Device</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Browser</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Sessions</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Total Time</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Avg/Session</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Pages</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">First Visit</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Last Visit</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Type</th>
+                                            <th class="analytics-table-th table-resizable" style="width: 12%">
+                                                IP Address
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 15%">
+                                                Location
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 8%">
+                                                Device
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 8%">
+                                                Browser
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 8%">
+                                                Sessions
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 10%">
+                                                Total Time
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 10%">
+                                                Avg/Session
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 7%">
+                                                Pages
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 10%">
+                                                First Visit
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 10%">
+                                                Last Visit
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th" style="width: 8%">Type</th>
                                         </tr>
                                     </thead>
                                     <tbody id="uniqueVisitorsTableBody" class="divide-y divide-dark-border">
@@ -584,13 +731,22 @@
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                         <h3 class="text-lg font-semibold text-white mb-4">Click Events & User Interactions</h3>
                         <div class="overflow-x-auto">
-                            <table class="w-full">
-                                <thead class="border-b border-dark-border">
+                            <table class="w-full" id="interactionsTable">
+                                <thead class="analytics-table-header">
                                     <tr>
-                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Element</th>
-                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Clicks</th>
-                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Users</th>
-                                        <th class="px-4 py-3 text-left text-xs font-medium text-dark-muted uppercase">Rate</th>
+                                        <th class="analytics-table-th table-resizable" style="width: 50%">
+                                            Element
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th table-resizable" style="width: 20%">
+                                            Clicks
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th table-resizable" style="width: 15%">
+                                            Users
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th" style="width: 15%">Rate</th>
                                     </tr>
                                 </thead>
                                 <tbody id="clicksTableBody" class="divide-y divide-dark-border">
@@ -639,11 +795,97 @@
                                 <button class="w-full px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white font-medium rounded-lg transition-colors">
                                     Export Data (CSV)
                                 </button>
-                                <button onclick="resetData()" 
+                                <button onclick="confirmResetData()"
                                         class="w-full px-4 py-2 bg-error hover:bg-red-600 text-white font-medium rounded-lg transition-colors">
                                     Reset All Data
                                 </button>
                             </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Quotes Section -->
+                <section id="quotes-section" class="space-y-6 hidden">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-semibold text-white">Daily Quotes Management</h3>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="resetColumnWidths()" class="px-3 py-2 bg-dark-elevated hover:bg-dark-border text-white text-sm rounded-lg hidden lg:block" title="Reset column widths">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                                    </svg>
+                                </button>
+                                <button onclick="addNewQuoteRow()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg flex items-center space-x-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                    </svg>
+                                    <span>Add Quote</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Current Quote Display -->
+                        <div class="mb-6 p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <blockquote id="currentQuoteDisplay" class="text-white italic">
+                                        Loading current quote...
+                                    </blockquote>
+                                    <p id="currentQuoteAuthor" class="text-dark-muted text-sm mt-2"></p>
+                                </div>
+                                <button onclick="refreshCurrentQuote()" title="Get random quote" class="p-2 bg-dark-elevated hover:bg-brand-purple text-white rounded-lg ml-4">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Quote Stats -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-dark-muted text-sm">Total Quotes</p>
+                                <p class="text-2xl font-bold text-white" id="totalQuotes">0</p>
+                            </div>
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-dark-muted text-sm">Active Quotes</p>
+                                <p class="text-2xl font-bold text-brand-green" id="activeQuotes">0</p>
+                            </div>
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-dark-muted text-sm">Notifications</p>
+                                <p class="text-2xl font-bold text-brand-orange" id="totalNotifications">0</p>
+                            </div>
+                        </div>
+
+                        <!-- Quotes Table -->
+                        <div class="overflow-x-auto rounded-lg border border-dark-border">
+                            <table class="w-full" id="quotesTable">
+                                <thead class="analytics-table-header hidden lg:table-header-group">
+                                    <tr>
+                                        <th class="analytics-table-th table-resizable" style="width: 35%">
+                                            Quote
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th table-resizable" style="width: 20%">
+                                            Author
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th table-resizable" style="width: 15%">
+                                            Type
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th table-resizable" style="width: 10%">
+                                            Active
+                                            <div class="table-resize-handle"></div>
+                                        </th>
+                                        <th class="analytics-table-th-center" style="width: 10%">Daily</th>
+                                        <th class="analytics-table-th-center" style="width: 10%">Delete</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="quotesTableBody">
+                                    <!-- Quotes will be loaded here -->
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </section>
@@ -660,13 +902,14 @@
             try {
                 // Load all modules dynamically
                 console.log('Loading modules...');
-                const [utils, auth, navigation, dateControls, analytics, maps] = await Promise.all([
+                const [utils, auth, navigation, dateControls, analytics, maps, quotes] = await Promise.all([
                     import('/stats/js/utils.js'),
-                    import('/stats/js/auth.js'), 
+                    import('/stats/js/auth.js'),
                     import('/stats/js/navigation.js'),
                     import('/stats/components/date-controls.js'),
                     import('/stats/js/analytics.js'),
-                    import('/stats/components/maps.js')
+                    import('/stats/components/maps.js'),
+                    import('/stats/js/quotes.js')
                 ]);
                 
                 console.log('All modules loaded successfully');
@@ -691,9 +934,18 @@
                 
                 // Make functions globally available for onclick handlers
                 window.resetData = analytics.resetData;
+                window.confirmResetData = function() {
+                    if (confirm('Are you sure you want to reset all analytics data? This action cannot be undone and will permanently delete all visitor sessions, page views, and click events.')) {
+                        analytics.resetData();
+                    }
+                };
                 window.drillDownMetric = navigation.drillDownMetric;
                 console.log('Global functions registered');
-                
+
+                // Load overview quote
+                quotes.loadOverviewQuote();
+                console.log('Overview quote loaded');
+
                 console.log('✅ Modular dashboard initialization complete!');
                 
             } catch (error) {

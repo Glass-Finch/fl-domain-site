@@ -1,0 +1,157 @@
+// Quotes API - Handles fetching and managing quotes from Supabase
+
+import supabaseConfig from './supabase-config.js';
+
+class QuotesAPI {
+    constructor() {
+        this.supabase = null;
+    }
+
+    async init() {
+        if (this.supabase) return;
+        this.supabase = await supabaseConfig.getClient();
+    }
+
+    // Get the daily quote from the database
+    async getDailyQuote() {
+        await this.init();
+
+        try {
+            // Use the current_banner_display view which handles priority
+            const { data: display, error } = await this.supabase
+                .from('current_banner_display')
+                .select('*')
+                .limit(1)
+                .single();
+
+            if (error || !display) {
+                // Fallback to any active quote
+                const { data: fallback } = await this.supabase
+                    .from('quotes')
+                    .select('*')
+                    .eq('active', true)
+                    .eq('type', 'quote')
+                    .limit(1)
+                    .single();
+
+                return fallback || { text: 'Contact admin@franklisk.com to claim this domain', author: null, type: 'fallback' };
+            }
+
+            return display;
+        } catch (error) {
+            return { text: 'Contact admin@franklisk.com to claim this domain', author: null, type: 'fallback' };
+        }
+    }
+
+    // Set a new daily quote for all users
+    async setDailyQuote(quoteId) {
+        await this.init();
+
+        try {
+            // Update the quote_settings table with the new quote
+            const { data, error } = await this.supabase
+                .from('quote_settings')
+                .update({
+                    current_quote_id: quoteId,
+                    last_updated: new Date().toISOString()
+                })
+                .eq('id', 1)
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            // Get the actual quote to return
+            const { data: quote } = await this.supabase
+                .from('quotes')
+                .select('*')
+                .eq('id', quoteId)
+                .single();
+
+            return { success: true, data: quote };
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Admin CRUD operations
+    async getAllQuotes() {
+        await this.init();
+
+        try {
+            const { data, error } = await this.supabase
+                .from('quotes')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) throw error;
+            return { success: true, data, error: null };
+        } catch (error) {
+            return { success: false, data: [], error: error.message };
+        }
+    }
+
+    async createQuote(quote) {
+        await this.init();
+
+        try {
+            const { data, error } = await this.supabase
+                .from('quotes')
+                .insert([quote])
+                .select()
+                .single();
+
+            if (error) throw error;
+            return { success: true, data };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
+
+    async updateQuote(id, updates) {
+        await this.init();
+
+        try {
+            const { data, error } = await this.supabase
+                .from('quotes')
+                .update(updates)
+                .eq('id', id)
+                .select()
+                .single();
+
+            if (error) throw error;
+            return { success: true, data };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
+
+    async deleteQuote(id) {
+        await this.init();
+
+        try {
+            const { error } = await this.supabase
+                .from('quotes')
+                .delete()
+                .eq('id', id);
+
+            if (error) throw error;
+            return { success: true, data: null, error: null };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
+
+    async toggleQuoteActive(id, active) {
+        return this.updateQuote(id, { active });
+    }
+}
+
+// Create and export singleton instance
+const quotesAPI = new QuotesAPI();
+
+// Export for ES6 modules
+export default quotesAPI;
+
+// Also make it available globally
+window.quotesAPI = quotesAPI;
