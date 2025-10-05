@@ -17,6 +17,9 @@ let sortDirection = 'asc';
 
 export async function loadQuotesData() {
     try {
+        // Check if we need to rotate the daily quote (24 hours have passed)
+        await checkAndRotateDailyQuote();
+
         // Load all quotes
         const { data: quotes, error: quotesError } = await state.supabase
             .from('quotes')
@@ -278,7 +281,7 @@ async function displayQuotesTable(quotes) {
             if (quote.type === 'notification') {
                 rowClass += ' bg-orange-500/5';
             } else if (quote.id === currentDailyId) {
-                rowClass += ' bg-purple-500/5';
+                rowClass += ' bg-purple-500/10';
             }
             row.className = rowClass;
             row.dataset.quoteId = quote.id;
@@ -540,6 +543,9 @@ window.setAsDaily = async function(quoteId) {
                 quote.active = true; // Update local data
                 displayCurrentQuote(quote);
             }
+
+            // Reload the table to show the new daily quote at the top
+            loadQuotesData();
         }
     } catch (error) {
         console.error('Error setting daily quote:', error);
@@ -568,14 +574,18 @@ window.addNewQuoteRow = async function() {
         // Reload the table to show the new quote
         await loadQuotesData();
 
-        // Focus on the new quote's text field
+        // Focus on the new quote's text field after a slight delay to ensure DOM is updated
         setTimeout(() => {
             const newTextarea = document.querySelector(`[data-quote-id="${data.id}"][data-field="text"]`);
             if (newTextarea) {
-                newTextarea.focus();
-                newTextarea.select();
+                // Scroll to the new quote
+                newTextarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                // Click to expand it for editing
+                if (newTextarea.onclick) {
+                    newTextarea.onclick();
+                }
             }
-        }, 100);
+        }, 200);
     } catch (error) {
         console.error('Error adding new quote:', error);
         alert('Error adding new quote: ' + error.message);
@@ -602,6 +612,51 @@ window.deleteQuote = async function(quoteId) {
         alert('Error deleting quote: ' + error.message);
     }
 };
+
+// Check if 24 hours have passed and rotate quote if needed
+async function checkAndRotateDailyQuote() {
+    try {
+        // Get current settings
+        const { data: settings, error: settingsError } = await state.supabase
+            .from('quote_settings')
+            .select('last_updated')
+            .single();
+
+        if (settingsError || !settings) return;
+
+        // Check if 24 hours have passed
+        const lastUpdated = new Date(settings.last_updated);
+        const now = new Date();
+        const hoursSinceUpdate = (now - lastUpdated) / (1000 * 60 * 60);
+
+        if (hoursSinceUpdate >= 24) {
+            // Get all active quotes
+            const { data: quotes, error } = await state.supabase
+                .from('quotes')
+                .select('*')
+                .eq('active', true)
+                .eq('type', 'quote');
+
+            if (!error && quotes && quotes.length > 0) {
+                // Pick a random quote
+                const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+
+                // Update the quote_settings table
+                await state.supabase
+                    .from('quote_settings')
+                    .update({
+                        current_quote_id: randomQuote.id,
+                        last_updated: now.toISOString()
+                    })
+                    .eq('id', 1);
+
+                console.log('Daily quote auto-rotated after 24 hours');
+            }
+        }
+    } catch (error) {
+        console.error('Error checking daily quote rotation:', error);
+    }
+}
 
 // Make autoSaveField global
 window.autoSaveField = autoSaveField;
