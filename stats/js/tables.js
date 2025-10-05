@@ -1,8 +1,13 @@
 // Tables Module
 // Handles all table loading, rendering, and data display
 
-import { state, getDateFilter, formatDateWithTimezone } from './utils.js';
+import { state, getDateFilter } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
+import { DateUtils } from '../../shared/utils.js';
+import { TableClasses } from '../../shared/table-styles.js';
+
+// Use shared formatDateWithTimezone
+const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
 
 // Default column widths for tables
 const SESSIONS_TABLE_WIDTHS = ['15%', '15%', '20%', '10%', '10%', '10%', '10%', '10%'];
@@ -162,7 +167,7 @@ function renderUniqueVisitorsTable(data) {
             const typeColor = sessionCount > 3 ? 'text-brand-pink' : sessionCount > 1 ? 'text-brand-blue' : 'text-brand-green';
 
             const row = document.createElement('tr');
-            row.className = 'hover:bg-dark-elevated transition-colors';
+            row.className = TableClasses.tr;
             row.innerHTML = `
                 <td class="px-4 py-3 text-sm text-brand-blue font-mono">
                     ${visitor.ip}
@@ -257,7 +262,7 @@ function renderSessionsTable(data) {
     if (!data || data.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" class="px-6 py-8 text-center text-dark-muted">
+                <td colspan="8" class="${TableClasses.emptyRow}">
                     No visitor sessions found for the selected period
                 </td>
             </tr>
@@ -274,7 +279,7 @@ function renderSessionsTable(data) {
                 '<span class="px-2 py-1 text-xs bg-dark-elevated text-dark-muted rounded-full">Ended</span>';
 
             const row = document.createElement('tr');
-            row.className = 'hover:bg-dark-elevated transition-colors';
+            row.className = TableClasses.tr;
             row.innerHTML = `
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
                     ${formatDateWithTimezone(session.created_at)}
@@ -541,7 +546,7 @@ function renderInteractionsTable(data) {
                 Math.round((stats.uniqueUsers / stats.clicks) * 100) : 0;
             
             const row = document.createElement('tr');
-            row.className = 'hover:bg-dark-elevated transition-colors';
+            row.className = TableClasses.tr;
             row.innerHTML = `
                 <td class="px-4 py-3 text-sm text-dark-text">
                     <div class="flex items-center space-x-2">

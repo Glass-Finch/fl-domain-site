@@ -2,6 +2,7 @@
 // Handles all chart creation and visualization logic
 
 import { state, getFilteredData, processTimeSeriesData, processDeviceData, updateLastUpdated } from './utils.js';
+import { ChartColors } from '../../shared/colors.js';
 
 // Chart creation utilities
 export function destroyChart(chartKey) {
@@ -23,14 +24,14 @@ export function getChartOptions(type = 'default') {
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-            y: { 
+            y: {
                 beginAtZero: true,
-                grid: { color: '#4A4A4F' },
-                ticks: { color: '#858585', stepSize: 1 }
+                grid: { color: ChartColors.gridColor },
+                ticks: { color: ChartColors.textColor, stepSize: 1 }
             },
             x: {
-                grid: { color: '#4A4A4F' },
-                ticks: { color: '#858585' }
+                grid: { color: ChartColors.gridColor },
+                ticks: { color: ChartColors.textColor }
             }
         }
     };
@@ -93,7 +94,7 @@ export async function loadDailyTrafficChart() {
                     label: 'Visitors',
                     data: Object.values(dailyData),
                     borderColor: '#66D9EF',
-                    backgroundColor: 'rgba(102, 217, 239, 0.1)',
+                    backgroundColor: ChartColors.backgroundColor,
                     tension: 0.4,
                     fill: true,
                     pointHoverBackgroundColor: '#F92672'

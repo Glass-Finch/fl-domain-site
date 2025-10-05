@@ -3,6 +3,7 @@
 
 import { state } from './utils.js';
 import { initializeTableResizing, resetTableColumnWidths, isMobile } from './table-utils.js';
+import { DOMUtils } from '../../shared/utils.js';
 
 // Store all quotes for editing
 let allQuotes = [];
@@ -77,18 +78,8 @@ function displayCurrentQuote(quote) {
     }
 }
 
-// Debounce function for auto-save
-function debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
-        const later = () => {
-            clearTimeout(timeout);
-            func(...args);
-        };
-        clearTimeout(timeout);
-        timeout = setTimeout(later, wait);
-    };
-}
+// Use shared debounce utility
+const debounce = DOMUtils.debounce;
 
 // Auto-save function with debouncing
 const autoSaveField = debounce(async (quoteId, field, value) => {
@@ -379,11 +370,8 @@ async function displayQuotesTable(quotes) {
     }
 }
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// Use shared escapeHtml utility
+const escapeHtml = DOMUtils.escapeHtml;
 
 // Function to handle column header clicks for sorting
 function sortByColumn(column) {
