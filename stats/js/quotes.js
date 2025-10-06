@@ -739,7 +739,7 @@ export async function loadOverviewQuote() {
         // Load current daily quote (from quotes table, not user edits)
         const { data: settings, error: settingsError } = await state.supabase
             .from('quote_settings')
-            .select('current_quote_id')
+            .select('current_quote_id, last_updated')
             .single();
 
         if (!settingsError && settings?.current_quote_id) {
@@ -763,6 +763,11 @@ export async function loadOverviewQuote() {
                     authorEl.textContent = '';
                 }
             }
+        }
+
+        // Start countdown timer for overview section
+        if (!settingsError && settings?.last_updated) {
+            startCountdownTimer(settings.last_updated);
         }
 
         // Load stats
