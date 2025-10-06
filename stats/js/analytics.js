@@ -46,15 +46,17 @@ export async function loadKeyMetrics() {
         let uniqueQuery = state.supabase.from('visitor_sessions').select('ip_address');
         let totalSessionsQuery = state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true });
         let sessionsQuery = state.supabase.from('visitor_sessions').select('total_time_seconds').not('total_time_seconds', 'is', null);
-        let pageViewsQuery = state.supabase.from('page_views').select('*', { count: 'exact', head: true });
+        let pageViewsQuery = state.supabase.from('page_views').select('*, visitor_sessions!inner(ip_address)', { count: 'exact', head: true });
 
         // Apply IP filtering
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            uniqueQuery = uniqueQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
-            totalSessionsQuery = totalSessionsQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
-            sessionsQuery = sessionsQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
-            pageViewsQuery = pageViewsQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            uniqueQuery = uniqueQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
+            totalSessionsQuery = totalSessionsQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
+            sessionsQuery = sessionsQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
+            // Filter page_views via JOIN with visitor_sessions
+            pageViewsQuery = pageViewsQuery.not('visitor_sessions.ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
         // Apply date filters
