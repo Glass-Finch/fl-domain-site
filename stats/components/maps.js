@@ -25,7 +25,7 @@ export async function loadVisitorMap() {
         const mapContainer = document.getElementById('visitorMap');
         if (!mapContainer) return;
 
-        mapContainer.innerHTML = '<div id="worldMap" style="height: 100%; width: 100%;"></div>';
+        mapContainer.innerHTML = '<div id="worldMap" class="map-container-full"></div>';
 
         if (Object.keys(countryVisitors).length === 0) {
             mapContainer.innerHTML = `
@@ -78,9 +78,9 @@ export async function loadVisitorMap() {
                 });
 
                 marker.bindPopup(`
-                    <div style="color: #333; font-family: Inter, sans-serif;">
-                        <strong style="color: #F92672;">${country}</strong><br>
-                        <span style="color: #666;">Unique Visitors: <strong>${uniqueCount}</strong></span>
+                    <div class="map-tooltip-text">
+                        <strong class="map-tooltip-country">${country}</strong><br>
+                        <span class="map-tooltip-label">Unique Visitors: <strong>${uniqueCount}</strong></span>
                     </div>
                 `);
 
@@ -118,9 +118,9 @@ function addMapLegend(map) {
         div.style.fontSize = '12px';
         div.innerHTML = `
             <div><strong>Unique Visitors</strong></div>
-            <div><span style="color: #A6E22E;">●</span> 1-2 visitors</div>
-            <div><span style="color: #66D9EF;">●</span> 3-5 visitors</div>
-            <div><span style="color: #F92672;">●</span> 5+ visitors</div>
+            <div><span class="legend-indicator-low">●</span> 1-2 visitors</div>
+            <div><span class="legend-indicator-mid">●</span> 3-5 visitors</div>
+            <div><span class="legend-indicator-high">●</span> 5+ visitors</div>
         `;
         return div;
     };

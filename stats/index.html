@@ -252,7 +252,7 @@
         <!-- Sidebar -->
         <aside id="sidebar" class="fixed inset-y-0 left-0 bg-dark-surface border-r border-dark-border w-64 lg:w-64 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out z-30">
             <!-- Logo -->
-            <div class="flex items-center justify-between px-6 py-4 border-b border-dark-border relative" style="height: 73px;">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-dark-border relative header-height">
                 <div class="sidebar-logo flex items-center space-x-3 flex-1">
                     <div class="w-10 h-10 bg-gradient-to-r from-brand-pink to-brand-purple rounded-lg flex items-center justify-center flex-shrink-0">
                         <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -356,7 +356,7 @@
         <!-- Main Content -->
         <div id="mainContent" class="lg:ml-64 transition-all duration-300">
             <!-- Top Bar -->
-            <header class="bg-dark-surface border-b border-dark-border px-4 lg:px-6 py-4" style="height: 73px;">
+            <header class="bg-dark-surface border-b border-dark-border px-4 lg:px-6 py-4 header-height">
                 <div class="flex items-center justify-between h-full">
                     <div class="flex items-center space-x-4">
                         <button id="sidebarToggle" class="lg:hidden p-2 rounded-lg hover:bg-dark-elevated">
@@ -516,7 +516,7 @@
                         <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                             <div class="flex items-center justify-between mb-6">
                                 <h3 class="text-lg font-semibold text-white">Daily Traffic</h3>
-                                <div class="text-sm text-dark-muted">Last 14 days</div>
+                                <div class="text-sm text-dark-muted">Current period</div>
                             </div>
                             <div class="h-64">
                                 <canvas id="dailyTrafficChart"></canvas>
@@ -555,11 +555,16 @@
                                 <span id="overviewTotalQuotes">0</span> total quotes •
                                 <span id="overviewActiveQuotes">0</span> active
                             </div>
-                            <button onclick="refreshOverviewQuote()" class="p-2 bg-dark-elevated hover:bg-brand-purple text-white rounded-lg">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                                </svg>
-                            </button>
+                            <div class="flex items-center gap-3">
+                                <div class="text-dark-muted">
+                                    Next: <span id="overviewNextQuoteCountdown" class="text-brand-blue font-semibold">--:--:--</span>
+                                </div>
+                                <button onclick="refreshOverviewQuote()" class="p-2 bg-dark-elevated hover:bg-brand-purple text-white rounded-lg">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -599,8 +604,8 @@
                             </div>
                         </div>
                         <div class="overflow-hidden">
-                            <div class="overflow-x-auto" style="max-height: 400px; overflow-y: auto;">
-                                <table class="w-full" id="sessionsTable" style="table-layout: fixed;">
+                            <div class="overflow-x-auto table-scroll-container">
+                                <table class="w-full table-fixed-layout" id="sessionsTable">
                                     <thead class="analytics-table-header sticky top-0">
                                         <tr>
                                             <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated relative" style="width: 15%; position: relative;" data-sort-column="created_at">
@@ -692,7 +697,7 @@
                                 </div>
                                 <div class="w-full bg-dark-elevated rounded-full h-2">
                                     <div class="bg-gradient-to-r from-brand-green to-brand-blue h-2 rounded-full transition-all duration-500" 
-                                         style="width: 0%" id="returningPercentBar"></div>
+                                         class="progress-bar-empty" id="returningPercentBar"></div>
                                 </div>
                             </div>
                         </div>
@@ -784,8 +789,8 @@
                             </div>
                         </div>
                         <div class="overflow-hidden">
-                            <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
-                                <table class="w-full" id="uniqueVisitorsTable" style="table-layout: fixed;">
+                            <div class="overflow-x-auto table-scroll-container-tall">
+                                <table class="w-full table-fixed-layout" id="uniqueVisitorsTable">
                                     <thead class="analytics-table-header sticky top-0">
                                         <tr>
                                             <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 12%" data-sort-column="ip">
@@ -936,7 +941,7 @@
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                         <h3 class="text-lg font-semibold text-white mb-4">Click Events & User Interactions</h3>
                         <div class="overflow-x-auto">
-                            <table class="w-full" id="interactionsTable" style="table-layout: fixed;">
+                            <table class="w-full table-fixed-layout" id="interactionsTable">
                                 <thead class="analytics-table-header">
                                     <tr>
                                         <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 50%" data-sort-column="text">
@@ -1025,7 +1030,7 @@
                         </div>
 
                         <div class="overflow-x-auto rounded-lg border border-dark-border">
-                            <table class="w-full" id="bannerEditsTable" style="table-layout: fixed;">
+                            <table class="w-full table-fixed-layout" id="bannerEditsTable">
                                 <thead class="analytics-table-header">
                                     <tr>
                                         <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 40%" data-sort-column="text">
@@ -1180,7 +1185,7 @@
 
                         <!-- Quotes Table -->
                         <div class="overflow-x-auto rounded-lg border border-dark-border">
-                            <table class="w-full" id="quotesTable" style="table-layout: fixed;">
+                            <table class="w-full table-fixed-layout" id="quotesTable">
                                 <thead class="analytics-table-header hidden lg:table-header-group">
                                     <tr>
                                         <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 35%" data-sort-column="text" onclick="sortByColumn('text')">

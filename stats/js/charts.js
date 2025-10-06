@@ -82,8 +82,25 @@ export async function loadAllCharts() {
 
 export async function loadDailyTrafficChart() {
     try {
-        const { data } = await getFilteredData('visitor_sessions', 'created_at', 14, 'ip_address');
-        const dailyData = processTimeSeriesData(data, 14);
+        // Calculate days based on selected time period
+        let days = state.currentTimePeriod === 'all' ? null : parseInt(state.currentTimePeriod);
+
+        // If custom date range, calculate days between start and end
+        if (state.customStartDate && state.customEndDate) {
+            const start = new Date(state.customStartDate);
+            const end = new Date(state.customEndDate);
+            days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        }
+
+        // For "all time", calculate days from 2024-01-01 to today
+        if (state.currentTimePeriod === 'all') {
+            const start = new Date('2024-01-01');
+            const end = new Date();
+            days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        }
+
+        const { data } = await getFilteredData('visitor_sessions', 'created_at', days, 'ip_address');
+        const dailyData = processTimeSeriesData(data, days);
 
         destroyChart('dailyTraffic');
         state.charts.dailyTraffic = createChart('dailyTrafficChart', {

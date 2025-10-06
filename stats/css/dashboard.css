@@ -83,3 +83,58 @@
     background: #3E3E42 !important;
     color: #66D9EF !important;
 }
+
+/* Layout utilities */
+.header-height {
+    height: 73px;
+}
+
+.table-scroll-container {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.table-scroll-container-tall {
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.table-fixed-layout {
+    table-layout: fixed;
+}
+
+.progress-bar-empty {
+    width: 0%;
+}
+
+/* Map styles */
+.map-container-full {
+    height: 100%;
+    width: 100%;
+}
+
+.map-tooltip-text {
+    color: #333;
+    font-family: Inter, sans-serif;
+}
+
+.map-tooltip-country {
+    color: #F92672;
+}
+
+.map-tooltip-label {
+    color: #666;
+}
+
+/* Map legend indicators */
+.legend-indicator-low {
+    color: #A6E22E;
+}
+
+.legend-indicator-mid {
+    color: #66D9EF;
+}
+
+.legend-indicator-high {
+    color: #F92672;
+}

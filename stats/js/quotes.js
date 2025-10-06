@@ -852,34 +852,59 @@ function startCountdownTimer(lastUpdated) {
         const msRemaining = nextRotation - now;
 
         const countdownEl = document.getElementById('nextQuoteCountdown');
-        if (!countdownEl) return;
-
-        if (msRemaining <= 0) {
-            countdownEl.textContent = 'Now';
-            countdownEl.className = 'text-2xl font-bold text-brand-green';
-            if (countdownInterval) {
-                clearInterval(countdownInterval);
-                countdownInterval = null;
-            }
-            return;
-        }
+        const overviewCountdownEl = document.getElementById('overviewNextQuoteCountdown');
 
         const hours = Math.floor(msRemaining / (1000 * 60 * 60));
         const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((msRemaining % (1000 * 60)) / 1000);
 
         const timeText = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        countdownEl.textContent = timeText;
 
-        // Color based on time remaining
-        if (hours >= 12) {
-            countdownEl.className = 'text-2xl font-bold text-brand-blue';
-        } else if (hours >= 6) {
-            countdownEl.className = 'text-2xl font-bold text-brand-yellow';
-        } else if (hours >= 3) {
-            countdownEl.className = 'text-2xl font-bold text-brand-orange';
-        } else {
-            countdownEl.className = 'text-2xl font-bold text-error';
+        // Update quotes section countdown
+        if (countdownEl) {
+            if (msRemaining <= 0) {
+                countdownEl.textContent = 'Now';
+                countdownEl.className = 'text-2xl font-bold text-brand-green';
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                }
+                return;
+            }
+
+            countdownEl.textContent = timeText;
+
+            // Color based on time remaining
+            if (hours >= 12) {
+                countdownEl.className = 'text-2xl font-bold text-brand-blue';
+            } else if (hours >= 6) {
+                countdownEl.className = 'text-2xl font-bold text-brand-yellow';
+            } else if (hours >= 3) {
+                countdownEl.className = 'text-2xl font-bold text-brand-orange';
+            } else {
+                countdownEl.className = 'text-2xl font-bold text-error';
+            }
+        }
+
+        // Update overview section countdown
+        if (overviewCountdownEl) {
+            if (msRemaining <= 0) {
+                overviewCountdownEl.textContent = 'Now';
+                overviewCountdownEl.className = 'text-brand-green font-semibold';
+            } else {
+                overviewCountdownEl.textContent = timeText;
+
+                // Color based on time remaining
+                if (hours >= 12) {
+                    overviewCountdownEl.className = 'text-brand-blue font-semibold';
+                } else if (hours >= 6) {
+                    overviewCountdownEl.className = 'text-brand-yellow font-semibold';
+                } else if (hours >= 3) {
+                    overviewCountdownEl.className = 'text-brand-orange font-semibold';
+                } else {
+                    overviewCountdownEl.className = 'text-error font-semibold';
+                }
+            }
         }
     }
 
