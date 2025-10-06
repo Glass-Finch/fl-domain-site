@@ -15,6 +15,9 @@ const QUOTES_DEFAULT_WIDTHS = ['35%', '20%', '15%', '10%', '10%', '10%'];
 let sortColumn = null;
 let sortDirection = 'asc';
 
+// Countdown timer interval
+let countdownInterval = null;
+
 export async function loadQuotesData() {
     try {
         // Check if we need to rotate the daily quote (24 hours have passed)
@@ -34,7 +37,7 @@ export async function loadQuotesData() {
         // Load current daily quote (from quotes table, not user edits)
         const { data: settings, error: settingsError } = await state.supabase
             .from('quote_settings')
-            .select('current_quote_id')
+            .select('current_quote_id, last_updated')
             .single();
 
         if (!settingsError && settings?.current_quote_id) {
@@ -47,6 +50,11 @@ export async function loadQuotesData() {
             if (!currentError && currentQuote) {
                 displayCurrentQuote(currentQuote);
             }
+        }
+
+        // Start countdown timer
+        if (!settingsError && settings?.last_updated) {
+            startCountdownTimer(settings.last_updated);
         }
 
         // Calculate stats
@@ -828,4 +836,56 @@ function getTimeAgo(timestamp) {
     if (diffDays < 7) return `${diffDays}d ago`;
     if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
     return `${Math.floor(diffDays / 30)}mo ago`;
+}
+
+// Start countdown timer for next quote rotation
+function startCountdownTimer(lastUpdated) {
+    // Clear existing interval if any
+    if (countdownInterval) {
+        clearInterval(countdownInterval);
+    }
+
+    function updateCountdown() {
+        const lastRotation = new Date(lastUpdated);
+        const nextRotation = new Date(lastRotation.getTime() + 24 * 60 * 60 * 1000);
+        const now = new Date();
+        const msRemaining = nextRotation - now;
+
+        const countdownEl = document.getElementById('nextQuoteCountdown');
+        if (!countdownEl) return;
+
+        if (msRemaining <= 0) {
+            countdownEl.textContent = 'Now';
+            countdownEl.className = 'text-2xl font-bold text-brand-green';
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            return;
+        }
+
+        const hours = Math.floor(msRemaining / (1000 * 60 * 60));
+        const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((msRemaining % (1000 * 60)) / 1000);
+
+        const timeText = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        countdownEl.textContent = timeText;
+
+        // Color based on time remaining
+        if (hours >= 12) {
+            countdownEl.className = 'text-2xl font-bold text-brand-blue';
+        } else if (hours >= 6) {
+            countdownEl.className = 'text-2xl font-bold text-brand-yellow';
+        } else if (hours >= 3) {
+            countdownEl.className = 'text-2xl font-bold text-brand-orange';
+        } else {
+            countdownEl.className = 'text-2xl font-bold text-error';
+        }
+    }
+
+    // Initial update
+    updateCountdown();
+
+    // Update every second
+    countdownInterval = setInterval(updateCountdown, 1000);
 }

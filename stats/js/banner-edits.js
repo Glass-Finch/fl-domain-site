@@ -318,23 +318,50 @@ window.expandEditField = function(element) {
     };
 };
 
-// Filter visitors by IP
+// Highlight visitors by IP (frontend-only, no backend filtering)
 window.filterVisitorsByIP = async function(ipAddress) {
     if (!ipAddress) return;
 
-    // Import utils to access state
-    const { state, saveFilteredIPs } = await import('./utils.js');
-
-    // Add IP to filtered list if not already there
-    if (!state.filteredIPs.includes(ipAddress)) {
-        state.filteredIPs.push(ipAddress);
-        saveFilteredIPs();
-    }
-
     // Switch to visitors section
     const { switchSection } = await import('./navigation.js');
-    switchSection('visitors');
+    await switchSection('visitors');
+
+    // Wait for tables to render, then highlight matching rows
+    setTimeout(() => {
+        highlightIPRows(ipAddress);
+    }, 300);
 };
+
+function highlightIPRows(ipAddress) {
+    // Get all table rows in visitor tables
+    const tables = ['uniqueVisitorsTableBody', 'sessionsTableBody'];
+
+    tables.forEach(tableId => {
+        const tbody = document.getElementById(tableId);
+        if (!tbody) return;
+
+        const rows = tbody.querySelectorAll('tr');
+        rows.forEach(row => {
+            // Look for IP address in any cell - check both data attribute and text content
+            let hasMatchingIP = false;
+
+            row.querySelectorAll('td').forEach(cell => {
+                const cellText = cell.textContent.trim();
+                if (cellText === ipAddress) {
+                    hasMatchingIP = true;
+                }
+            });
+
+            if (hasMatchingIP) {
+                // Highlight matching rows
+                row.classList.add('bg-brand-blue', 'bg-opacity-10', 'border-l-4', 'border-brand-blue');
+            } else {
+                // Remove highlight from non-matching rows
+                row.classList.remove('bg-brand-blue', 'bg-opacity-10', 'border-l-4', 'border-brand-blue');
+            }
+        });
+    });
+}
 
 function getTimeAgo(timestamp) {
     const now = new Date();
