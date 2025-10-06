@@ -64,7 +64,7 @@
     <script type="module" src="banner-quotes.js"></script>
 </head>
 <body class="bg-gradient-to-br from-blue-gradient-start to-blue-gradient-end text-white h-screen flex flex-col overflow-hidden font-sans">
-    <header class="banner-header mushroom-bg py-1 px-2 sm:pl-4 sm:pr-0 shadow-xl relative">
+    <header class="banner-header mushroom-bg py-1 px-2 sm:pl-4 sm:pr-0 shadow-xl fixed top-0 left-0 right-0 w-full z-50">
         <div class="h-full flex items-center justify-center relative z-10 min-w-0">
             <div class="disclaimer-backdrop px-2 sm:px-3 py-1 flex-shrink min-w-0 overflow-hidden">
                 <!-- Quote will be loaded here by banner-quotes.js -->
@@ -72,8 +72,8 @@
             </div>
         </div>
     </header>
-    
-    <main class="flex-1 overflow-hidden">
+
+    <main class="flex-1 overflow-hidden" style="padding-top: 7.5vh;">
         <iframe id="embedded-content" src="" frameborder="0" allowfullscreen 
                 class="w-full h-full border-0 display-block"></iframe>
     </main>
