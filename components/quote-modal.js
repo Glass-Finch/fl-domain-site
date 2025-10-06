@@ -26,28 +26,36 @@ export class QuoteModal {
         modal.id = 'quote-modal';
         modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden';
         modal.innerHTML = `
-            <div id="quote-modal-inner" class="bg-white rounded-lg shadow-xl max-w-lg w-full p-4 sm:p-6 relative">
+            <link rel="stylesheet" href="/styles.css">
+            <svg width="0" height="0" style="position: absolute;">
+                <defs>
+                    <clipPath id="torn-paper-quote" clipPathUnits="objectBoundingBox">
+                        <path d="M 0.025,0.07 Q 0.015,0.035 0.028,0.018 Q 0.045,0.002 0.07,0.012 L 0.11,0.008 Q 0.15,0.022 0.19,0.006 L 0.24,0.020 Q 0.29,0.008 0.34,0.024 L 0.39,0.010 Q 0.44,0.025 0.49,0.012 L 0.54,0.022 Q 0.59,0.008 0.64,0.020 L 0.69,0.010 Q 0.74,0.024 0.79,0.012 L 0.84,0.020 Q 0.88,0.008 0.92,0.022 Q 0.96,0.012 0.982,0.045 Q 0.998,0.075 0.990,0.11 L 0.998,0.16 Q 0.988,0.21 0.995,0.26 L 0.990,0.31 Q 0.998,0.36 0.988,0.41 L 0.995,0.46 Q 0.990,0.51 0.998,0.56 L 0.990,0.61 Q 0.998,0.66 0.990,0.71 L 0.998,0.76 Q 0.988,0.81 0.995,0.86 L 0.990,0.91 Q 0.998,0.945 0.982,0.972 Q 0.988,0.995 0.955,0.998 Q 0.92,0.992 0.88,0.985 L 0.84,0.995 Q 0.79,0.982 0.74,0.990 L 0.69,0.978 Q 0.64,0.992 0.59,0.982 L 0.54,0.990 Q 0.49,0.978 0.44,0.992 L 0.39,0.985 Q 0.34,0.998 0.29,0.982 L 0.24,0.990 Q 0.19,0.978 0.15,0.992 L 0.11,0.985 Q 0.07,0.998 0.045,0.985 Q 0.025,0.992 0.018,0.955 Q 0.002,0.92 0.010,0.88 L 0.002,0.84 Q 0.012,0.79 0.005,0.74 L 0.010,0.69 Q 0.002,0.64 0.012,0.59 L 0.005,0.54 Q 0.010,0.49 0.002,0.44 L 0.010,0.39 Q 0.002,0.34 0.010,0.29 L 0.002,0.24 Q 0.012,0.19 0.005,0.14 L 0.010,0.09 Z" />
+                    </clipPath>
+                </defs>
+            </svg>
+            <div id="quote-modal-inner" class="max-w-lg w-full p-4 sm:p-6 relative">
                 <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex gap-1 sm:gap-2">
-                    <button id="refresh-quote-btn" class="text-gray-500 hover:text-gray-700 p-1 touch-manipulation"
+                    <button id="refresh-quote-btn" class="p-1 touch-manipulation"
                             title="Get new quote">
                         <svg id="refresh-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
                     </button>
-                    <button id="edit-quote-btn" class="text-gray-500 hover:text-gray-700 p-1 touch-manipulation"
+                    <button id="edit-quote-btn" class="p-1 touch-manipulation"
                             title="Edit banner text">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                         </svg>
                     </button>
-                    <button class="text-gray-500 hover:text-gray-700 text-2xl leading-none px-1 touch-manipulation"
+                    <button class="text-2xl leading-none px-1 touch-manipulation"
                             id="close-modal-btn">
                         &times;
                     </button>
                 </div>
-                <div id="quote-modal-content" class="text-gray-800 pr-20 sm:pr-24">
+                <div id="quote-modal-content" class="pr-20 sm:pr-24">
                     <!-- Quote content will be inserted here -->
                 </div>
             </div>
