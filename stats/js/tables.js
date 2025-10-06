@@ -64,7 +64,8 @@ export async function loadUniqueVisitorTable() {
         // Apply IP filtering
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
         const dateFilter = getDateFilter();
@@ -226,7 +227,8 @@ export async function loadRecentSessions() {
         // Apply IP filtering
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
         const dateFilter = getDateFilter();
@@ -329,7 +331,8 @@ export async function loadGeographicDistribution() {
         // Apply IP filtering
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
         const { data } = await query;
@@ -384,7 +387,8 @@ export async function loadOperatingSystems() {
         // Apply IP filtering
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
         const { data } = await query;
@@ -440,7 +444,8 @@ export async function loadVisitorAnalytics() {
         // Apply IP filtering
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
         const { data: allSessions } = await query;
@@ -472,8 +477,9 @@ export async function loadVisitorAnalytics() {
         // Apply IP filtering
         const validFilteredIPs2 = getValidFilteredIPs();
         if (validFilteredIPs2.length > 0) {
-            newQuery = newQuery.not('ip_address', 'in', `(${validFilteredIPs2.join(',')})`);
-            returningQuery = returningQuery.not('ip_address', 'in', `(${validFilteredIPs2.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            newQuery = newQuery.not('ip_address', 'in', `("${validFilteredIPs2.join('","')}")`);
+            returningQuery = returningQuery.not('ip_address', 'in', `("${validFilteredIPs2.join('","')}")`);
         }
 
         const [newResult, returningResult] = await Promise.all([newQuery, returningQuery]);
@@ -513,10 +519,11 @@ export async function loadClickEvents() {
         let validSessionIds = null;
         const validFilteredIPs3 = getValidFilteredIPs();
         if (validFilteredIPs3.length > 0) {
+            // IPs must be quoted because dots are PostgREST reserved characters
             let sessionsQuery = state.supabase
                 .from('visitor_sessions')
                 .select('session_id')
-                .not('ip_address', 'in', `(${validFilteredIPs3.join(',')})`);
+                .not('ip_address', 'in', `("${validFilteredIPs3.join('","')}")`);
 
             const { data: sessions } = await sessionsQuery;
             validSessionIds = sessions ? sessions.map(s => s.session_id) : [];

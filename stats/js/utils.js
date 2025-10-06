@@ -150,7 +150,9 @@ export async function getFilteredData(table, dateField, daysBack = null, ipField
     if (ipField && state.filteredIPs.length > 0) {
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not(ipField, 'in', `(${validFilteredIPs.join(',')})`);
+            // IP addresses contain dots which are PostgREST reserved characters
+            // Each IP must be wrapped in quotes: ("192.168.1.1","10.0.0.1")
+            query = query.not(ipField, 'in', `("${validFilteredIPs.join('","')}")`);
         }
     }
 
@@ -180,4 +182,201 @@ export function showError(message) {
         errorDiv.classList.remove('hidden');
         setTimeout(() => errorDiv.classList.add('hidden'), 5000);
     }
+}
+
+// CSV Export utilities
+export async function exportToCSV() {
+    const section = state.currentSection;
+    let data = [];
+    let filename = '';
+    let headers = [];
+
+    try {
+        switch(section) {
+            case 'overview':
+                // Export all overview metrics
+                const sessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
+                const { data: sessions } = await sessionsQuery;
+
+                data = sessions || [];
+                headers = ['IP Address', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
+                filename = `overview-${getDateString()}.csv`;
+
+                data = data.map(s => [
+                    s.ip_address || '',
+                    s.browser || '',
+                    s.operating_system || '',
+                    s.device_type || '',
+                    s.country || '',
+                    s.region || '',
+                    s.city || '',
+                    new Date(s.created_at).toLocaleString(),
+                    s.total_time_seconds || 0
+                ]);
+                break;
+
+            case 'visitors':
+                const visitorSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
+                const { data: visitorSessions } = await visitorSessionsQuery;
+                data = visitorSessions || [];
+                headers = ['IP Address', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
+                filename = `visitors-${getDateString()}.csv`;
+
+                data = data.map(s => [
+                    s.ip_address || '',
+                    s.browser || '',
+                    s.operating_system || '',
+                    s.device_type || '',
+                    s.country || '',
+                    s.region || '',
+                    s.city || '',
+                    new Date(s.created_at).toLocaleString(),
+                    s.total_time_seconds || 0
+                ]);
+                break;
+
+            case 'geographic':
+                const geoSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
+                const { data: geoSessions } = await geoSessionsQuery;
+                data = geoSessions || [];
+                headers = ['Country', 'Region', 'City', 'IP Address', 'Created At'];
+                filename = `geographic-${getDateString()}.csv`;
+
+                data = data.map(s => [
+                    s.country || '',
+                    s.region || '',
+                    s.city || '',
+                    s.ip_address || '',
+                    new Date(s.created_at).toLocaleString()
+                ]);
+                break;
+
+            case 'devices':
+                const deviceSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
+                const { data: deviceSessions } = await deviceSessionsQuery;
+                data = deviceSessions || [];
+                headers = ['Browser', 'OS', 'Device Type', 'IP Address', 'Created At'];
+                filename = `devices-${getDateString()}.csv`;
+
+                data = data.map(s => [
+                    s.browser || '',
+                    s.operating_system || '',
+                    s.device_type || '',
+                    s.ip_address || '',
+                    new Date(s.created_at).toLocaleString()
+                ]);
+                break;
+
+            case 'interactions':
+                const clicksQuery = await getFilteredData('click_events', 'created_at');
+                const { data: clicks } = await clicksQuery;
+                data = clicks || [];
+                headers = ['Element', 'Page URL', 'Session IP', 'Created At'];
+                filename = `interactions-${getDateString()}.csv`;
+
+                data = data.map(c => [
+                    c.element_clicked || '',
+                    c.page_url || '',
+                    c.session_ip || '',
+                    new Date(c.created_at).toLocaleString()
+                ]);
+                break;
+
+            case 'quotes':
+                const { data: quotes } = await state.supabase
+                    .from('quotes')
+                    .select('*')
+                    .order('id', { ascending: true });
+
+                data = quotes || [];
+                headers = ['ID', 'Text', 'Author', 'Type', 'Active', 'Weight', 'Created At'];
+                filename = `quotes-${getDateString()}.csv`;
+
+                data = data.map(q => [
+                    q.id || '',
+                    q.text || '',
+                    q.author || '',
+                    q.type || '',
+                    q.active ? 'Yes' : 'No',
+                    q.weight || 1,
+                    new Date(q.created_at).toLocaleString()
+                ]);
+                break;
+
+            case 'banner-edits':
+                const bannerEditsQuery = await getFilteredData('user_banner_text', 'created_at', null, 'ip_address');
+                const { data: bannerEdits } = await bannerEditsQuery;
+                data = bannerEdits || [];
+                headers = ['Text', 'Author', 'IP Address', 'Country', 'Region', 'City', 'Created At', 'Expires At'];
+                filename = `banner-edits-${getDateString()}.csv`;
+
+                data = data.map(b => [
+                    b.text || '',
+                    b.author || '',
+                    b.ip_address || '',
+                    b.country || '',
+                    b.region || '',
+                    b.city || '',
+                    new Date(b.created_at).toLocaleString(),
+                    new Date(b.expires_at).toLocaleString()
+                ]);
+                break;
+
+            case 'settings':
+                // Export all sessions data when on settings page
+                const settingsSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
+                const { data: settingsSessions } = await settingsSessionsQuery;
+                data = settingsSessions || [];
+                headers = ['IP Address', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
+                filename = `all-data-${getDateString()}.csv`;
+
+                data = data.map(s => [
+                    s.ip_address || '',
+                    s.browser || '',
+                    s.operating_system || '',
+                    s.device_type || '',
+                    s.country || '',
+                    s.region || '',
+                    s.city || '',
+                    new Date(s.created_at).toLocaleString(),
+                    s.total_time_seconds || 0
+                ]);
+                break;
+
+            default:
+                showError('No data available to export for this section');
+                return;
+        }
+
+        if (data.length === 0) {
+            showError('No data available to export');
+            return;
+        }
+
+        // Convert to CSV
+        const csvContent = [
+            headers.join(','),
+            ...data.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        ].join('\n');
+
+        // Download
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', filename);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+    } catch (error) {
+        console.error('CSV Export error:', error);
+        showError('Error exporting data: ' + error.message);
+    }
+}
+
+function getDateString() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }

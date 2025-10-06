@@ -129,7 +129,8 @@ export async function loadDeviceChart() {
         let query = state.supabase.from('visitor_sessions').select('device_type');
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
         const { data } = await query;
         const deviceCounts = processDeviceData(data);
@@ -160,7 +161,8 @@ export async function loadCountryChart() {
             .not('country', 'is', null);
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
         const { data } = await query;
 
@@ -198,7 +200,8 @@ export async function loadBrowserChart() {
         let query = state.supabase.from('visitor_sessions').select('browser');
         const validFilteredIPs = getValidFilteredIPs();
         if (validFilteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            // IPs must be quoted because dots are PostgREST reserved characters
+            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
         const { data } = await query;
 
