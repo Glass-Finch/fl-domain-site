@@ -26,28 +26,36 @@ export class QuoteModal {
         modal.id = 'quote-modal';
         modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden';
         modal.innerHTML = `
-            <div id="quote-modal-inner" class="bg-white rounded-lg shadow-xl max-w-lg w-full p-4 sm:p-6 relative">
+            <link rel="stylesheet" href="/styles.css">
+            <svg width="0" height="0" style="position: absolute;">
+                <defs>
+                    <clipPath id="torn-paper-quote" clipPathUnits="objectBoundingBox">
+                        <path d="M 0.015,0.04 Q 0.02,0.01 0.06,0.015 L 0.16,0.01 Q 0.26,0.015 0.36,0.01 L 0.46,0.015 Q 0.56,0.01 0.66,0.015 L 0.76,0.01 Q 0.86,0.015 0.94,0.01 Q 0.98,0.015 0.985,0.06 L 0.99,0.16 Q 0.985,0.26 0.99,0.36 L 0.985,0.46 Q 0.99,0.56 0.985,0.66 L 0.99,0.76 Q 0.985,0.86 0.99,0.94 Q 0.985,0.98 0.94,0.985 L 0.86,0.99 Q 0.76,0.985 0.66,0.99 L 0.56,0.985 Q 0.46,0.99 0.36,0.985 L 0.26,0.99 Q 0.16,0.985 0.06,0.99 Q 0.02,0.985 0.015,0.94 L 0.01,0.86 Q 0.015,0.76 0.01,0.66 L 0.015,0.56 Q 0.01,0.46 0.015,0.36 L 0.01,0.26 Q 0.015,0.16 0.01,0.06 Z" />
+                    </clipPath>
+                </defs>
+            </svg>
+            <div id="quote-modal-inner" class="max-w-lg w-full p-4 sm:p-6 relative">
                 <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex gap-1 sm:gap-2">
-                    <button id="refresh-quote-btn" class="text-gray-500 hover:text-gray-700 p-1 touch-manipulation"
+                    <button id="refresh-quote-btn" class="p-1 touch-manipulation"
                             title="Get new quote">
                         <svg id="refresh-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
                     </button>
-                    <button id="edit-quote-btn" class="text-gray-500 hover:text-gray-700 p-1 touch-manipulation"
+                    <button id="edit-quote-btn" class="p-1 touch-manipulation"
                             title="Edit banner text">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                         </svg>
                     </button>
-                    <button class="text-gray-500 hover:text-gray-700 text-2xl leading-none px-1 touch-manipulation"
+                    <button class="text-2xl leading-none px-1 touch-manipulation"
                             id="close-modal-btn">
                         &times;
                     </button>
                 </div>
-                <div id="quote-modal-content" class="text-gray-800 pr-20 sm:pr-24">
+                <div id="quote-modal-content" class="pr-20 sm:pr-24">
                     <!-- Quote content will be inserted here -->
                 </div>
             </div>
