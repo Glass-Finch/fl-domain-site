@@ -1,11 +1,13 @@
 // Quote Modal Component - Reusable modal for displaying quotes
 
 import { DOMUtils } from '../shared/utils.js';
+import { bannerEditModal } from './banner-edit-modal.js';
 
 export class QuoteModal {
     constructor() {
         this.modalElement = null;
         this.onRefresh = null; // Callback for refresh button
+        this.currentQuote = null; // Store current quote for edit button
         this.createModal();
     }
 
@@ -24,21 +26,28 @@ export class QuoteModal {
         modal.id = 'quote-modal';
         modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden';
         modal.innerHTML = `
-            <div id="quote-modal-inner" class="bg-white rounded-lg shadow-xl max-w-lg w-full p-6 relative">
-                <div class="absolute top-4 right-4 flex gap-2">
-                    <button id="refresh-quote-btn" class="text-gray-500 hover:text-gray-700 p-1"
+            <div id="quote-modal-inner" class="bg-white rounded-lg shadow-xl max-w-lg w-full p-4 sm:p-6 relative">
+                <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex gap-1 sm:gap-2">
+                    <button id="refresh-quote-btn" class="text-gray-500 hover:text-gray-700 p-1 touch-manipulation"
                             title="Get new quote">
                         <svg id="refresh-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
                     </button>
-                    <button class="text-gray-500 hover:text-gray-700 text-2xl leading-none px-1"
+                    <button id="edit-quote-btn" class="text-gray-500 hover:text-gray-700 p-1 touch-manipulation"
+                            title="Edit banner text">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                    </button>
+                    <button class="text-gray-500 hover:text-gray-700 text-2xl leading-none px-1 touch-manipulation"
                             id="close-modal-btn">
                         &times;
                     </button>
                 </div>
-                <div id="quote-modal-content" class="text-gray-800 pr-8">
+                <div id="quote-modal-content" class="text-gray-800 pr-20 sm:pr-24">
                     <!-- Quote content will be inserted here -->
                 </div>
             </div>
@@ -70,6 +79,7 @@ export class QuoteModal {
 
     setupEventHandlers() {
         const refreshBtn = document.getElementById('refresh-quote-btn');
+        const editBtn = document.getElementById('edit-quote-btn');
         const closeBtn = document.getElementById('close-modal-btn');
 
         // Refresh button handler
@@ -77,6 +87,29 @@ export class QuoteModal {
             refreshBtn.onclick = async () => {
                 if (this.onRefresh) {
                     await this.onRefresh();
+                }
+            };
+        }
+
+        // Edit button handler
+        if (editBtn) {
+            editBtn.onclick = () => {
+                if (this.currentQuote) {
+                    // Hide quote modal
+                    this.hide();
+
+                    // Show edit modal with current quote text
+                    const text = this.currentQuote.text || '';
+                    const author = this.currentQuote.author || '';
+                    bannerEditModal.show(text, author);
+
+                    // Track edit button click
+                    if (window.trackCustomEvent) {
+                        window.trackCustomEvent('quote_modal_edit_clicked', {
+                            quote_id: this.currentQuote.id,
+                            type: this.currentQuote.type
+                        });
+                    }
                 }
             };
         }
@@ -103,6 +136,9 @@ export class QuoteModal {
 
     show(quote) {
         if (!this.modalElement || !quote) return;
+
+        // Store current quote for edit button
+        this.currentQuote = quote;
 
         const content = document.getElementById('quote-modal-content');
         const author = quote.author;
