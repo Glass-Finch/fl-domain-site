@@ -92,6 +92,15 @@ CREATE TABLE IF NOT EXISTS user_banner_text (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Quote Rotation History
+CREATE TABLE IF NOT EXISTS quote_rotation_history (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  quote_id UUID REFERENCES quotes(id),
+  previous_quote_id UUID,
+  rotated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  rotated_by TEXT DEFAULT 'auto'
+);
+
 -- ============================================================================
 -- INDEXES
 -- ============================================================================
@@ -116,6 +125,8 @@ CREATE INDEX IF NOT EXISTS idx_quotes_dates ON quotes(start_date, end_date);
 CREATE INDEX IF NOT EXISTS idx_quotes_created_at ON quotes(created_at);
 CREATE INDEX IF NOT EXISTS idx_user_banner_created_at ON user_banner_text(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_user_banner_ip ON user_banner_text(ip_address);
+CREATE INDEX IF NOT EXISTS idx_rotation_history_rotated_at ON quote_rotation_history(rotated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rotation_history_quote_id ON quote_rotation_history(quote_id);
 
 -- ============================================================================
 -- TRIGGERS
