@@ -23,10 +23,11 @@ fl-domain-site/
 ├── index.html              # Main domain page
 ├── analytics.js            # Visitor tracking
 ├── banner-quotes.js        # Quote/banner system
-├── styles.css              # Site styling
+├── styles.css              # Site styling (includes modal theme)
 ├── config.js               # Site configuration
 ├── seo-config.js           # SEO metadata
 ├── mushroom_art.png        # Banner background
+├── paper_texture.jpg       # Modal background texture
 ├── setup.sql               # Complete database schema
 ├── components/             # Reusable components
 │   ├── banner-edit-modal.js
@@ -87,14 +88,24 @@ Then set up cron job in Supabase Dashboard (see `supabase/README.md`).
 
 ## Features
 
-### Banner System
+### Banner System - "Message in a Bottle"
 
 **Priority:**
 1. User-editable banner (24 hour display)
 2. Notifications (admin-configured)
 3. Daily quotes (auto-rotates every 24 hours)
 
-Users can click edit icon to submit custom text. Quotes rotate automatically using weighted distribution to avoid repetition.
+Users can click the edit icon to submit custom messages with an optional signature. The interface features a vintage "Message in a Bottle" theme with weathered paper texture, torn edges, and handwritten/typewriter fonts. Messages display for 24 hours before being replaced by the daily quote.
+
+**Modal Design:**
+- Authentic paper texture background (`paper_texture.jpg`)
+- Jagged/torn paper edges using SVG clip-paths
+- Oooh Baby font for handwritten elements (headings, signatures)
+- Special Elite font for typewriter-style text
+- Semi-transparent input fields showing texture
+- Responsive design for mobile and desktop
+
+Quotes rotate automatically using weighted distribution to avoid repetition.
 
 ### Analytics Dashboard
 
@@ -118,8 +129,9 @@ Users can click edit icon to submit custom text. Quotes rotate automatically usi
 - Time Periods: 24h, 7d, 30d, 90d, All Time
 - Date Range: Custom start/end selection
 - Timezone: Auto, EST, CST, MST, PST, UTC
-- IP Filtering: Exclude IPs from analytics
+- IP Filtering: Exclude IPs from analytics (supports multiple IPs)
 - Table Management: Sortable columns, resizable widths
+- CSV Export: Comprehensive export of all analytics data
 
 ## Customization
 
@@ -146,6 +158,23 @@ export const ChartColors = {
 ```
 
 Replace `mushroom_art.png` with your background artwork.
+
+### Modal Theme
+
+The modals use a vintage parchment theme with custom fonts loaded in `index.html`:
+- **Oooh Baby**: Handwritten cursive for headings and signatures
+- **Special Elite**: Typewriter monospace for body text
+
+To customize the modal appearance, edit the modal styles in `styles.css`:
+
+```css
+#banner-edit-modal-inner {
+    background: url('/paper_texture.jpg');
+    /* Adjust colors, padding, shadows */
+}
+```
+
+Replace `paper_texture.jpg` to change the paper background texture.
 
 ### SEO Content
 
