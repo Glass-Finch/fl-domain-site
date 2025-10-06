@@ -29,15 +29,21 @@ fl-domain-site/
 ├── mushroom_art.png        # Banner background
 ├── setup.sql               # Complete database schema
 ├── components/             # Reusable components
-│   └── banner-edit-modal.js
+│   ├── banner-edit-modal.js
+│   └── quote-modal.js
 ├── shared/                 # Shared utilities
 │   ├── utils.js
 │   ├── colors.js
 │   └── table-styles.js
-└── stats/                  # Analytics dashboard
-    ├── index.html
-    ├── config.js
-    └── js/                 # Dashboard modules
+├── stats/                  # Analytics dashboard
+│   ├── index.html
+│   ├── config.js
+│   └── js/                 # Dashboard modules
+└── supabase/               # Edge Functions & automation
+    ├── README.md           # Deployment guide
+    ├── functions/rotate-daily-quote/
+    ├── deploy.sh           # Deployment script
+    └── test_function.sh    # Testing script
 ```
 
 ## Setup
@@ -66,16 +72,29 @@ Update dashboard credentials in `stats/config.js`:
 credentials: { username: 'admin', password: 'your-password' }
 ```
 
+### 3. Edge Function Deployment (Optional)
+
+If you want automated quote rotation:
+
+```bash
+brew install supabase/tap/supabase
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+./supabase/deploy.sh
+```
+
+Then set up cron job in Supabase Dashboard (see `supabase/README.md`).
+
 ## Features
 
 ### Banner System
 
-Three-tier priority:
-1. User-editable banner (24 hour display, anyone can edit)
-2. Notifications (admin-configured with date ranges)
+**Priority:**
+1. User-editable banner (24 hour display)
+2. Notifications (admin-configured)
 3. Daily quotes (auto-rotates every 24 hours)
 
-Users can click edit icon to submit custom banner text with optional author attribution. Full edit history tracked in analytics.
+Users can click edit icon to submit custom text. Quotes rotate automatically using weighted distribution to avoid repetition.
 
 ### Analytics Dashboard
 
@@ -142,17 +161,27 @@ seo: {
 
 ## Deployment
 
-### Vercel
+### Vercel (Recommended)
 
 ```bash
 npm install -g vercel
 vercel --prod
 ```
 
-### Other Options
-- Netlify: Drag/drop folder
-- GitHub Pages: Enable in repo settings
-- Traditional hosting: Upload via FTP/SFTP
+### Supabase Edge Functions (Optional)
+
+For automated quote rotation:
+
+```bash
+./supabase/deploy.sh
+```
+
+See `supabase/README.md` for details.
+
+### Other Hosting Options
+- **Netlify**: Drag/drop folder or connect GitHub repo
+- **GitHub Pages**: Enable in repo settings (static hosting)
+- **Traditional**: Upload via FTP/SFTP to any web host
 
 ## Security
 
@@ -198,6 +227,12 @@ Click edit icon on banner, submit test text
 - Verify `user_banner_text` table exists
 - Check 24-hour expiration logic
 
-## Support
+**Quote not rotating:**
+- Run `./supabase/test_function.sh`
+- Check `supabase/README.md` for troubleshooting
 
-For technical issues, check inline code comments or create GitHub issue.
+## Documentation
+
+- `supabase/README.md` - Quote rotation system
+- `setup.sql` - Database schema
+- Inline code comments throughout

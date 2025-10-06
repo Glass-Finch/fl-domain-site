@@ -635,7 +635,7 @@ async function checkAndRotateDailyQuote() {
         // Get current settings
         const { data: settings, error: settingsError } = await state.supabase
             .from('quote_settings')
-            .select('last_updated')
+            .select('current_quote_id, last_updated')
             .single();
 
         if (settingsError || !settings) return;
@@ -646,6 +646,15 @@ async function checkAndRotateDailyQuote() {
         const hoursSinceUpdate = (now - lastUpdated) / (1000 * 60 * 60);
 
         if (hoursSinceUpdate >= 24) {
+            // Get last 7 rotations from history
+            const { data: history } = await state.supabase
+                .from('quote_rotation_history')
+                .select('quote_id, rotated_at')
+                .order('rotated_at', { ascending: false })
+                .limit(7);
+
+            const recentQuoteIds = (history || []).map(h => h.quote_id);
+
             // Get all active quotes
             const { data: quotes, error } = await state.supabase
                 .from('quotes')
@@ -654,17 +663,61 @@ async function checkAndRotateDailyQuote() {
                 .eq('type', 'quote');
 
             if (!error && quotes && quotes.length > 0) {
-                // Pick a random quote
-                const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+                // Calculate weights for weighted random selection
+                const weightedQuotes = quotes.map(quote => {
+                    const indexInHistory = recentQuoteIds.indexOf(quote.id);
+                    let weight;
 
-                // Update the quote_settings table
-                await state.supabase
+                    if (indexInHistory === -1) {
+                        // Never shown in last 7 rotations
+                        weight = 10;
+                    } else {
+                        // Weight decreases based on recency: 7 (oldest) down to 1 (most recent)
+                        weight = 7 - indexInHistory;
+                    }
+
+                    return { quote, weight };
+                });
+
+                // Perform weighted random selection
+                const totalWeight = weightedQuotes.reduce((sum, item) => sum + item.weight, 0);
+                let random = Math.random() * totalWeight;
+
+                let selectedQuote = null;
+                for (const item of weightedQuotes) {
+                    random -= item.weight;
+                    if (random <= 0) {
+                        selectedQuote = item.quote;
+                        break;
+                    }
+                }
+
+                if (!selectedQuote) {
+                    // Fallback: just pick the one with highest weight
+                    selectedQuote = weightedQuotes.sort((a, b) => b.weight - a.weight)[0].quote;
+                }
+
+                // Update the quote_settings table with optimistic locking
+                const { error: updateError } = await state.supabase
                     .from('quote_settings')
                     .update({
-                        current_quote_id: randomQuote.id,
+                        current_quote_id: selectedQuote.id,
                         last_updated: now.toISOString()
                     })
-                    .eq('id', 1);
+                    .eq('id', 1)
+                    .eq('last_updated', settings.last_updated); // Optimistic lock
+
+                // Insert rotation record into history (only if update succeeded)
+                if (!updateError) {
+                    await state.supabase
+                        .from('quote_rotation_history')
+                        .insert({
+                            quote_id: selectedQuote.id,
+                            previous_quote_id: settings.current_quote_id,
+                            rotated_at: now.toISOString(),
+                            rotated_by: 'auto'
+                        });
+                }
             }
         }
     } catch (error) {
@@ -854,43 +907,54 @@ function startCountdownTimer(lastUpdated) {
         const countdownEl = document.getElementById('nextQuoteCountdown');
         const overviewCountdownEl = document.getElementById('overviewNextQuoteCountdown');
 
-        const hours = Math.floor(msRemaining / (1000 * 60 * 60));
-        const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((msRemaining % (1000 * 60)) / 1000);
+        // Calculate hours (can be negative if overdue)
+        const totalHours = msRemaining / (1000 * 60 * 60);
+        const hours = Math.floor(Math.abs(msRemaining) / (1000 * 60 * 60));
+        const minutes = Math.floor((Math.abs(msRemaining) % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((Math.abs(msRemaining) % (1000 * 60)) / 1000);
 
         const timeText = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
         // Update quotes section countdown
         if (countdownEl) {
             if (msRemaining <= 0) {
-                countdownEl.textContent = 'Now';
-                countdownEl.className = 'text-2xl font-bold text-brand-green';
-                if (countdownInterval) {
-                    clearInterval(countdownInterval);
-                    countdownInterval = null;
+                // Overdue - show warning
+                const hoursOverdue = Math.abs(totalHours);
+                if (hoursOverdue >= 1) {
+                    countdownEl.textContent = `Overdue (${Math.floor(hoursOverdue)}h)`;
+                    countdownEl.className = 'text-2xl font-bold text-error animate-pulse';
+                } else {
+                    countdownEl.textContent = 'Now';
+                    countdownEl.className = 'text-2xl font-bold text-brand-green';
                 }
-                return;
-            }
-
-            countdownEl.textContent = timeText;
-
-            // Color based on time remaining
-            if (hours >= 12) {
-                countdownEl.className = 'text-2xl font-bold text-brand-blue';
-            } else if (hours >= 6) {
-                countdownEl.className = 'text-2xl font-bold text-brand-yellow';
-            } else if (hours >= 3) {
-                countdownEl.className = 'text-2xl font-bold text-brand-orange';
             } else {
-                countdownEl.className = 'text-2xl font-bold text-error';
+                countdownEl.textContent = timeText;
+
+                // Color based on time remaining
+                if (hours >= 12) {
+                    countdownEl.className = 'text-2xl font-bold text-brand-blue';
+                } else if (hours >= 6) {
+                    countdownEl.className = 'text-2xl font-bold text-brand-yellow';
+                } else if (hours >= 3) {
+                    countdownEl.className = 'text-2xl font-bold text-brand-orange';
+                } else {
+                    countdownEl.className = 'text-2xl font-bold text-error';
+                }
             }
         }
 
         // Update overview section countdown
         if (overviewCountdownEl) {
             if (msRemaining <= 0) {
-                overviewCountdownEl.textContent = 'Now';
-                overviewCountdownEl.className = 'text-brand-green font-semibold';
+                // Overdue - show warning
+                const hoursOverdue = Math.abs(totalHours);
+                if (hoursOverdue >= 1) {
+                    overviewCountdownEl.textContent = `Overdue (${Math.floor(hoursOverdue)}h)`;
+                    overviewCountdownEl.className = 'text-error font-semibold';
+                } else {
+                    overviewCountdownEl.textContent = 'Now';
+                    overviewCountdownEl.className = 'text-brand-green font-semibold';
+                }
             } else {
                 overviewCountdownEl.textContent = timeText;
 

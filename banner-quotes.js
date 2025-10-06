@@ -53,6 +53,9 @@ class BannerQuotes {
             return;
         }
 
+        // Check if rotation is needed (client-side redundancy)
+        await this.checkRotationNeeded();
+
         // Load and display quote
         await this.loadQuote();
 
@@ -220,6 +223,33 @@ class BannerQuotes {
             this.loadQuote();
             this.scheduleRefresh(); // Schedule next refresh
         }, msUntilMidnight);
+    }
+
+    async checkRotationNeeded() {
+        try {
+            // Check if Edge Function exists and call it
+            const supabase = await quotesAPI.supabase;
+            if (!supabase) {
+                await quotesAPI.init();
+            }
+
+            // Try to invoke the Edge Function for rotation check
+            // This provides client-side redundancy in case cron doesn't run
+            const { data, error } = await quotesAPI.supabase.functions.invoke('rotate-daily-quote');
+
+            if (error) {
+                console.log('Edge Function not available or error:', error.message);
+                // Silently fail - the dashboard or cron will handle rotation
+                return;
+            }
+
+            if (data?.status === 'rotated') {
+                console.log('Quote rotated by client-side check:', data.quote.text);
+            }
+        } catch (error) {
+            // Silently fail - rotation will happen via dashboard or cron
+            console.log('Rotation check failed:', error.message);
+        }
     }
 
     async setupRealtimeSubscription() {
