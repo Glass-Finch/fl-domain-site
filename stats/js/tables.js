@@ -55,8 +55,6 @@ export async function loadAllTables() {
 
 export async function loadUniqueVisitorTable() {
     try {
-        console.log('Loading unique visitor table...');
-
         // Get all session data for analysis
         let query = state.supabase
             .from('visitor_sessions')
@@ -215,8 +213,6 @@ function renderUniqueVisitorsTable(data) {
             `;
             tbody.appendChild(row);
         });
-
-        console.log(`Loaded ${displayData.length} unique visitors`);
 }
 
 export async function loadRecentSessions() {
@@ -539,8 +535,6 @@ export async function loadClickEvents() {
             const result = await query;
             data = result.data;
         }
-
-        console.log('Click events data:', data);
 
         // Process click data
         const clickStats = {};

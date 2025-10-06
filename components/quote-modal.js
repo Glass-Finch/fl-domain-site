@@ -1,5 +1,7 @@
 // Quote Modal Component - Reusable modal for displaying quotes
 
+import { DOMUtils } from '../shared/utils.js';
+
 export class QuoteModal {
     constructor() {
         this.modalElement = null;
@@ -107,8 +109,8 @@ export class QuoteModal {
 
         content.innerHTML = `
             <blockquote class="text-lg leading-relaxed">
-                <p class="mb-4">"${this.escapeHtml(quote.text)}"</p>
-                ${author ? `<footer class="text-sm text-gray-600 text-right">— ${this.escapeHtml(author)}</footer>` : ''}
+                <p class="mb-4">"${DOMUtils.escapeHtml(quote.text)}"</p>
+                ${author ? `<footer class="text-sm text-gray-600 text-right">— ${DOMUtils.escapeHtml(author)}</footer>` : ''}
             </blockquote>
         `;
 
@@ -143,12 +145,6 @@ export class QuoteModal {
 
         if (refreshIcon) refreshIcon.classList.remove('spinning');
         if (refreshBtn) refreshBtn.disabled = false;
-    }
-
-    escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
     }
 
     // Set the refresh callback

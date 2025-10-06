@@ -1105,12 +1105,9 @@
     <script type="module">
         // Initialize dashboard with dynamic imports
         document.addEventListener('DOMContentLoaded', async function() {
-            console.log('Initializing modular dashboard with dynamic imports...');
-            
             try {
                 // Load all modules dynamically
-                console.log('Loading modules...');
-                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes] = await Promise.all([
+                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, sharedUtils] = await Promise.all([
                     import('/stats/config.js'),
                     import('/stats/js/utils.js'),
                     import('/stats/js/auth.js'),
@@ -1118,10 +1115,12 @@
                     import('/stats/components/date-controls.js'),
                     import('/stats/js/analytics.js'),
                     import('/stats/components/maps.js'),
-                    import('/stats/js/quotes.js')
+                    import('/stats/js/quotes.js'),
+                    import('/shared/utils.js')
                 ]);
-                
-                console.log('All modules loaded successfully');
+
+                // Expose StorageUtils globally for inline functions
+                window.StorageUtils = sharedUtils.StorageUtils;
 
                 // Make functions globally available for onclick handlers FIRST
                 // These need to be defined before they're used below
@@ -1208,62 +1207,38 @@
                     sidebar.classList.toggle('sidebar-collapsed');
                     mainContent.classList.toggle('main-content-collapsed');
 
-                    // Save state to localStorage
+                    // Save state using StorageUtils
                     const isCollapsed = sidebar.classList.contains('sidebar-collapsed');
-                    localStorage.setItem('sidebarCollapsed', isCollapsed);
+                    window.StorageUtils.setItem('sidebarCollapsed', isCollapsed);
                 };
 
                 // Load saved sidebar state
-                const savedSidebarState = localStorage.getItem('sidebarCollapsed');
-                if (savedSidebarState === 'true') {
+                const savedSidebarState = window.StorageUtils.getItem('sidebarCollapsed', false);
+                if (savedSidebarState) {
                     document.getElementById('sidebar').classList.add('sidebar-collapsed');
                     document.getElementById('mainContent').classList.add('main-content-collapsed');
                 }
 
-                console.log('Global functions registered');
-
-                // Now initialize everything - updateFilteredIPsList is now defined
-                // Initialize Supabase
+                // Initialize everything
                 await utils.initializeSupabase();
-                console.log('Supabase initialized');
 
                 // Load filtered IPs
                 utils.loadFilteredIPs();
-                updateFilteredIPsList();  // Now this function exists!
-                console.log('IP filters loaded');
+                updateFilteredIPsList();
 
                 // Initialize date inputs
                 utils.updateDateInputsForPeriod();
-                console.log('Date inputs initialized');
 
                 // Setup all modules
                 auth.setupAuth();
-                console.log('Auth setup complete');
-
                 navigation.setupNavigation();
-                console.log('Navigation setup complete');
-
                 dateControls.setupDateControls();
-                console.log('Date controls setup complete');
 
                 // Load overview quote
                 quotes.loadOverviewQuote();
-                console.log('Overview quote loaded');
-
-                console.log('✅ Modular dashboard initialization complete!');
                 
             } catch (error) {
-                console.error('❌ Error loading modules:', error);
-                console.error('Module loading failed - check file paths and server configuration');
-                
-                // Provide helpful debugging info
-                console.log('Current location:', window.location.href);
-                console.log('Expected module paths:');
-                console.log('- /stats/js/utils.js');
-                console.log('- /stats/js/auth.js');
-                console.log('- /stats/js/navigation.js');
-                console.log('- /stats/components/date-controls.js');
-                console.log('- /stats/js/analytics.js');
+                console.error('Error loading dashboard modules:', error);
             }
         });
     </script>

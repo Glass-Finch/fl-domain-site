@@ -7,19 +7,10 @@ import { loadAllTables } from './tables.js';
 
 export async function loadAnalyticsData() {
     try {
-        console.log('loadAnalyticsData called');
         updateLastUpdated();
-
-        console.log('Loading key metrics...');
         await loadKeyMetrics();
-
-        console.log('Loading charts...');
         await loadAllCharts();
-
-        console.log('Loading tables...');
         await loadAllTables();
-
-        console.log('Analytics data loaded successfully');
     } catch (error) {
         console.error('Error loading analytics data:', error);
     }

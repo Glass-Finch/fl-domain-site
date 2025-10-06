@@ -145,6 +145,74 @@ class QuotesAPI {
     async toggleQuoteActive(id, active) {
         return this.updateQuote(id, { active });
     }
+
+    // User banner text methods
+    async getUserBannerText() {
+        await this.init();
+
+        try {
+            // Get the most recent user banner text that's less than 24 hours old
+            const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+            const { data, error } = await this.supabase
+                .from('user_banner_text')
+                .select('*')
+                .gte('created_at', twentyFourHoursAgo)
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+            if (error) throw error;
+
+            return { success: true, data };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
+
+    async saveUserBannerText(text, author = null, ipAddress = null, location = {}) {
+        await this.init();
+
+        try {
+            const insertData = {
+                text,
+                author: author || null,
+                ip_address: ipAddress,
+                country: location.country || null,
+                region: location.region || null,
+                city: location.city || null
+            };
+
+            const { data, error } = await this.supabase
+                .from('user_banner_text')
+                .insert([insertData])
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            return { success: true, data };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
+
+    async getUserBannerHistory(limit = 50) {
+        await this.init();
+
+        try {
+            const { data, error } = await this.supabase
+                .from('user_banner_history')
+                .select('*')
+                .limit(limit);
+
+            if (error) throw error;
+
+            return { success: true, data };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
 }
 
 // Create and export singleton instance

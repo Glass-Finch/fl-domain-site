@@ -2,12 +2,14 @@
 
 import quotesAPI from './js/quotes.js';
 import { quoteModal } from './components/quote-modal.js';
+import { bannerEditModal } from './components/banner-edit-modal.js';
 
 class BannerQuotes {
     constructor() {
         this.currentQuote = null;
         this.bannerElement = null;
         this.maxChars = this.calculateMaxChars(); // Dynamic based on screen size
+        this.realtimeSubscription = null;
         this.init();
 
         // Update max chars on window resize with debouncing
@@ -57,8 +59,11 @@ class BannerQuotes {
         // Set up modal refresh handler
         quoteModal.setRefreshHandler(() => this.refreshQuote());
 
-        // Set up click handler for banner
-        this.bannerElement.style.cursor = 'pointer';
+        // Set up edit modal save handler
+        bannerEditModal.setSaveHandler(() => this.loadQuote());
+
+        // Set up realtime subscription for user banner edits
+        this.setupRealtimeSubscription();
 
         // Refresh quote at midnight
         this.scheduleRefresh();
@@ -87,6 +92,8 @@ class BannerQuotes {
         const author = this.currentQuote.author;
 
         // Build the full quote with author
+        // If there's an author, format as quote with quotation marks
+        // If no author, display as plain text (notification style)
         const fullQuote = author ? `"${fullText}" — ${author}` : fullText;
 
         // Check if truncation is needed
@@ -100,15 +107,32 @@ class BannerQuotes {
 
         // Clear and update banner content
         this.bannerElement.innerHTML = '';
+
+        // Create container for text and edit icon
+        const container = document.createElement('div');
+        container.className = 'flex items-center gap-2';
+
+        // Create text span
         const span = document.createElement('span');
-        span.className = 'text-white text-xs hover:underline';
+        span.className = 'text-white text-xs hover:underline cursor-pointer';
         span.title = 'Click to view quote';
         span.textContent = displayText;
-        this.bannerElement.appendChild(span);
 
-        // Add tracking - always show modal on click
-        this.bannerElement.onclick = (e) => {
+        // Create edit icon (SVG pencil)
+        const editIcon = document.createElement('button');
+        editIcon.className = 'opacity-50 hover:opacity-100 transition-opacity';
+        editIcon.title = 'Edit banner text';
+        editIcon.innerHTML = `
+            <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+        `;
+
+        // Add click handlers
+        span.onclick = (e) => {
             e.preventDefault();
+            e.stopPropagation();
             quoteModal.show(this.currentQuote);
             if (window.trackCustomEvent) {
                 window.trackCustomEvent('quote_clicked', {
@@ -118,6 +142,23 @@ class BannerQuotes {
                 });
             }
         };
+
+        editIcon.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            bannerEditModal.show(fullText, author || '');
+            if (window.trackCustomEvent) {
+                window.trackCustomEvent('edit_icon_clicked', {
+                    current_text_length: fullText.length,
+                    has_author: !!author
+                });
+            }
+        };
+
+        // Append elements
+        container.appendChild(span);
+        container.appendChild(editIcon);
+        this.bannerElement.appendChild(container);
     }
 
 
@@ -179,6 +220,42 @@ class BannerQuotes {
             this.loadQuote();
             this.scheduleRefresh(); // Schedule next refresh
         }, msUntilMidnight);
+    }
+
+    async setupRealtimeSubscription() {
+        try {
+            // Get Supabase client
+            const supabase = await quotesAPI.supabase;
+            if (!supabase) {
+                await quotesAPI.init();
+            }
+
+            // Subscribe to INSERT events on user_banner_text table
+            this.realtimeSubscription = quotesAPI.supabase
+                .channel('user_banner_changes')
+                .on(
+                    'postgres_changes',
+                    {
+                        event: 'INSERT',
+                        schema: 'public',
+                        table: 'user_banner_text'
+                    },
+                    (payload) => {
+                        // Reload quote when new user edit is detected
+                        this.loadQuote();
+
+                        // Track realtime update
+                        if (window.trackCustomEvent) {
+                            window.trackCustomEvent('banner_realtime_update', {
+                                text_length: payload.new.text?.length || 0
+                            });
+                        }
+                    }
+                )
+                .subscribe();
+        } catch (error) {
+            console.error('Error setting up realtime subscription:', error);
+        }
     }
 }
 
