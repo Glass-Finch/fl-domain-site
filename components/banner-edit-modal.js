@@ -23,22 +23,22 @@ export class BannerEditModal {
         modal.id = 'banner-edit-modal';
         modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden';
         modal.innerHTML = `
-            <div id="banner-edit-modal-inner" class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 relative">
-                <div class="absolute top-4 right-4">
-                    <button class="text-gray-500 hover:text-gray-700 text-2xl leading-none px-1"
+            <div id="banner-edit-modal-inner" class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-4 sm:p-6 relative">
+                <div class="absolute top-3 right-3 sm:top-4 sm:right-4">
+                    <button class="text-gray-500 hover:text-gray-700 text-2xl leading-none px-1 touch-manipulation"
                             id="close-edit-modal-btn">
                         &times;
                     </button>
                 </div>
-                <div id="banner-edit-modal-content" class="text-gray-800 pr-8">
-                    <h2 class="text-xl font-semibold mb-4">Edit Banner Text</h2>
-                    <p class="text-sm text-gray-600 mb-3">
+                <div id="banner-edit-modal-content" class="text-gray-800">
+                    <h2 class="text-lg sm:text-xl font-semibold mb-3 sm:mb-4 pr-8">Edit Banner Text</h2>
+                    <p class="text-xs sm:text-sm text-gray-600 mb-3">
                         Share your own quote, message, or thought with everyone visiting this site.
                         Your edit will display for 24 hours before reverting to the daily quote.
                     </p>
                     <textarea
                         id="banner-text-input"
-                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none text-gray-800"
+                        class="w-full p-2.5 sm:p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none text-gray-800 text-sm sm:text-base"
                         rows="4"
                         placeholder="Click here to add your own quote or message..."
                         accept-charset="UTF-8"
@@ -46,20 +46,20 @@ export class BannerEditModal {
                     <input
                         type="text"
                         id="banner-author-input"
-                        class="w-full mt-3 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800"
+                        class="w-full mt-3 p-2.5 sm:p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800 text-sm sm:text-base"
                         placeholder="Author (optional)"
                     />
                     <div id="banner-save-feedback" class="mt-2 text-sm hidden"></div>
-                    <div class="flex justify-end gap-3 mt-4">
+                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 mt-4">
                         <button
                             id="cancel-edit-btn"
-                            class="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
+                            class="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition touch-manipulation"
                         >
                             Cancel
                         </button>
                         <button
                             id="save-banner-btn"
-                            class="px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition"
+                            class="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition touch-manipulation"
                         >
                             Save
                         </button>
