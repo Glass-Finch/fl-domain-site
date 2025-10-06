@@ -649,8 +649,6 @@ async function checkAndRotateDailyQuote() {
                         last_updated: now.toISOString()
                     })
                     .eq('id', 1);
-
-                console.log('Daily quote auto-rotated after 24 hours');
             }
         }
     } catch (error) {

@@ -1,6 +1,8 @@
 // Table Utilities Module
 // Provides reusable table functionality including column resizing and sorting
 
+import { StorageUtils } from '../../shared/utils.js';
+
 /**
  * Initialize column resizing for a table
  * @param {string} tableId - The ID of the table element
@@ -93,7 +95,7 @@ function saveColumnWidths(tableId) {
         widths[`col${index}`] = col.style.width;
     });
 
-    localStorage.setItem(`${tableId}_columnWidths`, JSON.stringify(widths));
+    StorageUtils.setItem(`${tableId}_columnWidths`, widths);
 }
 
 /**
@@ -105,15 +107,14 @@ function restoreColumnWidths(tableId, defaultWidths = []) {
     const table = document.getElementById(tableId);
     if (!table) return;
 
-    const savedWidths = localStorage.getItem(`${tableId}_columnWidths`);
-    if (!savedWidths) {
+    const widths = StorageUtils.getItem(`${tableId}_columnWidths`, null);
+    if (!widths) {
         // Set default widths if no saved widths
         setDefaultColumnWidths(tableId, defaultWidths);
         return;
     }
 
     try {
-        const widths = JSON.parse(savedWidths);
         const columns = table.querySelectorAll('th.table-resizable, th.analytics-table-th, th.analytics-table-th-center');
 
         // Validate that we have reasonable widths
@@ -125,8 +126,7 @@ function restoreColumnWidths(tableId, defaultWidths = []) {
 
         // If widths seem corrupted (too small total), reset to defaults
         if (totalWidth < 400) {
-            console.log(`Resetting ${tableId} column widths due to corrupted values`);
-            localStorage.removeItem(`${tableId}_columnWidths`);
+            StorageUtils.removeItem(`${tableId}_columnWidths`);
             setDefaultColumnWidths(tableId, defaultWidths);
             return;
         }
@@ -166,7 +166,7 @@ function setDefaultColumnWidths(tableId, defaultWidths = []) {
  * @param {Array<string>} defaultWidths - Default column widths as percentages
  */
 export function resetTableColumnWidths(tableId, defaultWidths = []) {
-    localStorage.removeItem(`${tableId}_columnWidths`);
+    StorageUtils.removeItem(`${tableId}_columnWidths`);
     setDefaultColumnWidths(tableId, defaultWidths);
     saveColumnWidths(tableId);
 }

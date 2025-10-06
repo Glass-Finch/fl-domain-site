@@ -2,6 +2,7 @@
 // Common helper functions used across modules
 
 import supabaseConfig from '../../js/supabase-config.js';
+import { StorageUtils } from '../../shared/utils.js';
 
 // Global state variables
 export const state = {
@@ -33,22 +34,6 @@ export function getDateFilter() {
         start: state.customStartDate ? new Date(state.customStartDate).toISOString() : null,
         end: state.customEndDate ? new Date(state.customEndDate + 'T23:59:59').toISOString() : null
     };
-}
-
-export function formatDateWithTimezone(dateString) {
-    const date = new Date(dateString);
-    
-    if (state.selectedTimezone === 'auto') {
-        return date.toLocaleString();
-    }
-    
-    return date.toLocaleString('en-US', {
-        timeZone: state.selectedTimezone,
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-    });
 }
 
 export function updateDateInputsForPeriod() {
@@ -110,18 +95,11 @@ export function processDeviceData(data) {
 
 // IP filtering utilities
 export function loadFilteredIPs() {
-    const saved = localStorage.getItem('filteredIPs');
-    if (saved) {
-        try {
-            state.filteredIPs = JSON.parse(saved);
-        } catch (e) {
-            state.filteredIPs = [];
-        }
-    }
+    state.filteredIPs = StorageUtils.getItem('filteredIPs', []);
 }
 
 export function saveFilteredIPs() {
-    localStorage.setItem('filteredIPs', JSON.stringify(state.filteredIPs));
+    StorageUtils.setItem('filteredIPs', state.filteredIPs);
 }
 
 export function addFilteredIP(ip) {
@@ -173,7 +151,6 @@ export function updateUI(metrics) {
         if (element) {
             element.innerHTML = '';
             element.textContent = value;
-            console.log(`Updated ${key}:`, value);
         }
     });
 }
