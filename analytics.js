@@ -273,6 +273,28 @@ class AnalyticsTracker {
                 // Could track this as a custom event if needed
             }
         });
+
+        // Track iframe interactions
+        const iframe = document.getElementById('embedded-content');
+        if (iframe) {
+            let iframeClicked = false;
+
+            // Detect when user clicks into iframe
+            window.addEventListener('blur', () => {
+                if (document.activeElement === iframe && !iframeClicked) {
+                    iframeClicked = true;
+                    this.trackCustomEvent('iframe_interaction', {
+                        iframe_src: iframe.src,
+                        timestamp: new Date().toISOString()
+                    });
+                }
+            });
+
+            // Reset flag when user leaves iframe
+            iframe.addEventListener('blur', () => {
+                iframeClicked = false;
+            });
+        }
     }
 
     // Public method to track custom events
