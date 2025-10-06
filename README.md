@@ -27,7 +27,7 @@ fl-domain-site/
 ├── config.js               # Site configuration
 ├── seo-config.js           # SEO metadata
 ├── mushroom_art.png        # Banner background
-├── paper_texture.jpg       # Modal background texture
+├── paper_texture.png       # Modal background texture
 ├── setup.sql               # Complete database schema
 ├── components/             # Reusable components
 │   ├── banner-edit-modal.js
@@ -98,7 +98,7 @@ Then set up cron job in Supabase Dashboard (see `supabase/README.md`).
 Users can click the edit icon to submit custom messages with an optional signature. The interface features a vintage "Message in a Bottle" theme with weathered paper texture, torn edges, and handwritten/typewriter fonts. Messages display for 24 hours before being replaced by the daily quote.
 
 **Modal Design:**
-- Authentic paper texture background (`paper_texture.jpg`)
+- Authentic paper texture background (`paper_texture.png`)
 - Jagged/torn paper edges using SVG clip-paths
 - Oooh Baby font for handwritten elements (headings, signatures)
 - Special Elite font for typewriter-style text
@@ -169,12 +169,12 @@ To customize the modal appearance, edit the modal styles in `styles.css`:
 
 ```css
 #banner-edit-modal-inner {
-    background: url('/paper_texture.jpg');
+    background: url('/paper_texture.png');
     /* Adjust colors, padding, shadows */
 }
 ```
 
-Replace `paper_texture.jpg` to change the paper background texture.
+Replace `paper_texture.png` to change the paper background texture.
 
 ### SEO Content
 

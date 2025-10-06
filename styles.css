@@ -58,7 +58,7 @@ main {
 /* Modal Styles - Vintage Parchment Theme */
 /* Banner Edit Modal */
 #banner-edit-modal-inner {
-    background: url('/paper_texture.jpg');
+    background: url('/paper_texture.png');
     background-size: cover;
     background-position: center;
     position: relative;
@@ -144,7 +144,7 @@ main {
 
 /* Quote Modal */
 #quote-modal-inner {
-    background: url('/paper_texture.jpg');
+    background: url('/paper_texture.png');
     background-size: cover;
     background-position: center;
     position: relative;
