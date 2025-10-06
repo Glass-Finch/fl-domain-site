@@ -63,6 +63,7 @@ export function switchSection(section) {
         interactions: 'User Interactions',
         quotes: 'Daily Quotes',
         'banner-edits': 'Banner Edits',
+        'visitor-logs': 'Visitor Logs',
         settings: 'Dashboard Settings'
     };
     document.getElementById('sectionTitle').textContent = titles[section];

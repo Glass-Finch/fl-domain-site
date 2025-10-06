@@ -57,6 +57,41 @@ CREATE TABLE IF NOT EXISTS click_events (
 );
 
 -- ============================================================================
+-- VISITOR LOGS TABLES
+-- ============================================================================
+
+-- Visitor Log Snapshots (metadata for each uploaded CSV)
+CREATE TABLE IF NOT EXISTS visitor_log_snapshots (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  snapshot_name TEXT,
+  file_name TEXT NOT NULL,
+  uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  latest_activity_timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
+  date_range_start DATE NOT NULL,
+  date_range_end DATE NOT NULL,
+  total_events INTEGER NOT NULL,
+  events_added INTEGER NOT NULL,
+  events_skipped INTEGER NOT NULL,
+  unique_pages INTEGER NOT NULL,
+  session_count INTEGER NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Visitor Log Events (individual page visit events)
+CREATE TABLE IF NOT EXISTS visitor_log_events (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  snapshot_id UUID NOT NULL REFERENCES visitor_log_snapshots(id) ON DELETE CASCADE,
+  timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
+  referral_url TEXT,
+  landed_title TEXT,
+  landed_url TEXT NOT NULL,
+  date DATE NOT NULL,
+  session_number INTEGER,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(timestamp, landed_url)
+);
+
+-- ============================================================================
 -- QUOTES TABLES
 -- ============================================================================
 
@@ -118,6 +153,15 @@ CREATE INDEX IF NOT EXISTS idx_click_events_session_id ON click_events(session_i
 CREATE INDEX IF NOT EXISTS idx_click_events_timestamp ON click_events(timestamp);
 CREATE INDEX IF NOT EXISTS idx_click_events_element_type ON click_events(element_type);
 
+-- Visitor logs indexes
+CREATE INDEX IF NOT EXISTS idx_visitor_log_snapshots_uploaded_at ON visitor_log_snapshots(uploaded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_snapshots_latest_activity ON visitor_log_snapshots(latest_activity_timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_snapshot ON visitor_log_events(snapshot_id);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_timestamp ON visitor_log_events(timestamp);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_session ON visitor_log_events(session_number);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_date ON visitor_log_events(date);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_unique ON visitor_log_events(timestamp, landed_url);
+
 -- Quotes indexes
 CREATE INDEX IF NOT EXISTS idx_quotes_active ON quotes(active);
 CREATE INDEX IF NOT EXISTS idx_quotes_type ON quotes(type);
@@ -156,11 +200,19 @@ CREATE TRIGGER update_quotes_updated_at
 
 ALTER TABLE quotes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_banner_text ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visitor_log_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visitor_log_events ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow all operations on quotes" ON quotes
   FOR ALL USING (true) WITH CHECK (true);
 
 CREATE POLICY "Allow all operations on user_banner_text" ON user_banner_text
+  FOR ALL USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow all operations on visitor_log_snapshots" ON visitor_log_snapshots
+  FOR ALL USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow all operations on visitor_log_events" ON visitor_log_events
   FOR ALL USING (true) WITH CHECK (true);
 
 -- ============================================================================

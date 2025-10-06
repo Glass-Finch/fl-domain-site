@@ -342,6 +342,15 @@
                     </div>
                 </div>
 
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="visitor-logs" data-tooltip="Visitor Logs">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <span class="sidebar-text font-medium">Visitor Logs</span>
+                    </div>
+                </div>
+
                 <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="settings" data-tooltip="Settings">
                     <div class="flex items-center space-x-3">
                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -1126,6 +1135,144 @@
                     </div>
                 </section>
 
+                <!-- Visitor Logs Section -->
+                <section id="visitor-logs-section" class="space-y-6 hidden">
+                    <!-- Upload Card -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Upload Visitor Log Snapshot</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-dark-text mb-2">CSV File</label>
+                                <input type="file" id="log-file-input" accept=".csv"
+                                    class="block w-full text-sm text-dark-text file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-brand-purple file:text-white hover:file:bg-purple-600 cursor-pointer bg-dark-elevated border border-dark-border rounded-lg">
+                            </div>
+                            <button id="upload-log-btn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                Upload & Process
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Field Mapping Modal (hidden by default) -->
+                    <div id="field-mapping-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden">
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                            <h3 class="text-lg font-semibold text-white mb-4">Map CSV Columns</h3>
+                            <p class="text-sm text-dark-muted mb-4">Match your CSV columns to the required fields:</p>
+
+                            <div class="space-y-3 mb-6" id="field-mapping-container">
+                                <!-- Field mappings will be inserted here dynamically -->
+                            </div>
+
+                            <div class="flex justify-end space-x-3">
+                                <button id="cancel-mapping-btn" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white font-medium rounded-lg transition-colors">
+                                    Cancel
+                                </button>
+                                <button id="confirm-mapping-btn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg transition-colors">
+                                    Confirm & Upload
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Upload Results (hidden by default) -->
+                    <div id="upload-results" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
+                        <div class="flex items-start space-x-3">
+                            <svg class="w-6 h-6 text-success flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <div class="flex-1">
+                                <h4 class="text-white font-semibold mb-2">Upload Successful</h4>
+                                <div class="text-sm text-dark-text space-y-1">
+                                    <p>Total rows in CSV: <span id="result-total-rows" class="text-white font-medium">0</span></p>
+                                    <p>New events added: <span id="result-events-added" class="text-success font-medium">0</span></p>
+                                    <p>Duplicates skipped: <span id="result-events-skipped" class="text-warning font-medium">0</span></p>
+                                    <p>Sessions detected: <span id="result-sessions" class="text-brand-blue font-medium">0</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Snapshot Selector -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-white">Saved Snapshots</h3>
+                            <button id="refresh-snapshots-btn" class="p-2 bg-dark-elevated hover:bg-dark-border text-white rounded-lg transition-colors" title="Refresh list">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="flex space-x-3">
+                            <select id="snapshot-selector" class="flex-1 px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
+                                <option value="">Select a snapshot...</option>
+                            </select>
+                            <button id="delete-snapshot-btn" class="px-4 py-2 bg-error hover:bg-red-600 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Snapshot Overview (shown when snapshot is selected) -->
+                    <div id="snapshot-overview" class="hidden">
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                                <p class="text-dark-muted text-sm">Total Events</p>
+                                <p class="text-2xl font-bold text-white" id="overview-total-events">0</p>
+                            </div>
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                                <p class="text-dark-muted text-sm">Date Range</p>
+                                <p class="text-lg font-bold text-white" id="overview-date-range">-</p>
+                            </div>
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                                <p class="text-dark-muted text-sm">Unique Pages</p>
+                                <p class="text-2xl font-bold text-white" id="overview-unique-pages">0</p>
+                            </div>
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                                <p class="text-dark-muted text-sm">Sessions</p>
+                                <p class="text-2xl font-bold text-white" id="overview-sessions">0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sessions Navigator -->
+                    <div id="sessions-navigator" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
+                        <h3 class="text-lg font-semibold text-white mb-4">Sessions</h3>
+                        <div id="sessions-list" class="space-y-2">
+                            <!-- Sessions will be inserted here dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Activity Timeline -->
+                    <div id="activity-timeline-container" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
+                        <h3 class="text-lg font-semibold text-white mb-4">Activity Timeline</h3>
+                        <canvas id="timeline-chart"></canvas>
+                    </div>
+
+                    <!-- All Events Table -->
+                    <div id="all-events-container" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-white">All Events</h3>
+                            <input type="search" id="events-search" placeholder="Search events..."
+                                class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm w-64">
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table id="events-table" class="w-full">
+                                <thead class="analytics-table-header">
+                                    <tr>
+                                        <th class="analytics-table-th cursor-pointer">Timestamp</th>
+                                        <th class="analytics-table-th cursor-pointer">Page Title</th>
+                                        <th class="analytics-table-th cursor-pointer">Page URL</th>
+                                        <th class="analytics-table-th cursor-pointer">Referral</th>
+                                        <th class="analytics-table-th-center cursor-pointer">Session</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="events-table-body" class="text-dark-text">
+                                    <!-- Events will be inserted here dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- Quotes Section -->
                 <section id="quotes-section" class="space-y-6 hidden">
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
@@ -1237,7 +1384,7 @@
         document.addEventListener('DOMContentLoaded', async function() {
             try {
                 // Load all modules dynamically
-                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, sharedUtils] = await Promise.all([
+                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, visitorLogs, sharedUtils] = await Promise.all([
                     import('/stats/config.js'),
                     import('/stats/js/utils.js'),
                     import('/stats/js/auth.js'),
@@ -1246,6 +1393,7 @@
                     import('/stats/js/analytics.js'),
                     import('/stats/components/maps.js'),
                     import('/stats/js/quotes.js'),
+                    import('/stats/js/visitor-logs.js'),
                     import('/shared/utils.js')
                 ]);
 
@@ -1364,6 +1512,7 @@
                 auth.setupAuth();
                 navigation.setupNavigation();
                 dateControls.setupDateControls();
+                visitorLogs.initializeVisitorLogs();
 
                 // Load overview quote
                 quotes.loadOverviewQuote();
