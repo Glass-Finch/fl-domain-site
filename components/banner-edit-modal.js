@@ -2,6 +2,7 @@
 // Allows users to edit the banner with auto-save and realtime sync
 
 import quotesAPI from '../js/quotes.js';
+import { LocationUtils } from '../shared/utils.js';
 
 export class BannerEditModal {
     constructor() {
@@ -187,7 +188,7 @@ export class BannerEditModal {
             const result = await quotesAPI.saveUserBannerText(
                 text,
                 author,
-                locationInfo.ip,
+                locationInfo.ip_address,
                 {
                     country: locationInfo.country,
                     region: locationInfo.region,
@@ -237,25 +238,7 @@ export class BannerEditModal {
     }
 
     async getLocationInfo() {
-        try {
-            // Use ipapi.co for location data
-            const response = await fetch('https://ipapi.co/json/');
-            const data = await response.json();
-
-            return {
-                ip: data.ip || null,
-                country: data.country_name || null,
-                region: data.region || null,
-                city: data.city || null
-            };
-        } catch (error) {
-            return {
-                ip: null,
-                country: null,
-                region: null,
-                city: null
-            };
-        }
+        return await LocationUtils.getIPv4Location();
     }
 
     // Set the save callback

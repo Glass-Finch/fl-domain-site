@@ -1,7 +1,7 @@
 // Charts Module
 // Handles all chart creation and visualization logic
 
-import { state, getFilteredData, processTimeSeriesData, processDeviceData, updateLastUpdated } from './utils.js';
+import { state, getFilteredData, processTimeSeriesData, processDeviceData, updateLastUpdated, getValidFilteredIPs } from './utils.js';
 import { ChartColors } from '../../shared/colors.js';
 
 // Chart creation utilities
@@ -110,8 +110,9 @@ export async function loadDailyTrafficChart() {
 export async function loadDeviceChart() {
     try {
         let query = state.supabase.from('visitor_sessions').select('device_type');
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
         const { data } = await query;
         const deviceCounts = processDeviceData(data);
@@ -140,8 +141,9 @@ export async function loadCountryChart() {
             .from('visitor_sessions')
             .select('country')
             .not('country', 'is', null);
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
         const { data } = await query;
 
@@ -177,8 +179,9 @@ export async function loadCountryChart() {
 export async function loadBrowserChart() {
     try {
         let query = state.supabase.from('visitor_sessions').select('browser');
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
         const { data } = await query;
 

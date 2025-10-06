@@ -1,7 +1,7 @@
 // Analytics Data Module  
 // Handles data loading, processing, and KPI calculations
 
-import { state, getDateFilter, updateUI, updateLastUpdated } from './utils.js';
+import { state, getDateFilter, updateUI, updateLastUpdated, getValidFilteredIPs } from './utils.js';
 import { loadAllCharts } from './charts.js';
 import { loadAllTables } from './tables.js';
 
@@ -11,8 +11,21 @@ export async function loadAnalyticsData() {
         await loadKeyMetrics();
         await loadAllCharts();
         await loadAllTables();
+
+        // Load overview widgets (non-blocking)
+        loadOverviewWidgets();
     } catch (error) {
         console.error('Error loading analytics data:', error);
+    }
+}
+
+async function loadOverviewWidgets() {
+    try {
+        const quotesModule = await import('./quotes.js');
+        await quotesModule.loadOverviewQuote();
+        await quotesModule.loadRecentBannerEdits();
+    } catch (widgetError) {
+        console.error('Error loading overview widgets:', widgetError);
     }
 }
 
@@ -21,6 +34,12 @@ export const loadAllData = loadAnalyticsData;
 
 export async function loadKeyMetrics() {
     try {
+        // Ensure supabase is initialized
+        if (!state.supabase) {
+            console.error('Supabase not initialized in loadKeyMetrics');
+            return;
+        }
+
         const dateFilter = getDateFilter();
 
         // Base queries for unique visitors (using ip_address as unique identifier)
@@ -30,11 +49,12 @@ export async function loadKeyMetrics() {
         let pageViewsQuery = state.supabase.from('page_views').select('*', { count: 'exact', head: true });
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            uniqueQuery = uniqueQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
-            totalSessionsQuery = totalSessionsQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
-            sessionsQuery = sessionsQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
-            pageViewsQuery = pageViewsQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            uniqueQuery = uniqueQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            totalSessionsQuery = totalSessionsQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            sessionsQuery = sessionsQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
+            pageViewsQuery = pageViewsQuery.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
 
         // Apply date filters
