@@ -95,7 +95,17 @@ export function processDeviceData(data) {
 
 // IP filtering utilities
 export function loadFilteredIPs() {
-    state.filteredIPs = StorageUtils.getItem('filteredIPs', []);
+    let ips = StorageUtils.getItem('filteredIPs', []);
+    // Clean out null/undefined/empty values
+    state.filteredIPs = ips.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+    // Save cleaned version back to prevent future issues
+    if (ips.length !== state.filteredIPs.length) {
+        saveFilteredIPs();
+    }
+}
+
+export function getValidFilteredIPs() {
+    return state.filteredIPs.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
 }
 
 export function saveFilteredIPs() {
@@ -138,7 +148,10 @@ export async function getFilteredData(table, dateField, daysBack = null, ipField
 
     // Apply IP filtering if field is specified and IPs are filtered
     if (ipField && state.filteredIPs.length > 0) {
-        query = query.not(ipField, 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not(ipField, 'in', `(${validFilteredIPs.join(',')})`);
+        }
     }
 
     return query;

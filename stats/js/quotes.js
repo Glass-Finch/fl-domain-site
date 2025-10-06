@@ -15,6 +15,9 @@ const QUOTES_DEFAULT_WIDTHS = ['35%', '20%', '15%', '10%', '10%', '10%'];
 let sortColumn = null;
 let sortDirection = 'asc';
 
+// Countdown timer interval
+let countdownInterval = null;
+
 export async function loadQuotesData() {
     try {
         // Check if we need to rotate the daily quote (24 hours have passed)
@@ -31,14 +34,27 @@ export async function loadQuotesData() {
         // Store quotes globally for editing
         allQuotes = quotes || [];
 
-        // Load current daily quote
-        const { data: currentQuote, error: currentError } = await state.supabase
-            .from('current_banner_display')
-            .select('*')
+        // Load current daily quote (from quotes table, not user edits)
+        const { data: settings, error: settingsError } = await state.supabase
+            .from('quote_settings')
+            .select('current_quote_id, last_updated')
             .single();
 
-        if (!currentError && currentQuote) {
-            displayCurrentQuote(currentQuote);
+        if (!settingsError && settings?.current_quote_id) {
+            const { data: currentQuote, error: currentError } = await state.supabase
+                .from('quotes')
+                .select('*')
+                .eq('id', settings.current_quote_id)
+                .single();
+
+            if (!currentError && currentQuote) {
+                displayCurrentQuote(currentQuote);
+            }
+        }
+
+        // Start countdown timer
+        if (!settingsError && settings?.last_updated) {
+            startCountdownTimer(settings.last_updated);
         }
 
         // Calculate stats
@@ -667,24 +683,32 @@ window.resetColumnWidths = function() {
 // Overview widget functions
 export async function loadOverviewQuote() {
     try {
-        // Load current daily quote
-        const { data: currentQuote, error: currentError } = await state.supabase
-            .from('current_banner_display')
-            .select('*')
+        // Load current daily quote (from quotes table, not user edits)
+        const { data: settings, error: settingsError } = await state.supabase
+            .from('quote_settings')
+            .select('current_quote_id')
             .single();
 
-        if (!currentError && currentQuote) {
-            const displayEl = document.getElementById('overviewQuoteDisplay');
-            const authorEl = document.getElementById('overviewQuoteAuthor');
+        if (!settingsError && settings?.current_quote_id) {
+            const { data: currentQuote, error: currentError } = await state.supabase
+                .from('quotes')
+                .select('*')
+                .eq('id', settings.current_quote_id)
+                .single();
 
-            if (displayEl && currentQuote.text) {
-                displayEl.textContent = `"${currentQuote.text}"`;
-            }
+            if (!currentError && currentQuote) {
+                const displayEl = document.getElementById('overviewQuoteDisplay');
+                const authorEl = document.getElementById('overviewQuoteAuthor');
 
-            if (authorEl && currentQuote.author) {
-                authorEl.textContent = `— ${currentQuote.author}`;
-            } else if (authorEl) {
-                authorEl.textContent = '';
+                if (displayEl && currentQuote.text) {
+                    displayEl.textContent = `"${currentQuote.text}"`;
+                }
+
+                if (authorEl && currentQuote.author) {
+                    authorEl.textContent = `— ${currentQuote.author}`;
+                } else if (authorEl) {
+                    authorEl.textContent = '';
+                }
             }
         }
 
@@ -762,3 +786,106 @@ window.switchSection = function(section) {
         module.switchSection(section);
     });
 };
+
+// Load recent banner edits for overview widget
+export async function loadRecentBannerEdits() {
+    try {
+        const quotesAPI = (await import('../../js/quotes.js')).default;
+        const result = await quotesAPI.getUserBannerHistory(1);
+
+        const container = document.getElementById('recentBannerEditsList');
+        if (!container) return;
+
+        if (result.success && result.data && result.data.length > 0) {
+            const edit = result.data[0];
+            const location = [edit.city, edit.region].filter(Boolean).join(', ') || edit.country || 'Unknown';
+            const timeAgo = getTimeAgo(edit.created_at);
+            const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+            const isActive = new Date(edit.created_at) > twentyFourHoursAgo;
+
+            container.innerHTML = `
+                <div class="p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                    <blockquote class="text-white mb-2">"${escapeHtml(edit.text)}"</blockquote>
+                    ${edit.author ? `<p class="text-dark-muted text-sm mb-2">— ${escapeHtml(edit.author)}</p>` : ''}
+                    <div class="flex items-center justify-between text-xs text-dark-muted mt-3 pt-3 border-t border-dark-border">
+                        <span>${location} • ${timeAgo}</span>
+                        ${isActive ? '<span class="text-brand-green">● Active</span>' : '<span>Reverted to daily quote</span>'}
+                    </div>
+                </div>
+            `;
+        } else {
+            container.innerHTML = '<div class="text-center text-dark-muted py-4">No banner edits yet</div>';
+        }
+    } catch (error) {
+        console.error('Error loading recent banner edits:', error);
+    }
+}
+
+function getTimeAgo(timestamp) {
+    const now = new Date();
+    const then = new Date(timestamp);
+    const diffMs = now - then;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays}d ago`;
+    if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
+    return `${Math.floor(diffDays / 30)}mo ago`;
+}
+
+// Start countdown timer for next quote rotation
+function startCountdownTimer(lastUpdated) {
+    // Clear existing interval if any
+    if (countdownInterval) {
+        clearInterval(countdownInterval);
+    }
+
+    function updateCountdown() {
+        const lastRotation = new Date(lastUpdated);
+        const nextRotation = new Date(lastRotation.getTime() + 24 * 60 * 60 * 1000);
+        const now = new Date();
+        const msRemaining = nextRotation - now;
+
+        const countdownEl = document.getElementById('nextQuoteCountdown');
+        if (!countdownEl) return;
+
+        if (msRemaining <= 0) {
+            countdownEl.textContent = 'Now';
+            countdownEl.className = 'text-2xl font-bold text-brand-green';
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            return;
+        }
+
+        const hours = Math.floor(msRemaining / (1000 * 60 * 60));
+        const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((msRemaining % (1000 * 60)) / 1000);
+
+        const timeText = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        countdownEl.textContent = timeText;
+
+        // Color based on time remaining
+        if (hours >= 12) {
+            countdownEl.className = 'text-2xl font-bold text-brand-blue';
+        } else if (hours >= 6) {
+            countdownEl.className = 'text-2xl font-bold text-brand-yellow';
+        } else if (hours >= 3) {
+            countdownEl.className = 'text-2xl font-bold text-brand-orange';
+        } else {
+            countdownEl.className = 'text-2xl font-bold text-error';
+        }
+    }
+
+    // Initial update
+    updateCountdown();
+
+    // Update every second
+    countdownInterval = setInterval(updateCountdown, 1000);
+}

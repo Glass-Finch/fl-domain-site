@@ -1,7 +1,7 @@
 // Tables Module
 // Handles all table loading, rendering, and data display
 
-import { state, getDateFilter } from './utils.js';
+import { state, getDateFilter, getValidFilteredIPs } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
 import { DateUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
@@ -62,8 +62,9 @@ export async function loadUniqueVisitorTable() {
             .order('created_at', { ascending: false });
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
 
         const dateFilter = getDateFilter();
@@ -223,8 +224,9 @@ export async function loadRecentSessions() {
             .order('created_at', { ascending: false });
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
 
         const dateFilter = getDateFilter();
@@ -325,8 +327,9 @@ export async function loadGeographicDistribution() {
             .not('country', 'is', null);
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
 
         const { data } = await query;
@@ -379,8 +382,9 @@ export async function loadOperatingSystems() {
             .select('operating_system');
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
 
         const { data } = await query;
@@ -434,8 +438,9 @@ export async function loadVisitorAnalytics() {
             .select('ip_address, is_returning_visitor, session_id');
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            query = query.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            query = query.not('ip_address', 'in', `(${validFilteredIPs.join(',')})`);
         }
 
         const { data: allSessions } = await query;
@@ -465,9 +470,10 @@ export async function loadVisitorAnalytics() {
         let returningQuery = state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', true);
 
         // Apply IP filtering
-        if (state.filteredIPs.length > 0) {
-            newQuery = newQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
-            returningQuery = returningQuery.not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+        const validFilteredIPs2 = getValidFilteredIPs();
+        if (validFilteredIPs2.length > 0) {
+            newQuery = newQuery.not('ip_address', 'in', `(${validFilteredIPs2.join(',')})`);
+            returningQuery = returningQuery.not('ip_address', 'in', `(${validFilteredIPs2.join(',')})`);
         }
 
         const [newResult, returningResult] = await Promise.all([newQuery, returningQuery]);
@@ -505,11 +511,12 @@ export async function loadClickEvents() {
     try {
         // If IPs are filtered, get valid session IDs first
         let validSessionIds = null;
-        if (state.filteredIPs.length > 0) {
+        const validFilteredIPs3 = getValidFilteredIPs();
+        if (validFilteredIPs3.length > 0) {
             let sessionsQuery = state.supabase
                 .from('visitor_sessions')
                 .select('session_id')
-                .not('ip_address', 'in', `(${state.filteredIPs.join(',')})`);
+                .not('ip_address', 'in', `(${validFilteredIPs3.join(',')})`);
 
             const { data: sessions } = await sessionsQuery;
             validSessionIds = sessions ? sessions.map(s => s.session_id) : [];

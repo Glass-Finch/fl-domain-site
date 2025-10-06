@@ -62,6 +62,7 @@ export function switchSection(section) {
         devices: 'Device & Browser Analysis',
         interactions: 'User Interactions',
         quotes: 'Daily Quotes',
+        'banner-edits': 'Banner Edits',
         settings: 'Dashboard Settings'
     };
     document.getElementById('sectionTitle').textContent = titles[section];
@@ -72,6 +73,13 @@ export function switchSection(section) {
     if (section === 'quotes') {
         import('./quotes.js').then(module => {
             module.loadQuotesData();
+        });
+    }
+
+    // Load banner edits data when switching to banner edits section
+    if (section === 'banner-edits') {
+        import('./banner-edits.js').then(module => {
+            module.loadBannerEditsData();
         });
     }
 

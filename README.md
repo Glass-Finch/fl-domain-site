@@ -1,86 +1,138 @@
 # FrankLisk.com Domain Site
 
-Modern domain parking page with comprehensive visitor analytics and professional TailAdmin-inspired dashboard.
+Modern domain parking page with visitor analytics and user-editable banner system.
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
-# 1. Run local server
+# Run local server
 python3 -m http.server 8000
 
-# 2. View site
+# View site
 open http://localhost:8000
 
-# 3. Access analytics dashboard  
+# Access analytics dashboard
 open http://localhost:8000/stats
 # Login: admin / franklisk2025
 ```
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 fl-domain-site/
 ├── index.html              # Main domain page
-├── analytics.js             # Visitor tracking system  
+├── analytics.js            # Visitor tracking
+├── banner-quotes.js        # Quote/banner system
 ├── styles.css              # Site styling
 ├── config.js               # Site configuration
 ├── seo-config.js           # SEO metadata
 ├── mushroom_art.png        # Banner background
-├── setup-analytics.sql     # Database schema
-└── stats/
-    ├── index.html          # Analytics dashboard
-    └── config.js           # Dashboard config
+├── setup.sql               # Complete database schema
+├── components/             # Reusable components
+│   └── banner-edit-modal.js
+├── shared/                 # Shared utilities
+│   ├── utils.js
+│   ├── colors.js
+│   └── table-styles.js
+└── stats/                  # Analytics dashboard
+    ├── index.html
+    ├── config.js
+    └── js/                 # Dashboard modules
 ```
 
-## ⚙️ Setup
+## Setup
 
 ### 1. Database Setup
 
-**Create Supabase Project:**
-1. Go to [supabase.com](https://supabase.com)
-2. Create project → Note URL and anon key
-3. SQL Editor → Paste `setup-analytics.sql` → Execute
+Create Supabase project:
+1. Go to supabase.com
+2. Create project, note URL and anon key
+3. Open SQL Editor
+4. Paste contents of `setup.sql`
+5. Execute
 
-### 2. Configuration  
+### 2. Configuration
 
-**Update credentials in 2 files:**
+Update Supabase credentials in `js/supabase-config.js`:
 
-`analytics.js` (lines 6-7):
 ```javascript
-this.supabaseUrl = 'https://your-project.supabase.co';
-this.supabaseKey = 'your-anon-key';
+const SUPABASE_URL = 'https://your-project.supabase.co';
+const SUPABASE_ANON_KEY = 'your-anon-key';
 ```
 
-`stats/config.js`:
+Update dashboard credentials in `stats/config.js`:
+
 ```javascript
-credentials: { username: 'admin', password: 'your-password' },
-supabase: { url: 'your-url', key: 'your-key' }
+credentials: { username: 'admin', password: 'your-password' }
 ```
 
-## 🎨 Customization
+## Features
+
+### Banner System
+
+Three-tier priority:
+1. User-editable banner (24 hour display, anyone can edit)
+2. Notifications (admin-configured with date ranges)
+3. Daily quotes (auto-rotates every 24 hours)
+
+Users can click edit icon to submit custom banner text with optional author attribution. Full edit history tracked in analytics.
+
+### Analytics Dashboard
+
+**Sections:**
+- Overview (key metrics, daily traffic, recent sessions)
+- Visitors (session analysis, unique visitors, returning visitors)
+- Geographic (country/region/city distribution)
+- Devices (browser/OS/device breakdowns)
+- Interactions (click events, engagement tracking)
+- Quotes (daily quote management, rotation timer)
+- Banner Edits (user edit history, active banner tracking)
+- Settings (data management, filtering, export)
+
+**Data Collected:**
+- Sessions: IP, location, device, browser, duration
+- Page Views: URLs visited, time on page
+- Click Events: User interactions
+- Banner Edits: User submissions, IP, location, timestamp
+
+**Controls:**
+- Time Periods: 24h, 7d, 30d, 90d, All Time
+- Date Range: Custom start/end selection
+- Timezone: Auto, EST, CST, MST, PST, UTC
+- IP Filtering: Exclude IPs from analytics
+- Table Management: Sortable columns, resizable widths
+
+## Customization
 
 ### Banner Content
-```html
-<!-- index.html:69 - Change banner text -->
-<a href="mailto:your-email@domain.com">Contact <span class="font-bold">your-email@domain.com</span> to claim this domain</a>
+
+Edit default quote fallback in `banner-quotes.js`:
+
+```javascript
+this.fallbackQuote = {
+    text: 'Your custom fallback text',
+    author: 'Author Name'
+};
 ```
 
 ### Colors & Design
-```css
-/* styles.css - Update brand colors */
-.disclaimer-backdrop {
-    background: linear-gradient(135deg, your-color-1, your-color-2);
-}
 
-/* Replace mushroom_art.png with your artwork */
-.mushroom-bg {
-    background-image: url('your-artwork.png');
-}
+Update brand colors in `shared/colors.js`:
+
+```javascript
+export const ChartColors = {
+    primary: '#your-color',
+    // ...
+};
 ```
 
+Replace `mushroom_art.png` with your background artwork.
+
 ### SEO Content
+
+Update `seo-config.js`:
+
 ```javascript
-// seo-config.js - Update for your domain
 email: "your-email@domain.com",
 seo: {
     title: "YourDomain.com",
@@ -88,87 +140,64 @@ seo: {
 }
 ```
 
-## 📊 Analytics Features
+## Deployment
 
-### Dashboard Sections
-- **Overview**: Key metrics, daily traffic, recent sessions
-- **Visitors**: Visitor analysis and session details  
-- **Geographic**: Country/location distribution
-- **Devices**: Browser and device breakdowns
-- **Interactions**: Click events and user engagement
-- **Settings**: Dashboard configuration and data management
+### Vercel
 
-### Data Collected
-- **Sessions**: IP, location, device, browser, duration
-- **Page Views**: URLs visited, time on page
-- **Click Events**: User interactions and conversions
-- **Geographic**: Country, region, city (via IP)
-
-### Controls
-- **Time Periods**: 24h, 7d, 30d, 90d, All Time
-- **Date Range**: Custom start/end date selection
-- **Timezone**: Auto, EST, CST, MST, PST, UTC
-- **Data Management**: Export, reset, filtering
-
-## 🚀 Deployment
-
-### Vercel (Recommended)
 ```bash
 npm install -g vercel
 vercel --prod
 ```
 
 ### Other Options
-- **Netlify**: Drag/drop folder
-- **GitHub Pages**: Enable in repo settings
-- **Traditional**: Upload via FTP/SFTP
+- Netlify: Drag/drop folder
+- GitHub Pages: Enable in repo settings
+- Traditional hosting: Upload via FTP/SFTP
 
-## 🔒 Security
+## Security
 
-### Production Checklist
-```bash
-✅ Change default credentials (stats/config.js)
-✅ Enable HTTPS deployment
-✅ Update contact email addresses
-✅ Enable Supabase RLS (setup-analytics.sql)
-```
+Production checklist:
+- Change default credentials in `stats/config.js`
+- Enable HTTPS deployment
+- Update contact email addresses
+- Review Supabase RLS policies in `setup.sql`
 
-## 🛠 Development
+## Development
 
 ### Local Testing
+
 ```bash
 # Test analytics tracking
-Visit main site → Check console for "Analytics tracking initialized"
+Visit main site, check console for "Analytics tracking initialized"
 
 # Test dashboard
-Visit /stats → Login → Verify data loads
+Visit /stats, login, verify data loads
 
-# Test responsiveness  
-Resize browser → Check mobile layouts
+# Test banner editing
+Click edit icon on banner, submit test text
 ```
 
 ### Common Issues
 
-**Analytics not working?**
-- Check Supabase credentials in `analytics.js`
-- Verify database tables exist
+**Analytics not working:**
+- Check Supabase credentials in `js/supabase-config.js`
+- Verify database tables exist in Supabase dashboard
 - Check browser console for errors
 
-**Dashboard login failing?**
-- Verify credentials in `stats/config.js`  
+**Dashboard login failing:**
+- Verify credentials in `stats/config.js`
 - Clear localStorage: `localStorage.clear()`
 
-**No data showing?**
+**No data showing:**
 - Generate test data by visiting main site
 - Check Supabase dashboard for records
 - Verify time period filters
 
-## 📞 Support
+**Banner not updating:**
+- Check realtime subscription in console
+- Verify `user_banner_text` table exists
+- Check 24-hour expiration logic
 
-- **Domain inquiries**: admin@franklisk.com
-- **Technical issues**: Create GitHub issue
-- **Documentation**: See inline code comments
+## Support
 
----
-
-**Built with modern web technologies for domain parking and analytics**
+For technical issues, check inline code comments or create GitHub issue.
