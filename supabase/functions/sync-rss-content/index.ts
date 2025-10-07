@@ -1,0 +1,236 @@
+// Sync Blog Posts Edge Function
+// Syncs full blog post content from WordPress REST API
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+interface SyncRequest {
+  rssUrl: string  // Kept for backward compatibility, but will use WP API
+  jobId: string
+  timezone?: string
+}
+
+interface WPPost {
+  id: number
+  title: { rendered: string }
+  link: string
+  date_gmt: string
+  content: { rendered: string }
+  excerpt: { rendered: string }
+  author: number
+  categories: number[]
+  _embedded?: {
+    author?: Array<{ name: string }>
+  }
+}
+
+serve(async (req) => {
+  // Handle CORS preflight
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    // Parse request body
+    const { rssUrl, jobId, timezone = 'PT' }: SyncRequest = await req.json()
+
+    if (!rssUrl || !jobId) {
+      return new Response(
+        JSON.stringify({ error: 'Missing required parameters: rssUrl, jobId' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Create Supabase client
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+
+    // Update job status to processing
+    await supabase
+      .from('scraping_jobs')
+      .update({
+        status: 'processing',
+      })
+      .eq('id', jobId)
+
+    console.log(`Fetching blog posts from WordPress REST API`)
+
+    // Extract base URL from rssUrl (e.g., https://secretblog.shubadub.com)
+    const baseUrl = rssUrl.replace(/\/feed\/?$/, '')
+    const wpApiUrl = `${baseUrl}/wp-json/wp/v2/posts?per_page=100&_embed&orderby=date&order=desc`
+
+    console.log(`WordPress API URL: ${wpApiUrl}`)
+
+    // Fetch posts from WordPress REST API
+    const response = await fetch(wpApiUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; BlogSync/1.0)',
+      },
+    })
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+    }
+
+    const posts: WPPost[] = await response.json()
+
+    let processedItems = 0
+    let successfulItems = 0
+    let failedItems = 0
+    const errors: string[] = []
+
+    console.log(`Fetched ${posts.length} posts from WordPress API`)
+
+    // Update total items
+    await supabase
+      .from('scraping_jobs')
+      .update({
+        total_items: posts.length,
+      })
+      .eq('id', jobId)
+
+    // Process each post
+    for (const post of posts) {
+      try {
+        // Extract fields from WordPress REST API response
+        const postId = post.id
+        const title = post.title.rendered
+        const url = post.link
+        const content = post.content.rendered
+        const excerpt = post.excerpt.rendered
+        const publishedDate = new Date(post.date_gmt + 'Z') // Add Z for UTC
+
+        // Get author name from embedded data if available
+        let author = 'Unknown'
+        if (post._embedded?.author && post._embedded.author.length > 0) {
+          author = post._embedded.author[0].name
+        }
+
+        // Categories will need to be fetched separately or from _embedded
+        // For now, just use empty array (can enhance later)
+        const categories: string[] = []
+
+        if (!postId || !title || !url) {
+          console.warn('Skipping post missing required fields', {
+            hasPostId: !!postId,
+            hasTitle: !!title,
+            hasUrl: !!url
+          })
+          failedItems++
+          processedItems++
+          continue
+        }
+
+        // Check if post exists
+        const { data: existingPost } = await supabase
+          .from('blog_posts')
+          .select('id, comment_count, content')
+          .eq('post_id', postId)
+          .single()
+
+        // Count actual comments for this post
+        const { count: commentCount } = await supabase
+          .from('blog_comments')
+          .select('*', { count: 'exact', head: true })
+          .eq('post_id', postId)
+
+        if (existingPost) {
+          // Update post - only update if content changed or comment count changed
+          const needsUpdate =
+            existingPost.comment_count !== commentCount ||
+            existingPost.content !== content
+
+          if (needsUpdate) {
+            await supabase
+              .from('blog_posts')
+              .update({
+                comment_count: commentCount || 0,
+                content: content,
+                excerpt: excerpt,
+                categories: categories,
+              })
+              .eq('id', existingPost.id)
+          }
+        } else {
+          // Insert new post
+          const { error } = await supabase
+            .from('blog_posts')
+            .insert({
+              post_id: postId,
+              title: title,
+              url: url,
+              author: author,
+              published_at: publishedDate.toISOString(),
+              content: content,
+              excerpt: excerpt,
+              categories: categories,
+              comment_count: commentCount || 0,
+            })
+
+          if (error) {
+            throw error
+          }
+        }
+
+        successfulItems++
+        console.log(`Synced post ${postId}: ${title}`)
+      } catch (err) {
+        failedItems++
+        const errorMsg = err instanceof Error ? err.message : String(err)
+        errors.push(errorMsg)
+        console.error('Error syncing post:', err)
+      }
+
+      processedItems++
+
+      // Update progress
+      await supabase
+        .from('scraping_jobs')
+        .update({
+          processed_items: processedItems,
+          successful_items: successfulItems,
+          failed_items: failedItems,
+        })
+        .eq('id', jobId)
+    }
+
+    // Mark job as completed
+    await supabase
+      .from('scraping_jobs')
+      .update({
+        status: errors.length === posts.length ? 'failed' : 'completed',
+        completed_at: new Date().toISOString(),
+        error_message: errors.length > 0 ? errors.join('; ') : null,
+      })
+      .eq('id', jobId)
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        processed: processedItems,
+        successful: successfulItems,
+        failed: failedItems,
+        errors: errors.length > 0 ? errors : undefined,
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    )
+  } catch (error) {
+    console.error('Edge function error:', error)
+    return new Response(
+      JSON.stringify({
+        error: error instanceof Error ? error.message : 'Unknown error occurred',
+      }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    )
+  }
+})

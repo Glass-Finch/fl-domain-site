@@ -2,6 +2,10 @@
 // Handles CSV upload, field mapping, session detection, and storage
 
 import supabaseConfig from '../../js/supabase-config.js';
+import { DateUtils } from '../../shared/utils.js';
+import { state as globalState } from './utils.js';
+
+console.log('Visitor Logs module loading...');
 
 // Field patterns for auto-detection
 const FIELD_PATTERNS = {
@@ -13,7 +17,9 @@ const FIELD_PATTERNS = {
 };
 
 // Session detection constants
-const SESSION_GAP_MINUTES = 30;
+const SESSION_GAP_MINUTES = 30; // Legacy - now using ENHANCED_SESSION_GAP_MINUTES
+const ENHANCED_SESSION_GAP_MINUTES = 10; // Changed from 30 to 10
+const FRANKLISK_DOMAIN = 'franklisk.com';
 
 // Module state
 let state = {
@@ -26,10 +32,12 @@ let state = {
 
 // Initialize the module
 export async function initializeVisitorLogs() {
-    console.log('Initializing Visitor Logs module...');
+    console.log('=== Initializing Visitor Logs Module ===');
 
     // Get Supabase client
+    console.log('Getting Supabase client...');
     state.supabase = await supabaseConfig.getClient();
+    console.log('Supabase client initialized');
 
     // Set up event listeners
     setupEventListeners();
@@ -39,6 +47,167 @@ export async function initializeVisitorLogs() {
 
     // Load saved field mapping from localStorage
     loadSavedFieldMapping();
+
+    // Initialize comment tracking
+    initializeCommentTracking();
+
+    // Initialize author mappings
+    console.log('Initializing author mappings...');
+    initializeAuthorMappings();
+
+    // Initialize scraping UI
+    console.log('Initializing scraping UI...');
+    initializeScrapingUI();
+
+    // Load data source statuses
+    console.log('Loading data source statuses...');
+    await loadDataSourceStatuses();
+
+    // Load comment stats
+    console.log('Loading comment stats...');
+    await loadCommentStats();
+
+    // Load unmatched authors
+    console.log('Loading unmatched authors...');
+    await loadUnmatchedAuthors();
+
+    console.log('=== Visitor Logs Module Initialization Complete ===');
+}
+
+// ============================================================================
+// DATA SOURCE STATUS TRACKING
+// ============================================================================
+
+// Load all data source statuses
+async function loadDataSourceStatuses() {
+    try {
+        console.log('Fetching data source statuses from database...');
+        const { data, error } = await state.supabase
+            .from('data_source_updates')
+            .select('*');
+
+        if (error) {
+            console.error('Error loading data source statuses:', error);
+            return;
+        }
+
+        console.log('Data source statuses:', data);
+
+        // Update each display
+        data.forEach(source => {
+            updateDataSourceDisplay(source.source_name, source);
+        });
+
+        // Check for staleness
+        await checkDataStaleness(data);
+
+    } catch (err) {
+        console.error('Error in loadDataSourceStatuses:', err);
+    }
+}
+
+// Update individual data source display
+function updateDataSourceDisplay(sourceName, sourceData) {
+    const idPrefix = sourceName.replace('_', '-');
+
+    // Update last updated time
+    const lastUpdatedEl = document.getElementById(`${idPrefix}-last-updated`);
+    if (lastUpdatedEl && sourceData.last_updated) {
+        const date = new Date(sourceData.last_updated);
+        lastUpdatedEl.textContent = date.toLocaleString();
+    } else if (lastUpdatedEl) {
+        lastUpdatedEl.textContent = 'Never';
+    }
+
+    // Update count/status
+    const statusText = getStatusText(sourceName, sourceData);
+
+    switch(sourceName) {
+        case 'blog_posts':
+            const postsCount = document.getElementById('blog-posts-count');
+            if (postsCount) postsCount.textContent = statusText;
+            break;
+        case 'blog_comments':
+            const commentsSum = document.getElementById('blog-comments-summary');
+            if (commentsSum) commentsSum.textContent = statusText;
+            break;
+        case 'frank_comments':
+            const frankCount = document.getElementById('frank-comments-count-display');
+            if (frankCount) frankCount.textContent = statusText;
+            break;
+        case 'visitor_logs':
+            const logsCount = document.getElementById('visitor-logs-count');
+            if (logsCount) logsCount.textContent = statusText;
+            break;
+    }
+}
+
+// Get status text for each source
+function getStatusText(sourceName, data) {
+    const count = data.record_count || 0;
+    switch(sourceName) {
+        case 'blog_posts':
+            return `${count} posts loaded`;
+        case 'blog_comments':
+            return `${count} comments`;
+        case 'frank_comments':
+            return `${count} timestamps`;
+        case 'visitor_logs':
+            return `${count} snapshots`;
+        default:
+            return data.status || 'Unknown';
+    }
+}
+
+// Check for data staleness
+async function checkDataStaleness(sources) {
+    if (!sources) return;
+
+    const postsUpdate = sources.find(s => s.source_name === 'blog_posts');
+    const commentsUpdate = sources.find(s => s.source_name === 'blog_comments');
+
+    if (postsUpdate && commentsUpdate && postsUpdate.last_updated && commentsUpdate.last_updated) {
+        const postsTime = new Date(postsUpdate.last_updated);
+        const commentsTime = new Date(commentsUpdate.last_updated);
+
+        if (postsTime > commentsTime) {
+            // Show staleness warning on blog comments
+            const stalenessEl = document.getElementById('blog-comments-staleness');
+            if (stalenessEl) {
+                stalenessEl.classList.remove('hidden');
+                console.log('⚠️ Blog comments are stale - posts updated more recently');
+            }
+        }
+    }
+}
+
+// Update data source status after operation
+async function updateDataSourceStatus(sourceName, recordCount, status) {
+    try {
+        console.log(`Updating ${sourceName}: ${recordCount} records, status: ${status}`);
+
+        const { error } = await state.supabase
+            .from('data_source_updates')
+            .upsert({
+                source_name: sourceName,
+                last_updated: new Date().toISOString(),
+                record_count: recordCount,
+                status: status
+            }, {
+                onConflict: 'source_name'
+            });
+
+        if (error) {
+            console.error('Error updating data source status:', error);
+            return;
+        }
+
+        // Reload all displays
+        await loadDataSourceStatuses();
+
+    } catch (err) {
+        console.error('Error in updateDataSourceStatus:', err);
+    }
 }
 
 // Set up all event listeners
@@ -72,6 +241,21 @@ function setupEventListeners() {
         snapshotSelector.addEventListener('change', handleSnapshotSelect);
     }
 
+    // Analysis scope snapshot selector
+    const analysisSelectorElement = document.getElementById('snapshot-selector-analysis');
+    if (analysisSelectorElement) {
+        analysisSelectorElement.addEventListener('change', (e) => {
+            // Update current snapshot when analysis selector changes
+            const snapshotId = e.target.value;
+            if (snapshotId) {
+                state.currentSnapshotId = snapshotId;
+                // Also sync with main selector
+                const mainSelector = document.getElementById('snapshot-selector');
+                if (mainSelector) mainSelector.value = snapshotId;
+            }
+        });
+    }
+
     // Delete snapshot button
     const deleteBtn = document.getElementById('delete-snapshot-btn');
     if (deleteBtn) {
@@ -83,6 +267,74 @@ function setupEventListeners() {
     if (refreshBtn) {
         refreshBtn.addEventListener('click', loadSnapshots);
     }
+
+    // Calculate Analysis button
+    const calculateBtn = document.getElementById('calculate-analysis-btn');
+    if (calculateBtn) {
+        calculateBtn.addEventListener('click', handleCalculateAnalysis);
+    }
+
+    // Upload Another CSV button
+    const uploadAnotherBtn = document.getElementById('upload-another-btn');
+    if (uploadAnotherBtn) {
+        uploadAnotherBtn.addEventListener('click', () => {
+            // Show upload interface again
+            const uploadInterface = document.getElementById('csv-upload-interface');
+            const inlineResults = document.getElementById('upload-results-inline');
+
+            if (uploadInterface) uploadInterface.classList.remove('hidden');
+            if (inlineResults) inlineResults.classList.add('hidden');
+
+            // Reset file input
+            const fileInput = document.getElementById('log-file-input');
+            if (fileInput) fileInput.value = '';
+
+            // Disable upload button
+            const uploadBtn = document.getElementById('upload-log-btn');
+            if (uploadBtn) uploadBtn.disabled = true;
+        });
+    }
+}
+
+// Handle Calculate Analysis button
+async function handleCalculateAnalysis() {
+    const analysisResults = document.getElementById('analysis-results');
+    const warningsDiv = document.getElementById('analysis-warnings');
+    const snapshotSelector = document.getElementById('snapshot-selector-analysis');
+    const startDate = document.getElementById('analysis-start-date');
+    const endDate = document.getElementById('analysis-end-date');
+
+    // Validate that a snapshot is selected
+    if (!snapshotSelector.value) {
+        if (warningsDiv) {
+            warningsDiv.classList.remove('hidden');
+            warningsDiv.innerHTML = `
+                <div class="p-3 bg-warning/20 border border-warning rounded-lg">
+                    <p class="text-warning text-sm">⚠️ Please select a snapshot to analyze</p>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    // Load the selected snapshot
+    await loadSnapshotData(snapshotSelector.value);
+
+    // Show the analysis results
+    if (analysisResults) {
+        analysisResults.classList.remove('hidden');
+        // Scroll to analysis results
+        analysisResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Hide warnings
+    if (warningsDiv) {
+        warningsDiv.classList.add('hidden');
+    }
+
+    console.log('Analysis calculated for snapshot:', snapshotSelector.value);
+    if (startDate?.value) console.log('Start date:', startDate.value);
+    if (endDate?.value) console.log('End date:', endDate.value);
 }
 
 // Handle file selection
@@ -350,7 +602,7 @@ async function processAndUpload() {
 
         // Map data fields
         const mappedData = state.parsedData.map(row => ({
-            timestamp: row[state.fieldMapping.timestamp],
+            timestamp: parseTimestampAsCT(row[state.fieldMapping.timestamp]),
             referral_url: row[state.fieldMapping.referral] || null,
             landed_title: row[state.fieldMapping.title] || null,
             landed_url: row[state.fieldMapping.url],
@@ -426,6 +678,12 @@ async function processAndUpload() {
         // Reload snapshots
         await loadSnapshots();
 
+        // Update visitor logs data source status
+        const { data: snapshots } = await state.supabase
+            .from('visitor_log_snapshots')
+            .select('*', { count: 'exact' });
+        await updateDataSourceStatus('visitor_logs', snapshots?.length || 0, 'Uploaded');
+
         // Reset upload button
         if (uploadBtn) {
             uploadBtn.innerHTML = 'Upload & Process';
@@ -452,24 +710,32 @@ async function processAndUpload() {
 }
 
 // Detect sessions from events
+// Enhanced session detection with franklisk.com referral and 10min gap
 function detectSessions(events) {
     if (events.length === 0) return [];
+
+    // Sort by timestamp
+    const sortedEvents = [...events].sort((a, b) =>
+        new Date(a.timestamp) - new Date(b.timestamp)
+    );
 
     let sessionNumber = 1;
     let lastEventTime = null;
 
-    events.forEach(event => {
+    sortedEvents.forEach(event => {
         const currentTime = new Date(event.timestamp);
 
         if (lastEventTime) {
             const minutesSinceLastEvent = (currentTime - lastEventTime) / (1000 * 60);
 
-            // Start new session if gap > 30 minutes OR external referral
-            if (minutesSinceLastEvent > SESSION_GAP_MINUTES) {
+            // Start new session if:
+            // 1. Gap > 10 minutes OR
+            // 2. Referral is from franklisk.com (external)
+            if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
                 sessionNumber++;
             } else if (event.referral_url) {
-                const isExternal = !isSameDomain(event.referral_url, event.landed_url);
-                if (isExternal) {
+                const referralDomain = extractDomain(event.referral_url);
+                if (referralDomain && referralDomain.includes(FRANKLISK_DOMAIN)) {
                     sessionNumber++;
                 }
             }
@@ -479,10 +745,10 @@ function detectSessions(events) {
         lastEventTime = currentTime;
     });
 
-    return events;
+    return sortedEvents;
 }
 
-// Check if two URLs are from the same domain
+// Check if two URLs are from the same domain (legacy - kept for compatibility)
 function isSameDomain(url1, url2) {
     try {
         const domain1 = new URL(url1).hostname;
@@ -495,47 +761,119 @@ function isSameDomain(url1, url2) {
 
 // Show upload results
 function showUploadResults(total, added, skipped, sessions) {
+    // Hide upload interface
+    const uploadInterface = document.getElementById('csv-upload-interface');
+    if (uploadInterface) uploadInterface.classList.add('hidden');
+
+    // Show inline results in card #1
+    const inlineResults = document.getElementById('upload-results-inline');
+    if (inlineResults) {
+        document.getElementById('result-total-rows-inline').textContent = total;
+        document.getElementById('result-events-added-inline').textContent = added;
+        document.getElementById('result-events-skipped-inline').textContent = skipped;
+        document.getElementById('result-sessions-inline').textContent = sessions;
+        inlineResults.classList.remove('hidden');
+    }
+
+    // Also update old results div if it exists (for backwards compatibility)
     const resultsDiv = document.getElementById('upload-results');
-    if (!resultsDiv) return;
+    if (resultsDiv) {
+        const oldTotalEl = document.getElementById('result-total-rows');
+        const oldAddedEl = document.getElementById('result-events-added');
+        const oldSkippedEl = document.getElementById('result-events-skipped');
+        const oldSessionsEl = document.getElementById('result-sessions');
 
-    document.getElementById('result-total-rows').textContent = total;
-    document.getElementById('result-events-added').textContent = added;
-    document.getElementById('result-events-skipped').textContent = skipped;
-    document.getElementById('result-sessions').textContent = sessions;
+        if (oldTotalEl) oldTotalEl.textContent = total;
+        if (oldAddedEl) oldAddedEl.textContent = added;
+        if (oldSkippedEl) oldSkippedEl.textContent = skipped;
+        if (oldSessionsEl) oldSessionsEl.textContent = sessions;
 
-    resultsDiv.classList.remove('hidden');
-
-    // Keep results visible (no auto-hide)
+        resultsDiv.classList.remove('hidden');
+    }
 }
 
 // Load snapshots from database
 async function loadSnapshots() {
     try {
+        console.log('Loading snapshots from database...');
         const { data, error } = await state.supabase
             .from('visitor_log_snapshots')
             .select('*')
             .order('uploaded_at', { ascending: false });
 
         if (error) throw error;
+        console.log(`Loaded ${data?.length || 0} snapshots`);
 
-        // Update dropdown
+        // Update both dropdowns
         const selector = document.getElementById('snapshot-selector');
-        if (!selector) return;
+        const analysisSelector = document.getElementById('snapshot-selector-analysis');
 
-        // Clear existing options except first
-        selector.innerHTML = '<option value="">Select a snapshot...</option>';
+        // Track duplicate names and append (1), (2), etc.
+        const nameCounts = new Map();
+        const nameIndices = new Map();
 
-        // Add snapshot options
+        // Build options for both selectors
+        const options = [];
         data.forEach(snapshot => {
-            const option = document.createElement('option');
-            option.value = snapshot.id;
-
             const date = new Date(snapshot.latest_activity_timestamp).toLocaleDateString();
-            const name = snapshot.snapshot_name || snapshot.file_name;
-            option.textContent = `${name} (${date}) - ${snapshot.total_events} events, ${snapshot.session_count} sessions`;
+            const baseName = snapshot.snapshot_name || snapshot.file_name;
 
-            selector.appendChild(option);
+            // Track duplicates
+            const count = nameCounts.get(baseName) || 0;
+            nameCounts.set(baseName, count + 1);
+            nameIndices.set(snapshot.id, count);
+
+            // Append (1), (2), etc. to duplicates
+            let displayName = baseName;
+            if (count > 0) {
+                displayName = `${baseName} (${count})`;
+            }
+
+            options.push({
+                value: snapshot.id,
+                text: `${displayName} (${date}) - ${snapshot.total_events} events, ${snapshot.session_count} sessions`
+            });
         });
+
+        // Populate main snapshot selector (CSV upload section)
+        if (selector) {
+            selector.innerHTML = '<option value="">Select a snapshot...</option>';
+            options.forEach(opt => {
+                const option = document.createElement('option');
+                option.value = opt.value;
+                option.textContent = opt.text;
+                selector.appendChild(option);
+            });
+        }
+
+        // Populate analysis scope selector
+        if (analysisSelector) {
+            analysisSelector.innerHTML = '<option value="">Select a snapshot...</option>';
+            options.forEach(opt => {
+                const option = document.createElement('option');
+                option.value = opt.value;
+                option.textContent = opt.text;
+                analysisSelector.appendChild(option);
+            });
+        }
+
+        // Auto-select latest snapshot if none selected
+        if (!state.currentSnapshotId && data && data.length > 0) {
+            const latestSnapshot = data[0];
+            if (selector) selector.value = latestSnapshot.id;
+            if (analysisSelector) analysisSelector.value = latestSnapshot.id;
+            state.currentSnapshotId = latestSnapshot.id;
+
+            const baseName = latestSnapshot.snapshot_name || latestSnapshot.file_name;
+            console.log(`Auto-selected latest snapshot: ${baseName} (ID: ${latestSnapshot.id})`);
+
+            // Enable delete button
+            const deleteBtn = document.getElementById('delete-snapshot-btn');
+            if (deleteBtn) deleteBtn.disabled = false;
+
+            // Load snapshot data
+            await loadSnapshotData(latestSnapshot.id);
+        }
 
     } catch (error) {
         console.error('Error loading snapshots:', error);
@@ -590,6 +928,14 @@ async function loadSnapshotData(snapshotId) {
 
         if (snapshotError) throw snapshotError;
 
+        // Update current snapshot display in card #1
+        const currentSnapshotEl = document.getElementById('visitor-logs-current-snapshot');
+        if (currentSnapshotEl) {
+            const snapshotName = snapshot.snapshot_name || snapshot.file_name;
+            const date = new Date(snapshot.latest_activity_timestamp).toLocaleDateString();
+            currentSnapshotEl.textContent = `${snapshotName} (${date})`;
+        }
+
         // Fetch events
         const { data: events, error: eventsError } = await state.supabase
             .from('visitor_log_events')
@@ -605,7 +951,8 @@ async function loadSnapshotData(snapshotId) {
         // Render visualizations
         renderSessionNavigator(events);
         renderEventsTable(events);
-        renderTimeline(events);
+        // Timeline chart disabled - memory intensive and not helpful
+        // renderTimeline(events);
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
@@ -677,11 +1024,25 @@ function loadSavedFieldMapping() {
 // ============================================================================
 
 // Render session navigator
-function renderSessionNavigator(events) {
+async function renderSessionNavigator(events) {
     const container = document.getElementById('sessions-navigator');
     const listContainer = document.getElementById('sessions-list');
 
     if (!container || !listContainer) return;
+
+    // Load Frank comments for reference
+    let comments = [];
+    try {
+        const { data, error } = await state.supabase
+            .from('frank_comments')
+            .select('*')
+            .order('comment_timestamp', { ascending: true });
+        if (!error && data) {
+            comments = data;
+        }
+    } catch (err) {
+        console.error('Error loading comments for navigator:', err);
+    }
 
     // Group events by session
     const sessions = {};
@@ -707,6 +1068,14 @@ function renderSessionNavigator(events) {
         const endTime = new Date(lastEvent.timestamp);
         const durationMinutes = Math.round((endTime - startTime) / (1000 * 60));
 
+        // Check for Frank comment within 60 minutes after session end
+        const sessionEndTime = endTime.getTime();
+        const hasComment = comments.some(c => {
+            const commentTime = new Date(c.comment_timestamp).getTime();
+            const minutesDiff = (commentTime - sessionEndTime) / (1000 * 60);
+            return minutesDiff >= 0 && minutesDiff <= 60;
+        });
+
         // Get entry referral
         const entryReferral = firstEvent.referral_url || 'Direct';
         const entryDomain = entryReferral !== 'Direct' ? new URL(entryReferral).hostname : 'Direct';
@@ -720,6 +1089,7 @@ function renderSessionNavigator(events) {
         header.innerHTML = `
             <div class="flex-1">
                 <span class="text-white font-medium">Session ${sessionNum}</span>
+                ${hasComment ? '<span class="ml-2">💬</span>' : ''}
                 <span class="text-dark-muted text-sm ml-2">
                     ${new Date(firstEvent.timestamp).toLocaleString()}
                 </span>
@@ -969,4 +1339,1896 @@ function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+}
+
+// Parse timestamp from CSV as Central Time and convert to UTC
+function parseTimestampAsCT(timestampStr) {
+    if (!timestampStr) return timestampStr;
+
+    // If timestamp already has timezone info, return as-is
+    if (timestampStr.includes('Z') || timestampStr.includes('+') || timestampStr.includes('T')) {
+        return timestampStr;
+    }
+
+    // Parse as CT (UTC-6 during standard time, UTC-5 during daylight time)
+    // Format expected: "YYYY-MM-DD HH:MM:SS" or similar
+    const date = new Date(timestampStr);
+
+    if (isNaN(date.getTime())) {
+        console.warn(`Invalid timestamp format: ${timestampStr}`);
+        return timestampStr;
+    }
+
+    // Assume the date is in CT and convert to UTC
+    // Add 6 hours (CT is UTC-6 in standard time, UTC-5 in daylight time)
+    // For simplicity, we'll use a rough approximation
+    // Better: use a library like moment-timezone for proper DST handling
+
+    // Get the offset for Central Time
+    // CT is typically UTC-6 (standard) or UTC-5 (daylight)
+    const ctOffset = 6 * 60; // 6 hours in minutes (standard time)
+
+    // Convert local interpretation to UTC by adding CT offset
+    const utcDate = new Date(date.getTime() + (ctOffset * 60 * 1000));
+
+    return utcDate.toISOString();
+}
+
+// ============================================================================
+// FRANK COMMENTS TRACKING
+// ============================================================================
+
+// Initialize comment tracking UI
+function initializeCommentTracking() {
+    // Toggle button to show/hide comment form section
+    const toggleBtn = document.getElementById('toggle-comment-form-btn');
+    const commentSection = document.querySelector('#analysis-section .bg-dark-surface.border.border-dark-border.rounded-xl.p-6:has(#single-comment-form)');
+
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            // Find the Frank Comments Management section
+            const formSection = document.querySelector('h3:contains("Frank Comments Tracking")');
+            if (formSection) {
+                formSection.closest('.bg-dark-surface').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                // Fallback: scroll to the section by ID
+                const analysisSection = document.getElementById('analysis-section');
+                if (analysisSection) {
+                    analysisSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        });
+    }
+
+    // Tab switching
+    const singleTab = document.getElementById('single-comment-tab');
+    const bulkTab = document.getElementById('bulk-comment-tab');
+    const singleForm = document.getElementById('single-comment-form');
+    const bulkForm = document.getElementById('bulk-comment-form');
+
+    if (singleTab) {
+        singleTab.addEventListener('click', () => {
+            singleTab.classList.add('border-brand-purple', 'text-white');
+            singleTab.classList.remove('border-transparent', 'text-dark-muted');
+            bulkTab.classList.remove('border-brand-purple', 'text-white');
+            bulkTab.classList.add('border-transparent', 'text-dark-muted');
+            singleForm.classList.remove('hidden');
+            bulkForm.classList.add('hidden');
+        });
+    }
+
+    if (bulkTab) {
+        bulkTab.addEventListener('click', () => {
+            bulkTab.classList.add('border-brand-purple', 'text-white');
+            bulkTab.classList.remove('border-transparent', 'text-dark-muted');
+            singleTab.classList.remove('border-brand-purple', 'text-white');
+            singleTab.classList.add('border-transparent', 'text-dark-muted');
+            bulkForm.classList.remove('hidden');
+            singleForm.classList.add('hidden');
+        });
+    }
+
+    // Single comment entry
+    const addSingleBtn = document.getElementById('add-single-comment-btn');
+    if (addSingleBtn) {
+        addSingleBtn.addEventListener('click', handleAddSingleComment);
+    }
+
+    // Bulk import
+    const importBulkBtn = document.getElementById('import-bulk-comments-btn');
+    if (importBulkBtn) {
+        importBulkBtn.addEventListener('click', handleBulkImportComments);
+    }
+
+    // Refresh comments list
+    const refreshCommentsBtn = document.getElementById('refresh-comments-btn');
+    if (refreshCommentsBtn) {
+        refreshCommentsBtn.addEventListener('click', loadCommentsList);
+    }
+
+    // Daily summary
+    const refreshSummaryBtn = document.getElementById('refresh-daily-summary-btn');
+    if (refreshSummaryBtn) {
+        refreshSummaryBtn.addEventListener('click', calculateDailySummary);
+    }
+
+    // RSS feed sync
+    const syncRssBtn = document.getElementById('sync-rss-feed-btn');
+    if (syncRssBtn) {
+        syncRssBtn.addEventListener('click', syncRssFeed);
+    }
+
+    // Load initial data
+    loadCommentsList();
+    loadBlogPosts();
+    loadBlogPostsDropdown();
+}
+
+// Load blog posts into dropdown for comment entry
+async function loadBlogPostsDropdown() {
+    const dropdown = document.getElementById('comment-post-url');
+    if (!dropdown) return;
+
+    try {
+        console.log('Loading blog posts for comment URL dropdown...');
+        const { data, error } = await state.supabase
+            .from('blog_posts')
+            .select('url, title')
+            .order('published_at', { ascending: false })
+            .limit(100);
+
+        if (error) throw error;
+
+        console.log(`Loaded ${data?.length || 0} blog posts into dropdown`);
+
+        // Clear existing options except first
+        dropdown.innerHTML = '<option value="">-- Select post URL (optional) --</option>';
+
+        // Add blog post options
+        data?.forEach(post => {
+            const option = document.createElement('option');
+            option.value = post.url;
+
+            // Truncate long titles
+            let title = post.title;
+            if (title.length > 60) {
+                title = title.substring(0, 57) + '...';
+            }
+
+            option.textContent = `${title} (${post.url})`;
+            dropdown.appendChild(option);
+        });
+
+    } catch (err) {
+        console.error('Error loading blog posts dropdown:', err);
+    }
+}
+
+// Timezone offset mappings
+const TIMEZONE_OFFSETS = {
+    'PT': '-08:00',  // Pacific Time
+    'CT': '-06:00',  // Central Time (standard)
+    'ET': '-05:00',  // Eastern Time (standard)
+    'UTC': '+00:00'  // UTC
+};
+
+// Parse timestamp with timezone to UTC
+function parseTimestampWithTZ(dateStr, timeStr, timezone = 'PT') {
+    // Handle various formats:
+    // "2025/10/04 12:04pm PT" (single string)
+    // "2025-10-04 12:04 PM PT" (single string)
+    // Or separate date and time inputs with timezone
+
+    let dateValue, timeValue;
+
+    if (timeStr === undefined) {
+        // Single string format - extract timezone from string if present
+        const tzMatch = dateStr.match(/(PT|CT|ET|UTC)$/i);
+        if (tzMatch) {
+            timezone = tzMatch[1].toUpperCase();
+            dateStr = dateStr.replace(/\s*(PT|CT|ET|UTC)\s*$/i, '').trim();
+        }
+
+        const match = dateStr.match(/^(\d{4}[-\/]\d{1,2}[-\/]\d{1,2})\s+(\d{1,2}:\d{2})\s*(am|pm)?/i);
+        if (!match) {
+            throw new Error('Invalid timestamp format');
+        }
+        dateValue = match[1].replace(/\//g, '-');
+        timeValue = match[2];
+        const meridiem = match[3] ? match[3].toLowerCase() : '';
+
+        // Convert to 24-hour format if needed
+        if (meridiem) {
+            let [hours, minutes] = timeValue.split(':').map(Number);
+            if (meridiem === 'pm' && hours !== 12) {
+                hours += 12;
+            } else if (meridiem === 'am' && hours === 12) {
+                hours = 0;
+            }
+            timeValue = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+        }
+    } else {
+        // Separate inputs
+        dateValue = dateStr;
+        timeValue = timeStr;
+    }
+
+    // Get timezone offset
+    const offset = TIMEZONE_OFFSETS[timezone] || TIMEZONE_OFFSETS['PT'];
+
+    // Parse with timezone offset
+    const timestamp = `${dateValue}T${timeValue}:00${offset}`;
+    const date = new Date(timestamp);
+
+    if (isNaN(date.getTime())) {
+        throw new Error('Invalid date/time');
+    }
+
+    return date;
+}
+
+// Legacy function for backwards compatibility
+function parsePTtoCT(dateStr, timeStr) {
+    return parseTimestampWithTZ(dateStr, timeStr, 'PT');
+}
+
+// Format date for CT display
+function formatCT(date) {
+    const ctDate = new Date(date.toLocaleString('en-US', { timeZone: 'America/Chicago' }));
+    const hours = ctDate.getHours();
+    const minutes = ctDate.getMinutes();
+    const ampm = hours >= 12 ? 'pm' : 'am';
+    const displayHours = hours % 12 || 12;
+    return `${displayHours}:${String(minutes).padStart(2, '0')}${ampm}`;
+}
+
+// Format date for PT display
+function formatPT(date) {
+    const ptDate = new Date(date.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+    const hours = ptDate.getHours();
+    const minutes = ptDate.getMinutes();
+    const ampm = hours >= 12 ? 'pm' : 'am';
+    const displayHours = hours % 12 || 12;
+    return `${displayHours}:${String(minutes).padStart(2, '0')}${ampm}`;
+}
+
+// Handle single comment entry
+async function handleAddSingleComment() {
+    const dateInput = document.getElementById('comment-date');
+    const timeInput = document.getElementById('comment-time');
+    const timezoneInput = document.getElementById('comment-timezone');
+    const commentTextInput = document.getElementById('comment-text');
+    const postUrlInput = document.getElementById('comment-post-url');
+
+    if (!dateInput.value || !timeInput.value) {
+        alert('Please enter both date and time');
+        return;
+    }
+
+    try {
+        const timezone = timezoneInput?.value || 'CT';
+        const timestamp = parseTimestampWithTZ(dateInput.value, timeInput.value, timezone);
+        const dateOnly = dateInput.value;
+        const commentText = commentTextInput?.value?.trim() || null;
+        const postUrl = postUrlInput?.value?.trim() || null;
+
+        // Insert into database
+        const { error } = await state.supabase
+            .from('frank_comments')
+            .insert({
+                comment_timestamp: timestamp.toISOString(),
+                date: dateOnly,
+                comment_text: commentText,
+                post_url: postUrl
+            })
+            .select();
+
+        if (error) {
+            if (error.code === '23505') {
+                alert('This comment timestamp already exists');
+            } else {
+                throw error;
+            }
+            return;
+        }
+
+        // Clear inputs
+        dateInput.value = '';
+        timeInput.value = '';
+        if (commentTextInput) commentTextInput.value = '';
+        if (postUrlInput) postUrlInput.value = '';
+
+        // Reload list
+        await loadCommentsList();
+
+        // Update frank_comments data source status
+        const { count } = await state.supabase
+            .from('frank_comments')
+            .select('*', { count: 'exact', head: true });
+        await updateDataSourceStatus('frank_comments', count, 'Updated');
+
+        console.log('Comment added successfully');
+    } catch (err) {
+        console.error('Error adding comment:', err);
+        alert('Error adding comment: ' + err.message);
+    }
+}
+
+// Handle bulk import
+async function handleBulkImportComments() {
+    const textarea = document.getElementById('bulk-comment-input');
+    const resultsDiv = document.getElementById('bulk-import-results');
+    const successSpan = document.getElementById('bulk-import-success');
+    const skippedSpan = document.getElementById('bulk-import-skipped');
+    const failedSpan = document.getElementById('bulk-import-failed');
+
+    const lines = textarea.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+    if (lines.length === 0) {
+        alert('Please enter at least one timestamp');
+        return;
+    }
+
+    let success = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    for (const line of lines) {
+        try {
+            // parseTimestampWithTZ will auto-detect timezone from string (e.g., "PT", "CT")
+            const timestamp = parseTimestampWithTZ(line);
+            const dateOnly = timestamp.toISOString().split('T')[0];
+
+            const { error } = await state.supabase
+                .from('frank_comments')
+                .insert({
+                    comment_timestamp: timestamp.toISOString(),
+                    date: dateOnly,
+                    comment_text: null,
+                    post_url: null
+                })
+                .select();
+
+            if (error) {
+                if (error.code === '23505') {
+                    skipped++;
+                } else {
+                    failed++;
+                    console.error('Error inserting:', line, error);
+                }
+            } else {
+                success++;
+            }
+        } catch (err) {
+            failed++;
+            console.error('Error parsing:', line, err);
+        }
+    }
+
+    // Show results
+    successSpan.textContent = success;
+    skippedSpan.textContent = skipped;
+    failedSpan.textContent = failed;
+    resultsDiv.classList.remove('hidden');
+
+    // Reload list
+    await loadCommentsList();
+
+    // Update frank_comments data source status
+    const { count } = await state.supabase
+        .from('frank_comments')
+        .select('*', { count: 'exact', head: true });
+    await updateDataSourceStatus('frank_comments', count, 'Updated');
+
+    // Clear textarea if all successful
+    if (failed === 0 && success > 0) {
+        textarea.value = '';
+    }
+}
+
+// Load comments list
+async function loadCommentsList() {
+    const tbody = document.getElementById('comments-list-body');
+    if (!tbody) return;
+
+    try {
+        const { data, error } = await state.supabase
+            .from('frank_comments')
+            .select('*')
+            .order('comment_timestamp', { ascending: false })
+            .limit(50);
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="analytics-table-td text-center text-dark-muted">No comments tracked yet</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = data.map(comment => {
+            const timestamp = new Date(comment.comment_timestamp);
+            const dateStr = comment.date;
+            const ptTime = formatPT(timestamp);
+            const ctTime = formatCT(timestamp);
+            const commentText = comment.comment_text ? escapeHtml(comment.comment_text.substring(0, 50)) + (comment.comment_text.length > 50 ? '...' : '') : '-';
+            const postUrl = comment.post_url || '-';
+            const postLink = comment.post_url ? `<a href="${escapeHtml(comment.post_url)}" target="_blank" class="text-brand-blue hover:underline text-xs">View</a>` : '-';
+
+            return `
+                <tr>
+                    <td class="analytics-table-td">${dateStr}</td>
+                    <td class="analytics-table-td">${ptTime}</td>
+                    <td class="analytics-table-td">${ctTime}</td>
+                    <td class="analytics-table-td text-sm">${commentText}</td>
+                    <td class="analytics-table-td-center">${postLink}</td>
+                    <td class="analytics-table-td-center">
+                        <button onclick="deleteComment('${comment.id}')" class="px-2 py-1 bg-error hover:bg-red-600 text-white text-xs rounded transition-colors">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (err) {
+        console.error('Error loading comments:', err);
+        tbody.innerHTML = '<tr><td colspan="6" class="analytics-table-td text-center text-error">Error loading comments</td></tr>';
+    }
+}
+
+// Delete comment (exposed globally for onclick)
+window.deleteComment = async function(commentId) {
+    if (!confirm('Delete this comment?')) return;
+
+    try {
+        const { error } = await state.supabase
+            .from('frank_comments')
+            .delete()
+            .eq('id', commentId);
+
+        if (error) throw error;
+
+        await loadCommentsList();
+    } catch (err) {
+        console.error('Error deleting comment:', err);
+        alert('Error deleting comment');
+    }
+};
+
+// ============================================================================
+// TIME ESTIMATION HELPERS
+// ============================================================================
+
+// Extract domain from URL
+function extractDomain(url) {
+    try {
+        const urlObj = new URL(url);
+        return urlObj.hostname;
+    } catch {
+        return null;
+    }
+}
+
+// Get last page type for time adjustment
+function getLastPageType(url) {
+    if (!url) return 'unknown';
+
+    const urlLower = url.toLowerCase();
+
+    // Home or category pages
+    if (urlLower.includes('/category/') ||
+        urlLower.endsWith('.com/') ||
+        urlLower.endsWith('.com')) {
+        return 'home-category';
+    }
+
+    // Static pages
+    if (urlLower.includes('/about') ||
+        urlLower.includes('/media')) {
+        return 'static';
+    }
+
+    // Latest comments page
+    if (urlLower.includes('/latest-comments')) {
+        return 'latest-comments';
+    }
+
+    // Individual post/comment
+    if (urlLower.includes('/comment-') ||
+        urlLower.match(/\/\d{4}\/\d{2}\//)) {
+        return 'post-comment';
+    }
+
+    return 'unknown';
+}
+
+// Get time adjustment for last page
+function getLastPageAdjustment(pageType) {
+    const adjustments = {
+        'home-category': 0,
+        'static': 1,
+        'latest-comments': 2,
+        'post-comment': 5,
+        'unknown': 0
+    };
+    return adjustments[pageType] || 0;
+}
+
+// Calculate daily time summary with enhanced algorithm
+async function calculateDailySummary() {
+    if (!state.currentSnapshotId) {
+        alert('Please select a snapshot first');
+        return;
+    }
+
+    const summaryContainer = document.getElementById('daily-summary-container');
+    const tbody = document.getElementById('daily-summary-body');
+
+    if (!tbody) return;
+
+    try {
+        // Load all events for current snapshot
+        const { data: events, error: eventsError } = await state.supabase
+            .from('visitor_log_events')
+            .select('*')
+            .eq('snapshot_id', state.currentSnapshotId)
+            .order('timestamp', { ascending: true });
+
+        if (eventsError) throw eventsError;
+
+        // Load all Frank comments
+        const { data: comments, error: commentsError } = await state.supabase
+            .from('frank_comments')
+            .select('*')
+            .order('comment_timestamp', { ascending: true });
+
+        if (commentsError) throw commentsError;
+
+        // Enhanced sessionization
+        const sessionizedEvents = detectSessions(events);
+
+        // Group events by session
+        const sessions = {};
+        sessionizedEvents.forEach(event => {
+            const sessionNum = event.session_number;
+            if (!sessions[sessionNum]) {
+                sessions[sessionNum] = [];
+            }
+            sessions[sessionNum].push(event);
+        });
+
+        // Calculate time for each session
+        const dailyData = {};
+
+        Object.values(sessions).forEach(sessionEvents => {
+            if (sessionEvents.length === 0) return;
+
+            const firstEvent = sessionEvents[0];
+            const lastEvent = sessionEvents[sessionEvents.length - 1];
+            const dateKey = firstEvent.date;
+
+            if (!dailyData[dateKey]) {
+                dailyData[dateKey] = {
+                    sessions: 0,
+                    comments: 0,
+                    totalMinutes: 0,
+                    pageViews: 0
+                };
+            }
+
+            dailyData[dateKey].sessions++;
+            dailyData[dateKey].pageViews += sessionEvents.length;
+
+            // Calculate base time (first to last event)
+            const startTime = new Date(firstEvent.timestamp);
+            const endTime = new Date(lastEvent.timestamp);
+            let sessionMinutes = (endTime - startTime) / (1000 * 60);
+
+            // Check for Frank comment within 60 minutes after session end
+            const sessionEndTime = endTime.getTime();
+            const comment = comments.find(c => {
+                const commentTime = new Date(c.comment_timestamp).getTime();
+                const minutesDiff = (commentTime - sessionEndTime) / (1000 * 60);
+                return minutesDiff >= 0 && minutesDiff <= 60;
+            });
+
+            if (comment) {
+                // Extend session to comment time
+                const commentTime = new Date(comment.comment_timestamp);
+                sessionMinutes = (commentTime - startTime) / (1000 * 60);
+                dailyData[dateKey].comments++;
+            } else {
+                // Add last-page adjustment
+                const lastPageType = getLastPageType(lastEvent.landed_url);
+                const adjustment = getLastPageAdjustment(lastPageType);
+                sessionMinutes += adjustment;
+            }
+
+            dailyData[dateKey].totalMinutes += Math.max(0, sessionMinutes);
+        });
+
+        // Format output
+        const sortedDates = Object.keys(dailyData).sort().reverse();
+
+        if (sortedDates.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="analytics-table-td text-center text-dark-muted">No data available</td></tr>';
+            summaryContainer.classList.remove('hidden');
+            return;
+        }
+
+        tbody.innerHTML = sortedDates.map(date => {
+            const data = dailyData[date];
+            const hours = Math.floor(data.totalMinutes / 60);
+            const minutes = Math.round(data.totalMinutes % 60);
+            const timeDisplay = hours > 0
+                ? `${hours}h ${minutes}m`
+                : `${minutes}m`;
+
+            return `
+                <tr>
+                    <td class="analytics-table-td">${date}</td>
+                    <td class="analytics-table-td-center">${data.sessions}</td>
+                    <td class="analytics-table-td-center">${data.comments > 0 ? '💬 ' : ''}${data.comments}</td>
+                    <td class="analytics-table-td-center font-medium text-brand-green">${timeDisplay}</td>
+                    <td class="analytics-table-td-center">${data.pageViews}</td>
+                </tr>
+            `;
+        }).join('');
+
+        summaryContainer.classList.remove('hidden');
+    } catch (err) {
+        console.error('Error calculating daily summary:', err);
+        tbody.innerHTML = '<tr><td colspan="5" class="analytics-table-td text-center text-error">Error calculating summary</td></tr>';
+        summaryContainer.classList.remove('hidden');
+    }
+}
+
+// ============================================================================
+// RSS FEED & BLOG POSTS
+// ============================================================================
+
+// Sync RSS feed
+async function syncRssFeed() {
+    const feedUrlInput = document.getElementById('rss-feed-url');
+    const timezoneInput = document.getElementById('rss-feed-timezone');
+    const resultsDiv = document.getElementById('rss-sync-results');
+    const addedSpan = document.getElementById('rss-posts-added');
+    const updatedSpan = document.getElementById('rss-posts-updated');
+    const skippedSpan = document.getElementById('rss-posts-skipped');
+    const syncBtn = document.getElementById('sync-rss-feed-btn');
+
+    if (!feedUrlInput.value) {
+        alert('Please enter RSS feed URL');
+        return;
+    }
+
+    try {
+        syncBtn.disabled = true;
+        syncBtn.innerHTML = `
+            <svg class="animate-spin h-4 w-4 inline-block mr-2" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Syncing...
+        `;
+
+        const feedUrl = feedUrlInput.value;
+        const timezone = timezoneInput?.value || 'PT';
+
+        // Fetch RSS feed
+        const response = await fetch(feedUrl);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const xmlText = await response.text();
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+
+        const items = xmlDoc.querySelectorAll('item');
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+
+        for (const item of items) {
+            const postId = item.querySelector('post-id')?.textContent;
+            const title = item.querySelector('title')?.textContent;
+            const url = item.querySelector('link')?.textContent;
+            const author = item.querySelector('creator')?.textContent || item.querySelector('dc\\:creator')?.textContent;
+            const pubDate = item.querySelector('pubDate')?.textContent;
+            const content = item.querySelector('content\\:encoded')?.textContent;
+            const description = item.querySelector('description')?.textContent;
+            const commentCount = parseInt(item.querySelector('slash\\:comments')?.textContent || '0');
+
+            // Get categories
+            const categoryNodes = item.querySelectorAll('category');
+            const categories = Array.from(categoryNodes).map(c => c.textContent);
+
+            if (!postId || !title || !url || !pubDate) {
+                console.warn('Skipping item missing required fields:', { postId, title, url, pubDate });
+                skipped++;
+                continue;
+            }
+
+            // Parse publish date with timezone
+            const publishedDate = new Date(pubDate);
+
+            // Check if post exists
+            const { data: existingPost } = await state.supabase
+                .from('blog_posts')
+                .select('id, comment_count')
+                .eq('post_id', parseInt(postId))
+                .single();
+
+            if (existingPost) {
+                // Update if comment count changed
+                if (existingPost.comment_count !== commentCount) {
+                    await state.supabase
+                        .from('blog_posts')
+                        .update({ comment_count: commentCount })
+                        .eq('id', existingPost.id);
+                    updated++;
+                } else {
+                    skipped++;
+                }
+            } else {
+                // Insert new post
+                const { error } = await state.supabase
+                    .from('blog_posts')
+                    .insert({
+                        post_id: parseInt(postId),
+                        title: title,
+                        url: url,
+                        author: author,
+                        published_at: publishedDate.toISOString(),
+                        content: content,
+                        excerpt: description,
+                        categories: categories,
+                        comment_count: commentCount
+                    });
+
+                if (error) {
+                    console.error('Error inserting post:', error);
+                    skipped++;
+                } else {
+                    added++;
+                }
+            }
+        }
+
+        // Show results
+        addedSpan.textContent = added;
+        updatedSpan.textContent = updated;
+        skippedSpan.textContent = skipped;
+        resultsDiv.classList.remove('hidden');
+
+        // Reload blog posts list
+        await loadBlogPosts();
+
+    } catch (err) {
+        console.error('Error syncing RSS feed:', err);
+        alert('Error syncing RSS feed: ' + err.message);
+    } finally {
+        syncBtn.disabled = false;
+        syncBtn.innerHTML = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+            <span>Sync RSS Feed</span>
+        `;
+    }
+}
+
+// Load blog posts
+async function loadBlogPosts() {
+    const tbody = document.getElementById('blog-posts-body');
+    if (!tbody) return;
+
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_posts')
+            .select('*')
+            .order('published_at', { ascending: false })
+            .limit(50);
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="analytics-table-td text-center text-dark-muted">No blog posts yet. Click "Sync RSS Feed" to import posts.</td></tr>';
+            return;
+        }
+
+        // Get visit counts for each post if snapshot is selected
+        let visitCounts = {};
+        if (state.currentSnapshotId) {
+            const { data: events } = await state.supabase
+                .from('visitor_log_events')
+                .select('landed_url')
+                .eq('snapshot_id', state.currentSnapshotId);
+
+            if (events) {
+                events.forEach(event => {
+                    const url = event.landed_url;
+                    visitCounts[url] = (visitCounts[url] || 0) + 1;
+                });
+            }
+        }
+
+        tbody.innerHTML = data.map(post => {
+            const publishedDate = new Date(post.published_at);
+            const dateStr = publishedDate.toLocaleDateString();
+            const visits = visitCounts[post.url] || 0;
+
+            return `
+                <tr>
+                    <td class="analytics-table-td">${dateStr}</td>
+                    <td class="analytics-table-td">
+                        <a href="${escapeHtml(post.url)}" target="_blank" class="text-brand-blue hover:underline">${escapeHtml(post.title)}</a>
+                    </td>
+                    <td class="analytics-table-td">${escapeHtml(post.author || '-')}</td>
+                    <td class="analytics-table-td-center">${post.comment_count}</td>
+                    <td class="analytics-table-td-center ${visits > 0 ? 'text-brand-green font-medium' : ''}">${visits}</td>
+                    <td class="analytics-table-td-center">
+                        <button onclick="viewPostDetails('${post.id}')" class="px-2 py-1 bg-brand-purple hover:bg-purple-600 text-white text-xs rounded transition-colors">
+                            View
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (err) {
+        console.error('Error loading blog posts:', err);
+        tbody.innerHTML = '<tr><td colspan="6" class="analytics-table-td text-center text-error">Error loading blog posts</td></tr>';
+    }
+}
+
+// View post details (exposed globally for onclick)
+window.viewPostDetails = async function(postId) {
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_posts')
+            .select('*')
+            .eq('id', postId)
+            .single();
+
+        if (error) throw error;
+
+        // Create a simple modal with post details
+        const modal = `
+            <div class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4" id="post-details-modal">
+                <div class="bg-dark-surface border border-dark-border rounded-xl p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-start justify-between mb-4">
+                        <h3 class="text-xl font-semibold text-white">${escapeHtml(data.title)}</h3>
+                        <button onclick="document.getElementById('post-details-modal').remove()" class="text-dark-muted hover:text-white">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="space-y-3 text-dark-text">
+                        <p><strong>Author:</strong> ${escapeHtml(data.author || 'N/A')}</p>
+                        <p><strong>Published:</strong> ${new Date(data.published_at).toLocaleString()}</p>
+                        <p><strong>Comments:</strong> ${data.comment_count}</p>
+                        <p><strong>Categories:</strong> ${data.categories ? data.categories.join(', ') : 'None'}</p>
+                        <p><strong>URL:</strong> <a href="${escapeHtml(data.url)}" target="_blank" class="text-brand-blue hover:underline">${escapeHtml(data.url)}</a></p>
+                        ${data.excerpt ? `<div><strong>Excerpt:</strong><div class="mt-2 p-3 bg-dark-elevated rounded text-sm">${escapeHtml(data.excerpt)}</div></div>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modal);
+    } catch (err) {
+        console.error('Error loading post details:', err);
+        alert('Error loading post details');
+    }
+};
+
+// ============================================================================
+// AUTHOR NAME MAPPINGS
+// ============================================================================
+
+// Load author name mappings
+async function loadAuthorMappings() {
+    try {
+        const { data, error } = await state.supabase
+            .from('author_name_mappings')
+            .select('*')
+            .order('person_type', { ascending: true });
+
+        if (error) throw error;
+
+        const makiNames = data?.filter(m => m.person_type === 'maki') || [];
+        const frankNames = data?.filter(m => m.person_type === 'frank') || [];
+
+        // Update data source card count
+        const countDisplay = document.getElementById('author-mappings-count');
+        if (countDisplay) {
+            const total = data?.length || 0;
+            countDisplay.textContent = `${total} names mapped (${makiNames.length} Maki, ${frankNames.length} Frank)`;
+        }
+
+        renderAuthorNames('maki-names-list', makiNames);
+        renderAuthorNames('frank-names-list', frankNames);
+    } catch (err) {
+        console.error('Error loading author mappings:', err);
+    }
+}
+
+// Render author names list
+function renderAuthorNames(containerId, names) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (names.length === 0) {
+        container.innerHTML = '<p class="text-dark-muted text-sm">No names mapped yet</p>';
+        return;
+    }
+
+    container.innerHTML = names.map(mapping => `
+        <div class="flex items-center justify-between bg-dark-elevated px-3 py-2 rounded-lg">
+            <span class="text-white text-sm">${escapeHtml(mapping.author_name)}</span>
+            <button onclick="deleteAuthorMapping('${mapping.id}')" class="text-error hover:text-red-400 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+    `).join('');
+}
+
+// Add author name mapping
+async function addAuthorMapping(name, personType) {
+    if (!name || !name.trim()) {
+        alert('Please enter a name');
+        return;
+    }
+
+    try {
+        const { error } = await state.supabase
+            .from('author_name_mappings')
+            .insert({
+                author_name: name.trim(),
+                person_type: personType,
+            });
+
+        if (error) {
+            if (error.code === '23505') {
+                alert('This name is already mapped');
+            } else {
+                throw error;
+            }
+            return;
+        }
+
+        // Reload mappings
+        await loadAuthorMappings();
+
+        // Re-process any existing comments with this name
+        await reprocessCommentsByAuthor(name.trim(), personType);
+
+        console.log('Author mapping added successfully');
+    } catch (err) {
+        console.error('Error adding author mapping:', err);
+        alert('Error adding mapping: ' + err.message);
+    }
+}
+
+// Delete author mapping (exposed globally)
+window.deleteAuthorMapping = async function(mappingId) {
+    if (!confirm('Remove this name mapping?')) return;
+
+    try {
+        const { error } = await state.supabase
+            .from('author_name_mappings')
+            .delete()
+            .eq('id', mappingId);
+
+        if (error) throw error;
+
+        await loadAuthorMappings();
+    } catch (err) {
+        console.error('Error deleting mapping:', err);
+        alert('Error deleting mapping');
+    }
+};
+
+// Re-process blog comments for a specific author
+async function reprocessCommentsByAuthor(authorName, personType) {
+    try {
+        const updateData = {
+            is_maki: personType === 'maki',
+            is_frank: personType === 'frank',
+        };
+
+        await state.supabase
+            .from('blog_comments')
+            .update(updateData)
+            .ilike('author_name', authorName);
+
+        console.log(`Re-processed comments for ${authorName}`);
+    } catch (err) {
+        console.error('Error re-processing comments:', err);
+    }
+}
+
+// Initialize author mapping UI
+function initializeAuthorMappings() {
+    // Author mappings are now inline in card #5 - no scrolling needed
+
+    const addMakiBtn = document.getElementById('add-maki-name-btn');
+    const addFrankBtn = document.getElementById('add-frank-name-btn');
+    const makiInput = document.getElementById('new-maki-name');
+    const frankInput = document.getElementById('new-frank-name');
+
+    if (addMakiBtn && makiInput) {
+        addMakiBtn.addEventListener('click', async () => {
+            await addAuthorMapping(makiInput.value, 'maki');
+            makiInput.value = '';
+        });
+        makiInput.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                await addAuthorMapping(makiInput.value, 'maki');
+                makiInput.value = '';
+            }
+        });
+    }
+
+    if (addFrankBtn && frankInput) {
+        addFrankBtn.addEventListener('click', async () => {
+            await addAuthorMapping(frankInput.value, 'frank');
+            frankInput.value = '';
+        });
+        frankInput.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                await addAuthorMapping(frankInput.value, 'frank');
+                frankInput.value = '';
+            }
+        });
+    }
+
+    // Load initial mappings
+    loadAuthorMappings();
+}
+
+// ============================================================================
+// COMMENT SCRAPING
+// ============================================================================
+
+let scrapingPollInterval = null;
+
+// Start comment scraping
+async function startCommentScraping() {
+    const btn = document.getElementById('scrape-all-comments-btn-new');
+    const progressDiv = document.getElementById('scraping-progress-new');
+
+    try {
+        if (!btn) {
+            console.error('Comment scraping button not found');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = `
+            <svg class="animate-spin h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Initializing...
+        `;
+
+        // Get all unique post URLs from visitor logs or blog_posts table
+        console.log('Current snapshot ID:', state.currentSnapshotId);
+
+        let uniqueUrls = [];
+
+        // Try to get URLs from current snapshot first
+        if (state.currentSnapshotId) {
+            const { data: events, error: eventsError } = await state.supabase
+                .from('visitor_log_events')
+                .select('landed_url')
+                .eq('snapshot_id', state.currentSnapshotId);
+
+            if (!eventsError && events) {
+                // Extract unique post URLs (not comment anchors)
+                const postUrls = new Set();
+                events.forEach(event => {
+                    let url = event.landed_url;
+                    // Remove anchor
+                    if (url && url.includes('#')) {
+                        url = url.split('#')[0];
+                    }
+                    // Only include secretblog.shubadub.com URLs that look like posts
+                    if (url && url.includes('secretblog.shubadub.com') && url.match(/\/\d{4}\/\d{2}\//)) {
+                        postUrls.add(url);
+                    }
+                });
+                uniqueUrls = Array.from(postUrls);
+                console.log(`Found ${uniqueUrls.length} URLs from visitor logs`);
+            }
+        }
+
+        // If no URLs from snapshot, get from blog_posts table
+        if (uniqueUrls.length === 0) {
+            console.log('No URLs from snapshot, fetching from blog_posts table...');
+            const { data: posts, error: postsError } = await state.supabase
+                .from('blog_posts')
+                .select('url')
+                .order('published_at', { ascending: false })
+                .limit(100);
+
+            if (!postsError && posts) {
+                uniqueUrls = posts.map(p => p.url).filter(url => url);
+                console.log(`Found ${uniqueUrls.length} URLs from blog_posts table`);
+            }
+        }
+
+        if (uniqueUrls.length === 0) {
+            alert('No blog post URLs found. Please upload visitor logs or sync RSS feed first.');
+            btn.disabled = false;
+            btn.innerHTML = `
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                </svg>
+                <span>Scrape All Comments</span>
+            `;
+            return;
+        }
+
+        console.log(`Found ${uniqueUrls.length} unique post URLs to scrape:`, uniqueUrls);
+
+        // Create scraping job
+        console.log('Creating scraping job in database...');
+        const { data: job, error: jobError } = await state.supabase
+            .from('scraping_jobs')
+            .insert({
+                job_type: 'comments',
+                status: 'pending',
+                total_items: uniqueUrls.length,
+            })
+            .select()
+            .single();
+
+        if (jobError) throw jobError;
+
+        // Show progress
+        progressDiv.classList.remove('hidden');
+
+        // Call edge function
+        console.log(`Calling scrape-comments edge function with ${uniqueUrls.length} URLs`);
+        const response = await fetch(`${supabaseConfig.supabaseUrl}/functions/v1/scrape-comments`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${supabaseConfig.supabaseKey}`,
+            },
+            body: JSON.stringify({
+                postUrls: uniqueUrls,
+                jobId: job.id,
+            }),
+        });
+
+        console.log(`Edge function response status: ${response.status}`);
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        // Start polling for progress
+        startPollingProgress(job.id);
+
+    } catch (err) {
+        console.error('Error starting comment scraping:', err);
+        alert('Error starting scraping: ' + err.message);
+        btn.disabled = false;
+        btn.innerHTML = `
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+            </svg>
+            <span>Scrape All Comments</span>
+        `;
+    }
+}
+
+// Start polling for scraping progress
+function startPollingProgress(jobId) {
+    // Clear any existing interval
+    if (scrapingPollInterval) {
+        clearInterval(scrapingPollInterval);
+    }
+
+    scrapingPollInterval = setInterval(async () => {
+        await updateScrapingProgress(jobId);
+    }, 2000); // Poll every 2 seconds
+}
+
+// Update scraping progress display
+async function updateScrapingProgress(jobId) {
+    try {
+        const { data: job, error } = await state.supabase
+            .from('scraping_jobs')
+            .select('*')
+            .eq('id', jobId)
+            .single();
+
+        if (error) throw error;
+
+        console.log(`Scraping progress: ${job.processed_items}/${job.total_items} (${job.status})`);
+
+        // Update UI (using -new suffix for card #3)
+        const statusEl = document.getElementById('scraping-status-new');
+        const progressBar = document.getElementById('scraping-progress-bar-new');
+        const progressText = document.getElementById('scraping-progress-text-new');
+        const commentsFoundEl = document.getElementById('comments-found-new');
+        const makiCountEl = document.getElementById('maki-comments-count-new');
+        const frankCountEl = document.getElementById('frank-comments-count-new');
+        const btn = document.getElementById('scrape-all-comments-btn-new');
+
+        const progress = job.total_items > 0 ? (job.processed_items / job.total_items) * 100 : 0;
+
+        if (statusEl) statusEl.textContent = job.status.charAt(0).toUpperCase() + job.status.slice(1);
+        if (progressBar) progressBar.style.width = `${progress}%`;
+        if (progressText) progressText.textContent = `${job.processed_items}/${job.total_items}`;
+        if (commentsFoundEl && job.metadata?.comments_found) commentsFoundEl.textContent = job.metadata.comments_found;
+        if (makiCountEl && job.metadata?.maki_count) makiCountEl.textContent = job.metadata.maki_count;
+        if (frankCountEl && job.metadata?.frank_count) frankCountEl.textContent = job.metadata.frank_count;
+
+        // If completed or failed, stop polling
+        if (job.status === 'completed' || job.status === 'failed') {
+            console.log(`Scraping job ${job.status}: ${job.successful_items} successful, ${job.failed_items} failed`);
+            clearInterval(scrapingPollInterval);
+            scrapingPollInterval = null;
+
+            btn.disabled = false;
+            btn.innerHTML = `
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                </svg>
+                <span>Scrape All Comments</span>
+            `;
+
+            // Update blog_comments data source status
+            const { count } = await state.supabase
+                .from('blog_comments')
+                .select('*', { count: 'exact', head: true });
+            await updateDataSourceStatus('blog_comments', count, 'Scraped');
+
+            // Load comment stats and unmatched authors
+            await loadCommentStats();
+            await loadUnmatchedAuthors();
+        }
+    } catch (err) {
+        console.error('Error updating progress:', err);
+    }
+}
+
+// Load comment statistics
+async function loadCommentStats() {
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_comments')
+            .select('is_maki, is_frank');
+
+        if (error) throw error;
+
+        const total = data?.length || 0;
+        const maki = data?.filter(c => c.is_maki).length || 0;
+        const frank = data?.filter(c => c.is_frank).length || 0;
+        const unmatched = data?.filter(c => !c.is_maki && !c.is_frank).length || 0;
+
+        // Update card #3 display elements
+        const makiDisplay = document.getElementById('maki-comments-display');
+        const frankDisplay = document.getElementById('frank-comments-display');
+        const unmatchedDisplay = document.getElementById('unmatched-authors-display');
+
+        if (makiDisplay) makiDisplay.textContent = `${maki} Maki`;
+        if (frankDisplay) frankDisplay.textContent = `${frank} Frank`;
+        if (unmatchedDisplay) unmatchedDisplay.textContent = `${unmatched} Unmatched`;
+
+        // Also update old IDs if they exist (for backwards compatibility)
+        const oldComments = document.getElementById('comments-found');
+        const oldMaki = document.getElementById('maki-comments-count');
+        const oldFrank = document.getElementById('frank-comments-count');
+        const oldUnmatched = document.getElementById('unmatched-authors-count');
+
+        if (oldComments) oldComments.textContent = total;
+        if (oldMaki) oldMaki.textContent = maki;
+        if (oldFrank) oldFrank.textContent = frank;
+        if (oldUnmatched) oldUnmatched.textContent = unmatched;
+    } catch (err) {
+        console.error('Error loading comment stats:', err);
+    }
+}
+
+// Load unmatched authors
+async function loadUnmatchedAuthors() {
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_comments')
+            .select('author_name')
+            .eq('is_maki', false)
+            .eq('is_frank', false);
+
+        if (error) throw error;
+
+        // Count occurrences
+        const authorCounts = {};
+        data?.forEach(comment => {
+            const name = comment.author_name;
+            authorCounts[name] = (authorCounts[name] || 0) + 1;
+        });
+
+        const unmatchedList = document.getElementById('unmatched-authors-list-new');
+        const unmatchedPanel = document.getElementById('unmatched-authors-panel-new');
+
+        if (!unmatchedList || !unmatchedPanel) {
+            console.log('Unmatched authors elements not found, skipping update');
+            return;
+        }
+
+        if (Object.keys(authorCounts).length === 0) {
+            unmatchedPanel.classList.add('hidden');
+            return;
+        }
+
+        unmatchedPanel.classList.remove('hidden');
+
+        unmatchedList.innerHTML = Object.entries(authorCounts)
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, count]) => `
+                <div class="flex items-center justify-between bg-dark-surface px-3 py-2 rounded-lg border border-dark-border">
+                    <div>
+                        <span class="text-white font-medium">${escapeHtml(name)}</span>
+                        <span class="text-dark-muted text-sm ml-2">(${count} comment${count > 1 ? 's' : ''})</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button data-author="${escapeHtml(name)}" class="map-to-maki-btn px-3 py-1 bg-brand-purple hover:bg-purple-600 text-white text-xs rounded transition-colors">
+                            Map to Maki
+                        </button>
+                        <button data-author="${escapeHtml(name)}" class="map-to-frank-btn px-3 py-1 bg-brand-blue hover:bg-blue-600 text-white text-xs rounded transition-colors">
+                            Map to Frank
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+    } catch (err) {
+        console.error('Error loading unmatched authors:', err);
+    }
+}
+
+// Map author to Maki (exposed globally)
+window.mapToMaki = async function(authorName) {
+    await addAuthorMapping(authorName, 'maki');
+    await loadUnmatchedAuthors();
+    await loadCommentStats();
+};
+
+// Map author to Frank (exposed globally)
+window.mapToFrank = async function(authorName) {
+    await addAuthorMapping(authorName, 'frank');
+    await loadUnmatchedAuthors();
+    await loadCommentStats();
+};
+
+// ============================================================================
+// RSS SYNC (Edge Function)
+// ============================================================================
+
+let rssSyncPollInterval = null;
+
+// Start RSS content sync
+async function startRssSync() {
+    const btn = document.getElementById('sync-rss-feed-btn-new');
+    const progressDiv = document.getElementById('rss-sync-progress-new');
+
+    try {
+        if (!btn) {
+            console.error('RSS sync button not found');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = `
+            <svg class="animate-spin h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Initializing...
+        `;
+
+        // Use default RSS URL
+        const rssUrl = 'https://secretblog.shubadub.com/feed/';
+        console.log(`Starting RSS sync from: ${rssUrl}`);
+
+        // Create RSS sync job
+        console.log('Creating RSS sync job in database...');
+        const { data: job, error: jobError } = await state.supabase
+            .from('scraping_jobs')
+            .insert({
+                job_type: 'rss',
+                status: 'pending',
+            })
+            .select()
+            .single();
+
+        if (jobError) throw jobError;
+
+        // Show progress
+        if (progressDiv) progressDiv.classList.remove('hidden');
+
+        // Call edge function
+        console.log(`Calling sync-rss-content edge function`);
+        const response = await fetch(`${supabaseConfig.supabaseUrl}/functions/v1/sync-rss-content`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${supabaseConfig.supabaseKey}`,
+            },
+            body: JSON.stringify({
+                rssUrl: rssUrl,
+                jobId: job.id,
+            }),
+        });
+
+        console.log(`Edge function response status: ${response.status}`);
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        // Start polling for progress
+        startPollingRssProgress(job.id);
+
+    } catch (err) {
+        console.error('Error starting RSS sync:', err);
+        alert('Error starting RSS sync: ' + err.message);
+        btn.disabled = false;
+        btn.innerHTML = `
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+            <span>Sync RSS Feed</span>
+        `;
+    }
+}
+
+// Start polling for RSS sync progress
+function startPollingRssProgress(jobId) {
+    // Clear any existing interval
+    if (rssSyncPollInterval) {
+        clearInterval(rssSyncPollInterval);
+    }
+
+    rssSyncPollInterval = setInterval(async () => {
+        await updateRssSyncProgress(jobId);
+    }, 2000); // Poll every 2 seconds
+}
+
+// Update RSS sync progress display
+async function updateRssSyncProgress(jobId) {
+    try {
+        const { data: job, error } = await state.supabase
+            .from('scraping_jobs')
+            .select('*')
+            .eq('id', jobId)
+            .single();
+
+        if (error) throw error;
+
+        console.log(`RSS sync progress: ${job.processed_items}/${job.total_items} (${job.status})`);
+
+        // Update UI (using -new suffix for card #2)
+        const statusEl = document.getElementById('rss-sync-status-new');
+        const progressBar = document.getElementById('rss-sync-progress-bar-new');
+        const progressText = document.getElementById('rss-sync-progress-text-new');
+        const addedSpan = document.getElementById('rss-posts-added-new');
+        const btn = document.getElementById('sync-rss-feed-btn-new');
+
+        const progress = job.total_items > 0 ? (job.processed_items / job.total_items) * 100 : 0;
+
+        if (statusEl) statusEl.textContent = job.status.charAt(0).toUpperCase() + job.status.slice(1);
+        if (progressBar) progressBar.style.width = `${progress}%`;
+        if (progressText) progressText.textContent = `${job.processed_items}/${job.total_items}`;
+        if (addedSpan) addedSpan.textContent = job.successful_items || 0;
+
+        // If completed or failed, stop polling
+        if (job.status === 'completed' || job.status === 'failed') {
+            console.log(`RSS sync ${job.status}: ${job.successful_items} posts processed`);
+            clearInterval(rssSyncPollInterval);
+            rssSyncPollInterval = null;
+
+            btn.disabled = false;
+            btn.innerHTML = `
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                <span>Sync RSS Feed</span>
+            `;
+
+            // Update blog_posts data source status
+            const { count, error: countError } = await state.supabase
+                .from('blog_posts')
+                .select('*', { count: 'exact', head: true });
+
+            if (countError) {
+                console.error('Error counting blog posts:', countError);
+            } else {
+                console.log(`Blog posts count after sync: ${count}`);
+                await updateDataSourceStatus('blog_posts', count || 0, 'Synced');
+            }
+
+            // Reload blog posts list and dropdown
+            await loadBlogPosts();
+            await loadBlogPostsDropdown();
+        }
+    } catch (err) {
+        console.error('Error updating RSS sync progress:', err);
+    }
+}
+
+// Initialize scraping UI
+function initializeScrapingUI() {
+    console.log('Setting up scraping button event listeners...');
+
+    // New combined sync button
+    const syncBlogDataBtn = document.getElementById('sync-blog-data-btn');
+    if (syncBlogDataBtn) {
+        syncBlogDataBtn.addEventListener('click', syncBlogData);
+        console.log('Combined blog data sync button wired');
+    }
+
+    // View blog data button
+    const viewBlogDataBtn = document.getElementById('view-blog-data-btn');
+    if (viewBlogDataBtn) {
+        viewBlogDataBtn.addEventListener('click', toggleBlogDataView);
+        console.log('View blog data button wired');
+    }
+
+    // Timezone toggle buttons
+    const tzPtBtn = document.getElementById('blog-tz-pt');
+    const tzCtBtn = document.getElementById('blog-tz-ct');
+    if (tzPtBtn && tzCtBtn) {
+        tzPtBtn.addEventListener('click', () => setBlogTimezone('America/Los_Angeles', tzPtBtn, tzCtBtn));
+        tzCtBtn.addEventListener('click', () => setBlogTimezone('America/Chicago', tzCtBtn, tzPtBtn));
+        console.log('Blog timezone toggle buttons wired');
+    }
+
+    // Unmatched authors - use event delegation instead of inline onclick
+    document.addEventListener('click', async (e) => {
+        if (e.target.closest('.map-to-maki-btn')) {
+            const authorName = e.target.closest('.map-to-maki-btn').dataset.author;
+            await mapToMaki(authorName);
+        } else if (e.target.closest('.map-to-frank-btn')) {
+            const authorName = e.target.closest('.map-to-frank-btn').dataset.author;
+            await mapToFrank(authorName);
+        }
+    });
+}
+
+// Set blog timezone and refresh display
+function setBlogTimezone(timezone, activeBtn, inactiveBtn) {
+    // Update global state
+    globalState.selectedTimezone = timezone;
+
+    // Update button styles
+    activeBtn.classList.add('bg-brand-blue', 'text-white');
+    activeBtn.classList.remove('text-dark-text');
+    inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
+    inactiveBtn.classList.add('text-dark-text');
+
+    // Reload posts with comments if visible
+    const viewDiv = document.getElementById('blog-data-view');
+    if (viewDiv && !viewDiv.classList.contains('hidden')) {
+        loadPostsWithComments();
+    }
+}
+// ============================================================================
+// COMBINED BLOG DATA SYNC & VIEW
+// ============================================================================
+
+// Sync both blog posts and comments in sequence
+async function syncBlogData() {
+    const btn = document.getElementById('sync-blog-data-btn');
+    const progressDiv = document.getElementById('blog-sync-progress');
+    const statusEl = document.getElementById('blog-sync-status');
+    const progressBar = document.getElementById('blog-sync-progress-bar');
+    const postsCountEl = document.getElementById('sync-posts-count');
+    const commentsCountEl = document.getElementById('sync-comments-count');
+
+    if (!btn || !progressDiv) return;
+
+    try {
+        btn.disabled = true;
+        progressDiv.classList.remove('hidden');
+        statusEl.textContent = 'Syncing blog posts...';
+        progressBar.style.width = '0%';
+
+        // Step 1: Sync blog posts
+        console.log('Step 1: Syncing blog posts...');
+        const postsResult = await syncBlogPosts(postsCountEl, progressBar);
+
+        if (!postsResult.success) {
+            throw new Error('Failed to sync blog posts');
+        }
+
+        // Step 2: Sync comments
+        console.log('Step 2: Syncing comments...');
+        statusEl.textContent = 'Syncing comments...';
+        progressBar.style.width = '50%';
+
+        const commentsResult = await syncBlogComments(commentsCountEl, progressBar);
+
+        if (!commentsResult.success) {
+            throw new Error('Failed to sync comments');
+        }
+
+        // Complete
+        statusEl.textContent = 'Sync completed!';
+        progressBar.style.width = '100%';
+
+        // Refresh data displays
+        await loadDataSourceStatuses();
+        await loadCommentStats();
+        await loadUnmatchedAuthors();
+
+        // Hide progress after 2 seconds
+        setTimeout(() => {
+            progressDiv.classList.add('hidden');
+            btn.disabled = false;
+        }, 2000);
+
+    } catch (err) {
+        console.error('Error syncing blog data:', err);
+        statusEl.textContent = 'Sync failed: ' + err.message;
+        btn.disabled = false;
+    }
+}
+
+// Sync blog posts (returns promise)
+async function syncBlogPosts(progressEl, progressBar) {
+    const rssUrl = 'https://secretblog.shubadub.com/feed/';
+
+    // Create job
+    const { data: job, error: jobError } = await state.supabase
+        .from('scraping_jobs')
+        .insert({
+            job_type: 'rss',
+            status: 'pending',
+        })
+        .select()
+        .single();
+
+    if (jobError) throw jobError;
+
+    // Call edge function
+    const response = await fetch(`${state.supabase.supabaseUrl}/functions/v1/sync-rss-content`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${state.supabase.supabaseKey}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            rssUrl,
+            jobId: job.id,
+        }),
+    });
+
+    const result = await response.json();
+
+    if (progressEl) {
+        progressEl.textContent = `${result.successful || 0}/${result.processed || 0}`;
+    }
+
+    // Update last updated timestamp
+    const { count } = await state.supabase
+        .from('blog_posts')
+        .select('*', { count: 'exact', head: true });
+
+    await updateDataSourceStatus('blog_posts', count || 0, 'Synced');
+
+    return { success: true, result };
+}
+
+// Sync blog comments (returns promise)
+async function syncBlogComments(progressEl, progressBar) {
+    // Create job
+    const { data: job, error: jobError } = await state.supabase
+        .from('scraping_jobs')
+        .insert({
+            job_type: 'comments',
+            status: 'pending',
+        })
+        .select()
+        .single();
+
+    if (jobError) throw jobError;
+
+    // Call edge function (no URLs needed, uses WordPress API directly)
+    const response = await fetch(`${state.supabase.supabaseUrl}/functions/v1/scrape-comments`, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${state.supabase.supabaseKey}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            postUrls: [],  // Empty array - edge function uses WP API directly
+            jobId: job.id,
+        }),
+    });
+
+    const result = await response.json();
+
+    if (progressEl) {
+        progressEl.textContent = `${result.successful || 0}/${result.processed || 0}`;
+    }
+
+    if (progressBar) {
+        progressBar.style.width = '100%';
+    }
+
+    // Update last updated timestamp
+    const { count } = await state.supabase
+        .from('blog_comments')
+        .select('*', { count: 'exact', head: true });
+
+    await updateDataSourceStatus('blog_comments', count || 0, 'Synced');
+
+    return { success: true, result };
+}
+
+// Toggle blog data view
+async function toggleBlogDataView() {
+    const viewDiv = document.getElementById('blog-data-view');
+    const btn = document.getElementById('view-blog-data-btn');
+
+    if (!viewDiv) return;
+
+    if (viewDiv.classList.contains('hidden')) {
+        // Show and load data
+        viewDiv.classList.remove('hidden');
+        btn.querySelector('span').textContent = 'Hide Posts & Comments';
+        await loadPostsWithComments();
+    } else {
+        // Hide
+        viewDiv.classList.add('hidden');
+        btn.querySelector('span').textContent = 'View Posts & Comments';
+    }
+}
+
+// Load posts with comments (accordion view)
+async function loadPostsWithComments() {
+    const container = document.getElementById('posts-with-comments-list');
+    if (!container) return;
+
+    try {
+        // Fetch all blog posts with comment counts
+        const { data: posts, error: postsError } = await state.supabase
+            .from('blog_posts')
+            .select('*')
+            .order('published_at', { ascending: false });
+
+        if (postsError) throw postsError;
+
+        if (!posts || posts.length === 0) {
+            container.innerHTML = '<p class="text-dark-muted text-sm">No blog posts found. Sync blog data first.</p>';
+            return;
+        }
+
+        // Render posts as accordion
+        container.innerHTML = posts.map(post => {
+            const contentDiv = document.createElement('div');
+            contentDiv.innerHTML = post.content || '';
+            const postContentEncoded = btoa(unescape(encodeURIComponent(post.content || '')));
+
+            return `
+            <div class="border border-dark-border rounded-lg overflow-hidden">
+                <button class="post-accordion-btn w-full text-left px-4 py-3 bg-dark-surface hover:bg-dark-elevated transition-colors flex items-center justify-between" data-post-id="${post.post_id}" data-content="${postContentEncoded}">
+                    <div class="flex-1">
+                        <h5 class="text-white font-medium">${escapeHtml(post.title)}</h5>
+                        <p class="text-dark-muted text-xs mt-1">
+                            ${escapeHtml(post.author || 'Unknown')} • ${DateUtils.formatDateWithTimezone(post.published_at, globalState.selectedTimezone)} •
+                            <span class="text-brand-blue">${post.comment_count || 0} comments</span>
+                        </p>
+                    </div>
+                    <svg class="w-5 h-5 text-dark-muted transform transition-transform post-accordion-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </button>
+                <div class="post-content-container hidden px-4 py-3 bg-dark-elevated border-t border-dark-border">
+                    <p class="text-dark-muted text-sm">Loading...</p>
+                </div>
+            </div>
+            `;
+        }).join('');
+
+        // Add click handlers for accordion
+        container.querySelectorAll('.post-accordion-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const postId = btn.dataset.postId;
+                const postContentEncoded = btn.dataset.content;
+                const postContent = decodeURIComponent(escape(atob(postContentEncoded)));
+                const contentContainer = btn.nextElementSibling;
+                const icon = btn.querySelector('.post-accordion-icon');
+
+                if (contentContainer.classList.contains('hidden')) {
+                    // Expand and load post content + comments
+                    contentContainer.classList.remove('hidden');
+                    icon.style.transform = 'rotate(180deg)';
+                    await loadPostContentAndComments(postId, postContent, contentContainer);
+                } else {
+                    // Collapse
+                    contentContainer.classList.add('hidden');
+                    icon.style.transform = 'rotate(0deg)';
+                }
+            });
+        });
+
+    } catch (err) {
+        console.error('Error loading posts with comments:', err);
+        container.innerHTML = '<p class="text-error text-sm">Error loading data</p>';
+    }
+}
+
+// Load post content and comments
+async function loadPostContentAndComments(postId, postContent, container) {
+    try {
+        // Display full post content with HTML formatting
+        let html = '<div class="space-y-4">';
+
+        if (postContent) {
+            html += `
+                <div class="bg-dark-surface p-4 rounded-lg border border-dark-border">
+                    <h4 class="text-white font-medium mb-3">Post Content</h4>
+                    <div class="text-dark-text prose prose-invert max-w-none blog-post-content">${postContent}</div>
+                </div>
+            `;
+        }
+
+        // Load comments
+        const { data: comments, error } = await state.supabase
+            .from('blog_comments')
+            .select('*')
+            .eq('post_id', postId)
+            .order('comment_date', { ascending: true });
+
+        if (error) throw error;
+
+        html += '<div class="bg-dark-surface p-4 rounded-lg border border-dark-border">';
+        html += `<h4 class="text-white font-medium mb-3">Comments (${comments?.length || 0})</h4>`;
+
+        if (!comments || comments.length === 0) {
+            html += '<p class="text-dark-muted text-sm">No comments yet</p>';
+        } else {
+            html += '<div class="space-y-3">' + comments.map(comment => {
+                const badge = comment.is_maki ? '<span class="px-2 py-0.5 bg-brand-purple text-white text-xs rounded">Maki</span>' :
+                             comment.is_frank ? '<span class="px-2 py-0.5 bg-brand-blue text-white text-xs rounded">Frank</span>' :
+                             '<span class="px-2 py-0.5 bg-warning text-black text-xs rounded">Unmatched</span>';
+
+                const parentIndicator = comment.parent_comment_id ? '<span class="text-dark-muted text-xs">↳ Reply</span>' : '';
+
+                return `
+                    <div class="pl-${comment.parent_comment_id ? '6' : '0'} border-l-2 ${comment.parent_comment_id ? 'border-dark-border' : 'border-transparent'}">
+                        <div class="bg-dark-bg p-3 rounded-lg">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center space-x-2">
+                                    ${badge}
+                                    <span class="text-white text-sm font-medium">${escapeHtml(comment.author_name)}</span>
+                                    ${parentIndicator}
+                                </div>
+                                <span class="text-dark-muted text-xs">${DateUtils.formatDateWithTimezone(comment.comment_date, globalState.selectedTimezone)}</span>
+                            </div>
+                            <div class="text-dark-text text-sm prose prose-invert max-w-none blog-comment-content">${comment.comment_text}</div>
+                        </div>
+                    </div>
+            `;
+        }).join('') + '</div>';
+        }
+
+        html += '</div>'; // Close comments container
+        html += '</div>'; // Close main container
+
+        container.innerHTML = html;
+
+    } catch (err) {
+        console.error('Error loading post content and comments:', err);
+        container.innerHTML = '<p class="text-error text-sm">Error loading content</p>';
+    }
 }

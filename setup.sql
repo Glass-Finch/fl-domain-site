@@ -136,6 +136,74 @@ CREATE TABLE IF NOT EXISTS quote_rotation_history (
   rotated_by TEXT DEFAULT 'auto'
 );
 
+-- Frank Comments (for visitor time tracking)
+CREATE TABLE IF NOT EXISTS frank_comments (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  comment_timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
+  comment_text TEXT,
+  post_url TEXT,
+  date DATE NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(comment_timestamp)
+);
+
+-- Blog Posts (from RSS feed)
+CREATE TABLE IF NOT EXISTS blog_posts (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  post_id INTEGER UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  author TEXT,
+  published_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  content TEXT,
+  excerpt TEXT,
+  categories TEXT[],
+  comment_count INTEGER DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Blog Comments (scraped from blog posts)
+CREATE TABLE IF NOT EXISTS blog_comments (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  comment_id INTEGER NOT NULL,
+  post_id INTEGER REFERENCES blog_posts(post_id),
+  post_url TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  comment_text TEXT NOT NULL,
+  comment_date TIMESTAMP WITH TIME ZONE NOT NULL,
+  parent_comment_id INTEGER,
+  is_maki BOOLEAN DEFAULT FALSE,
+  is_frank BOOLEAN DEFAULT FALSE,
+  scraped_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(comment_id, post_url)
+);
+
+-- Author Name Mappings (for identifying Maki vs Frank)
+CREATE TABLE IF NOT EXISTS author_name_mappings (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  author_name TEXT UNIQUE NOT NULL,
+  person_type TEXT CHECK (person_type IN ('maki', 'frank', 'other')),
+  notes TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Scraping Jobs (for tracking background scraping progress)
+CREATE TABLE IF NOT EXISTS scraping_jobs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  job_type TEXT CHECK (job_type IN ('comments', 'rss')),
+  status TEXT CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+  total_items INTEGER,
+  processed_items INTEGER DEFAULT 0,
+  successful_items INTEGER DEFAULT 0,
+  failed_items INTEGER DEFAULT 0,
+  error_message TEXT,
+  started_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  completed_at TIMESTAMP WITH TIME ZONE
+);
+
 -- ============================================================================
 -- INDEXES
 -- ============================================================================
@@ -172,6 +240,32 @@ CREATE INDEX IF NOT EXISTS idx_user_banner_ip ON user_banner_text(ip_address);
 CREATE INDEX IF NOT EXISTS idx_rotation_history_rotated_at ON quote_rotation_history(rotated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_rotation_history_quote_id ON quote_rotation_history(quote_id);
 
+-- Frank comments indexes
+CREATE INDEX IF NOT EXISTS idx_frank_comments_timestamp ON frank_comments(comment_timestamp);
+CREATE INDEX IF NOT EXISTS idx_frank_comments_date ON frank_comments(date);
+CREATE INDEX IF NOT EXISTS idx_frank_comments_post_url ON frank_comments(post_url);
+
+-- Blog posts indexes
+CREATE INDEX IF NOT EXISTS idx_blog_posts_post_id ON blog_posts(post_id);
+CREATE INDEX IF NOT EXISTS idx_blog_posts_published_at ON blog_posts(published_at DESC);
+CREATE INDEX IF NOT EXISTS idx_blog_posts_url ON blog_posts(url);
+
+-- Blog comments indexes
+CREATE INDEX IF NOT EXISTS idx_blog_comments_post_id ON blog_comments(post_id);
+CREATE INDEX IF NOT EXISTS idx_blog_comments_comment_id ON blog_comments(comment_id);
+CREATE INDEX IF NOT EXISTS idx_blog_comments_post_url ON blog_comments(post_url);
+CREATE INDEX IF NOT EXISTS idx_blog_comments_is_maki ON blog_comments(is_maki);
+CREATE INDEX IF NOT EXISTS idx_blog_comments_is_frank ON blog_comments(is_frank);
+CREATE INDEX IF NOT EXISTS idx_blog_comments_date ON blog_comments(comment_date);
+CREATE INDEX IF NOT EXISTS idx_blog_comments_author ON blog_comments(author_name);
+
+-- Author name mappings indexes
+CREATE INDEX IF NOT EXISTS idx_author_mappings_type ON author_name_mappings(person_type);
+
+-- Scraping jobs indexes
+CREATE INDEX IF NOT EXISTS idx_scraping_jobs_status ON scraping_jobs(status);
+CREATE INDEX IF NOT EXISTS idx_scraping_jobs_type ON scraping_jobs(job_type);
+
 -- ============================================================================
 -- TRIGGERS
 -- ============================================================================
@@ -194,26 +288,20 @@ CREATE TRIGGER update_quotes_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
--- ============================================================================
--- ROW LEVEL SECURITY
--- ============================================================================
+CREATE TRIGGER update_frank_comments_updated_at
+    BEFORE UPDATE ON frank_comments
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
 
-ALTER TABLE quotes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE user_banner_text ENABLE ROW LEVEL SECURITY;
-ALTER TABLE visitor_log_snapshots ENABLE ROW LEVEL SECURITY;
-ALTER TABLE visitor_log_events ENABLE ROW LEVEL SECURITY;
+CREATE TRIGGER update_blog_posts_updated_at
+    BEFORE UPDATE ON blog_posts
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
 
-CREATE POLICY "Allow all operations on quotes" ON quotes
-  FOR ALL USING (true) WITH CHECK (true);
-
-CREATE POLICY "Allow all operations on user_banner_text" ON user_banner_text
-  FOR ALL USING (true) WITH CHECK (true);
-
-CREATE POLICY "Allow all operations on visitor_log_snapshots" ON visitor_log_snapshots
-  FOR ALL USING (true) WITH CHECK (true);
-
-CREATE POLICY "Allow all operations on visitor_log_events" ON visitor_log_events
-  FOR ALL USING (true) WITH CHECK (true);
+CREATE TRIGGER update_blog_comments_updated_at
+    BEFORE UPDATE ON blog_comments
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================================================
 -- VIEWS
@@ -382,3 +470,36 @@ WHERE active = TRUE AND type = 'quote'
 ORDER BY created_at
 LIMIT 1
 ON CONFLICT (id) DO NOTHING;
+
+-- Seed initial author name mappings
+INSERT INTO author_name_mappings (author_name, person_type, notes) VALUES
+  ('Maki', 'maki', 'Primary name'),
+  ('Maki Teriyaki', 'maki', 'Alt name'),
+  ('Franklin Gerald Lisk', 'frank', 'Full name'),
+  ('Bonk', 'frank', 'Alt name')
+ON CONFLICT (author_name) DO NOTHING;
+
+-- Data Source Updates Tracking
+CREATE TABLE IF NOT EXISTS data_source_updates (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  source_name TEXT UNIQUE NOT NULL CHECK (source_name IN ('blog_posts', 'blog_comments', 'frank_comments', 'visitor_logs')),
+  last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  status TEXT,
+  record_count INTEGER DEFAULT 0,
+  metadata JSONB,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Trigger for data_source_updates
+CREATE TRIGGER update_data_source_updates_updated_at
+    BEFORE UPDATE ON data_source_updates
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- Seed initial data source records
+INSERT INTO data_source_updates (source_name, status, record_count) VALUES
+  ('blog_posts', 'Never loaded', 0),
+  ('blog_comments', 'Never loaded', 0),
+  ('frank_comments', 'Never loaded', 0),
+  ('visitor_logs', 'Never loaded', 0)
+ON CONFLICT (source_name) DO NOTHING;

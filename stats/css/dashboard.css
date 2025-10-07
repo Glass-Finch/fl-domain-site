@@ -99,6 +99,29 @@
     overflow-y: auto;
 }
 
+/* Blog post content styling */
+.blog-post-content img,
+.blog-comment-content img {
+    max-width: 100%;
+    height: auto;
+    max-height: 400px;
+    object-fit: contain;
+    margin: 1rem auto;
+    display: block;
+    border-radius: 8px;
+}
+
+.blog-post-content p,
+.blog-comment-content p {
+    margin-bottom: 1.5em;
+    line-height: 1.7;
+}
+
+.blog-post-content p:last-child,
+.blog-comment-content p:last-child {
+    margin-bottom: 0;
+}
+
 .table-fixed-layout {
     table-layout: fixed;
 }
