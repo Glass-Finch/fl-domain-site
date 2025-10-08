@@ -10,9 +10,9 @@ console.log('Visitor Logs module loading...');
 // Field patterns for auto-detection
 const FIELD_PATTERNS = {
     timestamp: ['timestamp', 'time', 'datetime', 'date_time', '_ct', 'when'],
-    referral: ['referral', 'ref', 'from', 'source', 'referrer', 'url'],
-    title: ['title', 'page_title', 'landed_title', 'page', 'name'],
-    url: ['url', 'page_url', 'landed_url', 'link', 'href', 'page'],
+    referral_url: ['referral', 'ref', 'from', 'source', 'referrer', 'referral_url'],
+    landed_title: ['title', 'page_title', 'landed_title', 'page', 'name'],
+    landed_url: ['url', 'page_url', 'landed_url', 'link', 'href', 'page'],
     date: ['date', 'day']
 };
 
@@ -241,20 +241,6 @@ function setupEventListeners() {
         snapshotSelector.addEventListener('change', handleSnapshotSelect);
     }
 
-    // Analysis scope snapshot selector
-    const analysisSelectorElement = document.getElementById('snapshot-selector-analysis');
-    if (analysisSelectorElement) {
-        analysisSelectorElement.addEventListener('change', (e) => {
-            // Update current snapshot when analysis selector changes
-            const snapshotId = e.target.value;
-            if (snapshotId) {
-                state.currentSnapshotId = snapshotId;
-                // Also sync with main selector
-                const mainSelector = document.getElementById('snapshot-selector');
-                if (mainSelector) mainSelector.value = snapshotId;
-            }
-        });
-    }
 
     // Delete snapshot button
     const deleteBtn = document.getElementById('delete-snapshot-btn');
@@ -300,12 +286,11 @@ function setupEventListeners() {
 async function handleCalculateAnalysis() {
     const analysisResults = document.getElementById('analysis-results');
     const warningsDiv = document.getElementById('analysis-warnings');
-    const snapshotSelector = document.getElementById('snapshot-selector-analysis');
     const startDate = document.getElementById('analysis-start-date');
     const endDate = document.getElementById('analysis-end-date');
 
-    // Validate that a snapshot is selected
-    if (!snapshotSelector.value) {
+    // Validate that a snapshot is selected (from main selector)
+    if (!state.currentSnapshotId) {
         if (warningsDiv) {
             warningsDiv.classList.remove('hidden');
             warningsDiv.innerHTML = `
@@ -318,7 +303,7 @@ async function handleCalculateAnalysis() {
     }
 
     // Load the selected snapshot
-    await loadSnapshotData(snapshotSelector.value);
+    await loadSnapshotData(state.currentSnapshotId);
 
     // Show the analysis results
     if (analysisResults) {
@@ -451,9 +436,9 @@ function parseCSVLine(line) {
 function autoDetectFields(headers) {
     const mapping = {
         timestamp: null,
-        referral: null,
-        title: null,
-        url: null,
+        referral_url: null,
+        landed_title: null,
+        landed_url: null,
         date: null
     };
 
@@ -490,9 +475,9 @@ function showMappingModal(headers, autoMapping) {
     // Create mapping UI for each field
     const fields = [
         { key: 'timestamp', label: 'Timestamp', required: true },
-        { key: 'url', label: 'Page URL', required: true },
-        { key: 'title', label: 'Page Title', required: false },
-        { key: 'referral', label: 'Referral URL', required: false },
+        { key: 'landed_url', label: 'Landed URL (Page URL)', required: true },
+        { key: 'landed_title', label: 'Landed Title (Page Title)', required: false },
+        { key: 'referral_url', label: 'Referral URL', required: false },
         { key: 'date', label: 'Date', required: false }
     ];
 
@@ -529,6 +514,38 @@ function showMappingModal(headers, autoMapping) {
         container.appendChild(div);
     });
 
+    // Add timezone selector
+    const timezoneDiv = document.createElement('div');
+    timezoneDiv.className = 'grid grid-cols-2 gap-3 items-center';
+
+    const timezoneLabel = document.createElement('label');
+    timezoneLabel.className = 'text-sm font-medium text-dark-text';
+    timezoneLabel.textContent = 'Timestamp Timezone *';
+
+    const timezoneSelect = document.createElement('select');
+    timezoneSelect.className = 'px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text';
+    timezoneSelect.id = 'csv-timezone-selector';
+
+    const timezones = [
+        { value: 'America/Chicago', label: 'Central Time (CT)' },
+        { value: 'America/Los_Angeles', label: 'Pacific Time (PT)' },
+        { value: 'America/New_York', label: 'Eastern Time (ET)' },
+        { value: 'America/Denver', label: 'Mountain Time (MT)' },
+        { value: 'UTC', label: 'UTC' }
+    ];
+
+    timezones.forEach(tz => {
+        const option = document.createElement('option');
+        option.value = tz.value;
+        option.textContent = tz.label;
+        if (tz.value === 'America/Chicago') option.selected = true; // Default to CT
+        timezoneSelect.appendChild(option);
+    });
+
+    timezoneDiv.appendChild(timezoneLabel);
+    timezoneDiv.appendChild(timezoneSelect);
+    container.appendChild(timezoneDiv);
+
     // Show modal
     modal.classList.remove('hidden');
 }
@@ -557,17 +574,22 @@ async function confirmMapping() {
             mapping[field] = value || null;
 
             // Check required fields
-            if ((field === 'timestamp' || field === 'url') && !value) {
+            if ((field === 'timestamp' || field === 'landed_url') && !value) {
                 isValid = false;
             }
         });
 
+        // Get timezone
+        const timezoneSelect = document.getElementById('csv-timezone-selector');
+        const timezone = timezoneSelect ? timezoneSelect.value : 'America/Chicago';
+
         if (!isValid) {
-            alert('Please map required fields: Timestamp and Page URL');
+            alert('Please map required fields: Timestamp and Landed URL');
             return;
         }
 
         state.fieldMapping = mapping;
+        state.csvTimezone = timezone;
 
         // Save mapping to localStorage
         localStorage.setItem('visitorLogsFieldMapping', JSON.stringify(mapping));
@@ -602,10 +624,10 @@ async function processAndUpload() {
 
         // Map data fields
         const mappedData = state.parsedData.map(row => ({
-            timestamp: parseTimestampAsCT(row[state.fieldMapping.timestamp]),
-            referral_url: row[state.fieldMapping.referral] || null,
-            landed_title: row[state.fieldMapping.title] || null,
-            landed_url: row[state.fieldMapping.url],
+            timestamp: parseTimestampWithTimezone(row[state.fieldMapping.timestamp], state.csvTimezone || 'America/Chicago'),
+            referral_url: row[state.fieldMapping.referral_url] || null,
+            landed_title: row[state.fieldMapping.landed_title] || null,
+            landed_url: row[state.fieldMapping.landed_url],
             date: row[state.fieldMapping.date] || row[state.fieldMapping.timestamp].split(' ')[0]
         }));
 
@@ -615,9 +637,20 @@ async function processAndUpload() {
         // Detect sessions
         const eventsWithSessions = detectSessions(mappedData);
 
+        // Generate unique snapshot name with timestamp
+        const uploadTimestamp = new Date().toLocaleString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        });
+        const snapshotName = `${state.currentFile.name.replace('.csv', '')} - ${uploadTimestamp}`;
+
         // Calculate metadata
         const metadata = {
             file_name: state.currentFile.name,
+            snapshot_name: snapshotName,
             total_events: eventsWithSessions.length,
             latest_activity_timestamp: eventsWithSessions[eventsWithSessions.length - 1].timestamp,
             date_range_start: eventsWithSessions[0].date,
@@ -804,15 +837,14 @@ async function loadSnapshots() {
         if (error) throw error;
         console.log(`Loaded ${data?.length || 0} snapshots`);
 
-        // Update both dropdowns
+        // Update dropdown
         const selector = document.getElementById('snapshot-selector');
-        const analysisSelector = document.getElementById('snapshot-selector-analysis');
 
         // Track duplicate names and append (1), (2), etc.
         const nameCounts = new Map();
         const nameIndices = new Map();
 
-        // Build options for both selectors
+        // Build options
         const options = [];
         data.forEach(snapshot => {
             const date = new Date(snapshot.latest_activity_timestamp).toLocaleDateString();
@@ -835,7 +867,7 @@ async function loadSnapshots() {
             });
         });
 
-        // Populate main snapshot selector (CSV upload section)
+        // Populate main snapshot selector
         if (selector) {
             selector.innerHTML = '<option value="">Select a snapshot...</option>';
             options.forEach(opt => {
@@ -844,35 +876,26 @@ async function loadSnapshots() {
                 option.textContent = opt.text;
                 selector.appendChild(option);
             });
-        }
 
-        // Populate analysis scope selector
-        if (analysisSelector) {
-            analysisSelector.innerHTML = '<option value="">Select a snapshot...</option>';
-            options.forEach(opt => {
-                const option = document.createElement('option');
-                option.value = opt.value;
-                option.textContent = opt.text;
-                analysisSelector.appendChild(option);
-            });
-        }
+            // Auto-select the most recent (first) snapshot if none selected
+            if (!state.currentSnapshotId && data.length > 0) {
+                const latestSnapshot = data[0];
+                selector.value = latestSnapshot.id;
+                state.currentSnapshotId = latestSnapshot.id;
 
-        // Auto-select latest snapshot if none selected
-        if (!state.currentSnapshotId && data && data.length > 0) {
-            const latestSnapshot = data[0];
-            if (selector) selector.value = latestSnapshot.id;
-            if (analysisSelector) analysisSelector.value = latestSnapshot.id;
-            state.currentSnapshotId = latestSnapshot.id;
+                const baseName = latestSnapshot.snapshot_name || latestSnapshot.file_name;
+                console.log(`Auto-selected latest snapshot: ${baseName} (ID: ${latestSnapshot.id})`);
 
-            const baseName = latestSnapshot.snapshot_name || latestSnapshot.file_name;
-            console.log(`Auto-selected latest snapshot: ${baseName} (ID: ${latestSnapshot.id})`);
+                // Enable delete button
+                const deleteBtn = document.getElementById('delete-snapshot-btn');
+                if (deleteBtn) deleteBtn.disabled = false;
 
-            // Enable delete button
-            const deleteBtn = document.getElementById('delete-snapshot-btn');
-            if (deleteBtn) deleteBtn.disabled = false;
+                // Show loaded indicator
+                showSnapshotLoadedIndicator(baseName, latestSnapshot);
 
-            // Load snapshot data
-            await loadSnapshotData(latestSnapshot.id);
+                // Load snapshot data
+                await loadSnapshotData(latestSnapshot.id);
+            }
         }
 
     } catch (error) {
@@ -889,6 +912,9 @@ async function handleSnapshotSelect(event) {
         hideAllVisualizations();
         // Disable delete button
         document.getElementById('delete-snapshot-btn').disabled = true;
+        // Hide loaded indicator
+        const indicator = document.getElementById('snapshot-loaded-indicator');
+        if (indicator) indicator.classList.add('hidden');
         return;
     }
 
@@ -897,8 +923,32 @@ async function handleSnapshotSelect(event) {
     // Enable delete button
     document.getElementById('delete-snapshot-btn').disabled = false;
 
+    // Fetch snapshot to show indicator
+    const { data: snapshot } = await state.supabase
+        .from('visitor_log_snapshots')
+        .select('*')
+        .eq('id', snapshotId)
+        .single();
+
+    if (snapshot) {
+        const baseName = snapshot.snapshot_name || snapshot.file_name;
+        showSnapshotLoadedIndicator(baseName, snapshot);
+    }
+
     // Load snapshot data
     await loadSnapshotData(snapshotId);
+}
+
+// Show snapshot loaded indicator
+function showSnapshotLoadedIndicator(name, snapshot) {
+    const indicator = document.getElementById('snapshot-loaded-indicator');
+    const nameEl = document.getElementById('snapshot-loaded-name');
+
+    if (indicator && nameEl) {
+        const date = new Date(snapshot.latest_activity_timestamp).toLocaleDateString();
+        nameEl.textContent = `${name} (${date}) - ${snapshot.total_events} events, ${snapshot.session_count} sessions`;
+        indicator.classList.remove('hidden');
+    }
 }
 
 // Hide all visualization containers
@@ -951,6 +1001,7 @@ async function loadSnapshotData(snapshotId) {
         // Render visualizations
         renderSessionNavigator(events);
         renderEventsTable(events);
+        renderDailyTimeSpent(events);
         // Timeline chart disabled - memory intensive and not helpful
         // renderTimeline(events);
 
@@ -1063,10 +1114,10 @@ async function renderSessionNavigator(events) {
         const firstEvent = sessionEvents[0];
         const lastEvent = sessionEvents[sessionEvents.length - 1];
 
-        // Calculate duration
+        // Calculate duration (minimum 1 minute)
         const startTime = new Date(firstEvent.timestamp);
         const endTime = new Date(lastEvent.timestamp);
-        const durationMinutes = Math.round((endTime - startTime) / (1000 * 60));
+        const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
 
         // Check for Frank comment within 60 minutes after session end
         const sessionEndTime = endTime.getTime();
@@ -1111,6 +1162,128 @@ async function renderSessionNavigator(events) {
         const eventsList = document.createElement('div');
         eventsList.className = 'p-3 space-y-1';
 
+        // Fetch blog posts and comments for this session's time range (async)
+        const sessionStart = startTime.getTime();
+        const sessionEnd = endTime.getTime() + (60 * 60 * 1000); // +1 hour buffer
+
+        state.supabase
+            .from('blog_posts')
+            .select('post_id, title, url, published_at')
+            .gte('published_at', new Date(sessionStart).toISOString())
+            .lte('published_at', new Date(sessionEnd).toISOString())
+            .then(({ data: blogPosts }) => {
+                state.supabase
+                    .from('blog_comments')
+                    .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
+                    .or('is_maki.eq.true,is_frank.eq.true')
+                    .gte('comment_date', new Date(sessionStart).toISOString())
+                    .lte('comment_date', new Date(sessionEnd).toISOString())
+                    .then(({ data: blogComments }) => {
+                        // Merge events with blog data
+                        const allSessionEvents = [];
+
+                        // Add page visit events
+                        sessionEvents.forEach(event => {
+                            allSessionEvents.push({
+                                timestamp: new Date(event.timestamp),
+                                type: 'page_visit',
+                                data: event
+                            });
+                        });
+
+                        // Add blog posts
+                        if (blogPosts) {
+                            blogPosts.forEach(post => {
+                                allSessionEvents.push({
+                                    timestamp: new Date(post.published_at),
+                                    type: 'blog_post',
+                                    data: post
+                                });
+                            });
+                        }
+
+                        // Add blog comments
+                        if (blogComments) {
+                            blogComments.forEach(comment => {
+                                allSessionEvents.push({
+                                    timestamp: new Date(comment.comment_date),
+                                    type: comment.is_maki ? 'maki_comment' : 'frank_comment',
+                                    data: comment
+                                });
+                            });
+                        }
+
+                        // Sort by timestamp
+                        allSessionEvents.sort((a, b) => a.timestamp - b.timestamp);
+
+                        // Clear and re-render
+                        eventsList.innerHTML = '';
+
+                        allSessionEvents.forEach(item => {
+                            const eventDiv = document.createElement('div');
+                            const time = item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                            if (item.type === 'page_visit') {
+                                const event = item.data;
+                                eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
+                                const referralText = event.referral_url ? new URL(event.referral_url).pathname : 'Direct';
+                                const title = event.landed_title || event.landed_url;
+
+                                eventDiv.innerHTML = `
+                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="text-white truncate">${escapeHtml(title)}</div>
+                                        <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
+                                    </div>
+                                `;
+                            } else if (item.type === 'blog_post') {
+                                const post = item.data;
+                                eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-success bg-opacity-10 border-l-2 border-success';
+                                eventDiv.innerHTML = `
+                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center space-x-2">
+                                            <span class="text-xs">📝</span>
+                                            <a href="#" class="text-success hover:underline truncate blog-event-link" data-post-id="${post.post_id}">${escapeHtml(post.title)}</a>
+                                        </div>
+                                        <div class="text-dark-muted text-xs">Blog post published</div>
+                                    </div>
+                                `;
+                            } else if (item.type === 'maki_comment' || item.type === 'frank_comment') {
+                                const comment = item.data;
+                                const color = item.type === 'maki_comment' ? 'brand-purple' : 'brand-blue';
+                                const label = item.type === 'maki_comment' ? 'Maki' : 'Frank';
+                                const preview = comment.comment_text.substring(0, 60) + (comment.comment_text.length > 60 ? '...' : '');
+
+                                eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-${color} bg-opacity-10 border-l-2 border-${color}`;
+                                eventDiv.innerHTML = `
+                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center space-x-2">
+                                            <span class="text-xs">💬</span>
+                                            <a href="#" class="text-${color} hover:underline truncate blog-event-link" data-post-id="${comment.post_id}" data-comment-id="${comment.comment_id}">${label} commented</a>
+                                        </div>
+                                        <div class="text-dark-muted text-xs truncate">${escapeHtml(preview)}</div>
+                                    </div>
+                                `;
+                            }
+
+                            eventsList.appendChild(eventDiv);
+                        });
+
+                        // Add click handlers for blog links
+                        eventsList.querySelectorAll('.blog-event-link').forEach(link => {
+                            link.addEventListener('click', (e) => {
+                                e.preventDefault();
+                                const postId = link.dataset.postId;
+                                const commentId = link.dataset.commentId;
+                                navigateToBlogPost(postId, commentId);
+                            });
+                        });
+                    });
+            });
+
+        // Initially render just the page visits (blog data will load async)
         sessionEvents.forEach((event, index) => {
             const eventDiv = document.createElement('div');
             eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
@@ -1150,16 +1323,76 @@ async function renderSessionNavigator(events) {
     container.classList.remove('hidden');
 }
 
-// Render events table
-function renderEventsTable(events) {
+// Render events table (with blog posts/comments merged)
+async function renderEventsTable(events) {
     const container = document.getElementById('all-events-container');
     const tbody = document.getElementById('events-table-body');
     const searchInput = document.getElementById('events-search');
 
     if (!container || !tbody) return;
 
+    // Fetch blog posts and comments
+    const { data: blogPosts } = await state.supabase
+        .from('blog_posts')
+        .select('post_id, title, url, published_at');
+
+    const { data: blogComments } = await state.supabase
+        .from('blog_comments')
+        .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
+        .or('is_maki.eq.true,is_frank.eq.true');
+
+    // Create unified event array
+    const allEvents = [];
+
+    // Add visitor events
+    events.forEach(event => {
+        allEvents.push({
+            timestamp: new Date(event.timestamp),
+            type: 'page_visit',
+            title: event.landed_title || 'Untitled',
+            url: event.landed_url,
+            referral: event.referral_url,
+            session: event.session_number,
+            data: event
+        });
+    });
+
+    // Add blog posts
+    if (blogPosts) {
+        blogPosts.forEach(post => {
+            allEvents.push({
+                timestamp: new Date(post.published_at),
+                type: 'blog_post',
+                title: post.title,
+                url: post.url,
+                postId: post.post_id,
+                session: '-',
+                data: post
+            });
+        });
+    }
+
+    // Add blog comments
+    if (blogComments) {
+        blogComments.forEach(comment => {
+            allEvents.push({
+                timestamp: new Date(comment.comment_date),
+                type: comment.is_maki ? 'maki_comment' : 'frank_comment',
+                title: comment.comment_text.substring(0, 100) + (comment.comment_text.length > 100 ? '...' : ''),
+                url: comment.post_url,
+                postId: comment.post_id,
+                commentId: comment.comment_id,
+                session: '-',
+                data: comment
+            });
+        });
+    }
+
+    // Sort by timestamp
+    allEvents.sort((a, b) => b.timestamp - a.timestamp);
+
     // Store all events for filtering
-    let filteredEvents = [...events];
+    let filteredEvents = [...allEvents];
 
     // Render function
     function render(eventsToRender) {
@@ -1167,23 +1400,63 @@ function renderEventsTable(events) {
 
         eventsToRender.forEach(event => {
             const row = document.createElement('tr');
-            row.className = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
+            let rowClass = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
 
-            const timestamp = new Date(event.timestamp).toLocaleString();
-            const title = event.landed_title || 'Untitled';
-            const url = event.landed_url;
-            const referral = event.referral_url ? new URL(event.referral_url).hostname : 'Direct';
-            const session = event.session_number;
+            // Different styling for different event types
+            if (event.type === 'blog_post') rowClass += ' bg-success bg-opacity-5';
+            if (event.type === 'maki_comment') rowClass += ' bg-brand-purple bg-opacity-5';
+            if (event.type === 'frank_comment') rowClass += ' bg-brand-blue bg-opacity-5';
+
+            row.className = rowClass;
+
+            const timestamp = event.timestamp.toLocaleString();
+            let eventTypeBadge = '';
+
+            switch(event.type) {
+                case 'page_visit':
+                    eventTypeBadge = '<span class="px-2 py-1 bg-dark-elevated text-dark-text text-xs rounded">Page Visit</span>';
+                    break;
+                case 'blog_post':
+                    eventTypeBadge = '<span class="px-2 py-1 bg-success text-white text-xs rounded">📝 Blog Post</span>';
+                    break;
+                case 'maki_comment':
+                    eventTypeBadge = '<span class="px-2 py-1 bg-brand-purple text-white text-xs rounded">💬 Maki</span>';
+                    break;
+                case 'frank_comment':
+                    eventTypeBadge = '<span class="px-2 py-1 bg-brand-blue text-white text-xs rounded">💬 Frank</span>';
+                    break;
+            }
+
+            const referral = event.referral ? (new URL(event.referral).hostname) : '-';
+            const title = event.title || 'Untitled';
+            const url = event.url || '-';
+
+            // Make title clickable if it's a blog event
+            let titleHtml = escapeHtml(title);
+            if (event.type !== 'page_visit' && event.postId) {
+                titleHtml = `<a href="#" class="blog-event-link text-brand-blue hover:underline" data-post-id="${event.postId}" data-comment-id="${event.commentId || ''}">${escapeHtml(title)}</a>`;
+            }
 
             row.innerHTML = `
                 <td class="px-4 py-3 text-sm">${escapeHtml(timestamp)}</td>
-                <td class="px-4 py-3 text-sm truncate max-w-xs">${escapeHtml(title)}</td>
+                <td class="px-4 py-3 text-sm">${eventTypeBadge}</td>
+                <td class="px-4 py-3 text-sm truncate max-w-xs">${titleHtml}</td>
                 <td class="px-4 py-3 text-sm truncate max-w-xs">${escapeHtml(url)}</td>
                 <td class="px-4 py-3 text-sm truncate">${escapeHtml(referral)}</td>
-                <td class="px-4 py-3 text-sm text-center">${session}</td>
+                <td class="px-4 py-3 text-sm text-center">${event.session}</td>
             `;
 
             tbody.appendChild(row);
+        });
+
+        // Add click handlers for blog event links
+        tbody.querySelectorAll('.blog-event-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const postId = link.dataset.postId;
+                const commentId = link.dataset.commentId;
+                navigateToBlogPost(postId, commentId);
+            });
         });
     }
 
@@ -1194,10 +1467,9 @@ function renderEventsTable(events) {
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
             const query = e.target.value.toLowerCase();
-            filteredEvents = events.filter(event => {
-                return (event.landed_title?.toLowerCase().includes(query)) ||
-                       (event.landed_url?.toLowerCase().includes(query)) ||
-                       (event.referral_url?.toLowerCase().includes(query));
+            filteredEvents = allEvents.filter(event => {
+                return (event.title?.toLowerCase().includes(query)) ||
+                       (event.url?.toLowerCase().includes(query));
             });
             render(filteredEvents);
         });
@@ -1333,6 +1605,160 @@ function renderTimeline(events) {
     container.classList.remove('hidden');
 }
 
+// Render daily time spent chart
+async function renderDailyTimeSpent(events) {
+    const container = document.getElementById('daily-time-spent-container');
+    const canvas = document.getElementById('daily-time-chart');
+
+    if (!container || !canvas) return;
+
+    // Load Frank comments for session calculation
+    let comments = [];
+    try {
+        const { data, error } = await state.supabase
+            .from('frank_comments')
+            .select('*')
+            .order('comment_timestamp', { ascending: true });
+        if (!error && data) {
+            comments = data;
+        }
+    } catch (err) {
+        console.error('Error loading comments for daily time chart:', err);
+    }
+
+    // Group events by session
+    const sessions = {};
+    events.forEach(event => {
+        const sessionNum = event.session_number;
+        if (!sessions[sessionNum]) {
+            sessions[sessionNum] = [];
+        }
+        sessions[sessionNum].push(event);
+    });
+
+    // Calculate time spent per session, then aggregate by day
+    const dailyMinutes = {};
+
+    Object.keys(sessions).forEach(sessionNum => {
+        const sessionEvents = sessions[sessionNum];
+        const firstEvent = sessionEvents[0];
+        const lastEvent = sessionEvents[sessionEvents.length - 1];
+
+        const startTime = new Date(firstEvent.timestamp);
+        const endTime = new Date(lastEvent.timestamp);
+
+        // Get date key (YYYY-MM-DD)
+        const dateKey = startTime.toISOString().split('T')[0];
+
+        // Calculate session duration using same logic as session navigator
+        let durationMinutes = Math.max(1, Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60)));
+
+        // Check for comments in this session's timeframe
+        const sessionComments = comments.filter(comment => {
+            const commentTime = new Date(comment.comment_timestamp);
+            return commentTime >= startTime && commentTime <= new Date(endTime.getTime() + (30 * 60 * 1000));
+        });
+
+        // Extend session based on comments
+        if (sessionComments.length > 0) {
+            const lastCommentTime = new Date(Math.max(...sessionComments.map(c => new Date(c.comment_timestamp))));
+            const extendedDuration = Math.round((lastCommentTime.getTime() - startTime.getTime()) / (1000 * 60));
+            if (extendedDuration > durationMinutes) {
+                durationMinutes = extendedDuration;
+            }
+        }
+
+        // Add to daily total
+        if (!dailyMinutes[dateKey]) {
+            dailyMinutes[dateKey] = 0;
+        }
+        dailyMinutes[dateKey] += durationMinutes;
+    });
+
+    // Convert to sorted array
+    const sortedDates = Object.keys(dailyMinutes).sort();
+    const labels = sortedDates.map(date => {
+        const d = new Date(date + 'T00:00:00');
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    });
+    const dataInHours = sortedDates.map(date => (dailyMinutes[date] / 60).toFixed(2));
+
+    // Destroy existing chart if any
+    if (window.dailyTimeChart) {
+        window.dailyTimeChart.destroy();
+    }
+
+    // Create chart
+    const ctx = canvas.getContext('2d');
+    window.dailyTimeChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Hours Spent',
+                data: dataInHours,
+                backgroundColor: 'rgba(102, 217, 239, 0.6)',
+                borderColor: '#66D9EF',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const hours = parseFloat(context.raw);
+                            const wholeHours = Math.floor(hours);
+                            const minutes = Math.round((hours - wholeHours) * 60);
+                            return `${wholeHours}h ${minutes}m`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Date',
+                        color: '#858585'
+                    },
+                    ticks: {
+                        color: '#858585'
+                    },
+                    grid: {
+                        color: '#4A4A4F'
+                    }
+                },
+                y: {
+                    title: {
+                        display: true,
+                        text: 'Hours',
+                        color: '#858585'
+                    },
+                    ticks: {
+                        color: '#858585',
+                        callback: function(value) {
+                            return value + 'h';
+                        }
+                    },
+                    grid: {
+                        color: '#4A4A4F'
+                    },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+
+    canvas.style.height = '300px';
+    container.classList.remove('hidden');
+}
+
 // Escape HTML to prevent XSS
 function escapeHtml(text) {
     if (!text) return '';
@@ -1372,6 +1798,98 @@ function parseTimestampAsCT(timestampStr) {
     const utcDate = new Date(date.getTime() + (ctOffset * 60 * 1000));
 
     return utcDate.toISOString();
+}
+
+// Parse timestamp with timezone awareness (proper IANA timezone support)
+function parseTimestampWithTimezone(timestampStr, timezone = 'America/Chicago') {
+    if (!timestampStr) return timestampStr;
+
+    // If timestamp already has timezone info (Z, +, or T with offset), return as-is
+    if (timestampStr.includes('Z') || (timestampStr.includes('T') && (timestampStr.includes('+') || timestampStr.includes('-')))) {
+        return timestampStr;
+    }
+
+    try {
+        // Handle various CSV timestamp formats:
+        // "YYYY-MM-DD HH:MM:SS"
+        // "YYYY-MM-DD HH:MM"
+        // "MM/DD/YYYY HH:MM:SS"
+        // "MM/DD/YYYY HH:MM"
+
+        let normalized = timestampStr.trim();
+
+        // Normalize date separators to dashes
+        normalized = normalized.replace(/\//g, '-');
+
+        // Check if we have seconds or not
+        const hasSeconds = (normalized.match(/:/g) || []).length === 2;
+
+        // Parse the timestamp string
+        let dateTimeParts;
+        if (normalized.includes(' ')) {
+            dateTimeParts = normalized.split(' ');
+        } else {
+            // No space separator, try to split on T
+            dateTimeParts = normalized.split('T');
+        }
+
+        if (dateTimeParts.length !== 2) {
+            console.warn(`Unexpected timestamp format: ${timestampStr}`);
+            return timestampStr;
+        }
+
+        let [datePart, timePart] = dateTimeParts;
+
+        // Ensure we have seconds
+        if (!hasSeconds) {
+            timePart += ':00';
+        }
+
+        // Convert MM-DD-YYYY to YYYY-MM-DD if needed
+        const dateParts = datePart.split('-');
+        if (dateParts.length === 3 && dateParts[0].length <= 2) {
+            // MM-DD-YYYY format
+            datePart = `${dateParts[2]}-${dateParts[0].padStart(2, '0')}-${dateParts[1].padStart(2, '0')}`;
+        }
+
+        // Create an ISO-like string
+        const isoLike = `${datePart}T${timePart}`;
+
+        // Parse the date assuming it's in the specified timezone
+        // Create a formatter for the timezone
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        });
+
+        // Parse the timestamp as if it's in the local timezone
+        const localDate = new Date(isoLike);
+
+        if (isNaN(localDate.getTime())) {
+            console.warn(`Invalid timestamp format: ${timestampStr}`);
+            return timestampStr;
+        }
+
+        // Get the offset for the specified timezone at this date
+        // This properly handles DST
+        const utcDate = new Date(localDate.toLocaleString('en-US', { timeZone: 'UTC' }));
+        const tzDate = new Date(localDate.toLocaleString('en-US', { timeZone: timezone }));
+        const offset = utcDate.getTime() - tzDate.getTime();
+
+        // Apply the offset to get the correct UTC time
+        const correctedDate = new Date(localDate.getTime() - offset);
+
+        return correctedDate.toISOString();
+    } catch (error) {
+        console.error(`Error parsing timestamp "${timestampStr}" with timezone "${timezone}":`, error);
+        return timestampStr;
+    }
 }
 
 // ============================================================================
@@ -2919,6 +3437,56 @@ function setBlogTimezone(timezone, activeBtn, inactiveBtn) {
     if (viewDiv && !viewDiv.classList.contains('hidden')) {
         loadPostsWithComments();
     }
+}
+
+// Navigate to blog post/comment in accordion
+async function navigateToBlogPost(postId, commentId = null) {
+    // Switch to data collection section
+    const dataCollectionSection = document.querySelector('[id*="data-collection"]') || document.querySelector('section:has(#blog-data-view)');
+    if (dataCollectionSection) {
+        // Hide all sections
+        document.querySelectorAll('section[id$="-section"]').forEach(s => s.classList.add('hidden'));
+        // Show data collection section (find parent section)
+        const section = document.getElementById('data-collection-section');
+        if (section) section.classList.remove('hidden');
+    }
+
+    // Ensure blog data view is visible
+    const viewDiv = document.getElementById('blog-data-view');
+    const viewBtn = document.getElementById('view-blog-data-btn');
+
+    if (viewDiv && viewDiv.classList.contains('hidden')) {
+        // Load and show the view
+        viewDiv.classList.remove('hidden');
+        if (viewBtn) {
+            viewBtn.querySelector('span').textContent = 'Hide Posts & Comments';
+        }
+        await loadPostsWithComments();
+    }
+
+    // Find and expand the accordion for this post
+    setTimeout(() => {
+        const postAccordion = document.querySelector(`[data-post-id="${postId}"]`);
+        if (postAccordion) {
+            // Expand if not already expanded
+            const contentContainer = postAccordion.nextElementSibling;
+            if (contentContainer && contentContainer.classList.contains('hidden')) {
+                postAccordion.click();
+            }
+
+            // Scroll to the post
+            postAccordion.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            // If commentId provided, scroll to that comment after content loads
+            if (commentId) {
+                setTimeout(() => {
+                    // Find comment by looking for the comment text/author
+                    // This is a simplified approach - could be enhanced
+                    contentContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 500);
+            }
+        }
+    }, 300);
 }
 // ============================================================================
 // COMBINED BLOG DATA SYNC & VIEW

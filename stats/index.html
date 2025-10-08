@@ -1206,7 +1206,7 @@
                                 <!-- Snapshot Selection -->
                                 <div class="mb-4">
                                     <label class="block text-sm font-medium text-dark-text mb-2">Load Existing Snapshot</label>
-                                    <div class="flex space-x-2">
+                                    <div class="flex space-x-2 mb-2">
                                         <select id="snapshot-selector" class="flex-1 px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm">
                                             <option value="">Select a snapshot...</option>
                                         </select>
@@ -1220,6 +1220,18 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                                             </svg>
                                         </button>
+                                    </div>
+                                    <!-- Loaded Snapshot Indicator -->
+                                    <div id="snapshot-loaded-indicator" class="hidden p-3 bg-success bg-opacity-20 border border-success rounded-lg">
+                                        <div class="flex items-center space-x-2">
+                                            <svg class="w-5 h-5 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                            </svg>
+                                            <div class="flex-1">
+                                                <p class="text-success font-medium text-sm">Snapshot Loaded</p>
+                                                <p id="snapshot-loaded-name" class="text-success text-xs opacity-80"></p>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1420,10 +1432,10 @@
 
                     <div class="mb-8">
                         <h2 class="text-2xl font-bold text-white mb-2">📅 Analysis Scope</h2>
-                        <p class="text-dark-muted mb-6">Select date range and snapshot to analyze</p>
+                        <p class="text-dark-muted mb-6">Select date range to analyze (snapshot selected above)</p>
 
                         <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
                                     <label class="block text-sm font-medium text-dark-text mb-2">Start Date</label>
                                     <input type="date" id="analysis-start-date" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
@@ -1431,12 +1443,6 @@
                                 <div>
                                     <label class="block text-sm font-medium text-dark-text mb-2">End Date</label>
                                     <input type="date" id="analysis-end-date" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-dark-text mb-2">Visitor Log Snapshot</label>
-                                    <select id="snapshot-selector-analysis" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text">
-                                        <option value="">Select snapshot...</option>
-                                    </select>
                                 </div>
                             </div>
 
@@ -1503,6 +1509,12 @@
                         <canvas id="timeline-chart"></canvas>
                     </div>
 
+                    <!-- Daily Time Spent Chart -->
+                    <div id="daily-time-spent-container" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
+                        <h3 class="text-lg font-semibold text-white mb-4">Daily Time Spent</h3>
+                        <canvas id="daily-time-chart"></canvas>
+                    </div>
+
                     <!-- All Events Table -->
                     <div id="all-events-container" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
                         <div class="flex items-center justify-between mb-4">
@@ -1515,8 +1527,9 @@
                                 <thead class="analytics-table-header">
                                     <tr>
                                         <th class="analytics-table-th cursor-pointer">Timestamp</th>
-                                        <th class="analytics-table-th cursor-pointer">Page Title</th>
-                                        <th class="analytics-table-th cursor-pointer">Page URL</th>
+                                        <th class="analytics-table-th cursor-pointer">Event Type</th>
+                                        <th class="analytics-table-th cursor-pointer">Title/Content</th>
+                                        <th class="analytics-table-th cursor-pointer">URL</th>
                                         <th class="analytics-table-th cursor-pointer">Referral</th>
                                         <th class="analytics-table-th-center cursor-pointer">Session</th>
                                     </tr>
@@ -1771,7 +1784,7 @@
                 auth.setupAuth();
                 navigation.setupNavigation();
                 dateControls.setupDateControls();
-                visitorLogs.initializeVisitorLogs();
+                await visitorLogs.initializeVisitorLogs();
 
                 // Load overview quote
                 quotes.loadOverviewQuote();
