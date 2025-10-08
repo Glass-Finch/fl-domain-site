@@ -18,7 +18,7 @@ const FIELD_PATTERNS = {
 
 // Session detection constants
 const SESSION_GAP_MINUTES = 30; // Legacy - now using ENHANCED_SESSION_GAP_MINUTES
-const ENHANCED_SESSION_GAP_MINUTES = 10; // Changed from 30 to 10
+const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes
 const FRANKLISK_DOMAIN = 'franklisk.com';
 
 // Module state
@@ -27,7 +27,8 @@ let state = {
     currentFile: null,
     parsedData: null,
     fieldMapping: null,
-    currentSnapshotId: null
+    currentSnapshotId: null,
+    currentSnapshot: null
 };
 
 // Initialize the module
@@ -634,8 +635,8 @@ async function processAndUpload() {
         // Sort by timestamp
         mappedData.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
-        // Detect sessions
-        const eventsWithSessions = detectSessions(mappedData);
+        // Detect sessions (no comments passed for CSV upload)
+        const { events: eventsWithSessions } = detectSessions(mappedData, []);
 
         // Generate unique snapshot name with timestamp
         const uploadTimestamp = new Date().toLocaleString('en-US', {
@@ -708,6 +709,13 @@ async function processAndUpload() {
         // Show results
         showUploadResults(metadata.total_events, added, skipped, metadata.session_count);
 
+        // Update state with new snapshot
+        state.currentSnapshotId = snapshot.id;
+        state.currentSnapshot = snapshot;
+
+        // Update active dataset card
+        updateActiveDatasetCard(snapshot);
+
         // Reload snapshots
         await loadSnapshots();
 
@@ -716,6 +724,10 @@ async function processAndUpload() {
             .from('visitor_log_snapshots')
             .select('*', { count: 'exact' });
         await updateDataSourceStatus('visitor_logs', snapshots?.length || 0, 'Uploaded');
+
+        // Auto-sync WordPress data and recalculate sessions
+        console.log('Starting automatic WordPress sync and session recalculation...');
+        await autoSyncWordPressData(snapshot.id);
 
         // Reset upload button
         if (uploadBtn) {
@@ -744,41 +756,176 @@ async function processAndUpload() {
 
 // Detect sessions from events
 // Enhanced session detection with franklisk.com referral and 10min gap
-function detectSessions(events) {
-    if (events.length === 0) return [];
+function detectSessions(events, comments = []) {
+    if (events.length === 0 && comments.length === 0) return { events: [], comments: [] };
 
-    // Sort by timestamp
-    const sortedEvents = [...events].sort((a, b) =>
-        new Date(a.timestamp) - new Date(b.timestamp)
-    );
+    // Merge events and comments into a unified timeline
+    const allActivity = [];
+
+    // Add visitor log events
+    events.forEach(event => {
+        allActivity.push({
+            timestamp: new Date(event.timestamp),
+            type: 'page_visit',
+            referral_url: event.referral_url,
+            data: event
+        });
+    });
+
+    // Add Frank comments
+    comments.forEach(comment => {
+        allActivity.push({
+            timestamp: new Date(comment.comment_timestamp),
+            type: 'comment',
+            referral_url: null, // Comments don't have referrals
+            data: comment
+        });
+    });
+
+    // Sort all activity by timestamp
+    allActivity.sort((a, b) => a.timestamp - b.timestamp);
 
     let sessionNumber = 1;
-    let lastEventTime = null;
+    let lastActivityTime = null;
 
-    sortedEvents.forEach(event => {
-        const currentTime = new Date(event.timestamp);
+    allActivity.forEach(activity => {
+        const currentTime = activity.timestamp;
 
-        if (lastEventTime) {
-            const minutesSinceLastEvent = (currentTime - lastEventTime) / (1000 * 60);
+        if (lastActivityTime) {
+            const minutesSinceLastActivity = (currentTime - lastActivityTime) / (1000 * 60);
 
             // Start new session if:
-            // 1. Gap > 10 minutes OR
-            // 2. Referral is from franklisk.com (external)
-            if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
-                sessionNumber++;
-            } else if (event.referral_url) {
-                const referralDomain = extractDomain(event.referral_url);
+            // 1. Referral is from franklisk.com (external - indicates return visit) OR
+            // 2. Gap > 60 minutes
+            if (activity.referral_url) {
+                const referralDomain = extractDomain(activity.referral_url);
                 if (referralDomain && referralDomain.includes(FRANKLISK_DOMAIN)) {
                     sessionNumber++;
+                }
+            } else if (minutesSinceLastActivity > ENHANCED_SESSION_GAP_MINUTES) {
+                sessionNumber++;
+            }
+        }
+
+        activity.data.session_number = sessionNumber;
+        lastActivityTime = currentTime;
+    });
+
+    // Separate back into events and comments
+    const sessionizedEvents = allActivity
+        .filter(a => a.type === 'page_visit')
+        .map(a => a.data);
+
+    const sessionizedComments = allActivity
+        .filter(a => a.type === 'comment')
+        .map(a => a.data);
+
+    return { events: sessionizedEvents, comments: sessionizedComments };
+}
+
+// Recalculate sessions for a snapshot with current comment data
+async function recalculateSessionsForSnapshot(snapshotId) {
+    if (!snapshotId) {
+        console.error('No snapshot ID provided for recalculation');
+        return;
+    }
+
+    console.log(`Recalculating sessions for snapshot: ${snapshotId}`);
+
+    try {
+        // Fetch all events for this snapshot
+        const { data: events, error: eventsError } = await state.supabase
+            .from('visitor_log_events')
+            .select('*')
+            .eq('snapshot_id', snapshotId)
+            .order('timestamp', { ascending: true });
+
+        if (eventsError) throw eventsError;
+
+        // Fetch all Frank comments from blog_comments
+        const { data: blogComments, error: commentsError } = await state.supabase
+            .from('blog_comments')
+            .select('comment_id, comment_date, post_url, comment_text, author_name')
+            .eq('is_frank', true)
+            .order('comment_date', { ascending: true });
+
+        if (commentsError) throw commentsError;
+
+        // Map blog_comments to expected format for detectSessions
+        const comments = (blogComments || []).map(c => ({
+            id: c.comment_id,
+            comment_timestamp: c.comment_date,
+            post_url: c.post_url,
+            comment_text: c.comment_text,
+            author_name: c.author_name
+        }));
+
+        console.log(`Recalculating with ${events.length} events and ${comments.length} comments`);
+
+        // Run session detection with comments
+        const { events: sessionizedEvents } = detectSessions(events, comments || []);
+
+        // Bulk update all events with new session numbers using upsert
+        const updates = sessionizedEvents.map(event => ({
+            id: event.id,
+            session_number: event.session_number
+        }));
+
+        // Update in batches of 100 to avoid payload limits
+        const batchSize = 100;
+        const totalBatches = Math.ceil(updates.length / batchSize);
+        console.log(`Updating ${updates.length} events in ${totalBatches} batches...`);
+
+        for (let i = 0; i < updates.length; i += batchSize) {
+            const batch = updates.slice(i, i + batchSize);
+            const batchNum = Math.floor(i / batchSize) + 1;
+
+            console.log(`Processing batch ${batchNum}/${totalBatches} (${batch.length} events)`);
+
+            // Update progress bar (90% base + up to 10% for batch progress)
+            const batchProgress = (batchNum / totalBatches) * 10;
+            const progressBar = document.getElementById('wp-sync-progress-bar');
+            const statusText = document.getElementById('wp-sync-status');
+            if (progressBar) progressBar.style.width = `${90 + batchProgress}%`;
+            if (statusText) statusText.textContent = `Updating sessions... batch ${batchNum}/${totalBatches}`;
+
+            // Update each event in the batch
+            // Note: Supabase doesn't support bulk UPDATE with different values per row,
+            // so we need to update individually within the batch
+            for (const update of batch) {
+                const { error } = await state.supabase
+                    .from('visitor_log_events')
+                    .update({ session_number: update.session_number })
+                    .eq('id', update.id);
+
+                if (error) {
+                    console.error(`Error updating event ${update.id}:`, error);
                 }
             }
         }
 
-        event.session_number = sessionNumber;
-        lastEventTime = currentTime;
-    });
+        console.log('✅ All events updated with new session numbers');
 
-    return sortedEvents;
+        // Update snapshot metadata with new session count
+        const maxSessionNumber = Math.max(...sessionizedEvents.map(e => e.session_number));
+        await state.supabase
+            .from('visitor_log_snapshots')
+            .update({ session_count: maxSessionNumber })
+            .eq('id', snapshotId);
+
+        console.log(`✅ Recalculated sessions: ${maxSessionNumber} total sessions`);
+
+        // Reload visualizations if this is the current snapshot
+        if (state.currentSnapshotId === snapshotId) {
+            await loadSnapshotData(snapshotId);
+        }
+
+        return { success: true, sessionCount: maxSessionNumber };
+
+    } catch (error) {
+        console.error('Error recalculating sessions:', error);
+        return { success: false, error: error.message };
+    }
 }
 
 // Check if two URLs are from the same domain (legacy - kept for compatibility)
@@ -801,10 +948,12 @@ function showUploadResults(total, added, skipped, sessions) {
     // Show inline results in card #1
     const inlineResults = document.getElementById('upload-results-inline');
     if (inlineResults) {
-        document.getElementById('result-total-rows-inline').textContent = total;
-        document.getElementById('result-events-added-inline').textContent = added;
-        document.getElementById('result-events-skipped-inline').textContent = skipped;
-        document.getElementById('result-sessions-inline').textContent = sessions;
+        const addedEl = document.getElementById('result-events-added-inline');
+        const sessionsEl = document.getElementById('result-sessions-inline');
+
+        if (addedEl) addedEl.textContent = added;
+        if (sessionsEl) sessionsEl.textContent = sessions;
+
         inlineResults.classList.remove('hidden');
     }
 
@@ -882,6 +1031,7 @@ async function loadSnapshots() {
                 const latestSnapshot = data[0];
                 selector.value = latestSnapshot.id;
                 state.currentSnapshotId = latestSnapshot.id;
+                state.currentSnapshot = latestSnapshot;
 
                 const baseName = latestSnapshot.snapshot_name || latestSnapshot.file_name;
                 console.log(`Auto-selected latest snapshot: ${baseName} (ID: ${latestSnapshot.id})`);
@@ -890,8 +1040,8 @@ async function loadSnapshots() {
                 const deleteBtn = document.getElementById('delete-snapshot-btn');
                 if (deleteBtn) deleteBtn.disabled = false;
 
-                // Show loaded indicator
-                showSnapshotLoadedIndicator(baseName, latestSnapshot);
+                // Update active dataset card
+                updateActiveDatasetCard(latestSnapshot);
 
                 // Load snapshot data
                 await loadSnapshotData(latestSnapshot.id);
@@ -908,22 +1058,19 @@ async function handleSnapshotSelect(event) {
     const snapshotId = event.target.value;
 
     if (!snapshotId) {
+        // Clear state
+        state.currentSnapshotId = null;
+        state.currentSnapshot = null;
         // Hide all visualization containers
         hideAllVisualizations();
         // Disable delete button
         document.getElementById('delete-snapshot-btn').disabled = true;
-        // Hide loaded indicator
-        const indicator = document.getElementById('snapshot-loaded-indicator');
-        if (indicator) indicator.classList.add('hidden');
+        // Update active dataset card
+        updateActiveDatasetCard(null);
         return;
     }
 
-    state.currentSnapshotId = snapshotId;
-
-    // Enable delete button
-    document.getElementById('delete-snapshot-btn').disabled = false;
-
-    // Fetch snapshot to show indicator
+    // Fetch snapshot
     const { data: snapshot } = await state.supabase
         .from('visitor_log_snapshots')
         .select('*')
@@ -931,23 +1078,61 @@ async function handleSnapshotSelect(event) {
         .single();
 
     if (snapshot) {
-        const baseName = snapshot.snapshot_name || snapshot.file_name;
-        showSnapshotLoadedIndicator(baseName, snapshot);
-    }
+        // Update state
+        state.currentSnapshotId = snapshotId;
+        state.currentSnapshot = snapshot;
 
-    // Load snapshot data
-    await loadSnapshotData(snapshotId);
+        // Enable delete button
+        document.getElementById('delete-snapshot-btn').disabled = false;
+
+        // Update active dataset card
+        updateActiveDatasetCard(snapshot);
+
+        // Load snapshot data
+        await loadSnapshotData(snapshotId);
+    }
 }
 
-// Show snapshot loaded indicator
-function showSnapshotLoadedIndicator(name, snapshot) {
-    const indicator = document.getElementById('snapshot-loaded-indicator');
-    const nameEl = document.getElementById('snapshot-loaded-name');
+// Update active dataset card
+function updateActiveDatasetCard(snapshot) {
+    const card = document.getElementById('active-dataset-card');
+    const icon = document.getElementById('dataset-icon');
+    const name = document.getElementById('dataset-name');
+    const syncBtn = document.getElementById('sync-recalculate-btn');
 
-    if (indicator && nameEl) {
+    if (!snapshot) {
+        // No dataset loaded state
+        if (icon) {
+            icon.classList.remove('text-success');
+            icon.classList.add('text-dark-muted');
+        }
+        if (name) {
+            name.textContent = 'No dataset loaded';
+            name.classList.remove('text-white');
+            name.classList.add('text-dark-muted');
+        }
+        if (syncBtn) {
+            syncBtn.disabled = true;
+        }
+        return;
+    }
+
+    // Dataset loaded state
+    if (icon) {
+        icon.classList.remove('text-dark-muted');
+        icon.classList.add('text-success');
+    }
+
+    if (name) {
+        const baseName = snapshot.snapshot_name || snapshot.file_name;
         const date = new Date(snapshot.latest_activity_timestamp).toLocaleDateString();
-        nameEl.textContent = `${name} (${date}) - ${snapshot.total_events} events, ${snapshot.session_count} sessions`;
-        indicator.classList.remove('hidden');
+        name.textContent = `${baseName} • ${date} • ${snapshot.total_events} events, ${snapshot.session_count} sessions`;
+        name.classList.remove('text-dark-muted');
+        name.classList.add('text-white');
+    }
+
+    if (syncBtn) {
+        syncBtn.disabled = false;
     }
 }
 
@@ -1001,9 +1186,8 @@ async function loadSnapshotData(snapshotId) {
         // Render visualizations
         renderSessionNavigator(events);
         renderEventsTable(events);
-        renderDailyTimeSpent(events);
-        // Timeline chart disabled - memory intensive and not helpful
-        // renderTimeline(events);
+        // Simple bar chart showing events and sessions per day
+        renderTimeline(events);
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
@@ -1029,7 +1213,9 @@ function showOverview(snapshot) {
 async function handleDeleteSnapshot() {
     if (!state.currentSnapshotId) return;
 
-    if (!confirm('Are you sure you want to delete this snapshot? This will also delete all associated events.')) {
+    const snapshotName = state.currentSnapshot?.snapshot_name || state.currentSnapshot?.file_name || 'this snapshot';
+
+    if (!confirm(`Are you sure you want to delete "${snapshotName}"? This will also delete all associated events.`)) {
         return;
     }
 
@@ -1043,14 +1229,26 @@ async function handleDeleteSnapshot() {
 
         // Reset state
         state.currentSnapshotId = null;
+        state.currentSnapshot = null;
 
-        // Reload snapshots
-        await loadSnapshots();
+        // Clear dropdown selection
+        const selector = document.getElementById('snapshot-selector');
+        if (selector) selector.value = '';
+
+        // Disable delete button
+        document.getElementById('delete-snapshot-btn').disabled = true;
+
+        // Update active dataset card
+        updateActiveDatasetCard(null);
 
         // Hide visualizations
         hideAllVisualizations();
 
-        alert('Snapshot deleted successfully');
+        // Reload snapshots list
+        await loadSnapshots();
+
+        // Show success message (could be replaced with toast notification)
+        console.log(`✅ Snapshot "${snapshotName}" deleted successfully`);
 
     } catch (error) {
         console.error('Error deleting snapshot:', error);
@@ -1081,13 +1279,14 @@ async function renderSessionNavigator(events) {
 
     if (!container || !listContainer) return;
 
-    // Load Frank comments for reference
+    // Load Frank comments from blog_comments
     let comments = [];
     try {
         const { data, error } = await state.supabase
-            .from('frank_comments')
-            .select('*')
-            .order('comment_timestamp', { ascending: true });
+            .from('blog_comments')
+            .select('comment_id, comment_date, post_url, comment_text, author_name')
+            .eq('is_frank', true)
+            .order('comment_date', { ascending: true });
         if (!error && data) {
             comments = data;
         }
@@ -1114,18 +1313,46 @@ async function renderSessionNavigator(events) {
         const firstEvent = sessionEvents[0];
         const lastEvent = sessionEvents[sessionEvents.length - 1];
 
-        // Calculate duration (minimum 1 minute)
-        const startTime = new Date(firstEvent.timestamp);
-        const endTime = new Date(lastEvent.timestamp);
+        // Build unified timeline including events and comments in this session
+        const allActivity = [];
+
+        // Add all events
+        sessionEvents.forEach(e => {
+            allActivity.push({
+                time: new Date(e.timestamp),
+                type: 'event',
+                data: e
+            });
+        });
+
+        // Find comments that belong to this session (within 60 min of last event)
+        const sessionStartTime = new Date(firstEvent.timestamp);
+        const sessionEndTime = new Date(lastEvent.timestamp);
+
+        comments.forEach(c => {
+            const commentTime = new Date(c.comment_date);
+            const gapFromLastEvent = (commentTime - sessionEndTime) / (1000 * 60);
+
+            // Include comment if it's within 60 minutes after the last event
+            if (gapFromLastEvent >= 0 && gapFromLastEvent <= 60) {
+                allActivity.push({
+                    time: commentTime,
+                    type: 'comment',
+                    data: c
+                });
+            }
+        });
+
+        // Sort by time
+        allActivity.sort((a, b) => a.time - b.time);
+
+        // Calculate duration from first to last activity (minimum 1 minute)
+        const startTime = allActivity[0].time;
+        const endTime = allActivity[allActivity.length - 1].time;
         const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
 
-        // Check for Frank comment within 60 minutes after session end
-        const sessionEndTime = endTime.getTime();
-        const hasComment = comments.some(c => {
-            const commentTime = new Date(c.comment_timestamp).getTime();
-            const minutesDiff = (commentTime - sessionEndTime) / (1000 * 60);
-            return minutesDiff >= 0 && minutesDiff <= 60;
-        });
+        // Check if session has comments
+        const hasComment = allActivity.some(a => a.type === 'comment');
 
         // Get entry referral
         const entryReferral = firstEvent.referral_url || 'Direct';
@@ -1226,7 +1453,14 @@ async function renderSessionNavigator(events) {
                             if (item.type === 'page_visit') {
                                 const event = item.data;
                                 eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
-                                const referralText = event.referral_url ? new URL(event.referral_url).pathname : 'Direct';
+                                let referralText = 'Direct';
+                                if (event.referral_url) {
+                                    try {
+                                        referralText = new URL(event.referral_url).pathname;
+                                    } catch (e) {
+                                        referralText = event.referral_url;
+                                    }
+                                }
                                 const title = event.landed_title || event.landed_url;
 
                                 eventDiv.innerHTML = `
@@ -1289,7 +1523,14 @@ async function renderSessionNavigator(events) {
             eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
 
             const time = new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const referralText = event.referral_url ? new URL(event.referral_url).pathname : 'Direct';
+            let referralText = 'Direct';
+            if (event.referral_url) {
+                try {
+                    referralText = new URL(event.referral_url).pathname;
+                } catch (e) {
+                    referralText = event.referral_url;
+                }
+            }
             const title = event.landed_title || event.landed_url;
 
             eventDiv.innerHTML = `
@@ -1388,17 +1629,27 @@ async function renderEventsTable(events) {
         });
     }
 
-    // Sort by timestamp
+    // Sort by timestamp (descending - latest first)
     allEvents.sort((a, b) => b.timestamp - a.timestamp);
 
-    // Store all events for filtering
+    // Store all events for filtering and pagination
     let filteredEvents = [...allEvents];
+    let currentPage = 0;
+    const itemsPerPage = 20;
+    let currentSort = { column: 'timestamp', direction: 'desc' };
 
-    // Render function
-    function render(eventsToRender) {
-        tbody.innerHTML = '';
+    // Render function with pagination
+    function render(eventsToRender, append = false) {
+        if (!append) {
+            tbody.innerHTML = '';
+            currentPage = 0;
+        }
 
-        eventsToRender.forEach(event => {
+        const startIdx = append ? currentPage * itemsPerPage : 0;
+        const endIdx = startIdx + itemsPerPage;
+        const eventsToShow = eventsToRender.slice(startIdx, endIdx);
+
+        eventsToShow.forEach(event => {
             const row = document.createElement('tr');
             let rowClass = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
 
@@ -1458,7 +1709,96 @@ async function renderEventsTable(events) {
                 navigateToBlogPost(postId, commentId);
             });
         });
+
+        // Update or add Load More button
+        updateLoadMoreButton();
     }
+
+    // Update Load More button visibility
+    function updateLoadMoreButton() {
+        let loadMoreBtn = document.getElementById('events-load-more-btn');
+
+        if (!loadMoreBtn) {
+            // Create Load More button if it doesn't exist
+            loadMoreBtn = document.createElement('button');
+            loadMoreBtn.id = 'events-load-more-btn';
+            loadMoreBtn.className = 'mt-4 w-full px-4 py-2 bg-brand-blue hover:bg-opacity-80 text-white rounded-lg transition-colors';
+            loadMoreBtn.textContent = 'Load More';
+            loadMoreBtn.addEventListener('click', () => {
+                currentPage++;
+                render(filteredEvents, true);
+            });
+            container.querySelector('.overflow-x-auto').after(loadMoreBtn);
+        }
+
+        // Show/hide based on whether there are more events
+        const totalShown = (currentPage + 1) * itemsPerPage;
+        if (totalShown >= filteredEvents.length) {
+            loadMoreBtn.classList.add('hidden');
+        } else {
+            loadMoreBtn.classList.remove('hidden');
+            loadMoreBtn.textContent = `Load More (${Math.min(itemsPerPage, filteredEvents.length - totalShown)} of ${filteredEvents.length - totalShown} remaining)`;
+        }
+    }
+
+    // Sorting function
+    function sortEvents(column) {
+        if (currentSort.column === column) {
+            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            currentSort.column = column;
+            currentSort.direction = 'desc';
+        }
+
+        filteredEvents.sort((a, b) => {
+            let aVal, bVal;
+
+            switch(column) {
+                case 'timestamp':
+                    aVal = a.timestamp.getTime();
+                    bVal = b.timestamp.getTime();
+                    break;
+                case 'type':
+                    aVal = a.type;
+                    bVal = b.type;
+                    break;
+                case 'title':
+                    aVal = a.title?.toLowerCase() || '';
+                    bVal = b.title?.toLowerCase() || '';
+                    break;
+                case 'url':
+                    aVal = a.url?.toLowerCase() || '';
+                    bVal = b.url?.toLowerCase() || '';
+                    break;
+                case 'session':
+                    aVal = a.session === '-' ? -1 : parseInt(a.session);
+                    bVal = b.session === '-' ? -1 : parseInt(b.session);
+                    break;
+                default:
+                    return 0;
+            }
+
+            if (currentSort.direction === 'asc') {
+                return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
+            } else {
+                return aVal < bVal ? 1 : aVal > bVal ? -1 : 0;
+            }
+        });
+
+        render(filteredEvents);
+    }
+
+    // Add click handlers to table headers for sorting
+    const headers = container.querySelectorAll('th');
+    const columnMap = ['timestamp', 'type', 'title', 'url', 'referral', 'session'];
+
+    headers.forEach((header, index) => {
+        if (columnMap[index] && columnMap[index] !== 'referral') { // Skip referral column
+            header.addEventListener('click', () => {
+                sortEvents(columnMap[index]);
+            });
+        }
+    });
 
     // Initial render
     render(filteredEvents);
@@ -1478,63 +1818,66 @@ async function renderEventsTable(events) {
     container.classList.remove('hidden');
 }
 
-// Render timeline chart
+// Render simple bar chart: events and sessions per day
 function renderTimeline(events) {
     const container = document.getElementById('activity-timeline-container');
     const canvas = document.getElementById('timeline-chart');
 
     if (!container || !canvas) return;
 
-    // Group events by session for coloring
-    const sessionColors = [
-        '#F92672', // pink
-        '#66D9EF', // cyan
-        '#A6E22E', // green
-        '#FD971F', // orange
-        '#AE81FF', // purple
-        '#E6DB74'  // yellow
-    ];
-
-    // Prepare data for Chart.js
-    const datasets = [];
-    const sessions = {};
+    // Group events by day
+    const dailyStats = {};
 
     events.forEach(event => {
-        const sessionNum = event.session_number;
-        if (!sessions[sessionNum]) {
-            sessions[sessionNum] = [];
+        const date = event.date || new Date(event.timestamp).toISOString().split('T')[0];
+
+        if (!dailyStats[date]) {
+            dailyStats[date] = {
+                events: 0,
+                sessions: new Set()
+            };
         }
-        sessions[sessionNum].push({
-            x: new Date(event.timestamp),
-            y: sessionNum,
-            title: event.landed_title || event.landed_url,
-            url: event.landed_url,
-            referral: event.referral_url
-        });
+
+        dailyStats[date].events++;
+        if (event.session_number) {
+            dailyStats[date].sessions.add(event.session_number);
+        }
     });
 
-    // Create a dataset for each session
-    Object.keys(sessions).forEach((sessionNum, index) => {
-        datasets.push({
-            label: `Session ${sessionNum}`,
-            data: sessions[sessionNum],
-            backgroundColor: sessionColors[index % sessionColors.length],
-            borderColor: sessionColors[index % sessionColors.length],
-            pointRadius: 6,
-            pointHoverRadius: 8
-        });
-    });
+    // Sort dates and prepare chart data
+    const sortedDates = Object.keys(dailyStats).sort();
+    const labels = sortedDates.map(date => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    const eventsData = sortedDates.map(date => dailyStats[date].events);
+    const sessionsData = sortedDates.map(date => dailyStats[date].sessions.size);
 
     // Destroy existing chart if any
     if (canvas.chart) {
         canvas.chart.destroy();
     }
 
-    // Create new chart
+    // Create new bar chart
     const ctx = canvas.getContext('2d');
     canvas.chart = new Chart(ctx, {
-        type: 'scatter',
-        data: { datasets },
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Events',
+                    data: eventsData,
+                    backgroundColor: '#66D9EF',
+                    borderColor: '#66D9EF',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Sessions',
+                    data: sessionsData,
+                    backgroundColor: '#F92672',
+                    borderColor: '#F92672',
+                    borderWidth: 1
+                }
+            ]
+        },
         options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -1549,173 +1892,7 @@ function renderTimeline(events) {
                 tooltip: {
                     callbacks: {
                         label: function(context) {
-                            const point = context.raw;
-                            const time = new Date(point.x).toLocaleTimeString();
-                            return [
-                                `Time: ${time}`,
-                                `Page: ${point.title}`,
-                                `Session: ${context.dataset.label}`
-                            ];
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    type: 'time',
-                    time: {
-                        unit: 'hour',
-                        displayFormats: {
-                            hour: 'MMM d, ha'
-                        }
-                    },
-                    title: {
-                        display: true,
-                        text: 'Time',
-                        color: '#858585'
-                    },
-                    ticks: {
-                        color: '#858585'
-                    },
-                    grid: {
-                        color: '#4A4A4F'
-                    }
-                },
-                y: {
-                    title: {
-                        display: true,
-                        text: 'Session',
-                        color: '#858585'
-                    },
-                    ticks: {
-                        color: '#858585',
-                        stepSize: 1
-                    },
-                    grid: {
-                        color: '#4A4A4F'
-                    }
-                }
-            }
-        }
-    });
-
-    // Set canvas height
-    canvas.style.height = '400px';
-
-    container.classList.remove('hidden');
-}
-
-// Render daily time spent chart
-async function renderDailyTimeSpent(events) {
-    const container = document.getElementById('daily-time-spent-container');
-    const canvas = document.getElementById('daily-time-chart');
-
-    if (!container || !canvas) return;
-
-    // Load Frank comments for session calculation
-    let comments = [];
-    try {
-        const { data, error } = await state.supabase
-            .from('frank_comments')
-            .select('*')
-            .order('comment_timestamp', { ascending: true });
-        if (!error && data) {
-            comments = data;
-        }
-    } catch (err) {
-        console.error('Error loading comments for daily time chart:', err);
-    }
-
-    // Group events by session
-    const sessions = {};
-    events.forEach(event => {
-        const sessionNum = event.session_number;
-        if (!sessions[sessionNum]) {
-            sessions[sessionNum] = [];
-        }
-        sessions[sessionNum].push(event);
-    });
-
-    // Calculate time spent per session, then aggregate by day
-    const dailyMinutes = {};
-
-    Object.keys(sessions).forEach(sessionNum => {
-        const sessionEvents = sessions[sessionNum];
-        const firstEvent = sessionEvents[0];
-        const lastEvent = sessionEvents[sessionEvents.length - 1];
-
-        const startTime = new Date(firstEvent.timestamp);
-        const endTime = new Date(lastEvent.timestamp);
-
-        // Get date key (YYYY-MM-DD)
-        const dateKey = startTime.toISOString().split('T')[0];
-
-        // Calculate session duration using same logic as session navigator
-        let durationMinutes = Math.max(1, Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60)));
-
-        // Check for comments in this session's timeframe
-        const sessionComments = comments.filter(comment => {
-            const commentTime = new Date(comment.comment_timestamp);
-            return commentTime >= startTime && commentTime <= new Date(endTime.getTime() + (30 * 60 * 1000));
-        });
-
-        // Extend session based on comments
-        if (sessionComments.length > 0) {
-            const lastCommentTime = new Date(Math.max(...sessionComments.map(c => new Date(c.comment_timestamp))));
-            const extendedDuration = Math.round((lastCommentTime.getTime() - startTime.getTime()) / (1000 * 60));
-            if (extendedDuration > durationMinutes) {
-                durationMinutes = extendedDuration;
-            }
-        }
-
-        // Add to daily total
-        if (!dailyMinutes[dateKey]) {
-            dailyMinutes[dateKey] = 0;
-        }
-        dailyMinutes[dateKey] += durationMinutes;
-    });
-
-    // Convert to sorted array
-    const sortedDates = Object.keys(dailyMinutes).sort();
-    const labels = sortedDates.map(date => {
-        const d = new Date(date + 'T00:00:00');
-        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    });
-    const dataInHours = sortedDates.map(date => (dailyMinutes[date] / 60).toFixed(2));
-
-    // Destroy existing chart if any
-    if (window.dailyTimeChart) {
-        window.dailyTimeChart.destroy();
-    }
-
-    // Create chart
-    const ctx = canvas.getContext('2d');
-    window.dailyTimeChart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [{
-                label: 'Hours Spent',
-                data: dataInHours,
-                backgroundColor: 'rgba(102, 217, 239, 0.6)',
-                borderColor: '#66D9EF',
-                borderWidth: 1
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            const hours = parseFloat(context.raw);
-                            const wholeHours = Math.floor(hours);
-                            const minutes = Math.round((hours - wholeHours) * 60);
-                            return `${wholeHours}h ${minutes}m`;
+                            return `${context.dataset.label}: ${context.parsed.y}`;
                         }
                     }
                 }
@@ -1737,14 +1914,12 @@ async function renderDailyTimeSpent(events) {
                 y: {
                     title: {
                         display: true,
-                        text: 'Hours',
+                        text: 'Count',
                         color: '#858585'
                     },
                     ticks: {
                         color: '#858585',
-                        callback: function(value) {
-                            return value + 'h';
-                        }
+                        stepSize: 5
                     },
                     grid: {
                         color: '#4A4A4F'
@@ -1755,9 +1930,15 @@ async function renderDailyTimeSpent(events) {
         }
     });
 
+    // Set canvas height
     canvas.style.height = '300px';
+
     container.classList.remove('hidden');
 }
+
+// Render daily time spent chart
+// DISABLED: renderDailyTimeSpent - was broken and too large
+// async function renderDailyTimeSpent(events) { ... }
 
 // Escape HTML to prevent XSS
 function escapeHtml(text) {
@@ -1970,10 +2151,16 @@ function initializeCommentTracking() {
         refreshSummaryBtn.addEventListener('click', calculateDailySummary);
     }
 
-    // RSS feed sync
-    const syncRssBtn = document.getElementById('sync-rss-feed-btn');
-    if (syncRssBtn) {
-        syncRssBtn.addEventListener('click', syncRssFeed);
+    // WordPress sync & recalculate
+    const syncRecalcBtn = document.getElementById('sync-recalculate-btn');
+    if (syncRecalcBtn) {
+        syncRecalcBtn.addEventListener('click', async () => {
+            if (!state.currentSnapshotId) {
+                alert('Please select a snapshot first');
+                return;
+            }
+            await autoSyncWordPressData(state.currentSnapshotId);
+        });
     }
 
     // Load initial data
@@ -2401,28 +2588,37 @@ async function calculateDailySummary() {
 
         if (commentsError) throw commentsError;
 
-        // Enhanced sessionization
-        const sessionizedEvents = detectSessions(events);
+        // Enhanced sessionization with comments
+        const { events: sessionizedEvents, comments: sessionizedComments } = detectSessions(events, comments);
 
-        // Group events by session
+        // Merge all sessionized activity for session grouping
+        const allSessionActivity = [
+            ...sessionizedEvents.map(e => ({ ...e, type: 'page_visit', timestamp: e.timestamp })),
+            ...sessionizedComments.map(c => ({ ...c, type: 'comment', timestamp: c.comment_timestamp }))
+        ].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+        // Group all activity by session
         const sessions = {};
-        sessionizedEvents.forEach(event => {
-            const sessionNum = event.session_number;
+        allSessionActivity.forEach(activity => {
+            const sessionNum = activity.session_number;
             if (!sessions[sessionNum]) {
                 sessions[sessionNum] = [];
             }
-            sessions[sessionNum].push(event);
+            sessions[sessionNum].push(activity);
         });
 
         // Calculate time for each session
         const dailyData = {};
 
-        Object.values(sessions).forEach(sessionEvents => {
-            if (sessionEvents.length === 0) return;
+        Object.values(sessions).forEach(sessionActivities => {
+            if (sessionActivities.length === 0) return;
 
-            const firstEvent = sessionEvents[0];
-            const lastEvent = sessionEvents[sessionEvents.length - 1];
-            const dateKey = firstEvent.date;
+            const firstActivity = sessionActivities[0];
+            const lastActivity = sessionActivities[sessionActivities.length - 1];
+
+            // Get date from first activity (handle both page_visit and comment)
+            const dateKey = firstActivity.date || firstActivity.comment_timestamp?.split('T')[0] ||
+                           new Date(firstActivity.timestamp).toISOString().split('T')[0];
 
             if (!dailyData[dateKey]) {
                 dailyData[dateKey] = {
@@ -2434,29 +2630,22 @@ async function calculateDailySummary() {
             }
 
             dailyData[dateKey].sessions++;
-            dailyData[dateKey].pageViews += sessionEvents.length;
 
-            // Calculate base time (first to last event)
-            const startTime = new Date(firstEvent.timestamp);
-            const endTime = new Date(lastEvent.timestamp);
+            // Count page views and comments
+            const pageViews = sessionActivities.filter(a => a.type === 'page_visit').length;
+            const commentCount = sessionActivities.filter(a => a.type === 'comment').length;
+
+            dailyData[dateKey].pageViews += pageViews;
+            dailyData[dateKey].comments += commentCount;
+
+            // Calculate session time from first to last activity
+            const startTime = new Date(firstActivity.timestamp);
+            const endTime = new Date(lastActivity.timestamp);
             let sessionMinutes = (endTime - startTime) / (1000 * 60);
 
-            // Check for Frank comment within 60 minutes after session end
-            const sessionEndTime = endTime.getTime();
-            const comment = comments.find(c => {
-                const commentTime = new Date(c.comment_timestamp).getTime();
-                const minutesDiff = (commentTime - sessionEndTime) / (1000 * 60);
-                return minutesDiff >= 0 && minutesDiff <= 60;
-            });
-
-            if (comment) {
-                // Extend session to comment time
-                const commentTime = new Date(comment.comment_timestamp);
-                sessionMinutes = (commentTime - startTime) / (1000 * 60);
-                dailyData[dateKey].comments++;
-            } else {
-                // Add last-page adjustment
-                const lastPageType = getLastPageType(lastEvent.landed_url);
+            // If session ends with a page visit (not a comment), add last-page adjustment
+            if (lastActivity.type === 'page_visit') {
+                const lastPageType = getLastPageType(lastActivity.landed_url);
                 const adjustment = getLastPageAdjustment(lastPageType);
                 sessionMinutes += adjustment;
             }
@@ -2501,140 +2690,8 @@ async function calculateDailySummary() {
 }
 
 // ============================================================================
-// RSS FEED & BLOG POSTS
+// BLOG POSTS
 // ============================================================================
-
-// Sync RSS feed
-async function syncRssFeed() {
-    const feedUrlInput = document.getElementById('rss-feed-url');
-    const timezoneInput = document.getElementById('rss-feed-timezone');
-    const resultsDiv = document.getElementById('rss-sync-results');
-    const addedSpan = document.getElementById('rss-posts-added');
-    const updatedSpan = document.getElementById('rss-posts-updated');
-    const skippedSpan = document.getElementById('rss-posts-skipped');
-    const syncBtn = document.getElementById('sync-rss-feed-btn');
-
-    if (!feedUrlInput.value) {
-        alert('Please enter RSS feed URL');
-        return;
-    }
-
-    try {
-        syncBtn.disabled = true;
-        syncBtn.innerHTML = `
-            <svg class="animate-spin h-4 w-4 inline-block mr-2" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            Syncing...
-        `;
-
-        const feedUrl = feedUrlInput.value;
-        const timezone = timezoneInput?.value || 'PT';
-
-        // Fetch RSS feed
-        const response = await fetch(feedUrl);
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const xmlText = await response.text();
-        const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
-
-        const items = xmlDoc.querySelectorAll('item');
-        let added = 0;
-        let updated = 0;
-        let skipped = 0;
-
-        for (const item of items) {
-            const postId = item.querySelector('post-id')?.textContent;
-            const title = item.querySelector('title')?.textContent;
-            const url = item.querySelector('link')?.textContent;
-            const author = item.querySelector('creator')?.textContent || item.querySelector('dc\\:creator')?.textContent;
-            const pubDate = item.querySelector('pubDate')?.textContent;
-            const content = item.querySelector('content\\:encoded')?.textContent;
-            const description = item.querySelector('description')?.textContent;
-            const commentCount = parseInt(item.querySelector('slash\\:comments')?.textContent || '0');
-
-            // Get categories
-            const categoryNodes = item.querySelectorAll('category');
-            const categories = Array.from(categoryNodes).map(c => c.textContent);
-
-            if (!postId || !title || !url || !pubDate) {
-                console.warn('Skipping item missing required fields:', { postId, title, url, pubDate });
-                skipped++;
-                continue;
-            }
-
-            // Parse publish date with timezone
-            const publishedDate = new Date(pubDate);
-
-            // Check if post exists
-            const { data: existingPost } = await state.supabase
-                .from('blog_posts')
-                .select('id, comment_count')
-                .eq('post_id', parseInt(postId))
-                .single();
-
-            if (existingPost) {
-                // Update if comment count changed
-                if (existingPost.comment_count !== commentCount) {
-                    await state.supabase
-                        .from('blog_posts')
-                        .update({ comment_count: commentCount })
-                        .eq('id', existingPost.id);
-                    updated++;
-                } else {
-                    skipped++;
-                }
-            } else {
-                // Insert new post
-                const { error } = await state.supabase
-                    .from('blog_posts')
-                    .insert({
-                        post_id: parseInt(postId),
-                        title: title,
-                        url: url,
-                        author: author,
-                        published_at: publishedDate.toISOString(),
-                        content: content,
-                        excerpt: description,
-                        categories: categories,
-                        comment_count: commentCount
-                    });
-
-                if (error) {
-                    console.error('Error inserting post:', error);
-                    skipped++;
-                } else {
-                    added++;
-                }
-            }
-        }
-
-        // Show results
-        addedSpan.textContent = added;
-        updatedSpan.textContent = updated;
-        skippedSpan.textContent = skipped;
-        resultsDiv.classList.remove('hidden');
-
-        // Reload blog posts list
-        await loadBlogPosts();
-
-    } catch (err) {
-        console.error('Error syncing RSS feed:', err);
-        alert('Error syncing RSS feed: ' + err.message);
-    } finally {
-        syncBtn.disabled = false;
-        syncBtn.innerHTML = `
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-            </svg>
-            <span>Sync RSS Feed</span>
-        `;
-    }
-}
 
 // Load blog posts
 async function loadBlogPosts() {
@@ -2911,28 +2968,11 @@ function initializeAuthorMappings() {
 // COMMENT SCRAPING
 // ============================================================================
 
-let scrapingPollInterval = null;
+let wpCommentsPollInterval = null;
 
-// Start comment scraping
-async function startCommentScraping() {
-    const btn = document.getElementById('scrape-all-comments-btn-new');
-    const progressDiv = document.getElementById('scraping-progress-new');
-
+// Sync WordPress comments via REST API (no UI manipulation - purely functional)
+async function syncWordPressComments() {
     try {
-        if (!btn) {
-            console.error('Comment scraping button not found');
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = `
-            <svg class="animate-spin h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            Initializing...
-        `;
-
         // Get all unique post URLs from visitor logs or blog_posts table
         console.log('Current snapshot ID:', state.currentSnapshotId);
 
@@ -2980,25 +3020,17 @@ async function startCommentScraping() {
         }
 
         if (uniqueUrls.length === 0) {
-            alert('No blog post URLs found. Please upload visitor logs or sync RSS feed first.');
-            btn.disabled = false;
-            btn.innerHTML = `
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
-                </svg>
-                <span>Scrape All Comments</span>
-            `;
-            return;
+            throw new Error('No blog post URLs found. Please upload visitor logs or sync WordPress posts first.');
         }
 
-        console.log(`Found ${uniqueUrls.length} unique post URLs to scrape:`, uniqueUrls);
+        console.log(`Found ${uniqueUrls.length} unique post URLs to sync comments from`);
 
-        // Create scraping job
-        console.log('Creating scraping job in database...');
+        // Create WordPress comments sync job
+        console.log('Creating WordPress comments sync job in database...');
         const { data: job, error: jobError } = await state.supabase
             .from('scraping_jobs')
             .insert({
-                job_type: 'comments',
+                job_type: 'wordpress_comments',
                 status: 'pending',
                 total_items: uniqueUrls.length,
             })
@@ -3007,12 +3039,9 @@ async function startCommentScraping() {
 
         if (jobError) throw jobError;
 
-        // Show progress
-        progressDiv.classList.remove('hidden');
-
-        // Call edge function
-        console.log(`Calling scrape-comments edge function with ${uniqueUrls.length} URLs`);
-        const response = await fetch(`${supabaseConfig.supabaseUrl}/functions/v1/scrape-comments`, {
+        // Call edge function (uses WordPress REST API)
+        console.log(`Calling sync-wordpress-comments edge function with ${uniqueUrls.length} URLs`);
+        const response = await fetch(`${supabaseConfig.supabaseUrl}/functions/v1/sync-wordpress-comments`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -3030,36 +3059,28 @@ async function startCommentScraping() {
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
 
-        // Start polling for progress
-        startPollingProgress(job.id);
+        return { success: true, jobId: job.id, urlCount: uniqueUrls.length };
 
     } catch (err) {
-        console.error('Error starting comment scraping:', err);
-        alert('Error starting scraping: ' + err.message);
-        btn.disabled = false;
-        btn.innerHTML = `
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
-            </svg>
-            <span>Scrape All Comments</span>
-        `;
+        console.error('Error starting WordPress comments sync:', err);
+        throw err;
     }
 }
 
-// Start polling for scraping progress
-function startPollingProgress(jobId) {
+// Start polling for WordPress comments sync progress
+function startPollingWpComments(jobId) {
     // Clear any existing interval
-    if (scrapingPollInterval) {
-        clearInterval(scrapingPollInterval);
+    if (wpCommentsPollInterval) {
+        clearInterval(wpCommentsPollInterval);
     }
 
-    scrapingPollInterval = setInterval(async () => {
-        await updateScrapingProgress(jobId);
+    wpCommentsPollInterval = setInterval(async () => {
+        await updateWpCommentsProgress(jobId);
     }, 2000); // Poll every 2 seconds
 }
 
-// Update scraping progress display
-async function updateScrapingProgress(jobId) {
+// Update WordPress comments sync progress display
+async function updateWpCommentsProgress(jobId) {
     try {
         const { data: job, error } = await state.supabase
             .from('scraping_jobs')
@@ -3091,9 +3112,9 @@ async function updateScrapingProgress(jobId) {
 
         // If completed or failed, stop polling
         if (job.status === 'completed' || job.status === 'failed') {
-            console.log(`Scraping job ${job.status}: ${job.successful_items} successful, ${job.failed_items} failed`);
-            clearInterval(scrapingPollInterval);
-            scrapingPollInterval = null;
+            console.log(`WordPress comments sync ${job.status}: ${job.successful_items} successful, ${job.failed_items} failed`);
+            clearInterval(wpCommentsPollInterval);
+            wpCommentsPollInterval = null;
 
             btn.disabled = false;
             btn.innerHTML = `
@@ -3227,41 +3248,24 @@ window.mapToFrank = async function(authorName) {
 };
 
 // ============================================================================
-// RSS SYNC (Edge Function)
+// WORDPRESS POSTS SYNC (Edge Function via REST API)
 // ============================================================================
 
-let rssSyncPollInterval = null;
+let wpPostsPollInterval = null;
 
-// Start RSS content sync
-async function startRssSync() {
-    const btn = document.getElementById('sync-rss-feed-btn-new');
-    const progressDiv = document.getElementById('rss-sync-progress-new');
-
+// Sync WordPress posts via REST API (no UI manipulation - purely functional)
+async function syncWordPressPosts() {
     try {
-        if (!btn) {
-            console.error('RSS sync button not found');
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = `
-            <svg class="animate-spin h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            Initializing...
-        `;
-
         // Use default RSS URL
         const rssUrl = 'https://secretblog.shubadub.com/feed/';
-        console.log(`Starting RSS sync from: ${rssUrl}`);
+        console.log(`Starting WordPress posts sync from: ${rssUrl}`);
 
-        // Create RSS sync job
-        console.log('Creating RSS sync job in database...');
+        // Create WordPress posts sync job
+        console.log('Creating WordPress posts sync job in database...');
         const { data: job, error: jobError } = await state.supabase
             .from('scraping_jobs')
             .insert({
-                job_type: 'rss',
+                job_type: 'wordpress_posts',
                 status: 'pending',
             })
             .select()
@@ -3269,12 +3273,9 @@ async function startRssSync() {
 
         if (jobError) throw jobError;
 
-        // Show progress
-        if (progressDiv) progressDiv.classList.remove('hidden');
-
-        // Call edge function
-        console.log(`Calling sync-rss-content edge function`);
-        const response = await fetch(`${supabaseConfig.supabaseUrl}/functions/v1/sync-rss-content`, {
+        // Call edge function (uses WordPress REST API)
+        console.log(`Calling sync-wordpress-posts edge function`);
+        const response = await fetch(`${supabaseConfig.supabaseUrl}/functions/v1/sync-wordpress-posts`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -3292,36 +3293,28 @@ async function startRssSync() {
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
 
-        // Start polling for progress
-        startPollingRssProgress(job.id);
+        return { success: true, jobId: job.id };
 
     } catch (err) {
-        console.error('Error starting RSS sync:', err);
-        alert('Error starting RSS sync: ' + err.message);
-        btn.disabled = false;
-        btn.innerHTML = `
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-            </svg>
-            <span>Sync RSS Feed</span>
-        `;
+        console.error('Error starting WordPress posts sync:', err);
+        throw err;
     }
 }
 
-// Start polling for RSS sync progress
-function startPollingRssProgress(jobId) {
+// Start polling for WordPress posts sync progress
+function startPollingWpPosts(jobId) {
     // Clear any existing interval
-    if (rssSyncPollInterval) {
-        clearInterval(rssSyncPollInterval);
+    if (wpPostsPollInterval) {
+        clearInterval(wpPostsPollInterval);
     }
 
-    rssSyncPollInterval = setInterval(async () => {
-        await updateRssSyncProgress(jobId);
+    wpPostsPollInterval = setInterval(async () => {
+        await updateWpPostsProgress(jobId);
     }, 2000); // Poll every 2 seconds
 }
 
-// Update RSS sync progress display
-async function updateRssSyncProgress(jobId) {
+// Update WordPress posts sync progress display
+async function updateWpPostsProgress(jobId) {
     try {
         const { data: job, error } = await state.supabase
             .from('scraping_jobs')
@@ -3349,9 +3342,9 @@ async function updateRssSyncProgress(jobId) {
 
         // If completed or failed, stop polling
         if (job.status === 'completed' || job.status === 'failed') {
-            console.log(`RSS sync ${job.status}: ${job.successful_items} posts processed`);
-            clearInterval(rssSyncPollInterval);
-            rssSyncPollInterval = null;
+            console.log(`WordPress posts sync ${job.status}: ${job.successful_items} posts processed`);
+            clearInterval(wpPostsPollInterval);
+            wpPostsPollInterval = null;
 
             btn.disabled = false;
             btn.innerHTML = `
@@ -3385,13 +3378,6 @@ async function updateRssSyncProgress(jobId) {
 // Initialize scraping UI
 function initializeScrapingUI() {
     console.log('Setting up scraping button event listeners...');
-
-    // New combined sync button
-    const syncBlogDataBtn = document.getElementById('sync-blog-data-btn');
-    if (syncBlogDataBtn) {
-        syncBlogDataBtn.addEventListener('click', syncBlogData);
-        console.log('Combined blog data sync button wired');
-    }
 
     // View blog data button
     const viewBlogDataBtn = document.getElementById('view-blog-data-btn');
@@ -3493,63 +3479,6 @@ async function navigateToBlogPost(postId, commentId = null) {
 // ============================================================================
 
 // Sync both blog posts and comments in sequence
-async function syncBlogData() {
-    const btn = document.getElementById('sync-blog-data-btn');
-    const progressDiv = document.getElementById('blog-sync-progress');
-    const statusEl = document.getElementById('blog-sync-status');
-    const progressBar = document.getElementById('blog-sync-progress-bar');
-    const postsCountEl = document.getElementById('sync-posts-count');
-    const commentsCountEl = document.getElementById('sync-comments-count');
-
-    if (!btn || !progressDiv) return;
-
-    try {
-        btn.disabled = true;
-        progressDiv.classList.remove('hidden');
-        statusEl.textContent = 'Syncing blog posts...';
-        progressBar.style.width = '0%';
-
-        // Step 1: Sync blog posts
-        console.log('Step 1: Syncing blog posts...');
-        const postsResult = await syncBlogPosts(postsCountEl, progressBar);
-
-        if (!postsResult.success) {
-            throw new Error('Failed to sync blog posts');
-        }
-
-        // Step 2: Sync comments
-        console.log('Step 2: Syncing comments...');
-        statusEl.textContent = 'Syncing comments...';
-        progressBar.style.width = '50%';
-
-        const commentsResult = await syncBlogComments(commentsCountEl, progressBar);
-
-        if (!commentsResult.success) {
-            throw new Error('Failed to sync comments');
-        }
-
-        // Complete
-        statusEl.textContent = 'Sync completed!';
-        progressBar.style.width = '100%';
-
-        // Refresh data displays
-        await loadDataSourceStatuses();
-        await loadCommentStats();
-        await loadUnmatchedAuthors();
-
-        // Hide progress after 2 seconds
-        setTimeout(() => {
-            progressDiv.classList.add('hidden');
-            btn.disabled = false;
-        }, 2000);
-
-    } catch (err) {
-        console.error('Error syncing blog data:', err);
-        statusEl.textContent = 'Sync failed: ' + err.message;
-        btn.disabled = false;
-    }
-}
-
 // Sync blog posts (returns promise)
 async function syncBlogPosts(progressEl, progressBar) {
     const rssUrl = 'https://secretblog.shubadub.com/feed/';
@@ -3558,7 +3487,7 @@ async function syncBlogPosts(progressEl, progressBar) {
     const { data: job, error: jobError } = await state.supabase
         .from('scraping_jobs')
         .insert({
-            job_type: 'rss',
+            job_type: 'wordpress_posts',
             status: 'pending',
         })
         .select()
@@ -3566,8 +3495,8 @@ async function syncBlogPosts(progressEl, progressBar) {
 
     if (jobError) throw jobError;
 
-    // Call edge function
-    const response = await fetch(`${state.supabase.supabaseUrl}/functions/v1/sync-rss-content`, {
+    // Call edge function (uses WordPress REST API)
+    const response = await fetch(`${state.supabase.supabaseUrl}/functions/v1/sync-wordpress-posts`, {
         method: 'POST',
         headers: {
             'Authorization': `Bearer ${state.supabase.supabaseKey}`,
@@ -3601,7 +3530,7 @@ async function syncBlogComments(progressEl, progressBar) {
     const { data: job, error: jobError } = await state.supabase
         .from('scraping_jobs')
         .insert({
-            job_type: 'comments',
+            job_type: 'wordpress_comments',
             status: 'pending',
         })
         .select()
@@ -3609,8 +3538,8 @@ async function syncBlogComments(progressEl, progressBar) {
 
     if (jobError) throw jobError;
 
-    // Call edge function (no URLs needed, uses WordPress API directly)
-    const response = await fetch(`${state.supabase.supabaseUrl}/functions/v1/scrape-comments`, {
+    // Call edge function (no URLs needed, uses WordPress REST API directly)
+    const response = await fetch(`${state.supabase.supabaseUrl}/functions/v1/sync-wordpress-comments`, {
         method: 'POST',
         headers: {
             'Authorization': `Bearer ${state.supabase.supabaseKey}`,
@@ -3640,6 +3569,127 @@ async function syncBlogComments(progressEl, progressBar) {
     await updateDataSourceStatus('blog_comments', count || 0, 'Synced');
 
     return { success: true, result };
+}
+
+// Auto-sync WordPress data and recalculate sessions (used after CSV upload)
+async function autoSyncWordPressData(snapshotId) {
+    console.log('=== Starting Auto-Sync WordPress Data ===');
+    console.log('Snapshot ID:', snapshotId);
+
+    // Get UI elements
+    const progressContainer = document.getElementById('wp-sync-progress');
+    const statusText = document.getElementById('wp-sync-status');
+    const progressBar = document.getElementById('wp-sync-progress-bar');
+    const syncBtn = document.getElementById('sync-recalculate-btn');
+
+    // Show progress UI
+    if (progressContainer) progressContainer.classList.remove('hidden');
+    if (syncBtn) syncBtn.disabled = true;
+
+    try {
+        // Step 1: Sync WordPress posts
+        if (statusText) statusText.textContent = 'Syncing WordPress posts...';
+        if (progressBar) progressBar.style.width = '10%';
+        console.log('Step 1: Syncing WordPress posts...');
+        await syncWordPressPosts();
+
+        // Wait for posts sync to complete (poll until done)
+        if (statusText) statusText.textContent = 'Waiting for posts sync to complete...';
+        if (progressBar) progressBar.style.width = '30%';
+        await waitForJobCompletion('wordpress_posts');
+
+        // Step 2: Sync WordPress comments
+        if (statusText) statusText.textContent = 'Syncing WordPress comments...';
+        if (progressBar) progressBar.style.width = '50%';
+        console.log('Step 2: Syncing WordPress comments...');
+        await syncWordPressComments();
+
+        // Wait for comments sync to complete
+        if (statusText) statusText.textContent = 'Waiting for comments sync to complete...';
+        if (progressBar) progressBar.style.width = '70%';
+        await waitForJobCompletion('wordpress_comments');
+
+        // Step 3: Recalculate sessions with comment data
+        if (statusText) statusText.textContent = 'Recalculating sessions...';
+        if (progressBar) progressBar.style.width = '90%';
+        console.log('Step 3: Recalculating sessions...');
+        const result = await recalculateSessionsForSnapshot(snapshotId);
+
+        if (result && result.success) {
+            console.log(`✅ Auto-sync complete! ${result.sessionCount} sessions calculated`);
+
+            // Complete progress
+            if (statusText) statusText.textContent = `Complete! ${result.sessionCount} sessions calculated`;
+            if (progressBar) progressBar.style.width = '100%';
+
+            // Reload blog posts view if visible
+            const viewDiv = document.getElementById('blog-data-view');
+            if (viewDiv && !viewDiv.classList.contains('hidden')) {
+                await loadBlogPosts();
+            }
+
+            // Hide progress UI after 2 seconds
+            setTimeout(() => {
+                if (progressContainer) progressContainer.classList.add('hidden');
+                if (progressBar) progressBar.style.width = '0%';
+            }, 2000);
+
+            return { success: true };
+        } else {
+            throw new Error('Session recalculation failed');
+        }
+
+    } catch (error) {
+        console.error('Error in auto-sync workflow:', error);
+        if (statusText) statusText.textContent = 'Error: ' + error.message;
+        if (progressBar) {
+            progressBar.style.width = '100%';
+            progressBar.classList.add('bg-error');
+        }
+        alert('Auto-sync encountered an error: ' + error.message);
+        return { success: false, error: error.message };
+    } finally {
+        if (syncBtn) syncBtn.disabled = false;
+    }
+}
+
+// Wait for a scraping job to complete
+async function waitForJobCompletion(jobType, maxWaitMs = 300000) {
+    const startTime = Date.now();
+    const pollInterval = 2000; // 2 seconds
+
+    while (Date.now() - startTime < maxWaitMs) {
+        // Get latest job of this type
+        const { data: jobs, error } = await state.supabase
+            .from('scraping_jobs')
+            .select('*')
+            .eq('job_type', jobType)
+            .order('started_at', { ascending: false })
+            .limit(1);
+
+        if (error) {
+            console.error('Error checking job status:', error);
+            await new Promise(resolve => setTimeout(resolve, pollInterval));
+            continue;
+        }
+
+        if (jobs && jobs.length > 0) {
+            const job = jobs[0];
+            console.log(`Job ${job.job_type} status: ${job.status}`);
+
+            if (job.status === 'completed') {
+                console.log(`✅ Job ${job.job_type} completed successfully`);
+                return true;
+            } else if (job.status === 'failed') {
+                throw new Error(`Job ${job.job_type} failed`);
+            }
+        }
+
+        // Wait before next poll
+        await new Promise(resolve => setTimeout(resolve, pollInterval));
+    }
+
+    throw new Error(`Job ${jobType} timed out after ${maxWaitMs}ms`);
 }
 
 // Toggle blog data view

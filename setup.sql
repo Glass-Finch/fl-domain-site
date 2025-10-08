@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS author_name_mappings (
 -- Scraping Jobs (for tracking background scraping progress)
 CREATE TABLE IF NOT EXISTS scraping_jobs (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  job_type TEXT CHECK (job_type IN ('comments', 'rss')),
+  job_type TEXT CHECK (job_type IN ('wordpress_posts', 'wordpress_comments')),
   status TEXT CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
   total_items INTEGER,
   processed_items INTEGER DEFAULT 0,
