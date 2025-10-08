@@ -1279,13 +1279,13 @@ async function renderSessionNavigator(events) {
 
     if (!container || !listContainer) return;
 
-    // Load Frank comments from blog_comments
+    // Load ALL comments (Frank + Maki) from blog_comments
     let comments = [];
     try {
         const { data, error } = await state.supabase
             .from('blog_comments')
-            .select('comment_id, comment_date, post_url, comment_text, author_name')
-            .eq('is_frank', true)
+            .select('comment_id, comment_date, post_url, comment_text, author_name, is_frank, is_maki')
+            .or('is_frank.eq.true,is_maki.eq.true')
             .order('comment_date', { ascending: true });
         if (!error && data) {
             comments = data;
@@ -1307,8 +1307,11 @@ async function renderSessionNavigator(events) {
     // Clear existing content
     listContainer.innerHTML = '';
 
-    // Render each session
-    Object.keys(sessions).sort((a, b) => Number(a) - Number(b)).forEach(sessionNum => {
+    // Track which comments have been assigned to prevent duplicates
+    const assignedComments = new Set();
+
+    // Render each session in REVERSE chronological order (most recent first gets comments)
+    Object.keys(sessions).sort((a, b) => Number(b) - Number(a)).forEach(sessionNum => {
         const sessionEvents = sessions[sessionNum];
         const firstEvent = sessionEvents[0];
         const lastEvent = sessionEvents[sessionEvents.length - 1];
@@ -1326,10 +1329,14 @@ async function renderSessionNavigator(events) {
         });
 
         // Find comments that belong to this session (within 60 min of last event)
+        // Only assign each comment once (first-come-first-served, processing newest sessions first)
         const sessionStartTime = new Date(firstEvent.timestamp);
         const sessionEndTime = new Date(lastEvent.timestamp);
 
         comments.forEach(c => {
+            // Skip if already assigned to another session
+            if (assignedComments.has(c.comment_id)) return;
+
             const commentTime = new Date(c.comment_date);
             const gapFromLastEvent = (commentTime - sessionEndTime) / (1000 * 60);
 
@@ -1340,15 +1347,22 @@ async function renderSessionNavigator(events) {
                     type: 'comment',
                     data: c
                 });
+                // Mark as assigned
+                assignedComments.add(c.comment_id);
             }
         });
 
         // Sort by time
         allActivity.sort((a, b) => a.time - b.time);
 
-        // Calculate duration from first to last activity (minimum 1 minute)
-        const startTime = allActivity[0].time;
-        const endTime = allActivity[allActivity.length - 1].time;
+        // Calculate duration using ONLY Frank's activities (events + Frank's comments)
+        // This excludes Maki's comments from time calculations
+        const frankActivity = allActivity.filter(a =>
+            a.type === 'event' || (a.type === 'comment' && a.data.is_frank === true)
+        );
+
+        const startTime = frankActivity[0].time;
+        const endTime = frankActivity[frankActivity.length - 1].time;
         const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
 
         // Check if session has comments
@@ -1429,14 +1443,24 @@ async function renderSessionNavigator(events) {
                             });
                         }
 
-                        // Add blog comments
+                        // Add blog comments - only ones that were assigned to this session
+                        // Extract comment IDs from allActivity (which respects assignment tracking)
+                        const assignedCommentIds = new Set(
+                            allActivity
+                                .filter(a => a.type === 'comment')
+                                .map(a => a.data.comment_id)
+                        );
+
                         if (blogComments) {
                             blogComments.forEach(comment => {
-                                allSessionEvents.push({
-                                    timestamp: new Date(comment.comment_date),
-                                    type: comment.is_maki ? 'maki_comment' : 'frank_comment',
-                                    data: comment
-                                });
+                                // Only include if this comment was assigned to this session
+                                if (assignedCommentIds.has(comment.comment_id)) {
+                                    allSessionEvents.push({
+                                        timestamp: new Date(comment.comment_date),
+                                        type: comment.is_maki ? 'maki_comment' : 'frank_comment',
+                                        data: comment
+                                    });
+                                }
                             });
                         }
 
