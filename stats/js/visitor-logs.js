@@ -5,7 +5,8 @@ import supabaseConfig from '../../js/supabase-config.js';
 import { DateUtils } from '../../shared/utils.js';
 import { state as globalState } from './utils.js';
 import { autoSyncWordPressData as autoSyncWP } from './visitor-logs/wordpress-sync.js';
-import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails } from './visitor-logs/blog-content.js';
+import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors } from './visitor-logs/blog-content.js';
+import { renderSessionNavigator, renderEventsTable, renderTimeline, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
 
 console.log('Visitor Logs module loading...');
 
@@ -54,30 +55,35 @@ export async function initializeVisitorLogs() {
     console.log('Initializing blog content module...');
     initializeBlogContent(state, escapeHtml, updateDataSourceStatus);
 
-    // Initialize author mappings UI (still in this file)
-    console.log('Initializing author mappings...');
-    initializeAuthorMappings();
-
     // Expose blog functions globally for onclick handlers
     window.blogContent = { viewPostDetails, loadBlogPosts, loadCommentsList };
-
-    // Initialize scraping UI
-    console.log('Initializing scraping UI...');
-    initializeScrapingUI();
 
     // Load data source statuses
     console.log('Loading data source statuses...');
     await loadDataSourceStatuses();
 
-    // Load comment stats
-    console.log('Loading comment stats...');
-    await loadCommentStats();
+    console.log('=== Visitor Logs Module Core Initialization Complete ===');
 
-    // Load unmatched authors
-    console.log('Loading unmatched authors...');
-    await loadUnmatchedAuthors();
+    // Defer UI initialization to ensure DOM is ready
+    setTimeout(() => {
+        // Initialize author mappings UI (from blog-content.js)
+        console.log('Initializing author mappings...');
+        initializeAuthorMappings();
 
-    console.log('=== Visitor Logs Module Initialization Complete ===');
+        // Initialize scraping UI (toggleBlogDataView and timezone handlers)
+        console.log('Initializing scraping UI...');
+        initializeScrapingUI();
+
+        // Load comment stats
+        console.log('Loading comment stats...');
+        loadCommentStats();
+
+        // Load unmatched authors
+        console.log('Loading unmatched authors...');
+        loadUnmatchedAuthors();
+
+        console.log('=== Visitor Logs Module Full Initialization Complete ===');
+    }, 0);
 }
 
 // ============================================================================
@@ -335,7 +341,7 @@ async function handleCalculateAnalysis() {
         warningsDiv.classList.add('hidden');
     }
 
-    console.log('Analysis calculated for snapshot:', snapshotSelector.value);
+    console.log('Analysis calculated for snapshot:', state.currentSnapshotId);
     if (startDate?.value) console.log('Start date:', startDate.value);
     if (endDate?.value) console.log('End date:', endDate.value);
 }
@@ -640,9 +646,9 @@ async function processAndUpload() {
             uploadBtn.disabled = true;
         }
 
-        // Map data fields
+        // Map data fields and normalize timestamps to UTC
         const mappedData = state.parsedData.map(row => ({
-            timestamp: parseTimestampWithTimezone(row[state.fieldMapping.timestamp], state.csvTimezone || 'America/Chicago'),
+            timestamp: normalizeTimestampWithTimezone(row[state.fieldMapping.timestamp], state.csvTimezone || 'America/Chicago'),
             referral_url: row[state.fieldMapping.referral_url] || null,
             landed_title: row[state.fieldMapping.landed_title] || null,
             landed_url: row[state.fieldMapping.landed_url],
@@ -771,71 +777,311 @@ async function processAndUpload() {
     }
 }
 
+// ============================================================================
+// SESSION DETECTION HELPERS
+// ============================================================================
+
+// Extract domain from URL
+function extractDomain(url) {
+    try {
+        const urlObj = new URL(url);
+        return urlObj.hostname;
+    } catch {
+        return null;
+    }
+}
+
+// Normalize timestamp from CSV and convert to UTC for consistent storage
+// Handles various CSV formats (MM/DD/YYYY or YYYY-MM-DD, with/without seconds)
+// Converts from source timezone (CT/PT/ET/MT) to UTC for database consistency
+// NOTE: Uses standard time offsets (CST/PST/EST/MST) - does NOT handle DST automatically
+// For DST periods, times may be off by 1 hour. For precise DST handling, use a library like date-fns-tz
+function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'America/Chicago') {
+    if (!timestampStr) return timestampStr;
+
+    // If already ISO format with timezone, return as-is
+    if (timestampStr.includes('Z') || (timestampStr.includes('T') && timestampStr.match(/[+-]\d{2}:\d{2}$/))) {
+        return timestampStr;
+    }
+
+    try {
+        let normalized = timestampStr.trim();
+
+        // Normalize date separators: MM/DD/YYYY → MM-DD-YYYY
+        normalized = normalized.replace(/\//g, '-');
+
+        // Check if we have seconds
+        const hasSeconds = (normalized.match(/:/g) || []).length === 2;
+
+        // Split date and time parts
+        let dateTimeParts;
+        if (normalized.includes(' ')) {
+            dateTimeParts = normalized.split(' ');
+        } else if (normalized.includes('T')) {
+            dateTimeParts = normalized.split('T');
+        } else {
+            console.warn(`Unexpected timestamp format: ${timestampStr}`);
+            return timestampStr;
+        }
+
+        if (dateTimeParts.length !== 2) {
+            console.warn(`Cannot parse timestamp: ${timestampStr}`);
+            return timestampStr;
+        }
+
+        let [datePart, timePart] = dateTimeParts;
+
+        // Add seconds if missing
+        if (!hasSeconds) {
+            timePart += ':00';
+        }
+
+        // Convert MM-DD-YYYY to YYYY-MM-DD if needed
+        const dateParts = datePart.split('-');
+        if (dateParts.length === 3 && dateParts[0].length <= 2) {
+            // MM-DD-YYYY format, convert to YYYY-MM-DD
+            datePart = `${dateParts[2]}-${dateParts[0].padStart(2, '0')}-${dateParts[1].padStart(2, '0')}`;
+        } else if (dateParts.length === 3) {
+            // Already YYYY-MM-DD, ensure zero-padding
+            datePart = `${dateParts[0]}-${dateParts[1].padStart(2, '0')}-${dateParts[2].padStart(2, '0')}`;
+        }
+
+        // Create a local datetime string (not yet timezone-aware)
+        const localDateTime = `${datePart}T${timePart}`;
+
+        // If source is already UTC, we're done
+        if (sourceTimezone === 'UTC') {
+            return `${localDateTime}.000Z`;
+        }
+
+        // Parse as local time in the source timezone and convert to UTC
+        // Use a trick: create date assuming UTC, then adjust for timezone offset
+        const date = new Date(localDateTime + 'Z'); // Temporarily treat as UTC
+
+        // Get the offset for the source timezone at this date
+        // Note: This is an approximation - for precise handling we'd need a library
+        const timezoneOffsets = {
+            'America/Chicago': -6,    // CT (CST) - NOTE: This doesn't handle DST!
+            'America/Los_Angeles': -8, // PT (PST)
+            'America/New_York': -5,    // ET (EST)
+            'America/Denver': -7       // MT (MST)
+        };
+
+        const offset = timezoneOffsets[sourceTimezone];
+        if (offset === undefined) {
+            console.warn(`Unknown timezone: ${sourceTimezone}, treating as UTC`);
+            return `${localDateTime}.000Z`;
+        }
+
+        // Adjust: if local time is 14:00 CT (UTC-6), UTC time is 20:00
+        // So we ADD the offset hours (since offset is negative)
+        date.setHours(date.getHours() - offset);
+
+        return date.toISOString();
+
+    } catch (error) {
+        console.error(`Error normalizing timestamp "${timestampStr}":`, error);
+        return timestampStr; // Return original on error
+    }
+}
+
+// Extract post slug from URL for matching comments to posts
+// Example: https://secretblog.shubadub.com/2025/09/02/life-update-for-august/comment-page-1/
+//       -> "life-update-for-august"
+// Handles URL encoding and emoji normalization
+function extractPostSlug(url) {
+    if (!url) return null;
+    const match = url.match(/\/(\d{4})\/(\d{2})\/(\d{2})\/([^\/]+)/);
+    if (!match) return null;
+
+    let slug = match[4];
+
+    // Decode URL encoding (handles %f0%9f%8e%89 -> emoji)
+    try {
+        slug = decodeURIComponent(slug);
+    } catch (e) {
+        // If decode fails, use as-is
+    }
+
+    // Normalize: remove emojis and special chars, keep only alphanumeric and hyphens
+    slug = slug.replace(/[^\w-]/g, '-');
+
+    // Collapse multiple hyphens into one
+    slug = slug.replace(/-+/g, '-');
+
+    // Trim hyphens from start/end
+    slug = slug.replace(/^-+|-+$/g, '');
+
+    return slug.toLowerCase();
+}
+
 // Detect sessions from events
-// Enhanced session detection with franklisk.com referral and 10min gap
+// Enhanced session detection with franklisk.com referral, 60min gap, and tiered comment assignment
 function detectSessions(events, comments = []) {
     if (events.length === 0 && comments.length === 0) return { events: [], comments: [] };
 
-    // Merge events and comments into a unified timeline
-    const allActivity = [];
-
-    // Add visitor log events
-    events.forEach(event => {
-        allActivity.push({
-            timestamp: new Date(event.timestamp),
-            type: 'page_visit',
-            referral_url: event.referral_url,
-            data: event
-        });
-    });
-
-    // Add Frank comments
-    comments.forEach(comment => {
-        allActivity.push({
-            timestamp: new Date(comment.comment_timestamp),
-            type: 'comment',
-            referral_url: null, // Comments don't have referrals
-            data: comment
-        });
-    });
-
-    // Sort all activity by timestamp
-    allActivity.sort((a, b) => a.timestamp - b.timestamp);
-
+    // STEP 1: Session detection for page visit events only
+    const sessionizedEvents = [];
     let sessionNumber = 1;
-    let lastActivityTime = null;
+    let lastEventTime = null;
 
-    allActivity.forEach(activity => {
-        const currentTime = activity.timestamp;
+    // Sort events by timestamp
+    const sortedEvents = [...events].sort((a, b) =>
+        new Date(a.timestamp) - new Date(b.timestamp)
+    );
 
-        if (lastActivityTime) {
-            const minutesSinceLastActivity = (currentTime - lastActivityTime) / (1000 * 60);
+    sortedEvents.forEach(event => {
+        const currentTime = new Date(event.timestamp);
+
+        if (lastEventTime) {
+            const minutesSinceLastEvent = (currentTime - lastEventTime) / (1000 * 60);
 
             // Start new session if:
             // 1. Referral is from franklisk.com (external - indicates return visit) OR
             // 2. Gap > 60 minutes
-            if (activity.referral_url) {
-                const referralDomain = extractDomain(activity.referral_url);
+            if (event.referral_url) {
+                const referralDomain = extractDomain(event.referral_url);
                 if (referralDomain && referralDomain.includes(FRANKLISK_DOMAIN)) {
                     sessionNumber++;
                 }
-            } else if (minutesSinceLastActivity > ENHANCED_SESSION_GAP_MINUTES) {
+            } else if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
                 sessionNumber++;
             }
         }
 
-        activity.data.session_number = sessionNumber;
-        lastActivityTime = currentTime;
+        sessionizedEvents.push({
+            ...event,
+            session_number: sessionNumber
+        });
+        lastEventTime = currentTime;
     });
 
-    // Separate back into events and comments
-    const sessionizedEvents = allActivity
-        .filter(a => a.type === 'page_visit')
-        .map(a => a.data);
+    // STEP 2: Tiered confidence comment assignment
+    // Group events by session for easier matching
+    const sessionsByNumber = {};
+    sessionizedEvents.forEach(event => {
+        const sn = event.session_number;
+        if (!sessionsByNumber[sn]) {
+            sessionsByNumber[sn] = [];
+        }
+        sessionsByNumber[sn].push(event);
+    });
 
-    const sessionizedComments = allActivity
-        .filter(a => a.type === 'comment')
-        .map(a => a.data);
+    // Assign each comment with confidence scoring
+    const sessionizedComments = comments.map((comment, idx) => {
+        const commentTime = new Date(comment.comment_timestamp);
+        const commentUrl = comment.post_url;
+
+        let bestMatch = null;
+        let bestConfidence = 'none';
+        let bestGapMinutes = Infinity;
+        let debugInfo = {
+            commentUrl,
+            commentTime: commentTime.toISOString(),
+            totalSessions: Object.keys(sessionsByNumber).length,
+            sessionChecks: []
+        };
+
+        // Search through all sessions to find the best match
+        Object.keys(sessionsByNumber).forEach(sn => {
+            const sessionEvents = sessionsByNumber[sn];
+            const sessionStart = new Date(sessionEvents[0].timestamp);
+            const sessionEnd = new Date(sessionEvents[sessionEvents.length - 1].timestamp);
+
+            // Check if comment post matches any visited post by comparing slugs
+            // This handles cases where comment URL is /post-slug/comment-page-1/ vs visited URL /post-slug/
+            const commentSlug = extractPostSlug(commentUrl);
+
+            // DEBUG: Log slug extraction for problem comments
+            if (idx < 5 || commentSlug === null) {
+                console.log(`[Comment #${idx + 1}] commentUrl: ${commentUrl}`);
+                console.log(`[Comment #${idx + 1}] extracted commentSlug: "${commentSlug}"`);
+            }
+
+            const urlMatch = commentSlug && sessionEvents.some(e => {
+                const visitedSlug = extractPostSlug(e.landed_url);
+                const match = visitedSlug === commentSlug;
+
+                // DEBUG: Log each comparison for first few comments
+                if (idx < 5 && visitedSlug) {
+                    console.log(`  [Session ${sn}] "${visitedSlug}" === "${commentSlug}" ? ${match}`);
+                }
+
+                return match;
+            });
+
+            // Calculate time gap (how long after last event was the comment)
+            const gapMinutes = (commentTime - sessionEnd) / (1000 * 60);
+
+            // Also calculate if comment is WITHIN the session
+            const gapFromStart = (commentTime - sessionStart) / (1000 * 60);
+            const isWithinSession = commentTime >= sessionStart && commentTime <= sessionEnd;
+
+            // Determine confidence level
+            let confidence = 'none';
+
+            // HIGH confidence: URL match (regardless of time gap)
+            // If we have a URL match, we KNOW the comment is about a post they visited
+            if (urlMatch) {
+                confidence = 'high';
+            // LOW confidence: No URL match but close time proximity
+            } else if (!urlMatch && (isWithinSession || (gapMinutes >= -30 && gapMinutes <= 60))) {
+                confidence = 'low';
+            }
+
+            // Store debug info for this session check
+            debugInfo.sessionChecks.push({
+                session: sn,
+                sessionStart: sessionStart.toISOString(),
+                sessionEnd: sessionEnd.toISOString(),
+                urlMatch,
+                visitedUrls: sessionEvents.map(e => e.landed_url).filter(Boolean),
+                gapMinutes: Math.round(gapMinutes),
+                gapFromStart: Math.round(gapFromStart),
+                isWithinSession,
+                confidence
+            });
+
+            // Update best match based on confidence priority, then gap time
+            const confidenceRank = { high: 3, medium: 2, low: 1, none: 0 };
+            const currentRank = confidenceRank[confidence];
+            const bestRank = confidenceRank[bestConfidence];
+
+            if (currentRank > bestRank || (currentRank === bestRank && Math.abs(gapMinutes) < Math.abs(bestGapMinutes))) {
+                bestMatch = sn;
+                bestConfidence = confidence;
+                bestGapMinutes = gapMinutes;
+            }
+        });
+
+        // Log detailed info for unmatched or low-confidence comments
+        if (bestConfidence === 'none' || bestConfidence === 'low') {
+            console.group(`🔍 Comment #${idx + 1} - Confidence: ${bestConfidence}`);
+            console.log('Comment URL:', commentUrl);
+            console.log('Comment Time:', commentTime.toLocaleString());
+            console.log('Comment Text:', comment.comment_text?.substring(0, 100));
+            console.log('Best Match:', bestMatch ? `Session ${bestMatch}` : 'NONE');
+            console.log('Best Gap:', bestGapMinutes !== Infinity ? `${Math.round(bestGapMinutes)}min` : 'N/A');
+
+            // Show top 3 closest sessions by time
+            const sortedByTime = [...debugInfo.sessionChecks]
+                .sort((a, b) => Math.abs(a.gapMinutes) - Math.abs(b.gapMinutes))
+                .slice(0, 3);
+            console.log('Closest sessions by time:');
+            sortedByTime.forEach(s => {
+                console.log(`  Session ${s.session}: ${s.gapMinutes}min gap, URL match: ${s.urlMatch}, within: ${s.isWithinSession}`);
+                console.log(`    Visited URLs:`, s.visitedUrls);
+            });
+            console.groupEnd();
+        }
+
+        return {
+            ...comment,
+            session_number: bestMatch ? parseInt(bestMatch) : null,
+            assignment_confidence: bestConfidence,
+            assignment_gap_minutes: bestMatch ? Math.round(bestGapMinutes) : null
+        };
+    });
 
     return { events: sessionizedEvents, comments: sessionizedComments };
 }
@@ -1142,21 +1388,6 @@ function updateActiveDatasetCard(snapshot) {
     }
 }
 
-// Hide all visualization containers
-function hideAllVisualizations() {
-    const containers = [
-        'snapshot-overview',
-        'sessions-navigator',
-        'activity-timeline-container',
-        'all-events-container'
-    ];
-
-    containers.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.classList.add('hidden');
-    });
-}
-
 // Load snapshot data and show visualizations
 async function loadSnapshotData(snapshotId) {
     try {
@@ -1190,8 +1421,8 @@ async function loadSnapshotData(snapshotId) {
         showOverview(snapshot);
 
         // Render visualizations
-        renderSessionNavigator(events);
-        renderEventsTable(events);
+        await renderSessionNavigator(events, state);
+        await renderEventsTable(events, state, navigateToBlogPost);
         // Simple bar chart showing events and sessions per day
         renderTimeline(events);
 
@@ -1199,20 +1430,6 @@ async function loadSnapshotData(snapshotId) {
         console.error('Error loading snapshot data:', error);
         alert('Error loading snapshot: ' + error.message);
     }
-}
-
-// Show overview metrics
-function showOverview(snapshot) {
-    const container = document.getElementById('snapshot-overview');
-    if (!container) return;
-
-    document.getElementById('overview-total-events').textContent = snapshot.total_events;
-    document.getElementById('overview-date-range').textContent =
-        `${new Date(snapshot.date_range_start).toLocaleDateString()} - ${new Date(snapshot.date_range_end).toLocaleDateString()}`;
-    document.getElementById('overview-unique-pages').textContent = snapshot.unique_pages;
-    document.getElementById('overview-sessions').textContent = snapshot.session_count;
-
-    container.classList.remove('hidden');
 }
 
 // Handle delete snapshot
@@ -1277,700 +1494,15 @@ function loadSavedFieldMapping() {
 // ============================================================================
 // VISUALIZATION FUNCTIONS
 // ============================================================================
-
-// Render session navigator
-async function renderSessionNavigator(events) {
-    const container = document.getElementById('sessions-navigator');
-    const listContainer = document.getElementById('sessions-list');
-
-    if (!container || !listContainer) return;
-
-    // Load ALL comments (Frank + Maki) from blog_comments
-    let comments = [];
-    try {
-        const { data, error } = await state.supabase
-            .from('blog_comments')
-            .select('comment_id, comment_date, post_url, comment_text, author_name, is_frank, is_maki')
-            .or('is_frank.eq.true,is_maki.eq.true')
-            .order('comment_date', { ascending: true });
-        if (!error && data) {
-            comments = data;
-        }
-    } catch (err) {
-        console.error('Error loading comments for navigator:', err);
-    }
-
-    // Group events by session
-    const sessions = {};
-    events.forEach(event => {
-        const sessionNum = event.session_number;
-        if (!sessions[sessionNum]) {
-            sessions[sessionNum] = [];
-        }
-        sessions[sessionNum].push(event);
-    });
-
-    // Clear existing content
-    listContainer.innerHTML = '';
-
-    // Track which comments have been assigned to prevent duplicates
-    const assignedComments = new Set();
-
-    // Render each session in REVERSE chronological order (most recent first gets comments)
-    Object.keys(sessions).sort((a, b) => Number(b) - Number(a)).forEach(sessionNum => {
-        const sessionEvents = sessions[sessionNum];
-        const firstEvent = sessionEvents[0];
-        const lastEvent = sessionEvents[sessionEvents.length - 1];
-
-        // Build unified timeline including events and comments in this session
-        const allActivity = [];
-
-        // Add all events
-        sessionEvents.forEach(e => {
-            allActivity.push({
-                time: new Date(e.timestamp),
-                type: 'event',
-                data: e
-            });
-        });
-
-        // Find comments that belong to this session (within 60 min of last event)
-        // Only assign each comment once (first-come-first-served, processing newest sessions first)
-        const sessionStartTime = new Date(firstEvent.timestamp);
-        const sessionEndTime = new Date(lastEvent.timestamp);
-
-        comments.forEach(c => {
-            // Skip if already assigned to another session
-            if (assignedComments.has(c.comment_id)) return;
-
-            const commentTime = new Date(c.comment_date);
-            const gapFromLastEvent = (commentTime - sessionEndTime) / (1000 * 60);
-
-            // Include comment if it's within 60 minutes after the last event
-            if (gapFromLastEvent >= 0 && gapFromLastEvent <= 60) {
-                allActivity.push({
-                    time: commentTime,
-                    type: 'comment',
-                    data: c
-                });
-                // Mark as assigned
-                assignedComments.add(c.comment_id);
-            }
-        });
-
-        // Sort by time
-        allActivity.sort((a, b) => a.time - b.time);
-
-        // Calculate duration using ONLY Frank's activities (events + Frank's comments)
-        // This excludes Maki's comments from time calculations
-        const frankActivity = allActivity.filter(a =>
-            a.type === 'event' || (a.type === 'comment' && a.data.is_frank === true)
-        );
-
-        const startTime = frankActivity[0].time;
-        const endTime = frankActivity[frankActivity.length - 1].time;
-        const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
-
-        // Check if session has comments
-        const hasComment = allActivity.some(a => a.type === 'comment');
-
-        // Get entry referral
-        const entryReferral = firstEvent.referral_url || 'Direct';
-        const entryDomain = entryReferral !== 'Direct' ? new URL(entryReferral).hostname : 'Direct';
-
-        // Create session header
-        const sessionDiv = document.createElement('div');
-        sessionDiv.className = 'border border-dark-border rounded-lg overflow-hidden';
-
-        const header = document.createElement('div');
-        header.className = 'bg-dark-elevated p-3 cursor-pointer hover:bg-dark-border transition-colors flex items-center justify-between';
-        header.innerHTML = `
-            <div class="flex-1">
-                <span class="text-white font-medium">Session ${sessionNum}</span>
-                ${hasComment ? '<span class="ml-2">💬</span>' : ''}
-                <span class="text-dark-muted text-sm ml-2">
-                    ${new Date(firstEvent.timestamp).toLocaleString()}
-                </span>
-            </div>
-            <div class="flex items-center space-x-4 text-sm text-dark-muted">
-                <span>${durationMinutes} min</span>
-                <span>${sessionEvents.length} pages</span>
-                <span class="text-xs max-w-[200px] truncate">${entryDomain}</span>
-                <svg class="w-4 h-4 transition-transform session-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                </svg>
-            </div>
-        `;
-
-        // Create session content (hidden by default)
-        const content = document.createElement('div');
-        content.className = 'hidden bg-dark-surface border-t border-dark-border';
-
-        const eventsList = document.createElement('div');
-        eventsList.className = 'p-3 space-y-1';
-
-        // Fetch blog posts and comments for this session's time range (async)
-        const sessionStart = startTime.getTime();
-        const sessionEnd = endTime.getTime() + (60 * 60 * 1000); // +1 hour buffer
-
-        state.supabase
-            .from('blog_posts')
-            .select('post_id, title, url, published_at')
-            .gte('published_at', new Date(sessionStart).toISOString())
-            .lte('published_at', new Date(sessionEnd).toISOString())
-            .then(({ data: blogPosts }) => {
-                state.supabase
-                    .from('blog_comments')
-                    .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
-                    .or('is_maki.eq.true,is_frank.eq.true')
-                    .gte('comment_date', new Date(sessionStart).toISOString())
-                    .lte('comment_date', new Date(sessionEnd).toISOString())
-                    .then(({ data: blogComments }) => {
-                        // Merge events with blog data
-                        const allSessionEvents = [];
-
-                        // Add page visit events
-                        sessionEvents.forEach(event => {
-                            allSessionEvents.push({
-                                timestamp: new Date(event.timestamp),
-                                type: 'page_visit',
-                                data: event
-                            });
-                        });
-
-                        // Add blog posts
-                        if (blogPosts) {
-                            blogPosts.forEach(post => {
-                                allSessionEvents.push({
-                                    timestamp: new Date(post.published_at),
-                                    type: 'blog_post',
-                                    data: post
-                                });
-                            });
-                        }
-
-                        // Add blog comments - only ones that were assigned to this session
-                        // Extract comment IDs from allActivity (which respects assignment tracking)
-                        const assignedCommentIds = new Set(
-                            allActivity
-                                .filter(a => a.type === 'comment')
-                                .map(a => a.data.comment_id)
-                        );
-
-                        if (blogComments) {
-                            blogComments.forEach(comment => {
-                                // Only include if this comment was assigned to this session
-                                if (assignedCommentIds.has(comment.comment_id)) {
-                                    allSessionEvents.push({
-                                        timestamp: new Date(comment.comment_date),
-                                        type: comment.is_maki ? 'maki_comment' : 'frank_comment',
-                                        data: comment
-                                    });
-                                }
-                            });
-                        }
-
-                        // Sort by timestamp
-                        allSessionEvents.sort((a, b) => a.timestamp - b.timestamp);
-
-                        // Clear and re-render
-                        eventsList.innerHTML = '';
-
-                        allSessionEvents.forEach(item => {
-                            const eventDiv = document.createElement('div');
-                            const time = item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-                            if (item.type === 'page_visit') {
-                                const event = item.data;
-                                eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
-                                let referralText = 'Direct';
-                                if (event.referral_url) {
-                                    try {
-                                        referralText = new URL(event.referral_url).pathname;
-                                    } catch (e) {
-                                        referralText = event.referral_url;
-                                    }
-                                }
-                                const title = event.landed_title || event.landed_url;
-
-                                eventDiv.innerHTML = `
-                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="text-white truncate">${escapeHtml(title)}</div>
-                                        <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
-                                    </div>
-                                `;
-                            } else if (item.type === 'blog_post') {
-                                const post = item.data;
-                                eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-success bg-opacity-10 border-l-2 border-success';
-                                eventDiv.innerHTML = `
-                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex items-center space-x-2">
-                                            <span class="text-xs">📝</span>
-                                            <a href="#" class="text-success hover:underline truncate blog-event-link" data-post-id="${post.post_id}">${escapeHtml(post.title)}</a>
-                                        </div>
-                                        <div class="text-dark-muted text-xs">Blog post published</div>
-                                    </div>
-                                `;
-                            } else if (item.type === 'maki_comment' || item.type === 'frank_comment') {
-                                const comment = item.data;
-                                const color = item.type === 'maki_comment' ? 'brand-purple' : 'brand-blue';
-                                const label = item.type === 'maki_comment' ? 'Maki' : 'Frank';
-                                const preview = comment.comment_text.substring(0, 60) + (comment.comment_text.length > 60 ? '...' : '');
-
-                                eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-${color} bg-opacity-10 border-l-2 border-${color}`;
-                                eventDiv.innerHTML = `
-                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex items-center space-x-2">
-                                            <span class="text-xs">💬</span>
-                                            <a href="#" class="text-${color} hover:underline truncate blog-event-link" data-post-id="${comment.post_id}" data-comment-id="${comment.comment_id}">${label} commented</a>
-                                        </div>
-                                        <div class="text-dark-muted text-xs truncate">${escapeHtml(preview)}</div>
-                                    </div>
-                                `;
-                            }
-
-                            eventsList.appendChild(eventDiv);
-                        });
-
-                        // Add click handlers for blog links
-                        eventsList.querySelectorAll('.blog-event-link').forEach(link => {
-                            link.addEventListener('click', (e) => {
-                                e.preventDefault();
-                                const postId = link.dataset.postId;
-                                const commentId = link.dataset.commentId;
-                                navigateToBlogPost(postId, commentId);
-                            });
-                        });
-                    });
-            });
-
-        // Initially render just the page visits (blog data will load async)
-        sessionEvents.forEach((event, index) => {
-            const eventDiv = document.createElement('div');
-            eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
-
-            const time = new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            let referralText = 'Direct';
-            if (event.referral_url) {
-                try {
-                    referralText = new URL(event.referral_url).pathname;
-                } catch (e) {
-                    referralText = event.referral_url;
-                }
-            }
-            const title = event.landed_title || event.landed_url;
-
-            eventDiv.innerHTML = `
-                <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
-                <div class="flex-1 min-w-0">
-                    <div class="text-white truncate">${escapeHtml(title)}</div>
-                    <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
-                </div>
-            `;
-
-            eventsList.appendChild(eventDiv);
-        });
-
-        content.appendChild(eventsList);
-
-        // Toggle functionality
-        header.addEventListener('click', () => {
-            const isHidden = content.classList.contains('hidden');
-            content.classList.toggle('hidden');
-            const chevron = header.querySelector('.session-chevron');
-            if (chevron) {
-                chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
-            }
-        });
-
-        sessionDiv.appendChild(header);
-        sessionDiv.appendChild(content);
-        listContainer.appendChild(sessionDiv);
-    });
-
-    container.classList.remove('hidden');
-}
-
-// Render events table (with blog posts/comments merged)
-async function renderEventsTable(events) {
-    const container = document.getElementById('all-events-container');
-    const tbody = document.getElementById('events-table-body');
-    const searchInput = document.getElementById('events-search');
-
-    if (!container || !tbody) return;
-
-    // Fetch blog posts and comments
-    const { data: blogPosts } = await state.supabase
-        .from('blog_posts')
-        .select('post_id, title, url, published_at');
-
-    const { data: blogComments } = await state.supabase
-        .from('blog_comments')
-        .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
-        .or('is_maki.eq.true,is_frank.eq.true');
-
-    // Create unified event array
-    const allEvents = [];
-
-    // Add visitor events
-    events.forEach(event => {
-        allEvents.push({
-            timestamp: new Date(event.timestamp),
-            type: 'page_visit',
-            title: event.landed_title || 'Untitled',
-            url: event.landed_url,
-            referral: event.referral_url,
-            session: event.session_number,
-            data: event
-        });
-    });
-
-    // Add blog posts
-    if (blogPosts) {
-        blogPosts.forEach(post => {
-            allEvents.push({
-                timestamp: new Date(post.published_at),
-                type: 'blog_post',
-                title: post.title,
-                url: post.url,
-                postId: post.post_id,
-                session: '-',
-                data: post
-            });
-        });
-    }
-
-    // Add blog comments
-    if (blogComments) {
-        blogComments.forEach(comment => {
-            allEvents.push({
-                timestamp: new Date(comment.comment_date),
-                type: comment.is_maki ? 'maki_comment' : 'frank_comment',
-                title: comment.comment_text.substring(0, 100) + (comment.comment_text.length > 100 ? '...' : ''),
-                url: comment.post_url,
-                postId: comment.post_id,
-                commentId: comment.comment_id,
-                session: '-',
-                data: comment
-            });
-        });
-    }
-
-    // Sort by timestamp (descending - latest first)
-    allEvents.sort((a, b) => b.timestamp - a.timestamp);
-
-    // Store all events for filtering and pagination
-    let filteredEvents = [...allEvents];
-    let currentPage = 0;
-    const itemsPerPage = 20;
-    let currentSort = { column: 'timestamp', direction: 'desc' };
-
-    // Render function with pagination
-    function render(eventsToRender, append = false) {
-        if (!append) {
-            tbody.innerHTML = '';
-            currentPage = 0;
-        }
-
-        const startIdx = append ? currentPage * itemsPerPage : 0;
-        const endIdx = startIdx + itemsPerPage;
-        const eventsToShow = eventsToRender.slice(startIdx, endIdx);
-
-        eventsToShow.forEach(event => {
-            const row = document.createElement('tr');
-            let rowClass = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
-
-            // Different styling for different event types
-            if (event.type === 'blog_post') rowClass += ' bg-success bg-opacity-5';
-            if (event.type === 'maki_comment') rowClass += ' bg-brand-purple bg-opacity-5';
-            if (event.type === 'frank_comment') rowClass += ' bg-brand-blue bg-opacity-5';
-
-            row.className = rowClass;
-
-            const timestamp = event.timestamp.toLocaleString();
-            let eventTypeBadge = '';
-
-            switch(event.type) {
-                case 'page_visit':
-                    eventTypeBadge = '<span class="px-2 py-1 bg-dark-elevated text-dark-text text-xs rounded">Page Visit</span>';
-                    break;
-                case 'blog_post':
-                    eventTypeBadge = '<span class="px-2 py-1 bg-success text-white text-xs rounded">📝 Blog Post</span>';
-                    break;
-                case 'maki_comment':
-                    eventTypeBadge = '<span class="px-2 py-1 bg-brand-purple text-white text-xs rounded">💬 Maki</span>';
-                    break;
-                case 'frank_comment':
-                    eventTypeBadge = '<span class="px-2 py-1 bg-brand-blue text-white text-xs rounded">💬 Frank</span>';
-                    break;
-            }
-
-            const referral = event.referral ? (new URL(event.referral).hostname) : '-';
-            const title = event.title || 'Untitled';
-            const url = event.url || '-';
-
-            // Make title clickable if it's a blog event
-            let titleHtml = escapeHtml(title);
-            if (event.type !== 'page_visit' && event.postId) {
-                titleHtml = `<a href="#" class="blog-event-link text-brand-blue hover:underline" data-post-id="${event.postId}" data-comment-id="${event.commentId || ''}">${escapeHtml(title)}</a>`;
-            }
-
-            row.innerHTML = `
-                <td class="px-4 py-3 text-sm">${escapeHtml(timestamp)}</td>
-                <td class="px-4 py-3 text-sm">${eventTypeBadge}</td>
-                <td class="px-4 py-3 text-sm truncate max-w-xs">${titleHtml}</td>
-                <td class="px-4 py-3 text-sm truncate max-w-xs">${escapeHtml(url)}</td>
-                <td class="px-4 py-3 text-sm truncate">${escapeHtml(referral)}</td>
-                <td class="px-4 py-3 text-sm text-center">${event.session}</td>
-            `;
-
-            tbody.appendChild(row);
-        });
-
-        // Add click handlers for blog event links
-        tbody.querySelectorAll('.blog-event-link').forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                const postId = link.dataset.postId;
-                const commentId = link.dataset.commentId;
-                navigateToBlogPost(postId, commentId);
-            });
-        });
-
-        // Update or add Load More button
-        updateLoadMoreButton();
-    }
-
-    // Update Load More button visibility
-    function updateLoadMoreButton() {
-        let loadMoreBtn = document.getElementById('events-load-more-btn');
-
-        if (!loadMoreBtn) {
-            // Create Load More button if it doesn't exist
-            loadMoreBtn = document.createElement('button');
-            loadMoreBtn.id = 'events-load-more-btn';
-            loadMoreBtn.className = 'mt-4 w-full px-4 py-2 bg-brand-blue hover:bg-opacity-80 text-white rounded-lg transition-colors';
-            loadMoreBtn.textContent = 'Load More';
-            loadMoreBtn.addEventListener('click', () => {
-                currentPage++;
-                render(filteredEvents, true);
-            });
-            container.querySelector('.overflow-x-auto').after(loadMoreBtn);
-        }
-
-        // Show/hide based on whether there are more events
-        const totalShown = (currentPage + 1) * itemsPerPage;
-        if (totalShown >= filteredEvents.length) {
-            loadMoreBtn.classList.add('hidden');
-        } else {
-            loadMoreBtn.classList.remove('hidden');
-            loadMoreBtn.textContent = `Load More (${Math.min(itemsPerPage, filteredEvents.length - totalShown)} of ${filteredEvents.length - totalShown} remaining)`;
-        }
-    }
-
-    // Sorting function
-    function sortEvents(column) {
-        if (currentSort.column === column) {
-            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
-        } else {
-            currentSort.column = column;
-            currentSort.direction = 'desc';
-        }
-
-        filteredEvents.sort((a, b) => {
-            let aVal, bVal;
-
-            switch(column) {
-                case 'timestamp':
-                    aVal = a.timestamp.getTime();
-                    bVal = b.timestamp.getTime();
-                    break;
-                case 'type':
-                    aVal = a.type;
-                    bVal = b.type;
-                    break;
-                case 'title':
-                    aVal = a.title?.toLowerCase() || '';
-                    bVal = b.title?.toLowerCase() || '';
-                    break;
-                case 'url':
-                    aVal = a.url?.toLowerCase() || '';
-                    bVal = b.url?.toLowerCase() || '';
-                    break;
-                case 'session':
-                    aVal = a.session === '-' ? -1 : parseInt(a.session);
-                    bVal = b.session === '-' ? -1 : parseInt(b.session);
-                    break;
-                default:
-                    return 0;
-            }
-
-            if (currentSort.direction === 'asc') {
-                return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
-            } else {
-                return aVal < bVal ? 1 : aVal > bVal ? -1 : 0;
-            }
-        });
-
-        render(filteredEvents);
-    }
-
-    // Add click handlers to table headers for sorting
-    const headers = container.querySelectorAll('th');
-    const columnMap = ['timestamp', 'type', 'title', 'url', 'referral', 'session'];
-
-    headers.forEach((header, index) => {
-        if (columnMap[index] && columnMap[index] !== 'referral') { // Skip referral column
-            header.addEventListener('click', () => {
-                sortEvents(columnMap[index]);
-            });
-        }
-    });
-
-    // Initial render
-    render(filteredEvents);
-
-    // Search functionality
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase();
-            filteredEvents = allEvents.filter(event => {
-                return (event.title?.toLowerCase().includes(query)) ||
-                       (event.url?.toLowerCase().includes(query));
-            });
-            render(filteredEvents);
-        });
-    }
-
-    container.classList.remove('hidden');
-}
-
-// Render simple bar chart: events and sessions per day
-function renderTimeline(events) {
-    const container = document.getElementById('activity-timeline-container');
-    const canvas = document.getElementById('timeline-chart');
-
-    if (!container || !canvas) return;
-
-    // Group events by day
-    const dailyStats = {};
-
-    events.forEach(event => {
-        const date = event.date || new Date(event.timestamp).toISOString().split('T')[0];
-
-        if (!dailyStats[date]) {
-            dailyStats[date] = {
-                events: 0,
-                sessions: new Set()
-            };
-        }
-
-        dailyStats[date].events++;
-        if (event.session_number) {
-            dailyStats[date].sessions.add(event.session_number);
-        }
-    });
-
-    // Sort dates and prepare chart data
-    const sortedDates = Object.keys(dailyStats).sort();
-    const labels = sortedDates.map(date => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-    const eventsData = sortedDates.map(date => dailyStats[date].events);
-    const sessionsData = sortedDates.map(date => dailyStats[date].sessions.size);
-
-    // Destroy existing chart if any
-    if (canvas.chart) {
-        canvas.chart.destroy();
-    }
-
-    // Create new bar chart
-    const ctx = canvas.getContext('2d');
-    canvas.chart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Events',
-                    data: eventsData,
-                    backgroundColor: '#66D9EF',
-                    borderColor: '#66D9EF',
-                    borderWidth: 1
-                },
-                {
-                    label: 'Sessions',
-                    data: sessionsData,
-                    backgroundColor: '#F92672',
-                    borderColor: '#F92672',
-                    borderWidth: 1
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: true,
-                    labels: {
-                        color: '#CCCCCC',
-                        font: { size: 12 }
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return `${context.dataset.label}: ${context.parsed.y}`;
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Date',
-                        color: '#858585'
-                    },
-                    ticks: {
-                        color: '#858585'
-                    },
-                    grid: {
-                        color: '#4A4A4F'
-                    }
-                },
-                y: {
-                    title: {
-                        display: true,
-                        text: 'Count',
-                        color: '#858585'
-                    },
-                    ticks: {
-                        color: '#858585',
-                        stepSize: 5
-                    },
-                    grid: {
-                        color: '#4A4A4F'
-                    },
-                    beginAtZero: true
-                }
-            }
-        }
-    });
-
-    // Set canvas height
-    canvas.style.height = '300px';
-
-    container.classList.remove('hidden');
-}
-
-// Render daily time spent chart
-// DISABLED: renderDailyTimeSpent - was broken and too large
-// async function renderDailyTimeSpent(events) { ... }
-
-// Escape HTML to prevent XSS
+// Note: Session rendering functions (renderSessionNavigator, renderEventsTable, renderTimeline)
+// hideAllVisualizations(), and showOverview() are now in visitor-logs/session-ui.js
+
+// OLD IMPLEMENTATIONS REMOVED - Functions extracted to session-ui.js:
+// - renderSessionNavigator() with Frank comment validation
+// - renderEventsTable() with blog posts/comments
+// - renderTimeline() with chart.js visualization
+
+// Escape HTML to prevent XSS - keeping this here as it's used elsewhere
 function escapeHtml(text) {
     if (!text) return '';
     const div = document.createElement('div');
@@ -1978,637 +1510,10 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// Parse timestamp with timezone awareness (proper IANA timezone support)
-function parseTimestampWithTimezone(timestampStr, timezone = 'America/Chicago') {
-    if (!timestampStr) return timestampStr;
-
-    // If timestamp already has timezone info (Z, +, or T with offset), return as-is
-    if (timestampStr.includes('Z') || (timestampStr.includes('T') && (timestampStr.includes('+') || timestampStr.includes('-')))) {
-        return timestampStr;
-    }
-
-    try {
-        // Handle various CSV timestamp formats:
-        // "YYYY-MM-DD HH:MM:SS"
-        // "YYYY-MM-DD HH:MM"
-        // "MM/DD/YYYY HH:MM:SS"
-        // "MM/DD/YYYY HH:MM"
-
-        let normalized = timestampStr.trim();
-
-        // Normalize date separators to dashes
-        normalized = normalized.replace(/\//g, '-');
-
-        // Check if we have seconds or not
-        const hasSeconds = (normalized.match(/:/g) || []).length === 2;
-
-        // Parse the timestamp string
-        let dateTimeParts;
-        if (normalized.includes(' ')) {
-            dateTimeParts = normalized.split(' ');
-        } else {
-            // No space separator, try to split on T
-            dateTimeParts = normalized.split('T');
-        }
-
-        if (dateTimeParts.length !== 2) {
-            console.warn(`Unexpected timestamp format: ${timestampStr}`);
-            return timestampStr;
-        }
-
-        let [datePart, timePart] = dateTimeParts;
-
-        // Ensure we have seconds
-        if (!hasSeconds) {
-            timePart += ':00';
-        }
-
-        // Convert MM-DD-YYYY to YYYY-MM-DD if needed
-        const dateParts = datePart.split('-');
-        if (dateParts.length === 3 && dateParts[0].length <= 2) {
-            // MM-DD-YYYY format
-            datePart = `${dateParts[2]}-${dateParts[0].padStart(2, '0')}-${dateParts[1].padStart(2, '0')}`;
-        }
-
-        // Create an ISO-like string
-        const isoLike = `${datePart}T${timePart}`;
-
-        // Parse the date assuming it's in the specified timezone
-        // Create a formatter for the timezone
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: timezone,
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false
-        });
-
-        // Parse the timestamp as if it's in the local timezone
-        const localDate = new Date(isoLike);
-
-        if (isNaN(localDate.getTime())) {
-            console.warn(`Invalid timestamp format: ${timestampStr}`);
-            return timestampStr;
-        }
-
-        // Get the offset for the specified timezone at this date
-        // This properly handles DST
-        const utcDate = new Date(localDate.toLocaleString('en-US', { timeZone: 'UTC' }));
-        const tzDate = new Date(localDate.toLocaleString('en-US', { timeZone: timezone }));
-        const offset = utcDate.getTime() - tzDate.getTime();
-
-        // Apply the offset to get the correct UTC time
-        const correctedDate = new Date(localDate.getTime() - offset);
-
-        return correctedDate.toISOString();
-    } catch (error) {
-        console.error(`Error parsing timestamp "${timestampStr}" with timezone "${timezone}":`, error);
-        return timestampStr;
-    }
-}
-
 // ============================================================================
-// FRANK COMMENTS TRACKING
+// BLOG POST NAVIGATION
 // ============================================================================
-
-// ============================================================================
-// TIME ESTIMATION HELPERS
-// ============================================================================
-
-// Extract domain from URL
-function extractDomain(url) {
-    try {
-        const urlObj = new URL(url);
-        return urlObj.hostname;
-    } catch {
-        return null;
-    }
-}
-
-// Get last page type for time adjustment
-function getLastPageType(url) {
-    if (!url) return 'unknown';
-
-    const urlLower = url.toLowerCase();
-
-    // Home or category pages
-    if (urlLower.includes('/category/') ||
-        urlLower.endsWith('.com/') ||
-        urlLower.endsWith('.com')) {
-        return 'home-category';
-    }
-
-    // Static pages
-    if (urlLower.includes('/about') ||
-        urlLower.includes('/media')) {
-        return 'static';
-    }
-
-    // Latest comments page
-    if (urlLower.includes('/latest-comments')) {
-        return 'latest-comments';
-    }
-
-    // Individual post/comment
-    if (urlLower.includes('/comment-') ||
-        urlLower.match(/\/\d{4}\/\d{2}\//)) {
-        return 'post-comment';
-    }
-
-    return 'unknown';
-}
-
-// Get time adjustment for last page
-function getLastPageAdjustment(pageType) {
-    const adjustments = {
-        'home-category': 0,
-        'static': 1,
-        'latest-comments': 2,
-        'post-comment': 5,
-        'unknown': 0
-    };
-    return adjustments[pageType] || 0;
-}
-
-// Calculate daily time summary with enhanced algorithm
-async function calculateDailySummary() {
-    if (!state.currentSnapshotId) {
-        alert('Please select a snapshot first');
-        return;
-    }
-
-    const summaryContainer = document.getElementById('daily-summary-container');
-    const tbody = document.getElementById('daily-summary-body');
-
-    if (!tbody) return;
-
-    try {
-        // Load all events for current snapshot
-        const { data: events, error: eventsError } = await state.supabase
-            .from('visitor_log_events')
-            .select('*')
-            .eq('snapshot_id', state.currentSnapshotId)
-            .order('timestamp', { ascending: true });
-
-        if (eventsError) throw eventsError;
-
-        // Load all Frank comments
-        const { data: comments, error: commentsError } = await state.supabase
-            .from('frank_comments')
-            .select('*')
-            .order('comment_timestamp', { ascending: true });
-
-        if (commentsError) throw commentsError;
-
-        // Enhanced sessionization with comments
-        const { events: sessionizedEvents, comments: sessionizedComments } = detectSessions(events, comments);
-
-        // Merge all sessionized activity for session grouping
-        const allSessionActivity = [
-            ...sessionizedEvents.map(e => ({ ...e, type: 'page_visit', timestamp: e.timestamp })),
-            ...sessionizedComments.map(c => ({ ...c, type: 'comment', timestamp: c.comment_timestamp }))
-        ].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-
-        // Group all activity by session
-        const sessions = {};
-        allSessionActivity.forEach(activity => {
-            const sessionNum = activity.session_number;
-            if (!sessions[sessionNum]) {
-                sessions[sessionNum] = [];
-            }
-            sessions[sessionNum].push(activity);
-        });
-
-        // Calculate time for each session
-        const dailyData = {};
-
-        Object.values(sessions).forEach(sessionActivities => {
-            if (sessionActivities.length === 0) return;
-
-            const firstActivity = sessionActivities[0];
-            const lastActivity = sessionActivities[sessionActivities.length - 1];
-
-            // Get date from first activity (handle both page_visit and comment)
-            const dateKey = firstActivity.date || firstActivity.comment_timestamp?.split('T')[0] ||
-                           new Date(firstActivity.timestamp).toISOString().split('T')[0];
-
-            if (!dailyData[dateKey]) {
-                dailyData[dateKey] = {
-                    sessions: 0,
-                    comments: 0,
-                    totalMinutes: 0,
-                    pageViews: 0
-                };
-            }
-
-            dailyData[dateKey].sessions++;
-
-            // Count page views and comments
-            const pageViews = sessionActivities.filter(a => a.type === 'page_visit').length;
-            const commentCount = sessionActivities.filter(a => a.type === 'comment').length;
-
-            dailyData[dateKey].pageViews += pageViews;
-            dailyData[dateKey].comments += commentCount;
-
-            // Calculate session time from first to last activity
-            const startTime = new Date(firstActivity.timestamp);
-            const endTime = new Date(lastActivity.timestamp);
-            let sessionMinutes = (endTime - startTime) / (1000 * 60);
-
-            // If session ends with a page visit (not a comment), add last-page adjustment
-            if (lastActivity.type === 'page_visit') {
-                const lastPageType = getLastPageType(lastActivity.landed_url);
-                const adjustment = getLastPageAdjustment(lastPageType);
-                sessionMinutes += adjustment;
-            }
-
-            dailyData[dateKey].totalMinutes += Math.max(0, sessionMinutes);
-        });
-
-        // Format output
-        const sortedDates = Object.keys(dailyData).sort().reverse();
-
-        if (sortedDates.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="analytics-table-td text-center text-dark-muted">No data available</td></tr>';
-            summaryContainer.classList.remove('hidden');
-            return;
-        }
-
-        tbody.innerHTML = sortedDates.map(date => {
-            const data = dailyData[date];
-            const hours = Math.floor(data.totalMinutes / 60);
-            const minutes = Math.round(data.totalMinutes % 60);
-            const timeDisplay = hours > 0
-                ? `${hours}h ${minutes}m`
-                : `${minutes}m`;
-
-            return `
-                <tr>
-                    <td class="analytics-table-td">${date}</td>
-                    <td class="analytics-table-td-center">${data.sessions}</td>
-                    <td class="analytics-table-td-center">${data.comments > 0 ? '💬 ' : ''}${data.comments}</td>
-                    <td class="analytics-table-td-center font-medium text-brand-green">${timeDisplay}</td>
-                    <td class="analytics-table-td-center">${data.pageViews}</td>
-                </tr>
-            `;
-        }).join('');
-
-        summaryContainer.classList.remove('hidden');
-    } catch (err) {
-        console.error('Error calculating daily summary:', err);
-        tbody.innerHTML = '<tr><td colspan="5" class="analytics-table-td text-center text-error">Error calculating summary</td></tr>';
-        summaryContainer.classList.remove('hidden');
-    }
-}
-
-// ============================================================================
-// BLOG POSTS
-// ============================================================================
-
-// Blog posts and comment functions moved to ./visitor-logs/blog-content.js
-
-// ============================================================================
-// AUTHOR NAME MAPPINGS
-// ============================================================================
-
-// Load author name mappings
-async function loadAuthorMappings() {
-    try {
-        const { data, error } = await state.supabase
-            .from('author_name_mappings')
-            .select('*')
-            .order('person_type', { ascending: true });
-
-        if (error) throw error;
-
-        const makiNames = data?.filter(m => m.person_type === 'maki') || [];
-        const frankNames = data?.filter(m => m.person_type === 'frank') || [];
-
-        // Update data source card count
-        const countDisplay = document.getElementById('author-mappings-count');
-        if (countDisplay) {
-            const total = data?.length || 0;
-            countDisplay.textContent = `${total} names mapped (${makiNames.length} Maki, ${frankNames.length} Frank)`;
-        }
-
-        renderAuthorNames('maki-names-list', makiNames);
-        renderAuthorNames('frank-names-list', frankNames);
-    } catch (err) {
-        console.error('Error loading author mappings:', err);
-    }
-}
-
-// Render author names list
-function renderAuthorNames(containerId, names) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-
-    if (names.length === 0) {
-        container.innerHTML = '<p class="text-dark-muted text-sm">No names mapped yet</p>';
-        return;
-    }
-
-    container.innerHTML = names.map(mapping => `
-        <div class="flex items-center justify-between bg-dark-elevated px-3 py-2 rounded-lg">
-            <span class="text-white text-sm">${escapeHtml(mapping.author_name)}</span>
-            <button onclick="deleteAuthorMapping('${mapping.id}')" class="text-error hover:text-red-400 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-            </button>
-        </div>
-    `).join('');
-}
-
-// Add author name mapping
-async function addAuthorMapping(name, personType) {
-    if (!name || !name.trim()) {
-        alert('Please enter a name');
-        return;
-    }
-
-    try {
-        const { error } = await state.supabase
-            .from('author_name_mappings')
-            .insert({
-                author_name: name.trim(),
-                person_type: personType,
-            });
-
-        if (error) {
-            if (error.code === '23505') {
-                alert('This name is already mapped');
-            } else {
-                throw error;
-            }
-            return;
-        }
-
-        // Reload mappings
-        await loadAuthorMappings();
-
-        // Re-process any existing comments with this name
-        await reprocessCommentsByAuthor(name.trim(), personType);
-
-        console.log('Author mapping added successfully');
-    } catch (err) {
-        console.error('Error adding author mapping:', err);
-        alert('Error adding mapping: ' + err.message);
-    }
-}
-
-// Delete author mapping (exposed globally)
-window.deleteAuthorMapping = async function(mappingId) {
-    if (!confirm('Remove this name mapping?')) return;
-
-    try {
-        const { error } = await state.supabase
-            .from('author_name_mappings')
-            .delete()
-            .eq('id', mappingId);
-
-        if (error) throw error;
-
-        await loadAuthorMappings();
-    } catch (err) {
-        console.error('Error deleting mapping:', err);
-        alert('Error deleting mapping');
-    }
-};
-
-// Re-process blog comments for a specific author
-async function reprocessCommentsByAuthor(authorName, personType) {
-    try {
-        const updateData = {
-            is_maki: personType === 'maki',
-            is_frank: personType === 'frank',
-        };
-
-        await state.supabase
-            .from('blog_comments')
-            .update(updateData)
-            .ilike('author_name', authorName);
-
-        console.log(`Re-processed comments for ${authorName}`);
-    } catch (err) {
-        console.error('Error re-processing comments:', err);
-    }
-}
-
-// Initialize author mapping UI
-function initializeAuthorMappings() {
-    // Author mappings are now inline in card #5 - no scrolling needed
-
-    const addMakiBtn = document.getElementById('add-maki-name-btn');
-    const addFrankBtn = document.getElementById('add-frank-name-btn');
-    const makiInput = document.getElementById('new-maki-name');
-    const frankInput = document.getElementById('new-frank-name');
-
-    if (addMakiBtn && makiInput) {
-        addMakiBtn.addEventListener('click', async () => {
-            await addAuthorMapping(makiInput.value, 'maki');
-            makiInput.value = '';
-        });
-        makiInput.addEventListener('keypress', async (e) => {
-            if (e.key === 'Enter') {
-                await addAuthorMapping(makiInput.value, 'maki');
-                makiInput.value = '';
-            }
-        });
-    }
-
-    if (addFrankBtn && frankInput) {
-        addFrankBtn.addEventListener('click', async () => {
-            await addAuthorMapping(frankInput.value, 'frank');
-            frankInput.value = '';
-        });
-        frankInput.addEventListener('keypress', async (e) => {
-            if (e.key === 'Enter') {
-                await addAuthorMapping(frankInput.value, 'frank');
-                frankInput.value = '';
-            }
-        });
-    }
-
-    // Load initial mappings
-    loadAuthorMappings();
-}
-
-// ============================================================================
-// COMMENT SCRAPING
-// ============================================================================
-
-let wpCommentsPollInterval = null;
-
-// WordPress sync functions moved to ./visitor-logs/wordpress-sync.js
-
-// Load comment statistics
-async function loadCommentStats() {
-    try {
-        const { data, error } = await state.supabase
-            .from('blog_comments')
-            .select('is_maki, is_frank');
-
-        if (error) throw error;
-
-        const total = data?.length || 0;
-        const maki = data?.filter(c => c.is_maki).length || 0;
-        const frank = data?.filter(c => c.is_frank).length || 0;
-        const unmatched = data?.filter(c => !c.is_maki && !c.is_frank).length || 0;
-
-        // Update card #3 display elements
-        const makiDisplay = document.getElementById('maki-comments-display');
-        const frankDisplay = document.getElementById('frank-comments-display');
-        const unmatchedDisplay = document.getElementById('unmatched-authors-display');
-
-        if (makiDisplay) makiDisplay.textContent = `${maki} Maki`;
-        if (frankDisplay) frankDisplay.textContent = `${frank} Frank`;
-        if (unmatchedDisplay) unmatchedDisplay.textContent = `${unmatched} Unmatched`;
-
-        // Also update old IDs if they exist (for backwards compatibility)
-        const oldComments = document.getElementById('comments-found');
-        const oldMaki = document.getElementById('maki-comments-count');
-        const oldFrank = document.getElementById('frank-comments-count');
-        const oldUnmatched = document.getElementById('unmatched-authors-count');
-
-        if (oldComments) oldComments.textContent = total;
-        if (oldMaki) oldMaki.textContent = maki;
-        if (oldFrank) oldFrank.textContent = frank;
-        if (oldUnmatched) oldUnmatched.textContent = unmatched;
-    } catch (err) {
-        console.error('Error loading comment stats:', err);
-    }
-}
-
-// Load unmatched authors
-async function loadUnmatchedAuthors() {
-    try {
-        const { data, error } = await state.supabase
-            .from('blog_comments')
-            .select('author_name')
-            .eq('is_maki', false)
-            .eq('is_frank', false);
-
-        if (error) throw error;
-
-        // Count occurrences
-        const authorCounts = {};
-        data?.forEach(comment => {
-            const name = comment.author_name;
-            authorCounts[name] = (authorCounts[name] || 0) + 1;
-        });
-
-        const unmatchedList = document.getElementById('unmatched-authors-list-new');
-        const unmatchedPanel = document.getElementById('unmatched-authors-panel-new');
-
-        if (!unmatchedList || !unmatchedPanel) {
-            console.log('Unmatched authors elements not found, skipping update');
-            return;
-        }
-
-        if (Object.keys(authorCounts).length === 0) {
-            unmatchedPanel.classList.add('hidden');
-            return;
-        }
-
-        unmatchedPanel.classList.remove('hidden');
-
-        unmatchedList.innerHTML = Object.entries(authorCounts)
-            .sort((a, b) => b[1] - a[1])
-            .map(([name, count]) => `
-                <div class="flex items-center justify-between bg-dark-surface px-3 py-2 rounded-lg border border-dark-border">
-                    <div>
-                        <span class="text-white font-medium">${escapeHtml(name)}</span>
-                        <span class="text-dark-muted text-sm ml-2">(${count} comment${count > 1 ? 's' : ''})</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button data-author="${escapeHtml(name)}" class="map-to-maki-btn px-3 py-1 bg-brand-purple hover:bg-purple-600 text-white text-xs rounded transition-colors">
-                            Map to Maki
-                        </button>
-                        <button data-author="${escapeHtml(name)}" class="map-to-frank-btn px-3 py-1 bg-brand-blue hover:bg-blue-600 text-white text-xs rounded transition-colors">
-                            Map to Frank
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-    } catch (err) {
-        console.error('Error loading unmatched authors:', err);
-    }
-}
-
-// Map author to Maki (exposed globally)
-window.mapToMaki = async function(authorName) {
-    await addAuthorMapping(authorName, 'maki');
-    await loadUnmatchedAuthors();
-    await loadCommentStats();
-};
-
-// Map author to Frank (exposed globally)
-window.mapToFrank = async function(authorName) {
-    await addAuthorMapping(authorName, 'frank');
-    await loadUnmatchedAuthors();
-    await loadCommentStats();
-};
-
-// ============================================================================
-// WORDPRESS POSTS SYNC (Edge Function via REST API)
-// ============================================================================
-
-let wpPostsPollInterval = null;
-
-
-// Initialize scraping UI
-function initializeScrapingUI() {
-    console.log('Setting up scraping button event listeners...');
-
-    // View blog data button
-    const viewBlogDataBtn = document.getElementById('view-blog-data-btn');
-    if (viewBlogDataBtn) {
-        viewBlogDataBtn.addEventListener('click', toggleBlogDataView);
-        console.log('View blog data button wired');
-    }
-
-    // Timezone toggle buttons
-    const tzPtBtn = document.getElementById('blog-tz-pt');
-    const tzCtBtn = document.getElementById('blog-tz-ct');
-    if (tzPtBtn && tzCtBtn) {
-        tzPtBtn.addEventListener('click', () => setBlogTimezone('America/Los_Angeles', tzPtBtn, tzCtBtn));
-        tzCtBtn.addEventListener('click', () => setBlogTimezone('America/Chicago', tzCtBtn, tzPtBtn));
-        console.log('Blog timezone toggle buttons wired');
-    }
-
-    // Unmatched authors - use event delegation instead of inline onclick
-    document.addEventListener('click', async (e) => {
-        if (e.target.closest('.map-to-maki-btn')) {
-            const authorName = e.target.closest('.map-to-maki-btn').dataset.author;
-            await mapToMaki(authorName);
-        } else if (e.target.closest('.map-to-frank-btn')) {
-            const authorName = e.target.closest('.map-to-frank-btn').dataset.author;
-            await mapToFrank(authorName);
-        }
-    });
-}
-
-// Set blog timezone and refresh display
-function setBlogTimezone(timezone, activeBtn, inactiveBtn) {
-    // Update global state
-    globalState.selectedTimezone = timezone;
-
-    // Update button styles
-    activeBtn.classList.add('bg-brand-blue', 'text-white');
-    activeBtn.classList.remove('text-dark-text');
-    inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
-    inactiveBtn.classList.add('text-dark-text');
-
-    // Reload posts with comments if visible
-    const viewDiv = document.getElementById('blog-data-view');
-    if (viewDiv && !viewDiv.classList.contains('hidden')) {
-        loadPostsWithComments();
-    }
-}
+// TODO: Consider moving this to blog-content.js in future refactor
 
 // Navigate to blog post/comment in accordion
 async function navigateToBlogPost(postId, commentId = null) {
@@ -2667,6 +1572,61 @@ async function navigateToBlogPost(postId, commentId = null) {
 async function autoSyncWordPressData(snapshotId) {
     return await autoSyncWP(snapshotId, recalculateSessionsForSnapshot, loadBlogPosts);
 }
+
+// ============================================================================
+// BLOG DATA VIEW & SCRAPING UI
+// ============================================================================
+
+// Initialize scraping UI (View Posts button, timezone toggles, author mapping buttons)
+function initializeScrapingUI() {
+    console.log('Setting up scraping button event listeners...');
+
+    // View blog data button
+    const viewBlogDataBtn = document.getElementById('view-blog-data-btn');
+    if (viewBlogDataBtn) {
+        viewBlogDataBtn.addEventListener('click', toggleBlogDataView);
+        console.log('View blog data button wired');
+    }
+
+    // Timezone toggle buttons
+    const tzPtBtn = document.getElementById('blog-tz-pt');
+    const tzCtBtn = document.getElementById('blog-tz-ct');
+    if (tzPtBtn && tzCtBtn) {
+        tzPtBtn.addEventListener('click', () => setBlogTimezone('America/Los_Angeles', tzPtBtn, tzCtBtn));
+        tzCtBtn.addEventListener('click', () => setBlogTimezone('America/Chicago', tzCtBtn, tzPtBtn));
+        console.log('Blog timezone toggle buttons wired');
+    }
+
+    // Unmatched authors - use event delegation instead of inline onclick
+    document.addEventListener('click', async (e) => {
+        if (e.target.closest('.map-to-maki-btn')) {
+            const authorName = e.target.closest('.map-to-maki-btn').dataset.author;
+            await window.mapToMaki(authorName);
+        } else if (e.target.closest('.map-to-frank-btn')) {
+            const authorName = e.target.closest('.map-to-frank-btn').dataset.author;
+            await window.mapToFrank(authorName);
+        }
+    });
+}
+
+// Set blog timezone and refresh display
+function setBlogTimezone(timezone, activeBtn, inactiveBtn) {
+    // Update global state
+    globalState.selectedTimezone = timezone;
+
+    // Update button styles
+    activeBtn.classList.add('bg-brand-blue', 'text-white');
+    activeBtn.classList.remove('text-dark-text');
+    inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
+    inactiveBtn.classList.add('text-dark-text');
+
+    // Reload posts with comments if visible
+    const viewDiv = document.getElementById('blog-data-view');
+    if (viewDiv && !viewDiv.classList.contains('hidden')) {
+        loadPostsWithComments();
+    }
+}
+
 // Toggle blog data view
 async function toggleBlogDataView() {
     const viewDiv = document.getElementById('blog-data-view');

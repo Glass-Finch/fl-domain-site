@@ -276,6 +276,11 @@ export async function autoSyncWordPressData(snapshotId, recalculateSessionsForSn
                 await loadBlogPosts();
             }
 
+            // Refresh UI components to show new unmapped authors and comment stats
+            const { loadUnmatchedAuthors, loadCommentStats } = await import('./blog-content.js');
+            await loadUnmatchedAuthors();
+            await loadCommentStats();
+
             // Hide progress UI after 2 seconds
             setTimeout(() => {
                 if (progressContainer) progressContainer.classList.add('hidden');

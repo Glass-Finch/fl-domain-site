@@ -418,4 +418,301 @@ export async function viewPostDetails(postId) {
     }
 }
 
-// Continue in next part...
+// ============================================================================
+// AUTHOR NAME MAPPINGS
+// ============================================================================
+
+/**
+ * Load author name mappings from database
+ */
+export async function loadAuthorMappings() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data, error} = await supabase
+            .from('author_name_mappings')
+            .select('*')
+            .order('person_type', { ascending: true });
+
+        if (error) throw error;
+
+        const makiNames = data?.filter(m => m.person_type === 'maki') || [];
+        const frankNames = data?.filter(m => m.person_type === 'frank') || [];
+
+        // Update data source card count
+        const countDisplay = document.getElementById('author-mappings-count');
+        if (countDisplay) {
+            const total = data?.length || 0;
+            countDisplay.textContent = `${total} names mapped (${makiNames.length} Maki, ${frankNames.length} Frank)`;
+        }
+
+        renderAuthorNames('maki-names-list', makiNames);
+        renderAuthorNames('frank-names-list', frankNames);
+    } catch (err) {
+        console.error('Error loading author mappings:', err);
+    }
+}
+
+/**
+ * Render author names list in UI
+ */
+function renderAuthorNames(containerId, names) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (names.length === 0) {
+        container.innerHTML = '<p class="text-dark-muted text-sm">No names mapped yet</p>';
+        return;
+    }
+
+    container.innerHTML = names.map(mapping => `
+        <div class="flex items-center justify-between bg-dark-elevated px-3 py-2 rounded-lg">
+            <span class="text-white text-sm">${moduleState.escapeHtml(mapping.author_name)}</span>
+            <button onclick="deleteAuthorMapping('${mapping.id}')" class="text-error hover:text-red-400 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+    `).join('');
+}
+
+/**
+ * Add author name mapping
+ */
+async function addAuthorMapping(name, personType) {
+    if (!name || !name.trim()) {
+        alert('Please enter a name');
+        return;
+    }
+
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { error } = await supabase
+            .from('author_name_mappings')
+            .insert({
+                author_name: name.trim(),
+                person_type: personType,
+            });
+
+        if (error) {
+            if (error.code === '23505') {
+                alert('This name is already mapped');
+            } else {
+                throw error;
+            }
+            return;
+        }
+
+        // Reload mappings
+        await loadAuthorMappings();
+
+        // Re-process any existing comments with this name
+        await reprocessCommentsByAuthor(name.trim(), personType);
+
+        console.log('Author mapping added successfully');
+    } catch (err) {
+        console.error('Error adding author mapping:', err);
+        alert('Error adding mapping: ' + err.message);
+    }
+}
+
+/**
+ * Delete author mapping (exposed globally for onclick handlers)
+ */
+window.deleteAuthorMapping = async function(mappingId) {
+    if (!confirm('Remove this name mapping?')) return;
+
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { error } = await supabase
+            .from('author_name_mappings')
+            .delete()
+            .eq('id', mappingId);
+
+        if (error) throw error;
+
+        await loadAuthorMappings();
+    } catch (err) {
+        console.error('Error deleting mapping:', err);
+        alert('Error deleting mapping');
+    }
+};
+
+/**
+ * Re-process blog comments for a specific author
+ */
+async function reprocessCommentsByAuthor(authorName, personType) {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const updateData = {
+            is_maki: personType === 'maki',
+            is_frank: personType === 'frank',
+        };
+
+        await supabase
+            .from('blog_comments')
+            .update(updateData)
+            .ilike('author_name', authorName);
+
+        console.log(`Re-processed comments for ${authorName}`);
+    } catch (err) {
+        console.error('Error re-processing comments:', err);
+    }
+}
+
+/**
+ * Initialize author mapping UI
+ */
+export function initializeAuthorMappings() {
+    const addMakiBtn = document.getElementById('add-maki-name-btn');
+    const addFrankBtn = document.getElementById('add-frank-name-btn');
+    const makiInput = document.getElementById('new-maki-name');
+    const frankInput = document.getElementById('new-frank-name');
+
+    if (addMakiBtn && makiInput) {
+        addMakiBtn.addEventListener('click', async () => {
+            await addAuthorMapping(makiInput.value, 'maki');
+            makiInput.value = '';
+        });
+        makiInput.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                await addAuthorMapping(makiInput.value, 'maki');
+                makiInput.value = '';
+            }
+        });
+    }
+
+    if (addFrankBtn && frankInput) {
+        addFrankBtn.addEventListener('click', async () => {
+            await addAuthorMapping(frankInput.value, 'frank');
+            frankInput.value = '';
+        });
+        frankInput.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                await addAuthorMapping(frankInput.value, 'frank');
+                frankInput.value = '';
+            }
+        });
+    }
+
+    // Load initial mappings
+    loadAuthorMappings();
+}
+
+/**
+ * Load comment statistics (Frank/Maki/Unmatched counts)
+ */
+export async function loadCommentStats() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data, error } = await supabase
+            .from('blog_comments')
+            .select('is_maki, is_frank');
+
+        if (error) throw error;
+
+        const total = data?.length || 0;
+        const maki = data?.filter(c => c.is_maki).length || 0;
+        const frank = data?.filter(c => c.is_frank).length || 0;
+        const unmatched = data?.filter(c => !c.is_maki && !c.is_frank).length || 0;
+
+        // Update card #3 display elements
+        const makiDisplay = document.getElementById('maki-comments-display');
+        const frankDisplay = document.getElementById('frank-comments-display');
+        const unmatchedDisplay = document.getElementById('unmatched-authors-display');
+
+        if (makiDisplay) makiDisplay.textContent = `${maki} Maki`;
+        if (frankDisplay) frankDisplay.textContent = `${frank} Frank`;
+        if (unmatchedDisplay) unmatchedDisplay.textContent = `${unmatched} Unmatched`;
+
+        // Also update old IDs if they exist (for backwards compatibility)
+        const oldComments = document.getElementById('comments-found');
+        const oldMaki = document.getElementById('maki-comments-count');
+        const oldFrank = document.getElementById('frank-comments-count');
+        const oldUnmatched = document.getElementById('unmatched-authors-count');
+
+        if (oldComments) oldComments.textContent = total;
+        if (oldMaki) oldMaki.textContent = maki;
+        if (oldFrank) oldFrank.textContent = frank;
+        if (oldUnmatched) oldUnmatched.textContent = unmatched;
+    } catch (err) {
+        console.error('Error loading comment stats:', err);
+    }
+}
+
+/**
+ * Load unmatched authors list
+ */
+export async function loadUnmatchedAuthors() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data, error } = await supabase
+            .from('blog_comments')
+            .select('author_name')
+            .eq('is_maki', false)
+            .eq('is_frank', false);
+
+        if (error) throw error;
+
+        // Count occurrences
+        const authorCounts = {};
+        data?.forEach(comment => {
+            const name = comment.author_name;
+            authorCounts[name] = (authorCounts[name] || 0) + 1;
+        });
+
+        const unmatchedList = document.getElementById('unmatched-authors-list-new');
+        const unmatchedPanel = document.getElementById('unmatched-authors-panel-new');
+
+        if (!unmatchedList || !unmatchedPanel) {
+            console.log('Unmatched authors elements not found, skipping update');
+            return;
+        }
+
+        if (Object.keys(authorCounts).length === 0) {
+            unmatchedPanel.classList.add('hidden');
+            return;
+        }
+
+        unmatchedPanel.classList.remove('hidden');
+
+        unmatchedList.innerHTML = Object.entries(authorCounts)
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, count]) => `
+                <div class="flex items-center justify-between bg-dark-surface px-3 py-2 rounded-lg border border-dark-border">
+                    <div>
+                        <span class="text-white font-medium">${moduleState.escapeHtml(name)}</span>
+                        <span class="text-dark-muted text-sm ml-2">(${count} comment${count > 1 ? 's' : ''})</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button data-author="${moduleState.escapeHtml(name)}" class="map-to-maki-btn px-3 py-1 bg-brand-purple hover:bg-purple-600 text-white text-xs rounded transition-colors">
+                            Map to Maki
+                        </button>
+                        <button data-author="${moduleState.escapeHtml(name)}" class="map-to-frank-btn px-3 py-1 bg-brand-blue hover:bg-blue-600 text-white text-xs rounded transition-colors">
+                            Map to Frank
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+    } catch (err) {
+        console.error('Error loading unmatched authors:', err);
+    }
+}
+
+/**
+ * Map author to Maki (exposed globally for event delegation)
+ */
+window.mapToMaki = async function(authorName) {
+    await addAuthorMapping(authorName, 'maki');
+    await loadUnmatchedAuthors();
+    await loadCommentStats();
+};
+
+/**
+ * Map author to Frank (exposed globally for event delegation)
+ */
+window.mapToFrank = async function(authorName) {
+    await addAuthorMapping(authorName, 'frank');
+    await loadUnmatchedAuthors();
+    await loadCommentStats();
+};
