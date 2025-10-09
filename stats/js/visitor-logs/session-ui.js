@@ -67,7 +67,7 @@ export async function renderSessionNavigator(events, state) {
     try {
         const { data, error } = await state.supabase
             .from('blog_comments')
-            .select('comment_id, comment_date, post_url, comment_text, author_name, is_frank, is_maki')
+            .select('comment_id, comment_date, post_url, comment_text, author_name, is_frank, is_maki, session_number, assignment_confidence, assignment_gap_minutes')
             .or('is_frank.eq.true,is_maki.eq.true')
             .order('comment_date', { ascending: true });
         if (!error && data) {

@@ -1017,6 +1017,17 @@ function detectSessions(events, comments = []) {
             const gapFromStart = (commentTime - sessionStart) / (1000 * 60);
             const isWithinSession = commentTime >= sessionStart && commentTime <= sessionEnd;
 
+            // EARLY EXIT: Skip sessions that are too far away in time AND have no URL match possibility
+            // Low confidence window is -30 to +60 minutes, so skip anything outside that unless we have a URL match
+            if (!urlMatch && (gapMinutes > 60 || gapMinutes < -30)) {
+                return; // Skip this session entirely
+            }
+
+            // DEBUG: Log confidence calculation for every 4th comment
+            if (idx % 4 === 0) {
+                console.log(`[Comment #${idx + 1}] [Session ${sn}] urlMatch=${urlMatch}, gapMinutes=${Math.round(gapMinutes)}min, isWithinSession=${isWithinSession}`);
+            }
+
             // Determine confidence level
             let confidence = 'none';
 
@@ -1027,6 +1038,11 @@ function detectSessions(events, comments = []) {
             // LOW confidence: No URL match but close time proximity
             } else if (!urlMatch && (isWithinSession || (gapMinutes >= -30 && gapMinutes <= 60))) {
                 confidence = 'low';
+            }
+
+            // DEBUG: Log confidence result for every 4th comment
+            if (idx % 4 === 0) {
+                console.log(`[Comment #${idx + 1}] [Session ${sn}] → confidence="${confidence}"`);
             }
 
             // Store debug info for this session check
@@ -1042,17 +1058,40 @@ function detectSessions(events, comments = []) {
                 confidence
             });
 
-            // Update best match based on confidence priority, then gap time
+            // Update best match based on confidence priority, then timestamp
             const confidenceRank = { high: 3, medium: 2, low: 1, none: 0 };
             const currentRank = confidenceRank[confidence];
             const bestRank = confidenceRank[bestConfidence];
 
-            if (currentRank > bestRank || (currentRank === bestRank && Math.abs(gapMinutes) < Math.abs(bestGapMinutes))) {
+            // Better match if:
+            // 1. Higher confidence rank, OR
+            // 2. Same confidence → prefer closest to session end (smallest absolute gap)
+            if (currentRank > bestRank) {
                 bestMatch = sn;
                 bestConfidence = confidence;
                 bestGapMinutes = gapMinutes;
+                // DEBUG: Log selection updates for every 4th comment
+                if (idx % 4 === 0) {
+                    console.log(`[Comment #${idx + 1}] [Session ${sn}] ✓ NEW BEST (higher rank): bestConfidence="${bestConfidence}", bestMatch=${bestMatch}`);
+                }
+            } else if (currentRank === bestRank && currentRank > 0) {
+                // For same confidence: choose closest to session end (smallest absolute gap)
+                if (Math.abs(gapMinutes) < Math.abs(bestGapMinutes)) {
+                    bestMatch = sn;
+                    bestConfidence = confidence;
+                    bestGapMinutes = gapMinutes;
+                    // DEBUG: Log selection updates for every 4th comment
+                    if (idx % 4 === 0) {
+                        console.log(`[Comment #${idx + 1}] [Session ${sn}] ✓ NEW BEST (closer gap): bestConfidence="${bestConfidence}", bestMatch=${bestMatch}`);
+                    }
+                }
             }
         });
+
+        // DEBUG: Log final assignment for every 4th comment
+        if (idx % 4 === 0) {
+            console.log(`[Comment #${idx + 1}] FINAL ASSIGNMENT: bestConfidence="${bestConfidence}", bestMatch=${bestMatch}, bestGap=${Math.round(bestGapMinutes)}min`);
+        }
 
         // Log detailed info for unmatched or low-confidence comments
         if (bestConfidence === 'none' || bestConfidence === 'low') {
@@ -1116,6 +1155,7 @@ async function recalculateSessionsForSnapshot(snapshotId) {
 
         // Map blog_comments to expected format for detectSessions
         const comments = (blogComments || []).map(c => ({
+            comment_id: c.comment_id,
             id: c.comment_id,
             comment_timestamp: c.comment_date,
             post_url: c.post_url,
@@ -1126,7 +1166,7 @@ async function recalculateSessionsForSnapshot(snapshotId) {
         console.log(`Recalculating with ${events.length} events and ${comments.length} comments`);
 
         // Run session detection with comments
-        const { events: sessionizedEvents } = detectSessions(events, comments || []);
+        const { events: sessionizedEvents, comments: sessionizedComments } = detectSessions(events, comments || []);
 
         // Bulk update all events with new session numbers using upsert
         const updates = sessionizedEvents.map(event => ({
@@ -1168,6 +1208,24 @@ async function recalculateSessionsForSnapshot(snapshotId) {
         }
 
         console.log('✅ All events updated with new session numbers');
+
+        // Update comments with session assignments
+        if (sessionizedComments && sessionizedComments.length > 0) {
+            console.log(`Updating ${sessionizedComments.length} comments with session assignments...`);
+            for (const comment of sessionizedComments) {
+                const { error } = await state.supabase
+                    .from('blog_comments')
+                    .update({
+                        session_number: comment.session_number,
+                        assignment_confidence: comment.assignment_confidence,
+                        assignment_gap_minutes: comment.assignment_gap_minutes
+                    })
+                    .eq('comment_id', comment.comment_id);
+
+                if (error) console.error(`Error updating comment ${comment.id}:`, error);
+            }
+            console.log('✅ All comments updated with session assignments');
+        }
 
         // Update snapshot metadata with new session count
         const maxSessionNumber = Math.max(...sessionizedEvents.map(e => e.session_number));
