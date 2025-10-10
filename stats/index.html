@@ -1459,6 +1459,36 @@
                         </div>
                     </div>
 
+                    <!-- Summary Visuals -->
+                    <div id="summary-visuals" class="hidden">
+                        <h3 class="text-xl font-semibold text-white mb-4">📊 Summary</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <!-- Total Time Spent -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                                <p class="text-dark-muted text-sm mb-2">Total Time Spent</p>
+                                <p class="text-2xl font-bold text-brand-blue" id="summary-total-time">-</p>
+                            </div>
+
+                            <!-- Sessions by Hour -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4 col-span-1 md:col-span-1 lg:col-span-1">
+                                <p class="text-dark-muted text-sm mb-2">Sessions by Hour</p>
+                                <div id="chart-sessions-by-hour" class="h-24"></div>
+                            </div>
+
+                            <!-- Sessions Per Day -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4 col-span-1 md:col-span-1 lg:col-span-1">
+                                <p class="text-dark-muted text-sm mb-2">Sessions Per Day</p>
+                                <div id="chart-sessions-per-day" class="h-24"></div>
+                            </div>
+
+                            <!-- Page Views Per Day -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4 col-span-1 md:col-span-1 lg:col-span-1">
+                                <p class="text-dark-muted text-sm mb-2">Page Views Per Day</p>
+                                <div id="chart-pageviews-per-day" class="h-24"></div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Sessions Navigator -->
                     <div id="sessions-navigator" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
                         <h3 class="text-lg font-semibold text-white mb-4">Sessions</h3>

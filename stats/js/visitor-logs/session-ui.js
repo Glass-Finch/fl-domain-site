@@ -37,6 +37,7 @@ function extractCommentIdFromUrl(url) {
 export function hideAllVisualizations() {
     const containers = [
         'snapshot-overview',
+        'summary-visuals',
         'sessions-navigator',
         'activity-timeline-container',
         'all-events-container'

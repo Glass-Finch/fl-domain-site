@@ -778,6 +778,150 @@ function updateActiveDatasetCard(snapshot) {
     }
 }
 
+// Calculate summary statistics from events
+function calculateSummaryStats(events) {
+    if (!events || events.length === 0) {
+        return {
+            totalTimeMinutes: 0,
+            sessionsByHour: {},
+            sessionsByDay: {},
+            pageViewsByDay: {}
+        };
+    }
+
+    // Group events by session
+    const sessions = {};
+    events.forEach(event => {
+        const sn = event.session_number;
+        if (!sessions[sn]) sessions[sn] = [];
+        sessions[sn].push(event);
+    });
+
+    // Calculate total time (sum of session durations)
+    let totalTimeMinutes = 0;
+    Object.values(sessions).forEach(sessionEvents => {
+        const start = new Date(sessionEvents[0].timestamp);
+        const end = new Date(sessionEvents[sessionEvents.length - 1].timestamp);
+        totalTimeMinutes += (end - start) / (1000 * 60);
+    });
+
+    // Sessions by hour (0-23)
+    const sessionsByHour = {};
+    for (let h = 0; h < 24; h++) sessionsByHour[h] = 0;
+
+    Object.values(sessions).forEach(sessionEvents => {
+        const hour = new Date(sessionEvents[0].timestamp).getHours();
+        sessionsByHour[hour]++;
+    });
+
+    // Sessions per day
+    const sessionsByDay = {};
+    Object.values(sessions).forEach(sessionEvents => {
+        const date = new Date(sessionEvents[0].timestamp).toISOString().split('T')[0];
+        sessionsByDay[date] = (sessionsByDay[date] || 0) + 1;
+    });
+
+    // Page views per day
+    const pageViewsByDay = {};
+    events.forEach(event => {
+        const date = new Date(event.timestamp).toISOString().split('T')[0];
+        pageViewsByDay[date] = (pageViewsByDay[date] || 0) + 1;
+    });
+
+    return { totalTimeMinutes, sessionsByHour, sessionsByDay, pageViewsByDay };
+}
+
+// Render summary visuals with simple CSS bar charts
+function renderSummaryVisuals(stats) {
+    const container = document.getElementById('summary-visuals');
+    if (!container) return;
+
+    // Show container
+    container.classList.remove('hidden');
+
+    // 1. Total Time Spent
+    const totalTimeEl = document.getElementById('summary-total-time');
+    if (totalTimeEl) {
+        const hours = Math.floor(stats.totalTimeMinutes / 60);
+        const mins = Math.round(stats.totalTimeMinutes % 60);
+        totalTimeEl.textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+    }
+
+    // 2. Sessions by Hour (24-hour bar chart)
+    const hourChartEl = document.getElementById('chart-sessions-by-hour');
+    if (hourChartEl) {
+        const maxSessions = Math.max(...Object.values(stats.sessionsByHour));
+        hourChartEl.innerHTML = '';
+
+        const chartContainer = document.createElement('div');
+        chartContainer.className = 'flex items-end justify-between h-full gap-0.5';
+
+        for (let hour = 0; hour < 24; hour++) {
+            const count = stats.sessionsByHour[hour] || 0;
+            const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
+
+            const bar = document.createElement('div');
+            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
+            bar.style.height = `${heightPercent}%`;
+            bar.title = `${hour}:00 - ${count} session${count !== 1 ? 's' : ''}`;
+
+            chartContainer.appendChild(bar);
+        }
+
+        hourChartEl.appendChild(chartContainer);
+    }
+
+    // 3. Sessions Per Day (bar chart)
+    const sessionDayChartEl = document.getElementById('chart-sessions-per-day');
+    if (sessionDayChartEl) {
+        const days = Object.keys(stats.sessionsByDay).sort();
+        const maxSessions = Math.max(...Object.values(stats.sessionsByDay));
+        sessionDayChartEl.innerHTML = '';
+
+        const chartContainer = document.createElement('div');
+        chartContainer.className = 'flex items-end justify-between h-full gap-0.5';
+
+        days.forEach(date => {
+            const count = stats.sessionsByDay[date];
+            const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
+
+            const bar = document.createElement('div');
+            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
+            bar.style.height = `${heightPercent}%`;
+            bar.title = `${date} - ${count} session${count !== 1 ? 's' : ''}`;
+
+            chartContainer.appendChild(bar);
+        });
+
+        sessionDayChartEl.appendChild(chartContainer);
+    }
+
+    // 4. Page Views Per Day (bar chart)
+    const pageViewDayChartEl = document.getElementById('chart-pageviews-per-day');
+    if (pageViewDayChartEl) {
+        const days = Object.keys(stats.pageViewsByDay).sort();
+        const maxPageViews = Math.max(...Object.values(stats.pageViewsByDay));
+        pageViewDayChartEl.innerHTML = '';
+
+        const chartContainer = document.createElement('div');
+        chartContainer.className = 'flex items-end justify-between h-full gap-0.5';
+
+        days.forEach(date => {
+            const count = stats.pageViewsByDay[date];
+            const heightPercent = maxPageViews > 0 ? (count / maxPageViews) * 100 : 0;
+
+            const bar = document.createElement('div');
+            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
+            bar.style.height = `${heightPercent}%`;
+            bar.title = `${date} - ${count} page view${count !== 1 ? 's' : ''}`;
+
+            chartContainer.appendChild(bar);
+        });
+
+        pageViewDayChartEl.appendChild(chartContainer);
+    }
+}
+
 // Load snapshot data and show visualizations
 async function loadSnapshotData(snapshotId) {
     try {
@@ -816,6 +960,10 @@ async function loadSnapshotData(snapshotId) {
 
         // Show overview
         showOverview(snapshot);
+
+        // Calculate and render summary visuals
+        const summaryStats = calculateSummaryStats(events);
+        renderSummaryVisuals(summaryStats);
 
         // Render visualizations
         await renderSessionNavigator(events, state);
