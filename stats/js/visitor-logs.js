@@ -9,6 +9,7 @@ import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails
 import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
 import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/session-detection.js';
 import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
+import { processPastedUpload } from './visitor-logs/paste-upload.js';
 
 console.log('Visitor Logs module loading...');
 
@@ -308,6 +309,30 @@ function setupEventListeners() {
 
             // Reload snapshots dropdown to refresh session counts
             await loadSnapshots();
+        });
+    }
+
+    // Paste upload buttons
+    const uploadPasteBtn = document.getElementById('upload-paste-btn');
+    if (uploadPasteBtn) {
+        uploadPasteBtn.addEventListener('click', () => {
+            processPastedUpload(state, {
+                showUploadResults,
+                updateActiveDatasetCard,
+                loadSnapshots,
+                updateDataSourceStatus,
+                autoSyncWordPressData
+            });
+        });
+    }
+
+    const clearPasteBtn = document.getElementById('clear-paste-btn');
+    if (clearPasteBtn) {
+        clearPasteBtn.addEventListener('click', () => {
+            const textarea = document.getElementById('paste-logs-input');
+            const statusDiv = document.getElementById('paste-status');
+            if (textarea) textarea.value = '';
+            if (statusDiv) statusDiv.textContent = '';
         });
     }
 }

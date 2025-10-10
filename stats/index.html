@@ -1255,6 +1255,26 @@
 
                                 <div class="border-t border-dark-border pt-4 mb-4"></div>
 
+                                <!-- Paste Upload Section -->
+                                <div class="mb-4">
+                                    <h4 class="text-sm font-medium text-white mb-2">Or Paste Visit Logs</h4>
+                                    <p class="text-xs text-dark-muted mb-3">Paste visit logs below. Timestamps assumed to be PT.</p>
+                                    <textarea id="paste-logs-input" rows="10"
+                                        class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm font-mono resize-y"
+                                        placeholder="Paste visit logs here..."></textarea>
+                                    <div class="flex space-x-2 mt-2">
+                                        <button id="upload-paste-btn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors">
+                                            Parse & Upload
+                                        </button>
+                                        <button id="clear-paste-btn" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-dark-text font-medium text-sm rounded-lg transition-colors">
+                                            Clear
+                                        </button>
+                                    </div>
+                                    <div id="paste-status" class="mt-2 text-sm"></div>
+                                </div>
+
+                                <div class="border-t border-dark-border pt-4 mb-4"></div>
+
                                 <!-- Actions Section -->
                                 <div>
                                     <p class="text-xs text-dark-muted mb-2 uppercase tracking-wide">Actions</p>
