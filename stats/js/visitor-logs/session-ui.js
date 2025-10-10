@@ -465,9 +465,9 @@ export async function renderSessionNavigator(events, state) {
                                 // Confidence badge
                                 const confidence = comment.assignment_confidence || 'none';
                                 const confidenceBadges = {
-                                    'high': '<span class="text-xs px-1.5 py-0.5 bg-success bg-opacity-20 text-success rounded" title="High confidence: URL match + close time">🟢</span>',
-                                    'medium': '<span class="text-xs px-1.5 py-0.5 bg-warning bg-opacity-20 text-warning rounded" title="Medium confidence: URL match + 60-120min gap">🟡</span>',
-                                    'low': '<span class="text-xs px-1.5 py-0.5 bg-error bg-opacity-20 text-error rounded" title="Low confidence: No URL match, proximity only">🔴</span>',
+                                    'high': '<span class="text-xs px-1.5 py-0.5 bg-success bg-opacity-20 text-success rounded" title="High confidence: URL match + 0-60 min from session start">🟢</span>',
+                                    'medium': '<span class="text-xs px-1.5 py-0.5 bg-warning bg-opacity-20 text-warning rounded" title="Medium confidence: URL match + 60-120 min from session start">🟡</span>',
+                                    'low': '<span class="text-xs px-1.5 py-0.5 bg-error bg-opacity-20 text-error rounded" title="Low confidence: No URL match, time proximity only">🔴</span>',
                                     'none': '<span class="text-xs px-1.5 py-0.5 bg-dark-border text-dark-muted rounded" title="No match found">⚫</span>'
                                 };
                                 const confidenceBadge = confidenceBadges[confidence] || confidenceBadges['none'];

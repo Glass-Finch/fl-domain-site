@@ -256,16 +256,21 @@ export function detectSessions(events, comments = []) {
 
             // DEBUG: Log confidence calculation for every 4th comment
             if (idx % 4 === 0) {
-                console.log(`[Comment #${idx + 1}] [Session ${sn}] urlMatch=${urlMatch}, gapMinutes=${Math.round(gapMinutes)}min, isWithinSession=${isWithinSession}`);
+                console.log(`[Comment #${idx + 1}] [Session ${sn}] urlMatch=${urlMatch}, gapFromStart=${Math.round(gapFromStart)}min, gapFromEnd=${Math.round(gapMinutes)}min, isWithinSession=${isWithinSession}`);
             }
 
             // Determine confidence level
             let confidence = 'none';
 
-            // HIGH confidence: URL match AND comment is AFTER session start
-            // Frank must visit the site before commenting
-            if (urlMatch && commentTime > sessionStart) {
+            // HIGH confidence: URL match AND comment within 60 min of session start
+            // Frank must visit the page before commenting (can't comment at exact start time)
+            // Measured from session START (not end) so session length doesn't affect confidence
+            if (urlMatch && commentTime > sessionStart && gapFromStart <= 60) {
                 confidence = 'high';
+            // MEDIUM confidence: URL match AND comment 60-120 min after session start
+            // Frank visited the page in a previous session, then commented later
+            } else if (urlMatch && commentTime > sessionStart && gapFromStart > 60 && gapFromStart <= 120) {
+                confidence = 'medium';
             // LOW confidence: No URL match but close time proximity
             // Comments must be within session OR 0-60 min AFTER session end (never before session start)
             } else if (!urlMatch && (isWithinSession || (gapMinutes >= 0 && gapMinutes <= 60))) {

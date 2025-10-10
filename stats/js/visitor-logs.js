@@ -23,6 +23,17 @@ let state = {
     currentSnapshot: null
 };
 
+// Helper functions for Calculate Analysis button state
+function enableCalculateButton() {
+    const btn = document.getElementById('calculate-analysis-btn');
+    if (btn) btn.disabled = false;
+}
+
+function disableCalculateButton() {
+    const btn = document.getElementById('calculate-analysis-btn');
+    if (btn) btn.disabled = true;
+}
+
 // Initialize the module
 export async function initializeVisitorLogs() {
     console.log('=== Initializing Visitor Logs Module ===');
@@ -291,6 +302,10 @@ function setupEventListeners() {
                 alert('Please select a snapshot first');
                 return;
             }
+
+            // Disable calculate analysis button during sync
+            disableCalculateButton();
+
             await autoSyncWordPressData(state.currentSnapshotId);
 
             // Update all data source statuses after sync
@@ -309,6 +324,9 @@ function setupEventListeners() {
 
             // Reload snapshots dropdown to refresh session counts
             await loadSnapshots();
+
+            // Re-enable calculate analysis button after sync completes
+            enableCalculateButton();
         });
     }
 
@@ -322,7 +340,8 @@ function setupEventListeners() {
                 loadSnapshots,
                 updateDataSourceStatus,
                 autoSyncWordPressData,
-                recalculateSessionsForSnapshot
+                recalculateSessionsForSnapshot,
+                disableCalculateButton
             });
         });
     }
@@ -423,7 +442,8 @@ async function confirmMapping() {
             updateActiveDatasetCard,
             loadSnapshots,
             updateDataSourceStatus,
-            autoSyncWordPressData
+            autoSyncWordPressData,
+            disableCalculateButton
         });
 
     } catch (error) {
@@ -589,6 +609,9 @@ function showUploadResults(total, added, skipped, sessions) {
 
         resultsDiv.classList.remove('hidden');
     }
+
+    // Enable calculate analysis button now that data is processed
+    enableCalculateButton();
 }
 
 // Load snapshots from database
@@ -682,6 +705,8 @@ async function handleSnapshotSelect(event) {
         hideAllVisualizations();
         // Disable delete button
         document.getElementById('delete-snapshot-btn').disabled = true;
+        // Disable calculate analysis button
+        disableCalculateButton();
         // Update active dataset card
         updateActiveDatasetCard(null);
         return;
@@ -701,6 +726,9 @@ async function handleSnapshotSelect(event) {
 
         // Enable delete button
         document.getElementById('delete-snapshot-btn').disabled = false;
+
+        // Enable calculate analysis button
+        enableCalculateButton();
 
         // Update active dataset card
         updateActiveDatasetCard(snapshot);

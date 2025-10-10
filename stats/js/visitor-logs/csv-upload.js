@@ -257,10 +257,14 @@ export async function processAndUpload(state, callbacks) {
         updateActiveDatasetCard,
         loadSnapshots,
         updateDataSourceStatus,
-        autoSyncWordPressData
+        autoSyncWordPressData,
+        disableCalculateButton
     } = callbacks;
 
     try {
+        // Disable calculate analysis button during processing
+        if (disableCalculateButton) disableCalculateButton();
+
         // Show loading state with spinner
         const uploadBtn = document.getElementById('upload-log-btn');
         if (uploadBtn) {

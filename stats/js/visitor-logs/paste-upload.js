@@ -187,10 +187,14 @@ export async function processPastedUpload(state, callbacks) {
         loadSnapshots,
         updateDataSourceStatus,
         autoSyncWordPressData,
-        recalculateSessionsForSnapshot
+        recalculateSessionsForSnapshot,
+        disableCalculateButton
     } = callbacks;
 
     try {
+        // Disable calculate analysis button during processing
+        if (disableCalculateButton) disableCalculateButton();
+
         // Get textarea value
         const textarea = document.getElementById('paste-logs-input');
         const statusDiv = document.getElementById('paste-status');
