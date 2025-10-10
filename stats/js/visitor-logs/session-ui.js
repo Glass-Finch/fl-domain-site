@@ -427,14 +427,14 @@ export async function renderSessionNavigator(events, state) {
                                     const authorLabel = targetComment.is_frank ? 'Frank' :
                                                        targetComment.is_maki ? 'Maki' : targetComment.author_name;
 
-                                    // Truncate to 200 words (preserve HTML)
+                                    // Truncate to 100 words (preserve HTML)
                                     const words = targetComment.comment_text.split(/\s+/);
-                                    const truncated = words.slice(0, 200).join(' ') + (words.length > 200 ? '...' : '');
+                                    const truncated = words.slice(0, 100).join(' ') + (words.length > 100 ? '...' : '');
 
                                     innerHTML += `
                                         <div class="mt-2 p-2 bg-dark-surface rounded border border-dark-border">
                                             <div class="flex items-center space-x-2 mb-1">
-                                                <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${escapeHtml(authorLabel)}</span>
+                                                <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${authorLabel}</span>
                                             </div>
                                             <div class="text-xs text-dark-muted leading-relaxed">${truncated}</div>
                                         </div>
@@ -557,14 +557,14 @@ export async function renderSessionNavigator(events, state) {
                 const authorLabel = targetComment.is_frank ? 'Frank' :
                                    targetComment.is_maki ? 'Maki' : targetComment.author_name;
 
-                // Truncate to 200 words (preserve HTML)
+                // Truncate to 100 words (preserve HTML)
                 const words = targetComment.comment_text.split(/\s+/);
-                const truncated = words.slice(0, 200).join(' ') + (words.length > 200 ? '...' : '');
+                const truncated = words.slice(0, 100).join(' ') + (words.length > 100 ? '...' : '');
 
                 innerHTML += `
                     <div class="mt-2 p-2 bg-dark-surface rounded border border-dark-border">
                         <div class="flex items-center space-x-2 mb-1">
-                            <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${escapeHtml(authorLabel)}</span>
+                            <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${authorLabel}</span>
                         </div>
                         <div class="text-xs text-dark-muted leading-relaxed">${truncated}</div>
                     </div>

@@ -262,9 +262,9 @@ export function detectSessions(events, comments = []) {
             // Determine confidence level
             let confidence = 'none';
 
-            // HIGH confidence: URL match (regardless of time gap within 90-minute window)
-            // If we have a URL match, we KNOW the comment is about a post they visited
-            if (urlMatch) {
+            // HIGH confidence: URL match AND comment is AFTER session start
+            // Frank must visit the site before commenting
+            if (urlMatch && commentTime > sessionStart) {
                 confidence = 'high';
             // LOW confidence: No URL match but close time proximity
             // Comments must be within session OR 0-60 min AFTER session end (never before session start)
