@@ -186,7 +186,8 @@ export async function processPastedUpload(state, callbacks) {
         updateActiveDatasetCard,
         loadSnapshots,
         updateDataSourceStatus,
-        autoSyncWordPressData
+        autoSyncWordPressData,
+        recalculateSessionsForSnapshot
     } = callbacks;
 
     try {
@@ -197,6 +198,15 @@ export async function processPastedUpload(state, callbacks) {
         if (!textarea || !textarea.value.trim()) {
             if (statusDiv) {
                 statusDiv.textContent = 'Please paste some visit logs first';
+                statusDiv.className = 'mt-2 text-sm text-error';
+            }
+            return;
+        }
+
+        // Check if a snapshot is currently selected
+        if (!state.currentSnapshotId) {
+            if (statusDiv) {
+                statusDiv.textContent = 'Please select or upload a snapshot first';
                 statusDiv.className = 'mt-2 text-sm text-error';
             }
             return;
@@ -230,7 +240,7 @@ export async function processPastedUpload(state, callbacks) {
         }
 
         if (statusDiv) {
-            statusDiv.textContent = `Parsed ${events.length} events. Uploading...`;
+            statusDiv.textContent = `Parsed ${events.length} events. Adding to existing snapshot...`;
             statusDiv.className = 'mt-2 text-sm text-brand-blue';
         }
 
@@ -240,57 +250,19 @@ export async function processPastedUpload(state, callbacks) {
         // Sort by timestamp (handle unordered input)
         events.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
-        // Detect sessions (no comments passed for paste upload)
-        const { events: eventsWithSessions } = detectSessions(events, []);
-
-        // Generate unique snapshot name with timestamp
-        const uploadTimestamp = new Date().toLocaleString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-        });
-        const snapshotName = `Pasted Logs - ${uploadTimestamp}`;
-
-        // Calculate metadata
-        const metadata = {
-            file_name: 'pasted-logs',
-            snapshot_name: snapshotName,
-            total_events: eventsWithSessions.length,
-            latest_activity_timestamp: eventsWithSessions[eventsWithSessions.length - 1].timestamp,
-            date_range_start: eventsWithSessions[0].date || eventsWithSessions[0].timestamp.split('T')[0],
-            date_range_end: eventsWithSessions[eventsWithSessions.length - 1].date || eventsWithSessions[eventsWithSessions.length - 1].timestamp.split('T')[0],
-            unique_pages: new Set(eventsWithSessions.map(e => e.landed_url)).size,
-            session_count: Math.max(...eventsWithSessions.map(e => e.session_number))
-        };
-
-        // Create snapshot record
-        const { data: snapshot, error: snapshotError } = await supabase
-            .from('visitor_log_snapshots')
-            .insert({
-                ...metadata,
-                events_added: 0,
-                events_skipped: 0
-            })
-            .select()
-            .single();
-
-        if (snapshotError) throw snapshotError;
-
-        // Prepare events for insertion
-        const eventsToInsert = eventsWithSessions.map(event => ({
-            snapshot_id: snapshot.id,
+        // Prepare events for insertion WITHOUT session detection
+        // Sessions will be recalculated for the entire snapshot after insertion
+        const eventsToInsert = events.map(event => ({
+            snapshot_id: state.currentSnapshotId,
             timestamp: event.timestamp,
             referral_url: event.referral_url,
             landed_title: event.landed_title,
             landed_url: event.landed_url,
             date: event.date || event.timestamp.split('T')[0],
-            session_number: event.session_number
+            session_number: 0  // Temporary - will be recalculated
         }));
 
         // Insert events with deduplication using upsert
-        // ignoreDuplicates will silently skip conflicts based on timestamp+landed_url
         const { data: insertedEvents, error: insertError } = await supabase
             .from('visitor_log_events')
             .upsert(eventsToInsert, {
@@ -301,43 +273,77 @@ export async function processPastedUpload(state, callbacks) {
 
         if (insertError) {
             console.error('Error inserting events:', insertError);
+            throw insertError;
         }
 
-        // Calculate actual counts
         const added = insertedEvents ? insertedEvents.length : 0;
         const skipped = eventsToInsert.length - added;
 
-        // Update snapshot with actual counts
+        if (statusDiv) {
+            statusDiv.textContent = `Added ${added} events. Recalculating sessions...`;
+            statusDiv.className = 'mt-2 text-sm text-brand-blue';
+        }
+
+        // Recalculate sessions for the entire snapshot
+        const result = await recalculateSessionsForSnapshot(state.currentSnapshotId);
+
+        if (!result.success) {
+            throw new Error(`Session recalculation failed: ${result.error}`);
+        }
+
+        // Fetch ALL events for metadata calculation
+        const { data: allEvents, error: fetchError } = await supabase
+            .from('visitor_log_events')
+            .select('*')
+            .eq('snapshot_id', state.currentSnapshotId)
+            .order('timestamp', { ascending: true });
+
+        if (fetchError) throw fetchError;
+
+        // Update snapshot metadata
+        const sortedEvents = allEvents.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const metadata = {
+            total_events: sortedEvents.length,
+            latest_activity_timestamp: sortedEvents[sortedEvents.length - 1].timestamp,
+            date_range_start: sortedEvents[0].date || sortedEvents[0].timestamp.split('T')[0],
+            date_range_end: sortedEvents[sortedEvents.length - 1].date || sortedEvents[sortedEvents.length - 1].timestamp.split('T')[0],
+            unique_pages: new Set(sortedEvents.map(e => e.landed_url)).size,
+            session_count: result.sessionCount
+        };
+
         await supabase
             .from('visitor_log_snapshots')
-            .update({
-                events_added: added,
-                events_skipped: skipped
-            })
-            .eq('id', snapshot.id);
+            .update(metadata)
+            .eq('id', state.currentSnapshotId);
+
+        // Fetch updated snapshot
+        const { data: snapshot, error: snapshotError } = await supabase
+            .from('visitor_log_snapshots')
+            .select('*')
+            .eq('id', state.currentSnapshotId)
+            .single();
+
+        if (snapshotError) throw snapshotError;
 
         // Show results
         showUploadResults(metadata.total_events, added, skipped, metadata.session_count);
 
-        // Update state with new snapshot
-        state.currentSnapshotId = snapshot.id;
+        // Update state
         state.currentSnapshot = snapshot;
 
-        // Update active dataset card
+        // Update UI
         updateActiveDatasetCard(snapshot);
-
-        // Reload snapshots
         await loadSnapshots();
 
         // Update visitor logs data source status
         const { data: snapshots } = await supabase
             .from('visitor_log_snapshots')
             .select('*', { count: 'exact' });
-        await updateDataSourceStatus('visitor_logs', snapshots?.length || 0, 'Uploaded');
+        await updateDataSourceStatus('visitor_logs', snapshots?.length || 0, 'Updated');
 
-        // Auto-sync WordPress data and recalculate sessions
-        console.log('Starting automatic WordPress sync and session recalculation...');
-        await autoSyncWordPressData(snapshot.id);
+        // Auto-sync WordPress data (updates sessions with comments)
+        console.log('Auto-syncing WordPress data after adding events...');
+        await autoSyncWordPressData(state.currentSnapshotId);
 
         // Update all data source statuses after sync
         const { count: postsCount } = await supabase
@@ -360,7 +366,7 @@ export async function processPastedUpload(state, callbacks) {
         textarea.value = '';
 
         if (statusDiv) {
-            statusDiv.textContent = `✅ Upload complete! ${added} events added, ${skipped} skipped (duplicates)`;
+            statusDiv.textContent = `✅ Added ${added} events to existing snapshot! ${skipped} skipped (duplicates). ${metadata.session_count} total sessions.`;
             statusDiv.className = 'mt-2 text-sm text-success';
         }
 

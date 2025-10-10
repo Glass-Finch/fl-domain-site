@@ -321,7 +321,8 @@ function setupEventListeners() {
                 updateActiveDatasetCard,
                 loadSnapshots,
                 updateDataSourceStatus,
-                autoSyncWordPressData
+                autoSyncWordPressData,
+                recalculateSessionsForSnapshot
             });
         });
     }
@@ -1149,3 +1150,6 @@ async function loadPostContentAndComments(postId, postContent, container) {
         container.innerHTML = '<p class="text-error text-sm">Error loading content</p>';
     }
 }
+
+// Export functions needed by other modules
+export { recalculateSessionsForSnapshot };
