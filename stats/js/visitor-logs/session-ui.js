@@ -121,10 +121,9 @@ export async function renderSessionNavigator(events, state) {
             if (assignedComments.has(c.comment_id)) return;
 
             const commentTime = new Date(c.comment_date);
-            const gapFromLastEvent = (commentTime - sessionEndTime) / (1000 * 60);
 
-            // Include comment if it's within 60 minutes after the last event
-            if (gapFromLastEvent >= 0 && gapFromLastEvent <= 60) {
+            // Trust database session assignment instead of recalculating
+            if (c.session_number === parseInt(sessionNum)) {
                 allActivity.push({
                     time: commentTime,
                     type: 'comment',
@@ -138,18 +137,32 @@ export async function renderSessionNavigator(events, state) {
         // Sort by time
         allActivity.sort((a, b) => a.time - b.time);
 
-        // Calculate duration using ONLY Frank's activities (events + Frank's comments)
-        // This excludes Maki's comments from time calculations
-        const frankActivity = allActivity.filter(a =>
-            a.type === 'event' || (a.type === 'comment' && a.data.is_frank === true)
+        // Calculate duration: Start = first event (never comment), End = last event or Frank comment within 60min
+        // Session start time is always first page visit (Frank can't comment before visiting)
+        const startTime = new Date(firstEvent.timestamp);
+
+        // End time extends to last Frank comment if it's within 60 min of last event
+        const lastEventTime = new Date(lastEvent.timestamp);
+        const frankComments = allActivity.filter(a =>
+            a.type === 'comment' && a.data.is_frank === true
         );
 
-        const startTime = frankActivity[0].time;
-        const endTime = frankActivity[frankActivity.length - 1].time;
+        let endTime = lastEventTime;
+        if (frankComments.length > 0) {
+            const lastComment = frankComments[frankComments.length - 1];
+            const gapMinutes = (lastComment.time - lastEventTime) / (1000 * 60);
+            // Only extend end time if comment is within 60 min of last event
+            if (gapMinutes >= 0 && gapMinutes <= 60) {
+                endTime = lastComment.time;
+            }
+        }
+
         const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
 
-        // Check if session has comments
-        const hasComment = allActivity.some(a => a.type === 'comment');
+        // Check if session has Frank comments (only Frank comments trigger icon)
+        const hasFrankComment = allActivity.some(a =>
+            a.type === 'comment' && a.data.is_frank === true
+        );
 
         // Get entry referral
         const entryReferral = firstEvent.referral_url || 'Direct';
@@ -164,9 +177,9 @@ export async function renderSessionNavigator(events, state) {
         header.innerHTML = `
             <div class="flex-1">
                 <span class="text-white font-medium">Session ${sessionNum}</span>
-                ${hasComment ? '<span class="ml-2">💬</span>' : ''}
+                ${hasFrankComment ? '<span class="ml-2">💬</span>' : ''}
                 <span class="text-dark-muted text-sm ml-2">
-                    ${new Date(firstEvent.timestamp).toLocaleString()}
+                    ${new Date(firstEvent.timestamp).toLocaleString()} - ${new Date(lastEvent.timestamp).toLocaleTimeString()}
                 </span>
             </div>
             <div class="flex items-center space-x-4 text-sm text-dark-muted">
@@ -259,16 +272,24 @@ export async function renderSessionNavigator(events, state) {
 
                             if (item.type === 'page_visit') {
                                 const event = item.data;
-                                eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
                                 let referralText = 'Direct';
+                                let referralClass = '';
                                 if (event.referral_url) {
                                     try {
-                                        referralText = new URL(event.referral_url).pathname;
+                                        const url = new URL(event.referral_url);
+                                        if (url.hostname.includes('secretblog.shubadub.com')) {
+                                            referralText = url.pathname || '/';
+                                        } else {
+                                            // External referral - show hostname and highlight
+                                            referralText = url.hostname;
+                                            referralClass = 'bg-brand-blue bg-opacity-10 border-l-2 border-brand-blue';
+                                        }
                                     } catch (e) {
                                         referralText = event.referral_url;
                                     }
                                 }
                                 const title = event.landed_title || event.landed_url;
+                                eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors ${referralClass}`;
 
                                 eventDiv.innerHTML = `
                                     <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
@@ -338,18 +359,25 @@ export async function renderSessionNavigator(events, state) {
         // Initially render just the page visits (blog data will load async)
         sessionEvents.forEach((event, index) => {
             const eventDiv = document.createElement('div');
-            eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors';
-
             const time = new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             let referralText = 'Direct';
+            let referralClass = '';
             if (event.referral_url) {
                 try {
-                    referralText = new URL(event.referral_url).pathname;
+                    const url = new URL(event.referral_url);
+                    if (url.hostname.includes('secretblog.shubadub.com')) {
+                        referralText = url.pathname || '/';
+                    } else {
+                        // External referral - show hostname and highlight
+                        referralText = url.hostname;
+                        referralClass = 'bg-brand-blue bg-opacity-10 border-l-2 border-brand-blue';
+                    }
                 } catch (e) {
                     referralText = event.referral_url;
                 }
             }
             const title = event.landed_title || event.landed_url;
+            eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors ${referralClass}`;
 
             eventDiv.innerHTML = `
                 <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>

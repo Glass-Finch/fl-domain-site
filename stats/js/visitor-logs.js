@@ -20,7 +20,7 @@ const FIELD_PATTERNS = {
 };
 
 // Session detection constants
-const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes
+const ENHANCED_SESSION_GAP_MINUTES = 90; // Session gap set to 90 minutes (1.5 hours)
 const FRANKLISK_DOMAIN = 'franklisk.com';
 
 // Module state
@@ -302,6 +302,23 @@ function setupEventListeners() {
                 return;
             }
             await autoSyncWordPressData(state.currentSnapshotId);
+
+            // Update all data source statuses after sync
+            const { count: postsCount } = await state.supabase
+                .from('blog_posts').select('*', { count: 'exact', head: true });
+            await updateDataSourceStatus('blog_posts', postsCount || 0, 'Synced');
+
+            const { count: commentsCount } = await state.supabase
+                .from('blog_comments').select('*', { count: 'exact', head: true });
+            await updateDataSourceStatus('blog_comments', commentsCount || 0, 'Synced');
+
+            const { count: frankCount } = await state.supabase
+                .from('blog_comments').select('*', { count: 'exact', head: true })
+                .eq('is_frank', true);
+            await updateDataSourceStatus('frank_comments', frankCount || 0, 'Synced');
+
+            // Reload snapshots dropdown to refresh session counts
+            await loadSnapshots();
         });
     }
 }
@@ -937,15 +954,15 @@ function detectSessions(events, comments = []) {
             const minutesSinceLastEvent = (currentTime - lastEventTime) / (1000 * 60);
 
             // Start new session if:
-            // 1. Referral is from franklisk.com (external - indicates return visit) OR
-            // 2. Gap > 60 minutes
-            if (event.referral_url) {
+            // 1. Gap > 90 minutes (checked first to fix bug with internal referrals), OR
+            // 2. Referral is from franklisk.com (external - indicates return visit)
+            if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
+                sessionNumber++;
+            } else if (event.referral_url) {
                 const referralDomain = extractDomain(event.referral_url);
                 if (referralDomain && referralDomain.includes(FRANKLISK_DOMAIN)) {
                     sessionNumber++;
                 }
-            } else if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
-                sessionNumber++;
             }
         }
 
@@ -998,6 +1015,16 @@ function detectSessions(events, comments = []) {
                 console.log(`[Comment #${idx + 1}] extracted commentSlug: "${commentSlug}"`);
             }
 
+            // Calculate time gap first (cheap operation)
+            const gapMinutes = (commentTime - sessionEnd) / (1000 * 60);
+
+            // EARLY EXIT #1: Skip sessions way in the future (comment before session started)
+            // If comment is more than 90 minutes before session, skip entirely
+            if (gapMinutes < -90) {
+                return;
+            }
+
+            // Now calculate URL match (expensive operation - loops through all session events)
             const urlMatch = commentSlug && sessionEvents.some(e => {
                 const visitedSlug = extractPostSlug(e.landed_url);
                 const match = visitedSlug === commentSlug;
@@ -1010,18 +1037,15 @@ function detectSessions(events, comments = []) {
                 return match;
             });
 
-            // Calculate time gap (how long after last event was the comment)
-            const gapMinutes = (commentTime - sessionEnd) / (1000 * 60);
+            // EARLY EXIT #2: Skip sessions far away with no URL match
+            // Low confidence window is 0 to +60 minutes after session end (comments can't be before session)
+            if (!urlMatch && (gapMinutes > 60 || gapMinutes < -90)) {
+                return; // Skip this session entirely
+            }
 
             // Also calculate if comment is WITHIN the session
             const gapFromStart = (commentTime - sessionStart) / (1000 * 60);
             const isWithinSession = commentTime >= sessionStart && commentTime <= sessionEnd;
-
-            // EARLY EXIT: Skip sessions that are too far away in time AND have no URL match possibility
-            // Low confidence window is -30 to +60 minutes, so skip anything outside that unless we have a URL match
-            if (!urlMatch && (gapMinutes > 60 || gapMinutes < -30)) {
-                return; // Skip this session entirely
-            }
 
             // DEBUG: Log confidence calculation for every 4th comment
             if (idx % 4 === 0) {
@@ -1031,12 +1055,13 @@ function detectSessions(events, comments = []) {
             // Determine confidence level
             let confidence = 'none';
 
-            // HIGH confidence: URL match (regardless of time gap)
+            // HIGH confidence: URL match (regardless of time gap within 90-minute window)
             // If we have a URL match, we KNOW the comment is about a post they visited
             if (urlMatch) {
                 confidence = 'high';
             // LOW confidence: No URL match but close time proximity
-            } else if (!urlMatch && (isWithinSession || (gapMinutes >= -30 && gapMinutes <= 60))) {
+            // Comments must be within session OR 0-60 min AFTER session end (never before session start)
+            } else if (!urlMatch && (isWithinSession || (gapMinutes >= 0 && gapMinutes <= 60))) {
                 confidence = 'low';
             }
 
@@ -1456,7 +1481,14 @@ async function loadSnapshotData(snapshotId) {
             .eq('id', snapshotId)
             .single();
 
-        if (snapshotError) throw snapshotError;
+        if (snapshotError) {
+            console.error('Error fetching snapshot:', snapshotError);
+            throw new Error(`Snapshot not found or inaccessible: ${snapshotError.message}`);
+        }
+
+        if (!snapshot) {
+            throw new Error('Snapshot not found');
+        }
 
         // Update current snapshot display in card #1
         const currentSnapshotEl = document.getElementById('visitor-logs-current-snapshot');
