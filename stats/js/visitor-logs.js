@@ -6,7 +6,7 @@ import { DateUtils } from '../../shared/utils.js';
 import { state as globalState } from './utils.js';
 import { autoSyncWordPressData as autoSyncWP } from './visitor-logs/wordpress-sync.js';
 import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors } from './visitor-logs/blog-content.js';
-import { renderSessionNavigator, renderEventsTable, renderTimeline, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
+import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
 
 console.log('Visitor Logs module loading...');
 
@@ -769,6 +769,23 @@ async function processAndUpload() {
         console.log('Starting automatic WordPress sync and session recalculation...');
         await autoSyncWordPressData(snapshot.id);
 
+        // Update all data source statuses after sync
+        const { count: postsCount } = await state.supabase
+            .from('blog_posts').select('*', { count: 'exact', head: true });
+        await updateDataSourceStatus('blog_posts', postsCount || 0, 'Synced');
+
+        const { count: commentsCount } = await state.supabase
+            .from('blog_comments').select('*', { count: 'exact', head: true });
+        await updateDataSourceStatus('blog_comments', commentsCount || 0, 'Synced');
+
+        const { count: frankCount } = await state.supabase
+            .from('blog_comments').select('*', { count: 'exact', head: true })
+            .eq('is_frank', true);
+        await updateDataSourceStatus('frank_comments', frankCount || 0, 'Synced');
+
+        // Reload snapshots dropdown to refresh session counts
+        await loadSnapshots();
+
         // Reset upload button
         if (uploadBtn) {
             uploadBtn.innerHTML = 'Upload & Process';
@@ -1513,8 +1530,6 @@ async function loadSnapshotData(snapshotId) {
         // Render visualizations
         await renderSessionNavigator(events, state);
         await renderEventsTable(events, state, navigateToBlogPost);
-        // Simple bar chart showing events and sessions per day
-        renderTimeline(events);
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
@@ -1584,13 +1599,8 @@ function loadSavedFieldMapping() {
 // ============================================================================
 // VISUALIZATION FUNCTIONS
 // ============================================================================
-// Note: Session rendering functions (renderSessionNavigator, renderEventsTable, renderTimeline)
+// Note: Session rendering functions (renderSessionNavigator, renderEventsTable)
 // hideAllVisualizations(), and showOverview() are now in visitor-logs/session-ui.js
-
-// OLD IMPLEMENTATIONS REMOVED - Functions extracted to session-ui.js:
-// - renderSessionNavigator() with Frank comment validation
-// - renderEventsTable() with blog posts/comments
-// - renderTimeline() with chart.js visualization
 
 // Escape HTML to prevent XSS - keeping this here as it's used elsewhere
 function escapeHtml(text) {
