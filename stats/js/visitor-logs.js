@@ -377,10 +377,7 @@ async function handleCalculateAnalysis() {
         return;
     }
 
-    // Load the selected snapshot
-    await loadSnapshotData(state.currentSnapshotId);
-
-    // Show the analysis results
+    // Show the analysis results (data is already loaded from snapshot selection)
     if (analysisResults) {
         analysisResults.classList.remove('hidden');
         // Scroll to analysis results
