@@ -1037,9 +1037,9 @@ function detectSessions(events, comments = []) {
                 return match;
             });
 
-            // EARLY EXIT #2: Skip sessions far away with no URL match
-            // Low confidence window is 0 to +60 minutes after session end (comments can't be before session)
-            if (!urlMatch && (gapMinutes > 60 || gapMinutes < -90)) {
+            // EARLY EXIT #2: Skip sessions outside 60-minute window
+            // Comments can only be 0-60 min after session end, regardless of URL match
+            if (gapMinutes > 60 || gapMinutes < -90) {
                 return; // Skip this session entirely
             }
 

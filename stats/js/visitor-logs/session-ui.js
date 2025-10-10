@@ -122,8 +122,8 @@ export async function renderSessionNavigator(events, state) {
 
             const commentTime = new Date(c.comment_date);
 
-            // Trust database session assignment instead of recalculating
-            if (c.session_number === parseInt(sessionNum)) {
+            // Frank: Trust database session assignment
+            if (c.is_frank && c.session_number === parseInt(sessionNum)) {
                 allActivity.push({
                     time: commentTime,
                     type: 'comment',
@@ -131,6 +131,20 @@ export async function renderSessionNavigator(events, state) {
                 });
                 // Mark as assigned
                 assignedComments.add(c.comment_id);
+            }
+            // Maki: Time-based assignment (0-60 min after session end)
+            else if (c.is_maki) {
+                const gapMinutes = (commentTime - sessionEndTime) / (1000 * 60);
+                if ((commentTime >= sessionStartTime && commentTime <= sessionEndTime) ||
+                    (gapMinutes >= 0 && gapMinutes <= 60)) {
+                    allActivity.push({
+                        time: commentTime,
+                        type: 'comment',
+                        data: c
+                    });
+                    // Mark as assigned
+                    assignedComments.add(c.comment_id);
+                }
             }
         });
 
@@ -179,7 +193,7 @@ export async function renderSessionNavigator(events, state) {
                 <span class="text-white font-medium">Session ${sessionNum}</span>
                 ${hasFrankComment ? '<span class="ml-2">💬</span>' : ''}
                 <span class="text-dark-muted text-sm ml-2">
-                    ${new Date(firstEvent.timestamp).toLocaleString()} - ${new Date(lastEvent.timestamp).toLocaleTimeString()}
+                    ${new Date(firstEvent.timestamp).toLocaleString()} - ${endTime.toLocaleTimeString()}
                 </span>
             </div>
             <div class="flex items-center space-x-4 text-sm text-dark-muted">
