@@ -1016,21 +1016,21 @@ function detectSessions(events, comments = []) {
             sessionChecks: []
         };
 
+        // OPTIMIZATION: Extract comment slug ONCE before looping through sessions
+        // This handles cases where comment URL is /post-slug/comment-page-1/ vs visited URL /post-slug/
+        const commentSlug = extractPostSlug(commentUrl);
+
+        // DEBUG: Log slug extraction for problem comments (ONCE per comment, not per session)
+        if (idx < 5 || commentSlug === null) {
+            console.log(`[Comment #${idx + 1}] commentUrl: ${commentUrl}`);
+            console.log(`[Comment #${idx + 1}] extracted commentSlug: "${commentSlug}"`);
+        }
+
         // Search through all sessions to find the best match
         Object.keys(sessionsByNumber).forEach(sn => {
             const sessionEvents = sessionsByNumber[sn];
             const sessionStart = new Date(sessionEvents[0].timestamp);
             const sessionEnd = new Date(sessionEvents[sessionEvents.length - 1].timestamp);
-
-            // Check if comment post matches any visited post by comparing slugs
-            // This handles cases where comment URL is /post-slug/comment-page-1/ vs visited URL /post-slug/
-            const commentSlug = extractPostSlug(commentUrl);
-
-            // DEBUG: Log slug extraction for problem comments
-            if (idx < 5 || commentSlug === null) {
-                console.log(`[Comment #${idx + 1}] commentUrl: ${commentUrl}`);
-                console.log(`[Comment #${idx + 1}] extracted commentSlug: "${commentSlug}"`);
-            }
 
             // Calculate time gap first (cheap operation)
             const gapMinutes = (commentTime - sessionEnd) / (1000 * 60);
