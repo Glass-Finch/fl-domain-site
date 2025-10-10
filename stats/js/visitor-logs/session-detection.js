@@ -2,7 +2,7 @@
 // Handles session detection and comment-to-session matching
 
 // Session detection constants
-export const ENHANCED_SESSION_GAP_MINUTES = 90; // Session gap set to 90 minutes (1.5 hours)
+export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)
 export const FRANKLISK_DOMAIN = 'franklisk.com';
 
 // Extract domain from URL

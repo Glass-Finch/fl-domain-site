@@ -17,6 +17,21 @@ export function escapeHtml(text) {
 }
 
 /**
+ * Extract comment ID from URL hash
+ * @param {string} url - URL to parse
+ * @returns {number|null} Comment ID or null
+ */
+function extractCommentIdFromUrl(url) {
+    if (!url) return null;
+
+    // Match patterns: #comment-62 or #62
+    const match = url.match(/#comment-(\d+)|#(\d+)$/);
+    if (!match) return null;
+
+    return parseInt(match[1] || match[2]);
+}
+
+/**
  * Hide all visualization containers
  */
 export function hideAllVisualizations() {
@@ -77,6 +92,32 @@ export async function renderSessionNavigator(events, state) {
         console.error('Error loading comments for navigator:', err);
     }
 
+    // Load ALL blog posts with content for word count analysis
+    let blogPosts = [];
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_posts')
+            .select('post_id, title, url, content, published_at');
+        if (!error && data) {
+            blogPosts = data;
+        }
+    } catch (err) {
+        console.error('Error loading blog posts for navigator:', err);
+    }
+
+    // Load ALL blog comments for preview when Frank navigates to specific comments
+    let allCommentsForPreview = [];
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_comments')
+            .select('comment_id, comment_text, author_name, is_frank, is_maki');
+        if (!error && data) {
+            allCommentsForPreview = data;
+        }
+    } catch (err) {
+        console.error('Error loading all comments for preview:', err);
+    }
+
     // Group events by session
     const sessions = {};
     events.forEach(event => {
@@ -86,6 +127,48 @@ export async function renderSessionNavigator(events, state) {
         }
         sessions[sessionNum].push(event);
     });
+
+    /**
+     * Calculate content-based time extension for session end
+     * @param {object} lastEvent - Last event in session
+     * @param {Array} frankComments - Frank comments in session
+     * @param {Array} blogPosts - All blog posts with content
+     * @returns {number} Extension in minutes
+     */
+    function calculateSessionExtension(lastEvent, frankComments, blogPosts) {
+        // Rule 1: No extension if Frank left a comment (comment time already extends session)
+        if (frankComments.length > 0) {
+            return 0;
+        }
+
+        // Rule 2: No extension if last event came from franklisk.com referral
+        if (lastEvent.referral_url && lastEvent.referral_url.includes('franklisk.com')) {
+            return 0;
+        }
+
+        const lastUrl = lastEvent.landed_url || '';
+
+        // Rule 3: Home page or latest comments → +0.5 min
+        if (lastUrl === '/' || lastUrl === 'https://secretblog.shubadub.com/' ||
+            lastUrl.includes('/latest-comments')) {
+            return 0.5;
+        }
+
+        // Rule 4: Try to match blog post and check word count
+        const matchedPost = blogPosts.find(post => {
+            // Match if the landed URL contains the post URL or vice versa
+            return post.url && (lastUrl.includes(post.url) || post.url.includes(lastUrl));
+        });
+
+        if (matchedPost && matchedPost.content) {
+            const wordCount = matchedPost.content.trim().split(/\s+/).length;
+            // ≥1000 words → +10 min, <1000 words → +5 min
+            return wordCount >= 1000 ? 10 : 5;
+        }
+
+        // Rule 5: Default for any other page → +2 min
+        return 2;
+    }
 
     // Clear existing content
     listContainer.innerHTML = '';
@@ -169,6 +252,12 @@ export async function renderSessionNavigator(events, state) {
             if (gapMinutes >= 0 && gapMinutes <= 60) {
                 endTime = lastComment.time;
             }
+        }
+
+        // Apply content-based time extension
+        const extensionMinutes = calculateSessionExtension(lastEvent, frankComments, blogPosts);
+        if (extensionMinutes > 0) {
+            endTime = new Date(endTime.getTime() + (extensionMinutes * 60 * 1000));
         }
 
         const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
@@ -286,6 +375,12 @@ export async function renderSessionNavigator(events, state) {
 
                             if (item.type === 'page_visit') {
                                 const event = item.data;
+
+                                // Extract comment ID from URL if present
+                                const commentId = extractCommentIdFromUrl(event.landed_url);
+                                const targetComment = commentId ? allCommentsForPreview.find(c => c.comment_id === commentId) : null;
+
+                                // Referral logic
                                 let referralText = 'Direct';
                                 let referralClass = '';
                                 if (event.referral_url) {
@@ -302,16 +397,52 @@ export async function renderSessionNavigator(events, state) {
                                         referralText = event.referral_url;
                                     }
                                 }
-                                const title = event.landed_title || event.landed_url;
+
+                                // If navigating to specific comment, use special styling
+                                if (targetComment) {
+                                    referralClass = 'bg-warning bg-opacity-10 border-l-2 border-warning';
+                                }
+
+                                // Title: show "Post Title → Comment #62" if comment navigation
+                                let displayTitle = event.landed_title || event.landed_url;
+                                if (targetComment) {
+                                    const postTitle = event.landed_title || 'Post';
+                                    displayTitle = `${postTitle} → Comment #${commentId}`;
+                                }
+
                                 eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors ${referralClass}`;
 
-                                eventDiv.innerHTML = `
+                                // Build HTML with comment preview if present
+                                let innerHTML = `
                                     <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
                                     <div class="flex-1 min-w-0">
-                                        <div class="text-white truncate">${escapeHtml(title)}</div>
+                                        <div class="text-white truncate">${escapeHtml(displayTitle)}</div>
                                         <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
-                                    </div>
                                 `;
+
+                                // Add comment preview if navigating to specific comment
+                                if (targetComment) {
+                                    const authorBadgeColor = targetComment.is_frank ? 'brand-blue' :
+                                                             targetComment.is_maki ? 'brand-purple' : 'dark-muted';
+                                    const authorLabel = targetComment.is_frank ? 'Frank' :
+                                                       targetComment.is_maki ? 'Maki' : targetComment.author_name;
+
+                                    // Truncate to 200 words (preserve HTML)
+                                    const words = targetComment.comment_text.split(/\s+/);
+                                    const truncated = words.slice(0, 200).join(' ') + (words.length > 200 ? '...' : '');
+
+                                    innerHTML += `
+                                        <div class="mt-2 p-2 bg-dark-surface rounded border border-dark-border">
+                                            <div class="flex items-center space-x-2 mb-1">
+                                                <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${escapeHtml(authorLabel)}</span>
+                                            </div>
+                                            <div class="text-xs text-dark-muted leading-relaxed">${truncated}</div>
+                                        </div>
+                                    `;
+                                }
+
+                                innerHTML += `</div>`;
+                                eventDiv.innerHTML = innerHTML;
                             } else if (item.type === 'blog_post') {
                                 const post = item.data;
                                 eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-success bg-opacity-10 border-l-2 border-success';
@@ -374,6 +505,12 @@ export async function renderSessionNavigator(events, state) {
         sessionEvents.forEach((event, index) => {
             const eventDiv = document.createElement('div');
             const time = new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            // Extract comment ID from URL if present
+            const commentId = extractCommentIdFromUrl(event.landed_url);
+            const targetComment = commentId ? allCommentsForPreview.find(c => c.comment_id === commentId) : null;
+
+            // Referral logic
             let referralText = 'Direct';
             let referralClass = '';
             if (event.referral_url) {
@@ -390,16 +527,52 @@ export async function renderSessionNavigator(events, state) {
                     referralText = event.referral_url;
                 }
             }
-            const title = event.landed_title || event.landed_url;
+
+            // If navigating to specific comment, use special styling
+            if (targetComment) {
+                referralClass = 'bg-warning bg-opacity-10 border-l-2 border-warning';
+            }
+
+            // Title: show "Post Title → Comment #62" if comment navigation
+            let displayTitle = event.landed_title || event.landed_url;
+            if (targetComment) {
+                const postTitle = event.landed_title || 'Post';
+                displayTitle = `${postTitle} → Comment #${commentId}`;
+            }
+
             eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors ${referralClass}`;
 
-            eventDiv.innerHTML = `
+            // Build HTML with comment preview if present
+            let innerHTML = `
                 <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
                 <div class="flex-1 min-w-0">
-                    <div class="text-white truncate">${escapeHtml(title)}</div>
+                    <div class="text-white truncate">${escapeHtml(displayTitle)}</div>
                     <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
-                </div>
             `;
+
+            // Add comment preview if navigating to specific comment
+            if (targetComment) {
+                const authorBadgeColor = targetComment.is_frank ? 'brand-blue' :
+                                         targetComment.is_maki ? 'brand-purple' : 'dark-muted';
+                const authorLabel = targetComment.is_frank ? 'Frank' :
+                                   targetComment.is_maki ? 'Maki' : targetComment.author_name;
+
+                // Truncate to 200 words (preserve HTML)
+                const words = targetComment.comment_text.split(/\s+/);
+                const truncated = words.slice(0, 200).join(' ') + (words.length > 200 ? '...' : '');
+
+                innerHTML += `
+                    <div class="mt-2 p-2 bg-dark-surface rounded border border-dark-border">
+                        <div class="flex items-center space-x-2 mb-1">
+                            <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${escapeHtml(authorLabel)}</span>
+                        </div>
+                        <div class="text-xs text-dark-muted leading-relaxed">${truncated}</div>
+                    </div>
+                `;
+            }
+
+            innerHTML += `</div>`;
+            eventDiv.innerHTML = innerHTML;
 
             eventsList.appendChild(eventDiv);
         });
