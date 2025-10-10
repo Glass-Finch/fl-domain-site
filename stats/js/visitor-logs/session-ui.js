@@ -213,7 +213,14 @@ export async function renderSessionNavigator(events, state) {
         const eventsList = document.createElement('div');
         eventsList.className = 'p-3 space-y-1';
 
-        // Fetch blog posts and comments for this session's time range (async)
+        // Extract comment IDs from allActivity (which respects assignment tracking)
+        const assignedCommentIds = new Set(
+            allActivity
+                .filter(a => a.type === 'comment')
+                .map(a => a.data.comment_id)
+        );
+
+        // Fetch blog posts and comments for this session (async)
         const sessionStart = startTime.getTime();
         const sessionEnd = endTime.getTime() + (60 * 60 * 1000); // +1 hour buffer
 
@@ -223,13 +230,16 @@ export async function renderSessionNavigator(events, state) {
             .gte('published_at', new Date(sessionStart).toISOString())
             .lte('published_at', new Date(sessionEnd).toISOString())
             .then(({ data: blogPosts }) => {
-                state.supabase
-                    .from('blog_comments')
-                    .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
-                    .or('is_maki.eq.true,is_frank.eq.true')
-                    .gte('comment_date', new Date(sessionStart).toISOString())
-                    .lte('comment_date', new Date(sessionEnd).toISOString())
-                    .then(({ data: blogComments }) => {
+                // Query comments by ID instead of time range to ensure ALL assigned comments are fetched
+                // This fixes the bug where comments outside the time buffer wouldn't render despite showing icon
+                const commentPromise = assignedCommentIds.size > 0
+                    ? state.supabase
+                        .from('blog_comments')
+                        .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
+                        .in('comment_id', Array.from(assignedCommentIds))
+                    : Promise.resolve({ data: [] });
+
+                commentPromise.then(({ data: blogComments }) => {
                         // Merge events with blog data
                         const allSessionEvents = [];
 
@@ -253,24 +263,14 @@ export async function renderSessionNavigator(events, state) {
                             });
                         }
 
-                        // Add blog comments - only ones that were assigned to this session
-                        // Extract comment IDs from allActivity (which respects assignment tracking)
-                        const assignedCommentIds = new Set(
-                            allActivity
-                                .filter(a => a.type === 'comment')
-                                .map(a => a.data.comment_id)
-                        );
-
+                        // Add blog comments - query now fetches ALL assigned comments by ID
                         if (blogComments) {
                             blogComments.forEach(comment => {
-                                // Only include if this comment was assigned to this session
-                                if (assignedCommentIds.has(comment.comment_id)) {
-                                    allSessionEvents.push({
-                                        timestamp: new Date(comment.comment_date),
-                                        type: comment.is_maki ? 'maki_comment' : 'frank_comment',
-                                        data: comment
-                                    });
-                                }
+                                allSessionEvents.push({
+                                    timestamp: new Date(comment.comment_date),
+                                    type: comment.is_maki ? 'maki_comment' : 'frank_comment',
+                                    data: comment
+                                });
                             });
                         }
 

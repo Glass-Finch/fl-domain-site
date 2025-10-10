@@ -1187,9 +1187,28 @@
                         <div class="space-y-6">
                             <!-- 1. Frank's Activity Analysis -->
                             <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
-                                <div class="mb-4">
-                                    <h3 class="text-lg font-semibold text-white">1️⃣ Frank's Activity Analysis</h3>
-                                    <p class="text-sm text-dark-muted mt-1">Upload visitor logs & sync WordPress data</p>
+                                <div class="flex items-start justify-between mb-4">
+                                    <div class="flex-1">
+                                        <h3 class="text-lg font-semibold text-white">1️⃣ Frank's Activity Analysis</h3>
+                                        <p class="text-sm text-dark-muted mt-1">Upload visitor logs & sync WordPress data</p>
+                                    </div>
+                                    <button id="sync-recalculate-btn" class="ml-4 px-3 py-1.5 bg-brand-blue hover:bg-blue-600 text-white font-medium text-xs rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1.5 whitespace-nowrap">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                        </svg>
+                                        <span>Sync & Recalculate</span>
+                                    </button>
+                                </div>
+
+                                <!-- WordPress Sync Progress UI -->
+                                <div id="wp-sync-progress" class="hidden mb-4 p-3 bg-dark-elevated border border-dark-border rounded-lg">
+                                    <div class="flex items-center space-x-2 mb-2">
+                                        <div class="loading-spinner"></div>
+                                        <p id="wp-sync-status" class="text-dark-text text-sm">Processing...</p>
+                                    </div>
+                                    <div class="w-full bg-dark-bg rounded-full h-1.5 overflow-hidden">
+                                        <div id="wp-sync-progress-bar" class="bg-brand-blue h-full transition-all duration-300" style="width: 0%"></div>
+                                    </div>
                                 </div>
 
                                 <!-- Active Dataset Card -->
@@ -1223,16 +1242,38 @@
                                     </div>
                                 </div>
 
-                                <div class="mb-4 text-center text-dark-muted text-xs">OR</div>
+                                <!-- Upload Methods - Side by Side Grid -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                    <!-- CSV Upload Section -->
+                                    <div class="p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                                        <h4 class="text-sm font-medium text-white mb-3">Upload CSV File</h4>
+                                        <div id="csv-upload-interface">
+                                            <div class="flex flex-col space-y-2">
+                                                <input type="file" id="log-file-input" accept=".csv"
+                                                    class="text-sm text-dark-text file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-brand-purple file:text-white hover:file:bg-purple-600 cursor-pointer bg-dark-surface border border-dark-border rounded-lg">
+                                                <button id="upload-log-btn" class="w-full px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                                    Upload & Process
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                                <!-- CSV Upload Row -->
-                                <div id="csv-upload-interface" class="mb-4">
-                                    <div class="flex space-x-2">
-                                        <input type="file" id="log-file-input" accept=".csv"
-                                            class="flex-1 text-sm text-dark-text file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-brand-purple file:text-white hover:file:bg-purple-600 cursor-pointer bg-dark-elevated border border-dark-border rounded-lg">
-                                        <button id="upload-log-btn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap" disabled>
-                                            Upload & Process
-                                        </button>
+                                    <!-- Paste Upload Section -->
+                                    <div class="p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                                        <h4 class="text-sm font-medium text-white mb-3">Paste Visit Logs</h4>
+                                        <p class="text-xs text-dark-muted mb-3">Paste visit logs below. Creates new combined snapshot. Timestamps assumed to be PT.</p>
+                                        <textarea id="paste-logs-input" rows="6"
+                                            class="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-dark-text text-sm font-mono resize-y"
+                                            placeholder="Paste visit logs here..."></textarea>
+                                        <div class="flex space-x-2 mt-2">
+                                            <button id="upload-paste-btn" class="flex-1 px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors">
+                                                Parse & Upload
+                                            </button>
+                                            <button id="clear-paste-btn" class="px-4 py-2 bg-dark-surface hover:bg-dark-border text-dark-text font-medium text-sm rounded-lg transition-colors">
+                                                Clear
+                                            </button>
+                                        </div>
+                                        <div id="paste-status" class="mt-2 text-sm"></div>
                                     </div>
                                 </div>
 
@@ -1250,50 +1291,6 @@
                                             </p>
                                         </div>
                                         <button id="upload-another-btn" class="text-xs text-dark-text hover:text-white transition-colors">New upload</button>
-                                    </div>
-                                </div>
-
-                                <div class="border-t border-dark-border pt-4 mb-4"></div>
-
-                                <!-- Paste Upload Section -->
-                                <div class="mb-4">
-                                    <h4 class="text-sm font-medium text-white mb-2">Or Paste Visit Logs</h4>
-                                    <p class="text-xs text-dark-muted mb-3">Paste visit logs below. Events will be added to the currently selected snapshot. Timestamps assumed to be PT.</p>
-                                    <textarea id="paste-logs-input" rows="10"
-                                        class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm font-mono resize-y"
-                                        placeholder="Paste visit logs here..."></textarea>
-                                    <div class="flex space-x-2 mt-2">
-                                        <button id="upload-paste-btn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors">
-                                            Parse & Upload
-                                        </button>
-                                        <button id="clear-paste-btn" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-dark-text font-medium text-sm rounded-lg transition-colors">
-                                            Clear
-                                        </button>
-                                    </div>
-                                    <div id="paste-status" class="mt-2 text-sm"></div>
-                                </div>
-
-                                <div class="border-t border-dark-border pt-4 mb-4"></div>
-
-                                <!-- Actions Section -->
-                                <div>
-                                    <p class="text-xs text-dark-muted mb-2 uppercase tracking-wide">Actions</p>
-                                    <button id="sync-recalculate-btn" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white font-medium text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                                        </svg>
-                                        <span>Sync WordPress & Recalculate</span>
-                                    </button>
-
-                                    <!-- WordPress Sync Progress UI -->
-                                    <div id="wp-sync-progress" class="hidden mt-3 p-3 bg-dark-elevated border border-dark-border rounded-lg">
-                                        <div class="flex items-center space-x-2 mb-2">
-                                            <div class="loading-spinner"></div>
-                                            <p id="wp-sync-status" class="text-dark-text text-sm">Processing...</p>
-                                        </div>
-                                        <div class="w-full bg-dark-bg rounded-full h-1.5 overflow-hidden">
-                                            <div id="wp-sync-progress-bar" class="bg-brand-blue h-full transition-all duration-300" style="width: 0%"></div>
-                                        </div>
                                     </div>
                                 </div>
                             </div>

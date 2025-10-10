@@ -338,7 +338,7 @@ export async function processAndUpload(state, callbacks) {
         const { data: insertedEvents, error: insertError } = await supabase
             .from('visitor_log_events')
             .upsert(eventsToInsert, {
-                onConflict: 'timestamp,landed_url',
+                onConflict: 'snapshot_id,timestamp,landed_url',
                 ignoreDuplicates: true
             })
             .select();
