@@ -5,7 +5,7 @@ import supabaseConfig from '../../js/supabase-config.js';
 import { DateUtils } from '../../shared/utils.js';
 import { state as globalState } from './utils.js';
 import { autoSyncWordPressData as autoSyncWP } from './visitor-logs/wordpress-sync.js';
-import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors } from './visitor-logs/blog-content.js';
+import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors, formatTimezone } from './visitor-logs/blog-content.js';
 import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
 import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/session-detection.js';
 import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
@@ -20,7 +20,9 @@ let state = {
     parsedData: null,
     fieldMapping: null,
     currentSnapshotId: null,
-    currentSnapshot: null
+    currentSnapshot: null,
+    currentEvents: null, // Cache events to avoid re-fetching
+    selectedTimezone: 'CT' // Default to Central Time (Frank's timezone)
 };
 
 // Helper functions for Calculate Analysis button state
@@ -355,6 +357,63 @@ function setupEventListeners() {
             if (statusDiv) statusDiv.textContent = '';
         });
     }
+
+    // Timezone toggle buttons (for session logs)
+    const tzCtBtn = document.getElementById('tz-ct-btn');
+    const tzPtBtn = document.getElementById('tz-pt-btn');
+    if (tzCtBtn && tzPtBtn) {
+        // Load saved timezone preference
+        const savedTz = localStorage.getItem('sessionTimezone') || 'CT';
+        state.selectedTimezone = savedTz;
+        updateTimezoneButtons(savedTz, tzCtBtn, tzPtBtn);
+
+        tzCtBtn.addEventListener('click', () => setSessionTimezone('CT', tzCtBtn, tzPtBtn));
+        tzPtBtn.addEventListener('click', () => setSessionTimezone('PT', tzPtBtn, tzCtBtn));
+    }
+}
+
+// Set session timezone and re-render sessions
+async function setSessionTimezone(timezone, activeBtn, inactiveBtn) {
+    try {
+        console.log('🔄 Timezone toggle clicked:', timezone);
+        state.selectedTimezone = timezone;
+        localStorage.setItem('sessionTimezone', timezone);
+        updateTimezoneButtons(timezone, activeBtn, inactiveBtn);
+
+        // Re-render with cached data (no need to re-fetch)
+        if (state.currentEvents && state.currentSnapshot) {
+            console.log('📊 Re-rendering with', state.currentEvents.length, 'cached events');
+
+            // Re-render overview
+            showOverview(state.currentSnapshot, state.selectedTimezone, formatTimezone);
+
+            // Re-calculate and render summary visuals with selected timezone
+            const summaryStats = calculateSummaryStats(state.currentEvents, state.selectedTimezone, formatTimezone);
+            renderSummaryVisuals(summaryStats);
+
+            // Re-render sessions and events table
+            await renderSessionNavigator(state.currentEvents, state, state.selectedTimezone, formatTimezone);
+            await renderEventsTable(state.currentEvents, state, navigateToBlogPost, state.selectedTimezone, formatTimezone);
+
+            console.log('✅ Timezone switch complete');
+        } else {
+            console.warn('⚠️ No cached events or snapshot available');
+        }
+    } catch (error) {
+        console.error('❌ Error in setSessionTimezone:', error);
+        console.error('Stack trace:', error.stack);
+    }
+}
+
+// Update timezone button styles
+function updateTimezoneButtons(timezone, activeBtn, inactiveBtn) {
+    // Add blue styling to active button
+    activeBtn.classList.add('bg-brand-blue', 'text-white');
+    activeBtn.classList.remove('text-dark-text', 'hover:bg-dark-border');
+
+    // Remove blue styling from inactive button
+    inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
+    inactiveBtn.classList.add('text-dark-text', 'hover:bg-dark-border');
 }
 
 // Handle Calculate Analysis button
@@ -698,6 +757,7 @@ async function handleSnapshotSelect(event) {
         // Clear state
         state.currentSnapshotId = null;
         state.currentSnapshot = null;
+        state.currentEvents = null; // Clear cache
         // Hide all visualization containers
         hideAllVisualizations();
         // Disable delete button
@@ -717,7 +777,10 @@ async function handleSnapshotSelect(event) {
         .single();
 
     if (snapshot) {
-        // Update state
+        // Update state (clear cache to force fresh fetch for new snapshot)
+        if (state.currentSnapshotId !== snapshotId) {
+            state.currentEvents = null;
+        }
         state.currentSnapshotId = snapshotId;
         state.currentSnapshot = snapshot;
 
@@ -779,7 +842,7 @@ function updateActiveDatasetCard(snapshot) {
 }
 
 // Calculate summary statistics from events
-function calculateSummaryStats(events) {
+function calculateSummaryStats(events, timezone = 'CT', formatTimezone = null) {
     if (!events || events.length === 0) {
         return {
             totalTimeMinutes: 0,
@@ -788,6 +851,45 @@ function calculateSummaryStats(events) {
             pageViewsByDay: {}
         };
     }
+
+    // Helper to extract hour in selected timezone (handles DST correctly)
+    const getHourInTimezone = (timestamp) => {
+        const timezoneMap = {
+            'CT': 'America/Chicago',
+            'PT': 'America/Los_Angeles'
+        };
+        const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
+        const dateObj = new Date(timestamp);
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: ianaTimezone,
+            hour: 'numeric',
+            hour12: false
+        });
+        const parts = formatter.formatToParts(dateObj);
+        const hour = parseInt(parts.find(p => p.type === 'hour').value);
+        return hour;
+    };
+
+    // Helper to extract date in selected timezone (handles DST correctly)
+    const getDateInTimezone = (timestamp) => {
+        const timezoneMap = {
+            'CT': 'America/Chicago',
+            'PT': 'America/Los_Angeles'
+        };
+        const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
+        const dateObj = new Date(timestamp);
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: ianaTimezone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+        const parts = formatter.formatToParts(dateObj);
+        const year = parts.find(p => p.type === 'year').value;
+        const month = parts.find(p => p.type === 'month').value;
+        const day = parts.find(p => p.type === 'day').value;
+        return `${year}-${month}-${day}`;
+    };
 
     // Group events by session
     const sessions = {};
@@ -805,26 +907,26 @@ function calculateSummaryStats(events) {
         totalTimeMinutes += (end - start) / (1000 * 60);
     });
 
-    // Sessions by hour (0-23)
+    // Sessions by hour (0-23) - using selected timezone
     const sessionsByHour = {};
     for (let h = 0; h < 24; h++) sessionsByHour[h] = 0;
 
     Object.values(sessions).forEach(sessionEvents => {
-        const hour = new Date(sessionEvents[0].timestamp).getHours();
+        const hour = getHourInTimezone(sessionEvents[0].timestamp);
         sessionsByHour[hour]++;
     });
 
-    // Sessions per day
+    // Sessions per day - using selected timezone
     const sessionsByDay = {};
     Object.values(sessions).forEach(sessionEvents => {
-        const date = new Date(sessionEvents[0].timestamp).toISOString().split('T')[0];
+        const date = getDateInTimezone(sessionEvents[0].timestamp);
         sessionsByDay[date] = (sessionsByDay[date] || 0) + 1;
     });
 
-    // Page views per day
+    // Page views per day - using selected timezone
     const pageViewsByDay = {};
     events.forEach(event => {
-        const date = new Date(event.timestamp).toISOString().split('T')[0];
+        const date = getDateInTimezone(event.timestamp);
         pageViewsByDay[date] = (pageViewsByDay[date] || 0) + 1;
     });
 
@@ -847,39 +949,68 @@ function renderSummaryVisuals(stats) {
         totalTimeEl.textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
     }
 
-    // 2. Sessions by Hour (24-hour bar chart)
+    // 2. Sessions by Hour (24-hour bar chart with am/pm x-axis)
     const hourChartEl = document.getElementById('chart-sessions-by-hour');
     if (hourChartEl) {
         const maxSessions = Math.max(...Object.values(stats.sessionsByHour));
         hourChartEl.innerHTML = '';
 
-        const chartContainer = document.createElement('div');
-        chartContainer.className = 'flex items-end justify-between h-full gap-0.5';
+        // Create wrapper for chart + axes
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col h-full';
+
+        // Create chart area
+        const chartArea = document.createElement('div');
+        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
 
         for (let hour = 0; hour < 24; hour++) {
             const count = stats.sessionsByHour[hour] || 0;
             const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
 
+            // Convert hour to am/pm format
+            const ampm = hour >= 12 ? 'pm' : 'am';
+            const displayHour = hour % 12 || 12;
+            const timeLabel = `${displayHour}${ampm}`;
+
             const bar = document.createElement('div');
             bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
             bar.style.height = `${heightPercent}%`;
-            bar.title = `${hour}:00 - ${count} session${count !== 1 ? 's' : ''}`;
+            bar.title = `${timeLabel} - ${count} session${count !== 1 ? 's' : ''}`;
 
-            chartContainer.appendChild(bar);
+            chartArea.appendChild(bar);
         }
 
-        hourChartEl.appendChild(chartContainer);
+        // Create x-axis (show every 3 hours)
+        const xAxis = document.createElement('div');
+        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
+        for (let hour = 0; hour < 24; hour += 3) {
+            const ampm = hour >= 12 ? 'pm' : 'am';
+            const displayHour = hour % 12 || 12;
+            const label = document.createElement('span');
+            label.textContent = `${displayHour}${ampm}`;
+            label.className = 'flex-1 text-center';
+            xAxis.appendChild(label);
+        }
+
+        wrapper.appendChild(chartArea);
+        wrapper.appendChild(xAxis);
+        hourChartEl.appendChild(wrapper);
     }
 
-    // 3. Sessions Per Day (bar chart)
+    // 3. Sessions Per Day (bar chart with date x-axis)
     const sessionDayChartEl = document.getElementById('chart-sessions-per-day');
     if (sessionDayChartEl) {
         const days = Object.keys(stats.sessionsByDay).sort();
         const maxSessions = Math.max(...Object.values(stats.sessionsByDay));
         sessionDayChartEl.innerHTML = '';
 
-        const chartContainer = document.createElement('div');
-        chartContainer.className = 'flex items-end justify-between h-full gap-0.5';
+        // Create wrapper for chart + axes
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col h-full';
+
+        // Create chart area
+        const chartArea = document.createElement('div');
+        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
 
         days.forEach(date => {
             const count = stats.sessionsByDay[date];
@@ -890,21 +1021,42 @@ function renderSummaryVisuals(stats) {
             bar.style.height = `${heightPercent}%`;
             bar.title = `${date} - ${count} session${count !== 1 ? 's' : ''}`;
 
-            chartContainer.appendChild(bar);
+            chartArea.appendChild(bar);
         });
 
-        sessionDayChartEl.appendChild(chartContainer);
+        // Create x-axis with dates (show up to 7 labels evenly distributed)
+        const xAxis = document.createElement('div');
+        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
+        const stepSize = Math.max(1, Math.floor(days.length / 7));
+        for (let i = 0; i < days.length; i += stepSize) {
+            const date = days[i];
+            const dateObj = new Date(date + 'T00:00:00');
+            const label = document.createElement('span');
+            label.textContent = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
+            label.className = 'text-center';
+            label.style.flex = `0 0 ${100 / Math.ceil(days.length / stepSize)}%`;
+            xAxis.appendChild(label);
+        }
+
+        wrapper.appendChild(chartArea);
+        wrapper.appendChild(xAxis);
+        sessionDayChartEl.appendChild(wrapper);
     }
 
-    // 4. Page Views Per Day (bar chart)
+    // 4. Page Views Per Day (bar chart with date x-axis)
     const pageViewDayChartEl = document.getElementById('chart-pageviews-per-day');
     if (pageViewDayChartEl) {
         const days = Object.keys(stats.pageViewsByDay).sort();
         const maxPageViews = Math.max(...Object.values(stats.pageViewsByDay));
         pageViewDayChartEl.innerHTML = '';
 
-        const chartContainer = document.createElement('div');
-        chartContainer.className = 'flex items-end justify-between h-full gap-0.5';
+        // Create wrapper for chart + axes
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col h-full';
+
+        // Create chart area
+        const chartArea = document.createElement('div');
+        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
 
         days.forEach(date => {
             const count = stats.pageViewsByDay[date];
@@ -915,30 +1067,75 @@ function renderSummaryVisuals(stats) {
             bar.style.height = `${heightPercent}%`;
             bar.title = `${date} - ${count} page view${count !== 1 ? 's' : ''}`;
 
-            chartContainer.appendChild(bar);
+            chartArea.appendChild(bar);
         });
 
-        pageViewDayChartEl.appendChild(chartContainer);
+        // Create x-axis with dates (show up to 7 labels evenly distributed)
+        const xAxis = document.createElement('div');
+        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
+        const stepSize = Math.max(1, Math.floor(days.length / 7));
+        for (let i = 0; i < days.length; i += stepSize) {
+            const date = days[i];
+            const dateObj = new Date(date + 'T00:00:00');
+            const label = document.createElement('span');
+            label.textContent = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
+            label.className = 'text-center';
+            label.style.flex = `0 0 ${100 / Math.ceil(days.length / stepSize)}%`;
+            xAxis.appendChild(label);
+        }
+
+        wrapper.appendChild(chartArea);
+        wrapper.appendChild(xAxis);
+        pageViewDayChartEl.appendChild(wrapper);
     }
 }
 
 // Load snapshot data and show visualizations
 async function loadSnapshotData(snapshotId) {
     try {
-        // Fetch snapshot metadata
-        const { data: snapshot, error: snapshotError } = await state.supabase
-            .from('visitor_log_snapshots')
-            .select('*')
-            .eq('id', snapshotId)
-            .single();
+        // Check if we already have this data cached
+        const isCached = snapshotId === state.currentSnapshotId && state.currentEvents;
 
-        if (snapshotError) {
-            console.error('Error fetching snapshot:', snapshotError);
-            throw new Error(`Snapshot not found or inaccessible: ${snapshotError.message}`);
-        }
+        let snapshot, events;
 
-        if (!snapshot) {
-            throw new Error('Snapshot not found');
+        if (isCached) {
+            // Use cached data
+            console.log('Using cached events for snapshot:', snapshotId);
+            snapshot = state.currentSnapshot;
+            events = state.currentEvents;
+        } else {
+            // Fetch snapshot metadata
+            const { data: snapshotData, error: snapshotError } = await state.supabase
+                .from('visitor_log_snapshots')
+                .select('*')
+                .eq('id', snapshotId)
+                .single();
+
+            if (snapshotError) {
+                console.error('Error fetching snapshot:', snapshotError);
+                throw new Error(`Snapshot not found or inaccessible: ${snapshotError.message}`);
+            }
+
+            if (!snapshotData) {
+                throw new Error('Snapshot not found');
+            }
+
+            snapshot = snapshotData;
+
+            // Fetch events
+            const { data: eventsData, error: eventsError } = await state.supabase
+                .from('visitor_log_events')
+                .select('*')
+                .eq('snapshot_id', snapshotId)
+                .order('timestamp', { ascending: true });
+
+            if (eventsError) throw eventsError;
+
+            events = eventsData;
+
+            // Cache the data
+            state.currentEvents = events;
+            console.log('Cached events for snapshot:', snapshotId);
         }
 
         // Update current snapshot display in card #1
@@ -949,25 +1146,16 @@ async function loadSnapshotData(snapshotId) {
             currentSnapshotEl.textContent = `${snapshotName} (${date})`;
         }
 
-        // Fetch events
-        const { data: events, error: eventsError } = await state.supabase
-            .from('visitor_log_events')
-            .select('*')
-            .eq('snapshot_id', snapshotId)
-            .order('timestamp', { ascending: true });
+        // Show overview (pass timezone and formatTimezone function)
+        showOverview(snapshot, state.selectedTimezone, formatTimezone);
 
-        if (eventsError) throw eventsError;
-
-        // Show overview
-        showOverview(snapshot);
-
-        // Calculate and render summary visuals
-        const summaryStats = calculateSummaryStats(events);
+        // Calculate and render summary visuals with selected timezone
+        const summaryStats = calculateSummaryStats(events, state.selectedTimezone, formatTimezone);
         renderSummaryVisuals(summaryStats);
 
-        // Render visualizations
-        await renderSessionNavigator(events, state);
-        await renderEventsTable(events, state, navigateToBlogPost);
+        // Render visualizations (pass timezone and formatTimezone function)
+        await renderSessionNavigator(events, state, state.selectedTimezone, formatTimezone);
+        await renderEventsTable(events, state, navigateToBlogPost, state.selectedTimezone, formatTimezone);
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
@@ -996,6 +1184,7 @@ async function handleDeleteSnapshot() {
         // Reset state
         state.currentSnapshotId = null;
         state.currentSnapshot = null;
+        state.currentEvents = null; // Clear cache
 
         // Clear dropdown selection
         const selector = document.getElementById('snapshot-selector');

@@ -52,14 +52,19 @@ export function hideAllVisualizations() {
 /**
  * Show overview section with snapshot stats
  * @param {object} snapshot - Snapshot data
+ * @param {string} timezone - Selected timezone ('CT' or 'PT')
+ * @param {function} formatTimezone - Timezone formatting function
  */
-export function showOverview(snapshot) {
+export function showOverview(snapshot, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('snapshot-overview');
     if (!container) return;
 
     document.getElementById('overview-total-events').textContent = snapshot.total_events;
-    document.getElementById('overview-date-range').textContent =
-        `${new Date(snapshot.date_range_start).toLocaleDateString()} - ${new Date(snapshot.date_range_end).toLocaleDateString()}`;
+
+    const startDate = formatTimezone ? formatTimezone(snapshot.date_range_start, timezone, 'date') : new Date(snapshot.date_range_start).toLocaleDateString();
+    const endDate = formatTimezone ? formatTimezone(snapshot.date_range_end, timezone, 'date') : new Date(snapshot.date_range_end).toLocaleDateString();
+    document.getElementById('overview-date-range').textContent = `${startDate} - ${endDate}`;
+
     document.getElementById('overview-unique-pages').textContent = snapshot.unique_pages;
     document.getElementById('overview-sessions').textContent = snapshot.session_count;
 
@@ -71,8 +76,10 @@ export function showOverview(snapshot) {
  * Includes validation to ensure all Frank comments are linked to sessions
  * @param {Array} events - Visitor log events
  * @param {object} state - Module state
+ * @param {string} timezone - Selected timezone ('CT' or 'PT')
+ * @param {function} formatTimezone - Timezone formatting function
  */
-export async function renderSessionNavigator(events, state) {
+export async function renderSessionNavigator(events, state, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('sessions-navigator');
     const listContainer = document.getElementById('sessions-list');
 
@@ -278,12 +285,17 @@ export async function renderSessionNavigator(events, state) {
 
         const header = document.createElement('div');
         header.className = 'bg-dark-elevated p-3 cursor-pointer hover:bg-dark-border transition-colors flex items-center justify-between';
+
+        // Format timestamps with selected timezone
+        const startTimeStr = formatTimezone ? formatTimezone(firstEvent.timestamp, timezone, 'datetime') : new Date(firstEvent.timestamp).toLocaleString();
+        const endTimeStr = formatTimezone ? formatTimezone(endTime, timezone, 'time') : endTime.toLocaleTimeString();
+
         header.innerHTML = `
             <div class="flex-1">
                 <span class="text-white font-medium">Session ${sessionNum}</span>
                 ${hasFrankComment ? '<span class="ml-2">💬</span>' : ''}
                 <span class="text-dark-muted text-sm ml-2">
-                    ${new Date(firstEvent.timestamp).toLocaleString()} - ${endTime.toLocaleTimeString()}
+                    ${startTimeStr} - ${endTimeStr}
                 </span>
             </div>
             <div class="flex items-center space-x-4 text-sm text-dark-muted">
@@ -372,7 +384,7 @@ export async function renderSessionNavigator(events, state) {
 
                         allSessionEvents.forEach(item => {
                             const eventDiv = document.createElement('div');
-                            const time = item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                            const time = formatTimezone ? formatTimezone(item.timestamp, timezone, 'time') : item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
                             if (item.type === 'page_visit') {
                                 const event = item.data;
@@ -505,7 +517,7 @@ export async function renderSessionNavigator(events, state) {
         // Initially render just the page visits (blog data will load async)
         sessionEvents.forEach((event, index) => {
             const eventDiv = document.createElement('div');
-            const time = new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const time = formatTimezone ? formatTimezone(event.timestamp, timezone, 'time') : new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
             // Extract comment ID from URL if present
             const commentId = extractCommentIdFromUrl(event.landed_url);
@@ -666,8 +678,10 @@ export async function renderSessionNavigator(events, state) {
  * @param {Array} events - Visitor log events
  * @param {object} state - Module state
  * @param {function} navigateToBlogPost - Function to navigate to blog post details
+ * @param {string} timezone - Selected timezone ('CT' or 'PT')
+ * @param {function} formatTimezone - Timezone formatting function
  */
-export async function renderEventsTable(events, state, navigateToBlogPost) {
+export async function renderEventsTable(events, state, navigateToBlogPost, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('all-events-container');
     const tbody = document.getElementById('events-table-body');
     const searchInput = document.getElementById('events-search');
@@ -762,7 +776,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost) {
 
             row.className = rowClass;
 
-            const timestamp = event.timestamp.toLocaleString();
+            const timestamp = formatTimezone ? formatTimezone(event.timestamp, timezone, 'datetime') : event.timestamp.toLocaleString();
             let eventTypeBadge = '';
 
             switch(event.type) {

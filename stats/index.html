@@ -211,9 +211,6 @@
     </style>
 </head>
 <body class="bg-dark-bg text-dark-text font-sans">
-    <!-- Mobile Menu Overlay -->
-    <div id="mobileMenuOverlay" class="fixed inset-0 mobile-menu-overlay z-40 lg:hidden hidden"></div>
-    
     <!-- Login Form -->
     <div id="loginContainer" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-dark-bg via-dark-surface to-dark-elevated">
         <div class="bg-dark-surface border border-dark-border rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
@@ -1491,7 +1488,18 @@
 
                     <!-- Sessions Navigator -->
                     <div id="sessions-navigator" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
-                        <h3 class="text-lg font-semibold text-white mb-4">Sessions</h3>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-white">Sessions</h3>
+
+                            <!-- Timezone Toggle -->
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs text-dark-muted">Timezone:</span>
+                                <div class="flex bg-dark-elevated rounded-lg p-1">
+                                    <button id="tz-ct-btn" class="px-3 py-1 rounded text-xs font-medium transition-colors bg-brand-blue text-white">CT</button>
+                                    <button id="tz-pt-btn" class="px-3 py-1 rounded text-xs font-medium transition-colors text-dark-text hover:bg-dark-border">PT</button>
+                                </div>
+                            </div>
+                        </div>
                         <div id="sessions-list" class="space-y-2">
                             <!-- Sessions will be inserted here dynamically -->
                         </div>

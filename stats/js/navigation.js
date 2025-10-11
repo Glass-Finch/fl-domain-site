@@ -17,7 +17,6 @@ export function setupNavigation() {
     // Mobile menu
     document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
     document.getElementById('sidebarClose').addEventListener('click', toggleSidebar);
-    document.getElementById('mobileMenuOverlay').addEventListener('click', toggleSidebar);
 }
 
 export function initializeDashboard() {
@@ -28,14 +27,11 @@ export function initializeDashboard() {
 
 export function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('mobileMenuOverlay');
-    
+
     if (sidebar.classList.contains('-translate-x-full')) {
         sidebar.classList.remove('-translate-x-full');
-        overlay.classList.remove('hidden');
     } else {
         sidebar.classList.add('-translate-x-full');
-        overlay.classList.add('hidden');
     }
 }
 
