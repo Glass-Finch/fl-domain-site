@@ -10,6 +10,7 @@ import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showO
 import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/session-detection.js';
 import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
 import { processPastedUpload } from './visitor-logs/paste-upload.js';
+import { exportSnapshotToCSV } from './visitor-logs/csv-export.js';
 
 console.log('Visitor Logs module loading...');
 
@@ -33,6 +34,17 @@ function enableCalculateButton() {
 
 function disableCalculateButton() {
     const btn = document.getElementById('calculate-analysis-btn');
+    if (btn) btn.disabled = true;
+}
+
+// Helper functions for Export CSV button state
+function enableExportButton() {
+    const btn = document.getElementById('export-csv-btn');
+    if (btn) btn.disabled = false;
+}
+
+function disableExportButton() {
+    const btn = document.getElementById('export-csv-btn');
     if (btn) btn.disabled = true;
 }
 
@@ -293,6 +305,18 @@ function setupEventListeners() {
             // Disable upload button
             const uploadBtn = document.getElementById('upload-log-btn');
             if (uploadBtn) uploadBtn.disabled = true;
+        });
+    }
+
+    // Export CSV button
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', async () => {
+            if (!state.currentSnapshotId) {
+                alert('Please select a snapshot first');
+                return;
+            }
+            await exportSnapshotToCSV(state, formatTimezone);
         });
     }
 
@@ -666,8 +690,9 @@ function showUploadResults(total, added, skipped, sessions) {
         resultsDiv.classList.remove('hidden');
     }
 
-    // Enable calculate analysis button now that data is processed
+    // Enable calculate analysis and export buttons now that data is processed
     enableCalculateButton();
+    enableExportButton();
 }
 
 // Load snapshots from database
@@ -762,8 +787,9 @@ async function handleSnapshotSelect(event) {
         hideAllVisualizations();
         // Disable delete button
         document.getElementById('delete-snapshot-btn').disabled = true;
-        // Disable calculate analysis button
+        // Disable calculate analysis and export buttons
         disableCalculateButton();
+        disableExportButton();
         // Update active dataset card
         updateActiveDatasetCard(null);
         return;
@@ -787,8 +813,9 @@ async function handleSnapshotSelect(event) {
         // Enable delete button
         document.getElementById('delete-snapshot-btn').disabled = false;
 
-        // Enable calculate analysis button
+        // Enable calculate analysis and export buttons
         enableCalculateButton();
+        enableExportButton();
 
         // Update active dataset card
         updateActiveDatasetCard(snapshot);
@@ -804,6 +831,7 @@ function updateActiveDatasetCard(snapshot) {
     const icon = document.getElementById('dataset-icon');
     const name = document.getElementById('dataset-name');
     const syncBtn = document.getElementById('sync-recalculate-btn');
+    const exportBtn = document.getElementById('export-csv-btn');
 
     if (!snapshot) {
         // No dataset loaded state
@@ -818,6 +846,9 @@ function updateActiveDatasetCard(snapshot) {
         }
         if (syncBtn) {
             syncBtn.disabled = true;
+        }
+        if (exportBtn) {
+            exportBtn.disabled = true;
         }
         return;
     }
@@ -838,6 +869,9 @@ function updateActiveDatasetCard(snapshot) {
 
     if (syncBtn) {
         syncBtn.disabled = false;
+    }
+    if (exportBtn) {
+        exportBtn.disabled = false;
     }
 }
 
