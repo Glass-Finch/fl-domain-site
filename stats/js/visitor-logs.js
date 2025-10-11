@@ -329,8 +329,9 @@ function setupEventListeners() {
                 return;
             }
 
-            // Disable calculate analysis button during sync
+            // Disable calculate analysis and export buttons during sync
             disableCalculateButton();
+            disableExportButton();
 
             await autoSyncWordPressData(state.currentSnapshotId);
 
@@ -351,8 +352,9 @@ function setupEventListeners() {
             // Reload snapshots dropdown to refresh session counts
             await loadSnapshots();
 
-            // Re-enable calculate analysis button after sync completes
+            // Re-enable calculate analysis and export buttons after sync completes
             enableCalculateButton();
+            enableExportButton();
         });
     }
 
@@ -731,6 +733,11 @@ async function loadSnapshots() {
                 displayName = `${baseName} (${count})`;
             }
 
+            // Truncate long names
+            if (displayName.length > 40) {
+                displayName = displayName.substring(0, 37) + '...';
+            }
+
             options.push({
                 value: snapshot.id,
                 text: `${displayName} (${date}) - ${snapshot.total_events} events, ${snapshot.session_count} sessions`
@@ -760,6 +767,10 @@ async function loadSnapshots() {
                 // Enable delete button
                 const deleteBtn = document.getElementById('delete-snapshot-btn');
                 if (deleteBtn) deleteBtn.disabled = false;
+
+                // Enable calculate analysis and export buttons
+                enableCalculateButton();
+                enableExportButton();
 
                 // Update active dataset card
                 updateActiveDatasetCard(latestSnapshot);

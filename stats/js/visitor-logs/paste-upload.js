@@ -272,15 +272,25 @@ export async function processPastedUpload(state, callbacks) {
         // Sort new pasted events by timestamp
         events.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
-        // Generate new snapshot name with timestamp
-        const pasteTimestamp = new Date().toLocaleString('en-US', {
+        // Combine all events to determine date range for snapshot name
+        const allCombinedEvents = [...originalEvents, ...events];
+        allCombinedEvents.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+        // Generate snapshot name with date range
+        const firstEventDate = new Date(allCombinedEvents[0].timestamp).toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
+            year: 'numeric'
         });
-        const newSnapshotName = `${originalSnapshot.snapshot_name} + Pasted ${pasteTimestamp}`;
+        const lastEventDate = new Date(allCombinedEvents[allCombinedEvents.length - 1].timestamp).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+        });
+
+        const newSnapshotName = firstEventDate === lastEventDate
+            ? `Combined: ${firstEventDate}`
+            : `Combined: ${firstEventDate} - ${lastEventDate}`;
 
         if (statusDiv) {
             statusDiv.textContent = `Creating new snapshot: ${newSnapshotName}...`;
@@ -410,6 +420,12 @@ export async function processPastedUpload(state, callbacks) {
         // Show results
         showUploadResults(metadata.total_events, added, skipped, metadata.session_count);
 
+        // Clear the paste-status div to avoid duplicate success messages
+        if (statusDiv) {
+            statusDiv.textContent = '';
+            statusDiv.className = 'mt-2 text-sm';
+        }
+
         // Update state to point to NEW snapshot
         state.currentSnapshotId = newSnapshot.id;
         state.currentSnapshot = snapshot;
@@ -447,11 +463,6 @@ export async function processPastedUpload(state, callbacks) {
 
         // Clear textarea on success
         textarea.value = '';
-
-        if (statusDiv) {
-            statusDiv.textContent = `✅ Created new combined snapshot! ${added} new events added. ${metadata.session_count} total sessions. Original snapshot preserved.`;
-            statusDiv.className = 'mt-2 text-sm text-success';
-        }
 
     } catch (error) {
         console.error('Error uploading pasted data:', error);

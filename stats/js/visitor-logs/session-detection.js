@@ -1,6 +1,8 @@
 // Session Detection Module
 // Handles session detection and comment-to-session matching
 
+import { DateTime } from 'https://cdn.jsdelivr.net/npm/luxon@3/build/es6/luxon.js';
+
 // Session detection constants
 export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)
 export const FRANKLISK_DOMAIN = 'franklisk.com';
@@ -78,30 +80,43 @@ export function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'A
             return `${localDateTime}.000Z`;
         }
 
-        // Parse as local time in the source timezone and convert to UTC
-        // Use a trick: create date assuming UTC, then adjust for timezone offset
-        const date = new Date(localDateTime + 'Z'); // Temporarily treat as UTC
+        // Parse as local time in source timezone and convert to UTC using luxon
+        // Luxon correctly handles DST automatically
 
-        // Get the offset for the source timezone at this date
-        // Note: This is an approximation - for precise handling we'd need a library
-        const timezoneOffsets = {
-            'America/Chicago': -6,    // CT (CST) - NOTE: This doesn't handle DST!
-            'America/Los_Angeles': -8, // PT (PST)
-            'America/New_York': -5,    // ET (EST)
-            'America/Denver': -7       // MT (MST)
-        };
-
-        const offset = timezoneOffsets[sourceTimezone];
-        if (offset === undefined) {
-            console.warn(`Unknown timezone: ${sourceTimezone}, treating as UTC`);
+        // Extract date/time components
+        const match = localDateTime.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/);
+        if (!match) {
+            console.warn(`Invalid datetime format: ${localDateTime}`);
             return `${localDateTime}.000Z`;
         }
 
-        // Adjust: if local time is 14:00 CT (UTC-6), UTC time is 20:00
-        // So we ADD the offset hours (since offset is negative)
-        date.setHours(date.getHours() - offset);
+        const [_, year, month, day, hour, minute, second] = match;
+        const yearNum = parseInt(year);
+        const monthNum = parseInt(month);
+        const dayNum = parseInt(day);
+        const hourNum = parseInt(hour);
+        const minuteNum = parseInt(minute);
+        const secondNum = parseInt(second);
 
-        return date.toISOString();
+        // Create DateTime in source timezone, then convert to UTC
+        const dt = DateTime.fromObject(
+            {
+                year: yearNum,
+                month: monthNum,
+                day: dayNum,
+                hour: hourNum,
+                minute: minuteNum,
+                second: secondNum
+            },
+            { zone: sourceTimezone }
+        );
+
+        if (!dt.isValid) {
+            console.warn(`Invalid datetime: ${localDateTime} in ${sourceTimezone}`, dt.invalidReason);
+            return `${localDateTime}.000Z`;
+        }
+
+        return dt.toUTC().toISO();
 
     } catch (error) {
         console.error(`Error normalizing timestamp "${timestampStr}":`, error);

@@ -150,7 +150,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 referral: event.referral_url || '',
                 postContent: '',
                 commentText: '',
-                commentAuthor: '',
+                commentAuthorName: '',
+                commentPerson: '',
                 viewedCommentId: viewedComment ? commentId : '',
                 viewedCommentAuthor: viewedComment ? viewedComment.author_name : '',
                 viewedCommentText: viewedComment ? viewedComment.comment_text : '',
@@ -172,7 +173,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 referral: '',
                 postContent: post.content || '',
                 commentText: '',
-                commentAuthor: post.author || '',
+                commentAuthorName: post.author || '',
+                commentPerson: '',
                 viewedCommentId: '',
                 viewedCommentAuthor: '',
                 viewedCommentText: '',
@@ -197,7 +199,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 referral: '',
                 postContent: '',
                 commentText: comment.comment_text || '',
-                commentAuthor: comment.author_name || '',
+                commentAuthorName: comment.author_name || '',
+                commentPerson: 'Frank',
                 viewedCommentId: '',
                 viewedCommentAuthor: '',
                 viewedCommentText: '',
@@ -220,7 +223,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 referral: '',
                 postContent: '',
                 commentText: comment.comment_text || '',
-                commentAuthor: comment.author_name || '',
+                commentAuthorName: comment.author_name || '',
+                commentPerson: 'Maki',
                 viewedCommentId: '',
                 viewedCommentAuthor: '',
                 viewedCommentText: '',
@@ -246,7 +250,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             'Referral',
             'Post_Content',
             'Comment_Text',
-            'Comment_Author',
+            'Comment_Author_Name',
+            'Comment_Person',
             'Viewed_Comment_ID',
             'Viewed_Comment_Author',
             'Viewed_Comment_Text',
@@ -272,7 +277,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 escapeCSV(event.referral),
                 escapeCSV(event.postContent),
                 escapeCSV(event.commentText),
-                escapeCSV(event.commentAuthor),
+                escapeCSV(event.commentAuthorName),
+                escapeCSV(event.commentPerson),
                 escapeCSV(event.viewedCommentId),
                 escapeCSV(event.viewedCommentAuthor),
                 escapeCSV(event.viewedCommentText),
@@ -292,7 +298,8 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
         // Generate filename
         const snapshotName = state.currentSnapshot.snapshot_name || state.currentSnapshot.file_name || 'snapshot';
         const date = new Date().toISOString().split('T')[0];
-        const filename = `frank-activity-${snapshotName}-${date}.csv`;
+        const timezone = state.selectedTimezone || 'CT';
+        const filename = `frank-activity-${snapshotName}-${date}-${timezone}.csv`;
 
         // Trigger download
         const link = document.createElement('a');
