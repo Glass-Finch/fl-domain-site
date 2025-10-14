@@ -172,6 +172,14 @@ export class QuoteModal {
     hide() {
         if (this.modalElement) {
             this.modalElement.classList.add('hidden');
+
+            // Track modal close if analytics available and we have a current quote
+            if (window.trackCustomEvent && this.currentQuote) {
+                window.trackCustomEvent('quote_modal_closed', {
+                    quote_id: this.currentQuote.id,
+                    type: this.currentQuote.type
+                });
+            }
         }
     }
 
