@@ -52,10 +52,6 @@
     animation: spin 1s linear infinite;
 }
 
-.mobile-menu-overlay {
-    background: rgba(0, 0, 0, 0.7);
-}
-
 /* Leaflet map dark theme customization */
 .leaflet-popup-content-wrapper {
     background: #2D2D30 !important;

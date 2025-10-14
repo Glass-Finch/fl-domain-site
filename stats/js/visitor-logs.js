@@ -5,23 +5,14 @@ import supabaseConfig from '../../js/supabase-config.js';
 import { DateUtils } from '../../shared/utils.js';
 import { state as globalState } from './utils.js';
 import { autoSyncWordPressData as autoSyncWP } from './visitor-logs/wordpress-sync.js';
-import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors } from './visitor-logs/blog-content.js';
+import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors, formatTimezone } from './visitor-logs/blog-content.js';
 import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
+import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/session-detection.js';
+import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
+import { processPastedUpload } from './visitor-logs/paste-upload.js';
+import { exportSnapshotToCSV } from './visitor-logs/csv-export.js';
 
 console.log('Visitor Logs module loading...');
-
-// Field patterns for auto-detection
-const FIELD_PATTERNS = {
-    timestamp: ['timestamp', 'time', 'datetime', 'date_time', '_ct', 'when'],
-    referral_url: ['referral', 'ref', 'from', 'source', 'referrer', 'referral_url'],
-    landed_title: ['title', 'page_title', 'landed_title', 'page', 'name'],
-    landed_url: ['url', 'page_url', 'landed_url', 'link', 'href', 'page'],
-    date: ['date', 'day']
-};
-
-// Session detection constants
-const ENHANCED_SESSION_GAP_MINUTES = 90; // Session gap set to 90 minutes (1.5 hours)
-const FRANKLISK_DOMAIN = 'franklisk.com';
 
 // Module state
 let state = {
@@ -30,8 +21,32 @@ let state = {
     parsedData: null,
     fieldMapping: null,
     currentSnapshotId: null,
-    currentSnapshot: null
+    currentSnapshot: null,
+    currentEvents: null, // Cache events to avoid re-fetching
+    selectedTimezone: 'CT' // Default to Central Time (Frank's timezone)
 };
+
+// Helper functions for Calculate Analysis button state
+function enableCalculateButton() {
+    const btn = document.getElementById('calculate-analysis-btn');
+    if (btn) btn.disabled = false;
+}
+
+function disableCalculateButton() {
+    const btn = document.getElementById('calculate-analysis-btn');
+    if (btn) btn.disabled = true;
+}
+
+// Helper functions for Export CSV button state
+function enableExportButton() {
+    const btn = document.getElementById('export-csv-btn');
+    if (btn) btn.disabled = false;
+}
+
+function disableExportButton() {
+    const btn = document.getElementById('export-csv-btn');
+    if (btn) btn.disabled = true;
+}
 
 // Initialize the module
 export async function initializeVisitorLogs() {
@@ -227,13 +242,13 @@ function setupEventListeners() {
     // File input
     const fileInput = document.getElementById('log-file-input');
     if (fileInput) {
-        fileInput.addEventListener('change', handleFileSelect);
+        fileInput.addEventListener('change', (event) => handleFileSelect(event, state));
     }
 
     // Upload button
     const uploadBtn = document.getElementById('upload-log-btn');
     if (uploadBtn) {
-        uploadBtn.addEventListener('click', handleUploadClick);
+        uploadBtn.addEventListener('click', () => handleUploadClick(state));
     }
 
     // Field mapping modal buttons
@@ -293,6 +308,18 @@ function setupEventListeners() {
         });
     }
 
+    // Export CSV button
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', async () => {
+            if (!state.currentSnapshotId) {
+                alert('Please select a snapshot first');
+                return;
+            }
+            await exportSnapshotToCSV(state, formatTimezone);
+        });
+    }
+
     // Sync WordPress & Recalculate button
     const syncRecalculateBtn = document.getElementById('sync-recalculate-btn');
     if (syncRecalculateBtn) {
@@ -301,6 +328,11 @@ function setupEventListeners() {
                 alert('Please select a snapshot first');
                 return;
             }
+
+            // Disable calculate analysis and export buttons during sync
+            disableCalculateButton();
+            disableExportButton();
+
             await autoSyncWordPressData(state.currentSnapshotId);
 
             // Update all data source statuses after sync
@@ -319,8 +351,95 @@ function setupEventListeners() {
 
             // Reload snapshots dropdown to refresh session counts
             await loadSnapshots();
+
+            // Re-enable calculate analysis and export buttons after sync completes
+            enableCalculateButton();
+            enableExportButton();
         });
     }
+
+    // Paste upload buttons
+    const uploadPasteBtn = document.getElementById('upload-paste-btn');
+    if (uploadPasteBtn) {
+        uploadPasteBtn.addEventListener('click', () => {
+            processPastedUpload(state, {
+                showUploadResults,
+                updateActiveDatasetCard,
+                loadSnapshots,
+                updateDataSourceStatus,
+                autoSyncWordPressData,
+                recalculateSessionsForSnapshot,
+                disableCalculateButton
+            });
+        });
+    }
+
+    const clearPasteBtn = document.getElementById('clear-paste-btn');
+    if (clearPasteBtn) {
+        clearPasteBtn.addEventListener('click', () => {
+            const textarea = document.getElementById('paste-logs-input');
+            const statusDiv = document.getElementById('paste-status');
+            if (textarea) textarea.value = '';
+            if (statusDiv) statusDiv.textContent = '';
+        });
+    }
+
+    // Timezone toggle buttons (for session logs)
+    const tzCtBtn = document.getElementById('tz-ct-btn');
+    const tzPtBtn = document.getElementById('tz-pt-btn');
+    if (tzCtBtn && tzPtBtn) {
+        // Load saved timezone preference
+        const savedTz = localStorage.getItem('sessionTimezone') || 'CT';
+        state.selectedTimezone = savedTz;
+        updateTimezoneButtons(savedTz, tzCtBtn, tzPtBtn);
+
+        tzCtBtn.addEventListener('click', () => setSessionTimezone('CT', tzCtBtn, tzPtBtn));
+        tzPtBtn.addEventListener('click', () => setSessionTimezone('PT', tzPtBtn, tzCtBtn));
+    }
+}
+
+// Set session timezone and re-render sessions
+async function setSessionTimezone(timezone, activeBtn, inactiveBtn) {
+    try {
+        console.log('🔄 Timezone toggle clicked:', timezone);
+        state.selectedTimezone = timezone;
+        localStorage.setItem('sessionTimezone', timezone);
+        updateTimezoneButtons(timezone, activeBtn, inactiveBtn);
+
+        // Re-render with cached data (no need to re-fetch)
+        if (state.currentEvents && state.currentSnapshot) {
+            console.log('📊 Re-rendering with', state.currentEvents.length, 'cached events');
+
+            // Re-render overview
+            showOverview(state.currentSnapshot, state.selectedTimezone, formatTimezone);
+
+            // Re-calculate and render summary visuals with selected timezone
+            const summaryStats = calculateSummaryStats(state.currentEvents, state.selectedTimezone, formatTimezone);
+            renderSummaryVisuals(summaryStats);
+
+            // Re-render sessions and events table
+            await renderSessionNavigator(state.currentEvents, state, state.selectedTimezone, formatTimezone);
+            await renderEventsTable(state.currentEvents, state, navigateToBlogPost, state.selectedTimezone, formatTimezone);
+
+            console.log('✅ Timezone switch complete');
+        } else {
+            console.warn('⚠️ No cached events or snapshot available');
+        }
+    } catch (error) {
+        console.error('❌ Error in setSessionTimezone:', error);
+        console.error('Stack trace:', error.stack);
+    }
+}
+
+// Update timezone button styles
+function updateTimezoneButtons(timezone, activeBtn, inactiveBtn) {
+    // Add blue styling to active button
+    activeBtn.classList.add('bg-brand-blue', 'text-white');
+    activeBtn.classList.remove('text-dark-text', 'hover:bg-dark-border');
+
+    // Remove blue styling from inactive button
+    inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
+    inactiveBtn.classList.add('text-dark-text', 'hover:bg-dark-border');
 }
 
 // Handle Calculate Analysis button
@@ -343,10 +462,7 @@ async function handleCalculateAnalysis() {
         return;
     }
 
-    // Load the selected snapshot
-    await loadSnapshotData(state.currentSnapshotId);
-
-    // Show the analysis results
+    // Show the analysis results (data is already loaded from snapshot selection)
     if (analysisResults) {
         analysisResults.classList.remove('hidden');
         // Scroll to analysis results
@@ -361,242 +477,6 @@ async function handleCalculateAnalysis() {
     console.log('Analysis calculated for snapshot:', state.currentSnapshotId);
     if (startDate?.value) console.log('Start date:', startDate.value);
     if (endDate?.value) console.log('End date:', endDate.value);
-}
-
-// Handle file selection
-function handleFileSelect(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    state.currentFile = file;
-
-    // Enable upload button
-    const uploadBtn = document.getElementById('upload-log-btn');
-    if (uploadBtn) {
-        uploadBtn.disabled = false;
-    }
-}
-
-// Handle upload button click
-async function handleUploadClick() {
-    if (!state.currentFile) return;
-
-    try {
-        // Parse CSV
-        const csvData = await parseCSV(state.currentFile);
-
-        if (!csvData || csvData.length === 0) {
-            alert('CSV file is empty or invalid');
-            return;
-        }
-
-        state.parsedData = csvData;
-
-        // Auto-detect field mapping
-        const headers = Object.keys(csvData[0]);
-        const autoMapping = autoDetectFields(headers);
-
-        // Show field mapping modal
-        showMappingModal(headers, autoMapping);
-
-    } catch (error) {
-        console.error('Error parsing CSV:', error);
-        alert('Error parsing CSV file: ' + error.message);
-    }
-}
-
-// Parse CSV file
-function parseCSV(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = function(e) {
-            try {
-                const text = e.target.result;
-                const lines = text.split('\n').filter(line => line.trim());
-
-                if (lines.length === 0) {
-                    reject(new Error('Empty CSV file'));
-                    return;
-                }
-
-                // Parse header
-                const headers = lines[0].split(',').map(h => h.trim());
-
-                // Parse rows
-                const data = [];
-                for (let i = 1; i < lines.length; i++) {
-                    const values = parseCSVLine(lines[i]);
-                    if (values.length === headers.length) {
-                        const row = {};
-                        headers.forEach((header, index) => {
-                            row[header] = values[index];
-                        });
-                        data.push(row);
-                    }
-                }
-
-                resolve(data);
-            } catch (error) {
-                reject(error);
-            }
-        };
-
-        reader.onerror = function() {
-            reject(new Error('Error reading file'));
-        };
-
-        reader.readAsText(file);
-    });
-}
-
-// Parse a single CSV line (handles quoted values)
-function parseCSVLine(line) {
-    const values = [];
-    let current = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-
-        if (char === '"') {
-            inQuotes = !inQuotes;
-        } else if (char === ',' && !inQuotes) {
-            values.push(current.trim());
-            current = '';
-        } else {
-            current += char;
-        }
-    }
-
-    values.push(current.trim());
-    return values;
-}
-
-// Auto-detect field mappings
-function autoDetectFields(headers) {
-    const mapping = {
-        timestamp: null,
-        referral_url: null,
-        landed_title: null,
-        landed_url: null,
-        date: null
-    };
-
-    // Try to match each field
-    for (const [field, patterns] of Object.entries(FIELD_PATTERNS)) {
-        for (const header of headers) {
-            const headerLower = header.toLowerCase();
-
-            // Check for exact match or contains pattern
-            const matched = patterns.some(pattern => {
-                return headerLower === pattern || headerLower.includes(pattern);
-            });
-
-            if (matched) {
-                mapping[field] = header;
-                break;
-            }
-        }
-    }
-
-    return mapping;
-}
-
-// Show field mapping modal
-function showMappingModal(headers, autoMapping) {
-    const modal = document.getElementById('field-mapping-modal');
-    const container = document.getElementById('field-mapping-container');
-
-    if (!modal || !container) return;
-
-    // Clear existing mappings
-    container.innerHTML = '';
-
-    // Create mapping UI for each field
-    const fields = [
-        { key: 'timestamp', label: 'Timestamp', required: true },
-        { key: 'landed_url', label: 'Landed URL (Page URL)', required: true },
-        { key: 'landed_title', label: 'Landed Title (Page Title)', required: false },
-        { key: 'referral_url', label: 'Referral URL', required: false },
-        { key: 'date', label: 'Date', required: false }
-    ];
-
-    fields.forEach(field => {
-        const div = document.createElement('div');
-        div.className = 'grid grid-cols-2 gap-3 items-center';
-
-        const label = document.createElement('label');
-        label.className = 'text-sm font-medium text-dark-text';
-        label.textContent = field.label + (field.required ? ' *' : '');
-
-        const select = document.createElement('select');
-        select.className = 'px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text';
-        select.dataset.field = field.key;
-
-        // Add options
-        const emptyOption = document.createElement('option');
-        emptyOption.value = '';
-        emptyOption.textContent = '-- Select column --';
-        select.appendChild(emptyOption);
-
-        headers.forEach(header => {
-            const option = document.createElement('option');
-            option.value = header;
-            option.textContent = header;
-            if (autoMapping[field.key] === header) {
-                option.selected = true;
-            }
-            select.appendChild(option);
-        });
-
-        div.appendChild(label);
-        div.appendChild(select);
-        container.appendChild(div);
-    });
-
-    // Add timezone selector
-    const timezoneDiv = document.createElement('div');
-    timezoneDiv.className = 'grid grid-cols-2 gap-3 items-center';
-
-    const timezoneLabel = document.createElement('label');
-    timezoneLabel.className = 'text-sm font-medium text-dark-text';
-    timezoneLabel.textContent = 'Timestamp Timezone *';
-
-    const timezoneSelect = document.createElement('select');
-    timezoneSelect.className = 'px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text';
-    timezoneSelect.id = 'csv-timezone-selector';
-
-    const timezones = [
-        { value: 'America/Chicago', label: 'Central Time (CT)' },
-        { value: 'America/Los_Angeles', label: 'Pacific Time (PT)' },
-        { value: 'America/New_York', label: 'Eastern Time (ET)' },
-        { value: 'America/Denver', label: 'Mountain Time (MT)' },
-        { value: 'UTC', label: 'UTC' }
-    ];
-
-    timezones.forEach(tz => {
-        const option = document.createElement('option');
-        option.value = tz.value;
-        option.textContent = tz.label;
-        if (tz.value === 'America/Chicago') option.selected = true; // Default to CT
-        timezoneSelect.appendChild(option);
-    });
-
-    timezoneDiv.appendChild(timezoneLabel);
-    timezoneDiv.appendChild(timezoneSelect);
-    container.appendChild(timezoneDiv);
-
-    // Show modal
-    modal.classList.remove('hidden');
-}
-
-// Close mapping modal
-function closeMappingModal() {
-    const modal = document.getElementById('field-mapping-modal');
-    if (modal) {
-        modal.classList.add('hidden');
-    }
 }
 
 // Confirm field mapping and process upload
@@ -638,533 +518,20 @@ async function confirmMapping() {
         // Close modal
         closeMappingModal();
 
-        // Process and upload data
-        await processAndUpload();
+        // Process and upload data - call imported function with callbacks
+        await processAndUpload(state, {
+            showUploadResults,
+            updateActiveDatasetCard,
+            loadSnapshots,
+            updateDataSourceStatus,
+            autoSyncWordPressData,
+            disableCalculateButton
+        });
 
     } catch (error) {
         console.error('Error confirming mapping:', error);
         alert('Error processing upload: ' + error.message);
     }
-}
-
-// Process data and upload to Supabase
-async function processAndUpload() {
-    try {
-        // Show loading state with spinner
-        const uploadBtn = document.getElementById('upload-log-btn');
-        if (uploadBtn) {
-            uploadBtn.innerHTML = `
-                <svg class="animate-spin h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Processing...
-            `;
-            uploadBtn.disabled = true;
-        }
-
-        // Map data fields and normalize timestamps to UTC
-        const mappedData = state.parsedData.map(row => ({
-            timestamp: normalizeTimestampWithTimezone(row[state.fieldMapping.timestamp], state.csvTimezone || 'America/Chicago'),
-            referral_url: row[state.fieldMapping.referral_url] || null,
-            landed_title: row[state.fieldMapping.landed_title] || null,
-            landed_url: row[state.fieldMapping.landed_url],
-            date: row[state.fieldMapping.date] || row[state.fieldMapping.timestamp].split(' ')[0]
-        }));
-
-        // Sort by timestamp
-        mappedData.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-
-        // Detect sessions (no comments passed for CSV upload)
-        const { events: eventsWithSessions } = detectSessions(mappedData, []);
-
-        // Generate unique snapshot name with timestamp
-        const uploadTimestamp = new Date().toLocaleString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-        });
-        const snapshotName = `${state.currentFile.name.replace('.csv', '')} - ${uploadTimestamp}`;
-
-        // Calculate metadata
-        const metadata = {
-            file_name: state.currentFile.name,
-            snapshot_name: snapshotName,
-            total_events: eventsWithSessions.length,
-            latest_activity_timestamp: eventsWithSessions[eventsWithSessions.length - 1].timestamp,
-            date_range_start: eventsWithSessions[0].date,
-            date_range_end: eventsWithSessions[eventsWithSessions.length - 1].date,
-            unique_pages: new Set(eventsWithSessions.map(e => e.landed_url)).size,
-            session_count: Math.max(...eventsWithSessions.map(e => e.session_number))
-        };
-
-        // Create snapshot record
-        const { data: snapshot, error: snapshotError } = await state.supabase
-            .from('visitor_log_snapshots')
-            .insert({
-                ...metadata,
-                events_added: 0,
-                events_skipped: 0
-            })
-            .select()
-            .single();
-
-        if (snapshotError) throw snapshotError;
-
-        // Prepare events for insertion
-        const eventsToInsert = eventsWithSessions.map(event => ({
-            snapshot_id: snapshot.id,
-            ...event
-        }));
-
-        // Insert events with deduplication using upsert
-        // ignoreDuplicates will silently skip conflicts
-        const { data: insertedEvents, error: insertError } = await state.supabase
-            .from('visitor_log_events')
-            .upsert(eventsToInsert, {
-                onConflict: 'timestamp,landed_url',
-                ignoreDuplicates: true
-            })
-            .select();
-
-        if (insertError) {
-            console.error('Error inserting events:', insertError);
-        }
-
-        // Calculate actual counts
-        const added = insertedEvents ? insertedEvents.length : 0;
-        const skipped = eventsToInsert.length - added;
-
-        // Update snapshot with actual counts
-        await state.supabase
-            .from('visitor_log_snapshots')
-            .update({
-                events_added: added,
-                events_skipped: skipped
-            })
-            .eq('id', snapshot.id);
-
-        // Show results
-        showUploadResults(metadata.total_events, added, skipped, metadata.session_count);
-
-        // Update state with new snapshot
-        state.currentSnapshotId = snapshot.id;
-        state.currentSnapshot = snapshot;
-
-        // Update active dataset card
-        updateActiveDatasetCard(snapshot);
-
-        // Reload snapshots
-        await loadSnapshots();
-
-        // Update visitor logs data source status
-        const { data: snapshots } = await state.supabase
-            .from('visitor_log_snapshots')
-            .select('*', { count: 'exact' });
-        await updateDataSourceStatus('visitor_logs', snapshots?.length || 0, 'Uploaded');
-
-        // Auto-sync WordPress data and recalculate sessions
-        console.log('Starting automatic WordPress sync and session recalculation...');
-        await autoSyncWordPressData(snapshot.id);
-
-        // Update all data source statuses after sync
-        const { count: postsCount } = await state.supabase
-            .from('blog_posts').select('*', { count: 'exact', head: true });
-        await updateDataSourceStatus('blog_posts', postsCount || 0, 'Synced');
-
-        const { count: commentsCount } = await state.supabase
-            .from('blog_comments').select('*', { count: 'exact', head: true });
-        await updateDataSourceStatus('blog_comments', commentsCount || 0, 'Synced');
-
-        const { count: frankCount } = await state.supabase
-            .from('blog_comments').select('*', { count: 'exact', head: true })
-            .eq('is_frank', true);
-        await updateDataSourceStatus('frank_comments', frankCount || 0, 'Synced');
-
-        // Reload snapshots dropdown to refresh session counts
-        await loadSnapshots();
-
-        // Reset upload button
-        if (uploadBtn) {
-            uploadBtn.innerHTML = 'Upload & Process';
-            uploadBtn.disabled = false;
-        }
-
-        // Clear file input
-        const fileInput = document.getElementById('log-file-input');
-        if (fileInput) {
-            fileInput.value = '';
-        }
-
-    } catch (error) {
-        console.error('Error uploading data:', error);
-        alert('Error uploading data: ' + error.message);
-
-        // Reset button
-        const uploadBtn = document.getElementById('upload-log-btn');
-        if (uploadBtn) {
-            uploadBtn.innerHTML = 'Upload & Process';
-            uploadBtn.disabled = false;
-        }
-    }
-}
-
-// ============================================================================
-// SESSION DETECTION HELPERS
-// ============================================================================
-
-// Extract domain from URL
-function extractDomain(url) {
-    try {
-        const urlObj = new URL(url);
-        return urlObj.hostname;
-    } catch {
-        return null;
-    }
-}
-
-// Normalize timestamp from CSV and convert to UTC for consistent storage
-// Handles various CSV formats (MM/DD/YYYY or YYYY-MM-DD, with/without seconds)
-// Converts from source timezone (CT/PT/ET/MT) to UTC for database consistency
-// NOTE: Uses standard time offsets (CST/PST/EST/MST) - does NOT handle DST automatically
-// For DST periods, times may be off by 1 hour. For precise DST handling, use a library like date-fns-tz
-function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'America/Chicago') {
-    if (!timestampStr) return timestampStr;
-
-    // If already ISO format with timezone, return as-is
-    if (timestampStr.includes('Z') || (timestampStr.includes('T') && timestampStr.match(/[+-]\d{2}:\d{2}$/))) {
-        return timestampStr;
-    }
-
-    try {
-        let normalized = timestampStr.trim();
-
-        // Normalize date separators: MM/DD/YYYY → MM-DD-YYYY
-        normalized = normalized.replace(/\//g, '-');
-
-        // Check if we have seconds
-        const hasSeconds = (normalized.match(/:/g) || []).length === 2;
-
-        // Split date and time parts
-        let dateTimeParts;
-        if (normalized.includes(' ')) {
-            dateTimeParts = normalized.split(' ');
-        } else if (normalized.includes('T')) {
-            dateTimeParts = normalized.split('T');
-        } else {
-            console.warn(`Unexpected timestamp format: ${timestampStr}`);
-            return timestampStr;
-        }
-
-        if (dateTimeParts.length !== 2) {
-            console.warn(`Cannot parse timestamp: ${timestampStr}`);
-            return timestampStr;
-        }
-
-        let [datePart, timePart] = dateTimeParts;
-
-        // Add seconds if missing
-        if (!hasSeconds) {
-            timePart += ':00';
-        }
-
-        // Convert MM-DD-YYYY to YYYY-MM-DD if needed
-        const dateParts = datePart.split('-');
-        if (dateParts.length === 3 && dateParts[0].length <= 2) {
-            // MM-DD-YYYY format, convert to YYYY-MM-DD
-            datePart = `${dateParts[2]}-${dateParts[0].padStart(2, '0')}-${dateParts[1].padStart(2, '0')}`;
-        } else if (dateParts.length === 3) {
-            // Already YYYY-MM-DD, ensure zero-padding
-            datePart = `${dateParts[0]}-${dateParts[1].padStart(2, '0')}-${dateParts[2].padStart(2, '0')}`;
-        }
-
-        // Create a local datetime string (not yet timezone-aware)
-        const localDateTime = `${datePart}T${timePart}`;
-
-        // If source is already UTC, we're done
-        if (sourceTimezone === 'UTC') {
-            return `${localDateTime}.000Z`;
-        }
-
-        // Parse as local time in the source timezone and convert to UTC
-        // Use a trick: create date assuming UTC, then adjust for timezone offset
-        const date = new Date(localDateTime + 'Z'); // Temporarily treat as UTC
-
-        // Get the offset for the source timezone at this date
-        // Note: This is an approximation - for precise handling we'd need a library
-        const timezoneOffsets = {
-            'America/Chicago': -6,    // CT (CST) - NOTE: This doesn't handle DST!
-            'America/Los_Angeles': -8, // PT (PST)
-            'America/New_York': -5,    // ET (EST)
-            'America/Denver': -7       // MT (MST)
-        };
-
-        const offset = timezoneOffsets[sourceTimezone];
-        if (offset === undefined) {
-            console.warn(`Unknown timezone: ${sourceTimezone}, treating as UTC`);
-            return `${localDateTime}.000Z`;
-        }
-
-        // Adjust: if local time is 14:00 CT (UTC-6), UTC time is 20:00
-        // So we ADD the offset hours (since offset is negative)
-        date.setHours(date.getHours() - offset);
-
-        return date.toISOString();
-
-    } catch (error) {
-        console.error(`Error normalizing timestamp "${timestampStr}":`, error);
-        return timestampStr; // Return original on error
-    }
-}
-
-// Extract post slug from URL for matching comments to posts
-// Example: https://secretblog.shubadub.com/2025/09/02/life-update-for-august/comment-page-1/
-//       -> "life-update-for-august"
-// Handles URL encoding and emoji normalization
-function extractPostSlug(url) {
-    if (!url) return null;
-    const match = url.match(/\/(\d{4})\/(\d{2})\/(\d{2})\/([^\/]+)/);
-    if (!match) return null;
-
-    let slug = match[4];
-
-    // Decode URL encoding (handles %f0%9f%8e%89 -> emoji)
-    try {
-        slug = decodeURIComponent(slug);
-    } catch (e) {
-        // If decode fails, use as-is
-    }
-
-    // Normalize: remove emojis and special chars, keep only alphanumeric and hyphens
-    slug = slug.replace(/[^\w-]/g, '-');
-
-    // Collapse multiple hyphens into one
-    slug = slug.replace(/-+/g, '-');
-
-    // Trim hyphens from start/end
-    slug = slug.replace(/^-+|-+$/g, '');
-
-    return slug.toLowerCase();
-}
-
-// Detect sessions from events
-// Enhanced session detection with franklisk.com referral, 60min gap, and tiered comment assignment
-function detectSessions(events, comments = []) {
-    if (events.length === 0 && comments.length === 0) return { events: [], comments: [] };
-
-    // STEP 1: Session detection for page visit events only
-    const sessionizedEvents = [];
-    let sessionNumber = 1;
-    let lastEventTime = null;
-
-    // Sort events by timestamp
-    const sortedEvents = [...events].sort((a, b) =>
-        new Date(a.timestamp) - new Date(b.timestamp)
-    );
-
-    sortedEvents.forEach(event => {
-        const currentTime = new Date(event.timestamp);
-
-        if (lastEventTime) {
-            const minutesSinceLastEvent = (currentTime - lastEventTime) / (1000 * 60);
-
-            // Start new session if:
-            // 1. Gap > 90 minutes (checked first to fix bug with internal referrals), OR
-            // 2. Referral is from franklisk.com (external - indicates return visit)
-            if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
-                sessionNumber++;
-            } else if (event.referral_url) {
-                const referralDomain = extractDomain(event.referral_url);
-                if (referralDomain && referralDomain.includes(FRANKLISK_DOMAIN)) {
-                    sessionNumber++;
-                }
-            }
-        }
-
-        sessionizedEvents.push({
-            ...event,
-            session_number: sessionNumber
-        });
-        lastEventTime = currentTime;
-    });
-
-    // STEP 2: Tiered confidence comment assignment
-    // Group events by session for easier matching
-    const sessionsByNumber = {};
-    sessionizedEvents.forEach(event => {
-        const sn = event.session_number;
-        if (!sessionsByNumber[sn]) {
-            sessionsByNumber[sn] = [];
-        }
-        sessionsByNumber[sn].push(event);
-    });
-
-    // Assign each comment with confidence scoring
-    const sessionizedComments = comments.map((comment, idx) => {
-        const commentTime = new Date(comment.comment_timestamp);
-        const commentUrl = comment.post_url;
-
-        let bestMatch = null;
-        let bestConfidence = 'none';
-        let bestGapMinutes = Infinity;
-        let debugInfo = {
-            commentUrl,
-            commentTime: commentTime.toISOString(),
-            totalSessions: Object.keys(sessionsByNumber).length,
-            sessionChecks: []
-        };
-
-        // OPTIMIZATION: Extract comment slug ONCE before looping through sessions
-        // This handles cases where comment URL is /post-slug/comment-page-1/ vs visited URL /post-slug/
-        const commentSlug = extractPostSlug(commentUrl);
-
-        // DEBUG: Log slug extraction for problem comments (ONCE per comment, not per session)
-        if (idx < 5 || commentSlug === null) {
-            console.log(`[Comment #${idx + 1}] commentUrl: ${commentUrl}`);
-            console.log(`[Comment #${idx + 1}] extracted commentSlug: "${commentSlug}"`);
-        }
-
-        // Search through all sessions to find the best match
-        Object.keys(sessionsByNumber).forEach(sn => {
-            const sessionEvents = sessionsByNumber[sn];
-            const sessionStart = new Date(sessionEvents[0].timestamp);
-            const sessionEnd = new Date(sessionEvents[sessionEvents.length - 1].timestamp);
-
-            // Calculate time gap first (cheap operation)
-            const gapMinutes = (commentTime - sessionEnd) / (1000 * 60);
-
-            // EARLY EXIT #1: Skip sessions way in the future (comment before session started)
-            // If comment is more than 90 minutes before session, skip entirely
-            if (gapMinutes < -90) {
-                return;
-            }
-
-            // Now calculate URL match (expensive operation - loops through all session events)
-            const urlMatch = commentSlug && sessionEvents.some(e => {
-                const visitedSlug = extractPostSlug(e.landed_url);
-                const match = visitedSlug === commentSlug;
-
-                // DEBUG: Log each comparison for first few comments
-                if (idx < 5 && visitedSlug) {
-                    console.log(`  [Session ${sn}] "${visitedSlug}" === "${commentSlug}" ? ${match}`);
-                }
-
-                return match;
-            });
-
-            // EARLY EXIT #2: Skip sessions outside 60-minute window
-            // Comments can only be 0-60 min after session end, regardless of URL match
-            if (gapMinutes > 60 || gapMinutes < -90) {
-                return; // Skip this session entirely
-            }
-
-            // Also calculate if comment is WITHIN the session
-            const gapFromStart = (commentTime - sessionStart) / (1000 * 60);
-            const isWithinSession = commentTime >= sessionStart && commentTime <= sessionEnd;
-
-            // DEBUG: Log confidence calculation for every 4th comment
-            if (idx % 4 === 0) {
-                console.log(`[Comment #${idx + 1}] [Session ${sn}] urlMatch=${urlMatch}, gapMinutes=${Math.round(gapMinutes)}min, isWithinSession=${isWithinSession}`);
-            }
-
-            // Determine confidence level
-            let confidence = 'none';
-
-            // HIGH confidence: URL match (regardless of time gap within 90-minute window)
-            // If we have a URL match, we KNOW the comment is about a post they visited
-            if (urlMatch) {
-                confidence = 'high';
-            // LOW confidence: No URL match but close time proximity
-            // Comments must be within session OR 0-60 min AFTER session end (never before session start)
-            } else if (!urlMatch && (isWithinSession || (gapMinutes >= 0 && gapMinutes <= 60))) {
-                confidence = 'low';
-            }
-
-            // DEBUG: Log confidence result for every 4th comment
-            if (idx % 4 === 0) {
-                console.log(`[Comment #${idx + 1}] [Session ${sn}] → confidence="${confidence}"`);
-            }
-
-            // Store debug info for this session check
-            debugInfo.sessionChecks.push({
-                session: sn,
-                sessionStart: sessionStart.toISOString(),
-                sessionEnd: sessionEnd.toISOString(),
-                urlMatch,
-                visitedUrls: sessionEvents.map(e => e.landed_url).filter(Boolean),
-                gapMinutes: Math.round(gapMinutes),
-                gapFromStart: Math.round(gapFromStart),
-                isWithinSession,
-                confidence
-            });
-
-            // Update best match based on confidence priority, then timestamp
-            const confidenceRank = { high: 3, medium: 2, low: 1, none: 0 };
-            const currentRank = confidenceRank[confidence];
-            const bestRank = confidenceRank[bestConfidence];
-
-            // Better match if:
-            // 1. Higher confidence rank, OR
-            // 2. Same confidence → prefer closest to session end (smallest absolute gap)
-            if (currentRank > bestRank) {
-                bestMatch = sn;
-                bestConfidence = confidence;
-                bestGapMinutes = gapMinutes;
-                // DEBUG: Log selection updates for every 4th comment
-                if (idx % 4 === 0) {
-                    console.log(`[Comment #${idx + 1}] [Session ${sn}] ✓ NEW BEST (higher rank): bestConfidence="${bestConfidence}", bestMatch=${bestMatch}`);
-                }
-            } else if (currentRank === bestRank && currentRank > 0) {
-                // For same confidence: choose closest to session end (smallest absolute gap)
-                if (Math.abs(gapMinutes) < Math.abs(bestGapMinutes)) {
-                    bestMatch = sn;
-                    bestConfidence = confidence;
-                    bestGapMinutes = gapMinutes;
-                    // DEBUG: Log selection updates for every 4th comment
-                    if (idx % 4 === 0) {
-                        console.log(`[Comment #${idx + 1}] [Session ${sn}] ✓ NEW BEST (closer gap): bestConfidence="${bestConfidence}", bestMatch=${bestMatch}`);
-                    }
-                }
-            }
-        });
-
-        // DEBUG: Log final assignment for every 4th comment
-        if (idx % 4 === 0) {
-            console.log(`[Comment #${idx + 1}] FINAL ASSIGNMENT: bestConfidence="${bestConfidence}", bestMatch=${bestMatch}, bestGap=${Math.round(bestGapMinutes)}min`);
-        }
-
-        // Log detailed info for unmatched or low-confidence comments
-        if (bestConfidence === 'none' || bestConfidence === 'low') {
-            console.group(`🔍 Comment #${idx + 1} - Confidence: ${bestConfidence}`);
-            console.log('Comment URL:', commentUrl);
-            console.log('Comment Time:', commentTime.toLocaleString());
-            console.log('Comment Text:', comment.comment_text?.substring(0, 100));
-            console.log('Best Match:', bestMatch ? `Session ${bestMatch}` : 'NONE');
-            console.log('Best Gap:', bestGapMinutes !== Infinity ? `${Math.round(bestGapMinutes)}min` : 'N/A');
-
-            // Show top 3 closest sessions by time
-            const sortedByTime = [...debugInfo.sessionChecks]
-                .sort((a, b) => Math.abs(a.gapMinutes) - Math.abs(b.gapMinutes))
-                .slice(0, 3);
-            console.log('Closest sessions by time:');
-            sortedByTime.forEach(s => {
-                console.log(`  Session ${s.session}: ${s.gapMinutes}min gap, URL match: ${s.urlMatch}, within: ${s.isWithinSession}`);
-                console.log(`    Visited URLs:`, s.visitedUrls);
-            });
-            console.groupEnd();
-        }
-
-        return {
-            ...comment,
-            session_number: bestMatch ? parseInt(bestMatch) : null,
-            assignment_confidence: bestConfidence,
-            assignment_gap_minutes: bestMatch ? Math.round(bestGapMinutes) : null
-        };
-    });
-
-    return { events: sessionizedEvents, comments: sessionizedComments };
 }
 
 // Recalculate sessions for a snapshot with current comment data
@@ -1324,6 +691,10 @@ function showUploadResults(total, added, skipped, sessions) {
 
         resultsDiv.classList.remove('hidden');
     }
+
+    // Enable calculate analysis and export buttons now that data is processed
+    enableCalculateButton();
+    enableExportButton();
 }
 
 // Load snapshots from database
@@ -1362,6 +733,11 @@ async function loadSnapshots() {
                 displayName = `${baseName} (${count})`;
             }
 
+            // Truncate long names
+            if (displayName.length > 40) {
+                displayName = displayName.substring(0, 37) + '...';
+            }
+
             options.push({
                 value: snapshot.id,
                 text: `${displayName} (${date}) - ${snapshot.total_events} events, ${snapshot.session_count} sessions`
@@ -1392,6 +768,10 @@ async function loadSnapshots() {
                 const deleteBtn = document.getElementById('delete-snapshot-btn');
                 if (deleteBtn) deleteBtn.disabled = false;
 
+                // Enable calculate analysis and export buttons
+                enableCalculateButton();
+                enableExportButton();
+
                 // Update active dataset card
                 updateActiveDatasetCard(latestSnapshot);
 
@@ -1413,10 +793,14 @@ async function handleSnapshotSelect(event) {
         // Clear state
         state.currentSnapshotId = null;
         state.currentSnapshot = null;
+        state.currentEvents = null; // Clear cache
         // Hide all visualization containers
         hideAllVisualizations();
         // Disable delete button
         document.getElementById('delete-snapshot-btn').disabled = true;
+        // Disable calculate analysis and export buttons
+        disableCalculateButton();
+        disableExportButton();
         // Update active dataset card
         updateActiveDatasetCard(null);
         return;
@@ -1430,12 +814,19 @@ async function handleSnapshotSelect(event) {
         .single();
 
     if (snapshot) {
-        // Update state
+        // Update state (clear cache to force fresh fetch for new snapshot)
+        if (state.currentSnapshotId !== snapshotId) {
+            state.currentEvents = null;
+        }
         state.currentSnapshotId = snapshotId;
         state.currentSnapshot = snapshot;
 
         // Enable delete button
         document.getElementById('delete-snapshot-btn').disabled = false;
+
+        // Enable calculate analysis and export buttons
+        enableCalculateButton();
+        enableExportButton();
 
         // Update active dataset card
         updateActiveDatasetCard(snapshot);
@@ -1451,6 +842,7 @@ function updateActiveDatasetCard(snapshot) {
     const icon = document.getElementById('dataset-icon');
     const name = document.getElementById('dataset-name');
     const syncBtn = document.getElementById('sync-recalculate-btn');
+    const exportBtn = document.getElementById('export-csv-btn');
 
     if (!snapshot) {
         // No dataset loaded state
@@ -1465,6 +857,9 @@ function updateActiveDatasetCard(snapshot) {
         }
         if (syncBtn) {
             syncBtn.disabled = true;
+        }
+        if (exportBtn) {
+            exportBtn.disabled = true;
         }
         return;
     }
@@ -1486,25 +881,306 @@ function updateActiveDatasetCard(snapshot) {
     if (syncBtn) {
         syncBtn.disabled = false;
     }
+    if (exportBtn) {
+        exportBtn.disabled = false;
+    }
+}
+
+// Calculate summary statistics from events
+function calculateSummaryStats(events, timezone = 'CT', formatTimezone = null) {
+    if (!events || events.length === 0) {
+        return {
+            totalTimeMinutes: 0,
+            sessionsByHour: {},
+            sessionsByDay: {},
+            pageViewsByDay: {}
+        };
+    }
+
+    // Helper to extract hour in selected timezone (handles DST correctly)
+    const getHourInTimezone = (timestamp) => {
+        const timezoneMap = {
+            'CT': 'America/Chicago',
+            'PT': 'America/Los_Angeles'
+        };
+        const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
+        const dateObj = new Date(timestamp);
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: ianaTimezone,
+            hour: 'numeric',
+            hour12: false
+        });
+        const parts = formatter.formatToParts(dateObj);
+        const hour = parseInt(parts.find(p => p.type === 'hour').value);
+        return hour;
+    };
+
+    // Helper to extract date in selected timezone (handles DST correctly)
+    const getDateInTimezone = (timestamp) => {
+        const timezoneMap = {
+            'CT': 'America/Chicago',
+            'PT': 'America/Los_Angeles'
+        };
+        const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
+        const dateObj = new Date(timestamp);
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: ianaTimezone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+        const parts = formatter.formatToParts(dateObj);
+        const year = parts.find(p => p.type === 'year').value;
+        const month = parts.find(p => p.type === 'month').value;
+        const day = parts.find(p => p.type === 'day').value;
+        return `${year}-${month}-${day}`;
+    };
+
+    // Group events by session
+    const sessions = {};
+    events.forEach(event => {
+        const sn = event.session_number;
+        if (!sessions[sn]) sessions[sn] = [];
+        sessions[sn].push(event);
+    });
+
+    // Calculate total time (sum of session durations)
+    let totalTimeMinutes = 0;
+    Object.values(sessions).forEach(sessionEvents => {
+        const start = new Date(sessionEvents[0].timestamp);
+        const end = new Date(sessionEvents[sessionEvents.length - 1].timestamp);
+        totalTimeMinutes += (end - start) / (1000 * 60);
+    });
+
+    // Sessions by hour (0-23) - using selected timezone
+    const sessionsByHour = {};
+    for (let h = 0; h < 24; h++) sessionsByHour[h] = 0;
+
+    Object.values(sessions).forEach(sessionEvents => {
+        const hour = getHourInTimezone(sessionEvents[0].timestamp);
+        sessionsByHour[hour]++;
+    });
+
+    // Sessions per day - using selected timezone
+    const sessionsByDay = {};
+    Object.values(sessions).forEach(sessionEvents => {
+        const date = getDateInTimezone(sessionEvents[0].timestamp);
+        sessionsByDay[date] = (sessionsByDay[date] || 0) + 1;
+    });
+
+    // Page views per day - using selected timezone
+    const pageViewsByDay = {};
+    events.forEach(event => {
+        const date = getDateInTimezone(event.timestamp);
+        pageViewsByDay[date] = (pageViewsByDay[date] || 0) + 1;
+    });
+
+    return { totalTimeMinutes, sessionsByHour, sessionsByDay, pageViewsByDay };
+}
+
+// Render summary visuals with simple CSS bar charts
+function renderSummaryVisuals(stats) {
+    const container = document.getElementById('summary-visuals');
+    if (!container) return;
+
+    // Show container
+    container.classList.remove('hidden');
+
+    // 1. Total Time Spent
+    const totalTimeEl = document.getElementById('summary-total-time');
+    if (totalTimeEl) {
+        const hours = Math.floor(stats.totalTimeMinutes / 60);
+        const mins = Math.round(stats.totalTimeMinutes % 60);
+        totalTimeEl.textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+    }
+
+    // 2. Sessions by Hour (24-hour bar chart with am/pm x-axis)
+    const hourChartEl = document.getElementById('chart-sessions-by-hour');
+    if (hourChartEl) {
+        const maxSessions = Math.max(...Object.values(stats.sessionsByHour));
+        hourChartEl.innerHTML = '';
+
+        // Create wrapper for chart + axes
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col h-full';
+
+        // Create chart area
+        const chartArea = document.createElement('div');
+        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
+
+        for (let hour = 0; hour < 24; hour++) {
+            const count = stats.sessionsByHour[hour] || 0;
+            const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
+
+            // Convert hour to am/pm format
+            const ampm = hour >= 12 ? 'pm' : 'am';
+            const displayHour = hour % 12 || 12;
+            const timeLabel = `${displayHour}${ampm}`;
+
+            const bar = document.createElement('div');
+            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
+            bar.style.height = `${heightPercent}%`;
+            bar.title = `${timeLabel} - ${count} session${count !== 1 ? 's' : ''}`;
+
+            chartArea.appendChild(bar);
+        }
+
+        // Create x-axis (show every 3 hours)
+        const xAxis = document.createElement('div');
+        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
+        for (let hour = 0; hour < 24; hour += 3) {
+            const ampm = hour >= 12 ? 'pm' : 'am';
+            const displayHour = hour % 12 || 12;
+            const label = document.createElement('span');
+            label.textContent = `${displayHour}${ampm}`;
+            label.className = 'flex-1 text-center';
+            xAxis.appendChild(label);
+        }
+
+        wrapper.appendChild(chartArea);
+        wrapper.appendChild(xAxis);
+        hourChartEl.appendChild(wrapper);
+    }
+
+    // 3. Sessions Per Day (bar chart with date x-axis)
+    const sessionDayChartEl = document.getElementById('chart-sessions-per-day');
+    if (sessionDayChartEl) {
+        const days = Object.keys(stats.sessionsByDay).sort();
+        const maxSessions = Math.max(...Object.values(stats.sessionsByDay));
+        sessionDayChartEl.innerHTML = '';
+
+        // Create wrapper for chart + axes
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col h-full';
+
+        // Create chart area
+        const chartArea = document.createElement('div');
+        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
+
+        days.forEach(date => {
+            const count = stats.sessionsByDay[date];
+            const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
+
+            const bar = document.createElement('div');
+            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
+            bar.style.height = `${heightPercent}%`;
+            bar.title = `${date} - ${count} session${count !== 1 ? 's' : ''}`;
+
+            chartArea.appendChild(bar);
+        });
+
+        // Create x-axis with dates (show up to 7 labels evenly distributed)
+        const xAxis = document.createElement('div');
+        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
+        const stepSize = Math.max(1, Math.floor(days.length / 7));
+        for (let i = 0; i < days.length; i += stepSize) {
+            const date = days[i];
+            const dateObj = new Date(date + 'T00:00:00');
+            const label = document.createElement('span');
+            label.textContent = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
+            label.className = 'text-center';
+            label.style.flex = `0 0 ${100 / Math.ceil(days.length / stepSize)}%`;
+            xAxis.appendChild(label);
+        }
+
+        wrapper.appendChild(chartArea);
+        wrapper.appendChild(xAxis);
+        sessionDayChartEl.appendChild(wrapper);
+    }
+
+    // 4. Page Views Per Day (bar chart with date x-axis)
+    const pageViewDayChartEl = document.getElementById('chart-pageviews-per-day');
+    if (pageViewDayChartEl) {
+        const days = Object.keys(stats.pageViewsByDay).sort();
+        const maxPageViews = Math.max(...Object.values(stats.pageViewsByDay));
+        pageViewDayChartEl.innerHTML = '';
+
+        // Create wrapper for chart + axes
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col h-full';
+
+        // Create chart area
+        const chartArea = document.createElement('div');
+        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
+
+        days.forEach(date => {
+            const count = stats.pageViewsByDay[date];
+            const heightPercent = maxPageViews > 0 ? (count / maxPageViews) * 100 : 0;
+
+            const bar = document.createElement('div');
+            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
+            bar.style.height = `${heightPercent}%`;
+            bar.title = `${date} - ${count} page view${count !== 1 ? 's' : ''}`;
+
+            chartArea.appendChild(bar);
+        });
+
+        // Create x-axis with dates (show up to 7 labels evenly distributed)
+        const xAxis = document.createElement('div');
+        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
+        const stepSize = Math.max(1, Math.floor(days.length / 7));
+        for (let i = 0; i < days.length; i += stepSize) {
+            const date = days[i];
+            const dateObj = new Date(date + 'T00:00:00');
+            const label = document.createElement('span');
+            label.textContent = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
+            label.className = 'text-center';
+            label.style.flex = `0 0 ${100 / Math.ceil(days.length / stepSize)}%`;
+            xAxis.appendChild(label);
+        }
+
+        wrapper.appendChild(chartArea);
+        wrapper.appendChild(xAxis);
+        pageViewDayChartEl.appendChild(wrapper);
+    }
 }
 
 // Load snapshot data and show visualizations
 async function loadSnapshotData(snapshotId) {
     try {
-        // Fetch snapshot metadata
-        const { data: snapshot, error: snapshotError } = await state.supabase
-            .from('visitor_log_snapshots')
-            .select('*')
-            .eq('id', snapshotId)
-            .single();
+        // Check if we already have this data cached
+        const isCached = snapshotId === state.currentSnapshotId && state.currentEvents;
 
-        if (snapshotError) {
-            console.error('Error fetching snapshot:', snapshotError);
-            throw new Error(`Snapshot not found or inaccessible: ${snapshotError.message}`);
-        }
+        let snapshot, events;
 
-        if (!snapshot) {
-            throw new Error('Snapshot not found');
+        if (isCached) {
+            // Use cached data
+            console.log('Using cached events for snapshot:', snapshotId);
+            snapshot = state.currentSnapshot;
+            events = state.currentEvents;
+        } else {
+            // Fetch snapshot metadata
+            const { data: snapshotData, error: snapshotError } = await state.supabase
+                .from('visitor_log_snapshots')
+                .select('*')
+                .eq('id', snapshotId)
+                .single();
+
+            if (snapshotError) {
+                console.error('Error fetching snapshot:', snapshotError);
+                throw new Error(`Snapshot not found or inaccessible: ${snapshotError.message}`);
+            }
+
+            if (!snapshotData) {
+                throw new Error('Snapshot not found');
+            }
+
+            snapshot = snapshotData;
+
+            // Fetch events
+            const { data: eventsData, error: eventsError } = await state.supabase
+                .from('visitor_log_events')
+                .select('*')
+                .eq('snapshot_id', snapshotId)
+                .order('timestamp', { ascending: true });
+
+            if (eventsError) throw eventsError;
+
+            events = eventsData;
+
+            // Cache the data
+            state.currentEvents = events;
+            console.log('Cached events for snapshot:', snapshotId);
         }
 
         // Update current snapshot display in card #1
@@ -1515,21 +1191,16 @@ async function loadSnapshotData(snapshotId) {
             currentSnapshotEl.textContent = `${snapshotName} (${date})`;
         }
 
-        // Fetch events
-        const { data: events, error: eventsError } = await state.supabase
-            .from('visitor_log_events')
-            .select('*')
-            .eq('snapshot_id', snapshotId)
-            .order('timestamp', { ascending: true });
+        // Show overview (pass timezone and formatTimezone function)
+        showOverview(snapshot, state.selectedTimezone, formatTimezone);
 
-        if (eventsError) throw eventsError;
+        // Calculate and render summary visuals with selected timezone
+        const summaryStats = calculateSummaryStats(events, state.selectedTimezone, formatTimezone);
+        renderSummaryVisuals(summaryStats);
 
-        // Show overview
-        showOverview(snapshot);
-
-        // Render visualizations
-        await renderSessionNavigator(events, state);
-        await renderEventsTable(events, state, navigateToBlogPost);
+        // Render visualizations (pass timezone and formatTimezone function)
+        await renderSessionNavigator(events, state, state.selectedTimezone, formatTimezone);
+        await renderEventsTable(events, state, navigateToBlogPost, state.selectedTimezone, formatTimezone);
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
@@ -1558,6 +1229,7 @@ async function handleDeleteSnapshot() {
         // Reset state
         state.currentSnapshotId = null;
         state.currentSnapshot = null;
+        state.currentEvents = null; // Clear cache
 
         // Clear dropdown selection
         const selector = document.getElementById('snapshot-selector');
@@ -1885,3 +1557,6 @@ async function loadPostContentAndComments(postId, postContent, container) {
         container.innerHTML = '<p class="text-error text-sm">Error loading content</p>';
     }
 }
+
+// Export functions needed by other modules
+export { recalculateSessionsForSnapshot };

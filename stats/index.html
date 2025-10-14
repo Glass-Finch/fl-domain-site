@@ -211,9 +211,6 @@
     </style>
 </head>
 <body class="bg-dark-bg text-dark-text font-sans">
-    <!-- Mobile Menu Overlay -->
-    <div id="mobileMenuOverlay" class="fixed inset-0 mobile-menu-overlay z-40 lg:hidden hidden"></div>
-    
     <!-- Login Form -->
     <div id="loginContainer" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-dark-bg via-dark-surface to-dark-elevated">
         <div class="bg-dark-surface border border-dark-border rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
@@ -1157,24 +1154,6 @@
                     </div>
                 </div>
 
-                <!-- Upload Results (hidden by default) -->
-                <div id="upload-results" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
-                    <div class="flex items-start space-x-3">
-                        <svg class="w-6 h-6 text-success flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        <div class="flex-1">
-                            <h4 class="text-white font-semibold mb-2">Upload Successful</h4>
-                            <div class="text-sm text-dark-text space-y-1">
-                                <p>Total rows in CSV: <span id="result-total-rows" class="text-white font-medium">0</span></p>
-                                <p>New events added: <span id="result-events-added" class="text-success font-medium">0</span></p>
-                                <p>Duplicates skipped: <span id="result-events-skipped" class="text-warning font-medium">0</span></p>
-                                <p>Sessions detected: <span id="result-sessions" class="text-brand-blue font-medium">0</span></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 <section id="visitor-logs-section" class="space-y-6">
                     <!-- ===================================================================== -->
                     <!-- DATA SOURCE MANAGEMENT - NEW WORKFLOW -->
@@ -1187,9 +1166,36 @@
                         <div class="space-y-6">
                             <!-- 1. Frank's Activity Analysis -->
                             <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
-                                <div class="mb-4">
-                                    <h3 class="text-lg font-semibold text-white">1️⃣ Frank's Activity Analysis</h3>
-                                    <p class="text-sm text-dark-muted mt-1">Upload visitor logs & sync WordPress data</p>
+                                <div class="flex items-start justify-between mb-4">
+                                    <div class="flex-1">
+                                        <h3 class="text-lg font-semibold text-white">1️⃣ Frank's Activity Analysis</h3>
+                                        <p class="text-sm text-dark-muted mt-1">Upload visitor logs & sync WordPress data</p>
+                                    </div>
+                                    <div class="flex space-x-2">
+                                        <button id="export-csv-btn" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1.5 whitespace-nowrap" disabled>
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                            </svg>
+                                            <span>Export CSV</span>
+                                        </button>
+                                        <button id="sync-recalculate-btn" class="px-3 py-1.5 bg-brand-blue hover:bg-blue-600 text-white font-medium text-xs rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1.5 whitespace-nowrap">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                            </svg>
+                                            <span>Sync & Recalculate</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- WordPress Sync Progress UI -->
+                                <div id="wp-sync-progress" class="hidden mb-4 p-3 bg-dark-elevated border border-dark-border rounded-lg">
+                                    <div class="flex items-center space-x-2 mb-2">
+                                        <div class="loading-spinner"></div>
+                                        <p id="wp-sync-status" class="text-dark-text text-sm">Processing...</p>
+                                    </div>
+                                    <div class="w-full bg-dark-bg rounded-full h-1.5 overflow-hidden">
+                                        <div id="wp-sync-progress-bar" class="bg-brand-blue h-full transition-all duration-300" style="width: 0%"></div>
+                                    </div>
                                 </div>
 
                                 <!-- Active Dataset Card -->
@@ -1207,7 +1213,7 @@
                                 <!-- Snapshot Selector Row -->
                                 <div class="mb-4">
                                     <div class="flex space-x-2">
-                                        <select id="snapshot-selector" class="flex-1 px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm">
+                                        <select id="snapshot-selector" class="max-w-md px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm truncate">
                                             <option value="">Select a snapshot...</option>
                                         </select>
                                         <button id="delete-snapshot-btn" class="px-3 py-2 bg-error hover:bg-red-600 text-white text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled title="Delete snapshot">
@@ -1223,16 +1229,38 @@
                                     </div>
                                 </div>
 
-                                <div class="mb-4 text-center text-dark-muted text-xs">OR</div>
+                                <!-- Upload Methods - Side by Side Grid -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                    <!-- CSV Upload Section -->
+                                    <div class="p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                                        <h4 class="text-sm font-medium text-white mb-3">Upload CSV File</h4>
+                                        <div id="csv-upload-interface">
+                                            <div class="flex flex-col space-y-2">
+                                                <input type="file" id="log-file-input" accept=".csv"
+                                                    class="text-sm text-dark-text file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-brand-purple file:text-white hover:file:bg-purple-600 cursor-pointer bg-dark-surface border border-dark-border rounded-lg">
+                                                <button id="upload-log-btn" class="w-full px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                                    Upload & Process
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                                <!-- CSV Upload Row -->
-                                <div id="csv-upload-interface" class="mb-4">
-                                    <div class="flex space-x-2">
-                                        <input type="file" id="log-file-input" accept=".csv"
-                                            class="flex-1 text-sm text-dark-text file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-brand-purple file:text-white hover:file:bg-purple-600 cursor-pointer bg-dark-elevated border border-dark-border rounded-lg">
-                                        <button id="upload-log-btn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap" disabled>
-                                            Upload & Process
-                                        </button>
+                                    <!-- Paste Upload Section -->
+                                    <div class="p-4 bg-dark-elevated border border-dark-border rounded-lg">
+                                        <h4 class="text-sm font-medium text-white mb-3">Paste Visit Logs</h4>
+                                        <p class="text-xs text-dark-muted mb-3">Paste visit logs below. Creates new combined snapshot. Timestamps assumed to be PT.</p>
+                                        <textarea id="paste-logs-input" rows="6"
+                                            class="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-dark-text text-sm font-mono resize-y"
+                                            placeholder="Paste visit logs here..."></textarea>
+                                        <div class="flex space-x-2 mt-2">
+                                            <button id="upload-paste-btn" class="flex-1 px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium text-sm rounded-lg transition-colors">
+                                                Parse & Upload
+                                            </button>
+                                            <button id="clear-paste-btn" class="px-4 py-2 bg-dark-surface hover:bg-dark-border text-dark-text font-medium text-sm rounded-lg transition-colors">
+                                                Clear
+                                            </button>
+                                        </div>
+                                        <div id="paste-status" class="mt-2 text-sm"></div>
                                     </div>
                                 </div>
 
@@ -1250,30 +1278,6 @@
                                             </p>
                                         </div>
                                         <button id="upload-another-btn" class="text-xs text-dark-text hover:text-white transition-colors">New upload</button>
-                                    </div>
-                                </div>
-
-                                <div class="border-t border-dark-border pt-4 mb-4"></div>
-
-                                <!-- Actions Section -->
-                                <div>
-                                    <p class="text-xs text-dark-muted mb-2 uppercase tracking-wide">Actions</p>
-                                    <button id="sync-recalculate-btn" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white font-medium text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                                        </svg>
-                                        <span>Sync WordPress & Recalculate</span>
-                                    </button>
-
-                                    <!-- WordPress Sync Progress UI -->
-                                    <div id="wp-sync-progress" class="hidden mt-3 p-3 bg-dark-elevated border border-dark-border rounded-lg">
-                                        <div class="flex items-center space-x-2 mb-2">
-                                            <div class="loading-spinner"></div>
-                                            <p id="wp-sync-status" class="text-dark-text text-sm">Processing...</p>
-                                        </div>
-                                        <div class="w-full bg-dark-bg rounded-full h-1.5 overflow-hidden">
-                                            <div id="wp-sync-progress-bar" class="bg-brand-blue h-full transition-all duration-300" style="width: 0%"></div>
-                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1419,7 +1423,7 @@
                             </div>
 
                             <!-- Calculate Button -->
-                            <button id="calculate-analysis-btn" class="px-6 py-3 bg-brand-purple hover:bg-purple-600 text-white font-bold rounded-lg transition-colors flex items-center space-x-2">
+                            <button id="calculate-analysis-btn" disabled class="px-6 py-3 bg-brand-purple hover:bg-purple-600 text-white font-bold rounded-lg transition-colors flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
                                 </svg>
@@ -1460,9 +1464,50 @@
                         </div>
                     </div>
 
+                    <!-- Summary Visuals -->
+                    <div id="summary-visuals" class="hidden">
+                        <h3 class="text-xl font-semibold text-white mb-4">📊 Summary</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <!-- Total Time Spent -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                                <p class="text-dark-muted text-sm mb-2">Total Time Spent</p>
+                                <p class="text-2xl font-bold text-brand-blue" id="summary-total-time">-</p>
+                            </div>
+
+                            <!-- Sessions by Hour -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4 col-span-1 md:col-span-1 lg:col-span-1">
+                                <p class="text-dark-muted text-sm mb-2">Sessions by Hour</p>
+                                <div id="chart-sessions-by-hour" class="h-24"></div>
+                            </div>
+
+                            <!-- Sessions Per Day -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4 col-span-1 md:col-span-1 lg:col-span-1">
+                                <p class="text-dark-muted text-sm mb-2">Sessions Per Day</p>
+                                <div id="chart-sessions-per-day" class="h-24"></div>
+                            </div>
+
+                            <!-- Page Views Per Day -->
+                            <div class="bg-dark-surface border border-dark-border rounded-xl p-4 col-span-1 md:col-span-1 lg:col-span-1">
+                                <p class="text-dark-muted text-sm mb-2">Page Views Per Day</p>
+                                <div id="chart-pageviews-per-day" class="h-24"></div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Sessions Navigator -->
                     <div id="sessions-navigator" class="bg-dark-surface border border-dark-border rounded-xl p-6 hidden">
-                        <h3 class="text-lg font-semibold text-white mb-4">Sessions</h3>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-white">Sessions</h3>
+
+                            <!-- Timezone Toggle -->
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs text-dark-muted">Timezone:</span>
+                                <div class="flex bg-dark-elevated rounded-lg p-1">
+                                    <button id="tz-ct-btn" class="px-3 py-1 rounded text-xs font-medium transition-colors bg-brand-blue text-white">CT</button>
+                                    <button id="tz-pt-btn" class="px-3 py-1 rounded text-xs font-medium transition-colors text-dark-text hover:bg-dark-border">PT</button>
+                                </div>
+                            </div>
+                        </div>
                         <div id="sessions-list" class="space-y-2">
                             <!-- Sessions will be inserted here dynamically -->
                         </div>

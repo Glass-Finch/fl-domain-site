@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS visitor_log_events (
   date DATE NOT NULL,
   session_number INTEGER,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  UNIQUE(timestamp, landed_url)
+  UNIQUE(snapshot_id, timestamp, landed_url)
 );
 
 -- ============================================================================
@@ -228,7 +228,7 @@ CREATE INDEX IF NOT EXISTS idx_visitor_log_events_snapshot ON visitor_log_events
 CREATE INDEX IF NOT EXISTS idx_visitor_log_events_timestamp ON visitor_log_events(timestamp);
 CREATE INDEX IF NOT EXISTS idx_visitor_log_events_session ON visitor_log_events(session_number);
 CREATE INDEX IF NOT EXISTS idx_visitor_log_events_date ON visitor_log_events(date);
-CREATE INDEX IF NOT EXISTS idx_visitor_log_events_unique ON visitor_log_events(timestamp, landed_url);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_unique ON visitor_log_events(snapshot_id, timestamp, landed_url);
 
 -- Quotes indexes
 CREATE INDEX IF NOT EXISTS idx_quotes_active ON quotes(active);

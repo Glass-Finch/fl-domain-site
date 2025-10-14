@@ -67,27 +67,74 @@ function parseTimestampWithTZ(dateStr, timeStr, timezone = 'PT') {
 }
 
 /**
- * Format date for CT display
+ * Format timestamp in specified timezone
+ * @param {Date|string} date - Date object or ISO string
+ * @param {string} timezone - 'CT' or 'PT'
+ * @param {string} format - 'time', 'date', 'datetime', 'full' (default: 'time')
+ * @returns {string} Formatted timestamp
  */
-function formatCT(date) {
-    const ctDate = new Date(date.toLocaleString('en-US', { timeZone: 'America/Chicago' }));
-    const hours = ctDate.getHours();
-    const minutes = ctDate.getMinutes();
-    const ampm = hours >= 12 ? 'pm' : 'am';
-    const displayHours = hours % 12 || 12;
-    return `${displayHours}:${String(minutes).padStart(2, '0')}${ampm}`;
+export function formatTimezone(date, timezone = 'CT', format = 'time') {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    const timezoneMap = {
+        'CT': 'America/Chicago',
+        'PT': 'America/Los_Angeles'
+    };
+    const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
+
+    // Helper to extract time components in target timezone (handles DST correctly)
+    const getTimeComponents = () => {
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: ianaTimezone,
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: false
+        });
+        const parts = formatter.formatToParts(dateObj);
+        const hour = parseInt(parts.find(p => p.type === 'hour').value);
+        const minute = parts.find(p => p.type === 'minute').value;
+        return { hour, minute };
+    };
+
+    if (format === 'time') {
+        // Just time: "3:45pm"
+        const { hour, minute } = getTimeComponents();
+        const ampm = hour >= 12 ? 'pm' : 'am';
+        const displayHours = hour % 12 || 12;
+        return `${displayHours}:${minute}${ampm}`;
+    } else if (format === 'date') {
+        // Just date: "10/9/2025"
+        return dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
+    } else if (format === 'datetime') {
+        // Date and time: "10/9/2025, 3:45pm"
+        const dateStr = dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
+        const { hour, minute } = getTimeComponents();
+        const ampm = hour >= 12 ? 'pm' : 'am';
+        const displayHours = hour % 12 || 12;
+        const timeStr = `${displayHours}:${minute}${ampm}`;
+        return `${dateStr}, ${timeStr}`;
+    } else if (format === 'full') {
+        // Full with timezone: "10/9/2025, 3:45pm CT"
+        const dateStr = dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
+        const { hour, minute } = getTimeComponents();
+        const ampm = hour >= 12 ? 'pm' : 'am';
+        const displayHours = hour % 12 || 12;
+        const timeStr = `${displayHours}:${minute}${ampm}`;
+        return `${dateStr}, ${timeStr} ${timezone}`;
+    }
 }
 
 /**
- * Format date for PT display
+ * Format date for CT display (legacy, use formatTimezone instead)
+ */
+function formatCT(date) {
+    return formatTimezone(date, 'CT', 'time');
+}
+
+/**
+ * Format date for PT display (legacy, use formatTimezone instead)
  */
 function formatPT(date) {
-    const ptDate = new Date(date.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
-    const hours = ptDate.getHours();
-    const minutes = ptDate.getMinutes();
-    const ampm = hours >= 12 ? 'pm' : 'am';
-    const displayHours = hours % 12 || 12;
-    return `${displayHours}:${String(minutes).padStart(2, '0')}${ampm}`;
+    return formatTimezone(date, 'PT', 'time');
 }
 
 // ============================================================================

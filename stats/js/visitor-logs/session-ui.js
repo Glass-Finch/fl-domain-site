@@ -17,11 +17,27 @@ export function escapeHtml(text) {
 }
 
 /**
+ * Extract comment ID from URL hash
+ * @param {string} url - URL to parse
+ * @returns {number|null} Comment ID or null
+ */
+function extractCommentIdFromUrl(url) {
+    if (!url) return null;
+
+    // Match patterns: #comment-62 or #62
+    const match = url.match(/#comment-(\d+)|#(\d+)$/);
+    if (!match) return null;
+
+    return parseInt(match[1] || match[2]);
+}
+
+/**
  * Hide all visualization containers
  */
 export function hideAllVisualizations() {
     const containers = [
         'snapshot-overview',
+        'summary-visuals',
         'sessions-navigator',
         'activity-timeline-container',
         'all-events-container'
@@ -36,14 +52,19 @@ export function hideAllVisualizations() {
 /**
  * Show overview section with snapshot stats
  * @param {object} snapshot - Snapshot data
+ * @param {string} timezone - Selected timezone ('CT' or 'PT')
+ * @param {function} formatTimezone - Timezone formatting function
  */
-export function showOverview(snapshot) {
+export function showOverview(snapshot, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('snapshot-overview');
     if (!container) return;
 
     document.getElementById('overview-total-events').textContent = snapshot.total_events;
-    document.getElementById('overview-date-range').textContent =
-        `${new Date(snapshot.date_range_start).toLocaleDateString()} - ${new Date(snapshot.date_range_end).toLocaleDateString()}`;
+
+    const startDate = formatTimezone ? formatTimezone(snapshot.date_range_start, timezone, 'date') : new Date(snapshot.date_range_start).toLocaleDateString();
+    const endDate = formatTimezone ? formatTimezone(snapshot.date_range_end, timezone, 'date') : new Date(snapshot.date_range_end).toLocaleDateString();
+    document.getElementById('overview-date-range').textContent = `${startDate} - ${endDate}`;
+
     document.getElementById('overview-unique-pages').textContent = snapshot.unique_pages;
     document.getElementById('overview-sessions').textContent = snapshot.session_count;
 
@@ -55,8 +76,10 @@ export function showOverview(snapshot) {
  * Includes validation to ensure all Frank comments are linked to sessions
  * @param {Array} events - Visitor log events
  * @param {object} state - Module state
+ * @param {string} timezone - Selected timezone ('CT' or 'PT')
+ * @param {function} formatTimezone - Timezone formatting function
  */
-export async function renderSessionNavigator(events, state) {
+export async function renderSessionNavigator(events, state, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('sessions-navigator');
     const listContainer = document.getElementById('sessions-list');
 
@@ -77,6 +100,32 @@ export async function renderSessionNavigator(events, state) {
         console.error('Error loading comments for navigator:', err);
     }
 
+    // Load ALL blog posts with content for word count analysis
+    let blogPosts = [];
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_posts')
+            .select('post_id, title, url, content, published_at');
+        if (!error && data) {
+            blogPosts = data;
+        }
+    } catch (err) {
+        console.error('Error loading blog posts for navigator:', err);
+    }
+
+    // Load ALL blog comments for preview when Frank navigates to specific comments
+    let allCommentsForPreview = [];
+    try {
+        const { data, error } = await state.supabase
+            .from('blog_comments')
+            .select('comment_id, comment_text, author_name, is_frank, is_maki');
+        if (!error && data) {
+            allCommentsForPreview = data;
+        }
+    } catch (err) {
+        console.error('Error loading all comments for preview:', err);
+    }
+
     // Group events by session
     const sessions = {};
     events.forEach(event => {
@@ -86,6 +135,48 @@ export async function renderSessionNavigator(events, state) {
         }
         sessions[sessionNum].push(event);
     });
+
+    /**
+     * Calculate content-based time extension for session end
+     * @param {object} lastEvent - Last event in session
+     * @param {Array} frankComments - Frank comments in session
+     * @param {Array} blogPosts - All blog posts with content
+     * @returns {number} Extension in minutes
+     */
+    function calculateSessionExtension(lastEvent, frankComments, blogPosts) {
+        // Rule 1: No extension if Frank left a comment (comment time already extends session)
+        if (frankComments.length > 0) {
+            return 0;
+        }
+
+        // Rule 2: No extension if last event came from franklisk.com referral
+        if (lastEvent.referral_url && lastEvent.referral_url.includes('franklisk.com')) {
+            return 0;
+        }
+
+        const lastUrl = lastEvent.landed_url || '';
+
+        // Rule 3: Home page or latest comments → +0.5 min
+        if (lastUrl === '/' || lastUrl === 'https://secretblog.shubadub.com/' ||
+            lastUrl.includes('/latest-comments')) {
+            return 0.5;
+        }
+
+        // Rule 4: Try to match blog post and check word count
+        const matchedPost = blogPosts.find(post => {
+            // Match if the landed URL contains the post URL or vice versa
+            return post.url && (lastUrl.includes(post.url) || post.url.includes(lastUrl));
+        });
+
+        if (matchedPost && matchedPost.content) {
+            const wordCount = matchedPost.content.trim().split(/\s+/).length;
+            // ≥1000 words → +10 min, <1000 words → +5 min
+            return wordCount >= 1000 ? 10 : 5;
+        }
+
+        // Rule 5: Default for any other page → +2 min
+        return 2;
+    }
 
     // Clear existing content
     listContainer.innerHTML = '';
@@ -171,6 +262,12 @@ export async function renderSessionNavigator(events, state) {
             }
         }
 
+        // Apply content-based time extension
+        const extensionMinutes = calculateSessionExtension(lastEvent, frankComments, blogPosts);
+        if (extensionMinutes > 0) {
+            endTime = new Date(endTime.getTime() + (extensionMinutes * 60 * 1000));
+        }
+
         const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
 
         // Check if session has Frank comments (only Frank comments trigger icon)
@@ -188,12 +285,17 @@ export async function renderSessionNavigator(events, state) {
 
         const header = document.createElement('div');
         header.className = 'bg-dark-elevated p-3 cursor-pointer hover:bg-dark-border transition-colors flex items-center justify-between';
+
+        // Format timestamps with selected timezone
+        const startTimeStr = formatTimezone ? formatTimezone(firstEvent.timestamp, timezone, 'datetime') : new Date(firstEvent.timestamp).toLocaleString();
+        const endTimeStr = formatTimezone ? formatTimezone(endTime, timezone, 'time') : endTime.toLocaleTimeString();
+
         header.innerHTML = `
             <div class="flex-1">
                 <span class="text-white font-medium">Session ${sessionNum}</span>
                 ${hasFrankComment ? '<span class="ml-2">💬</span>' : ''}
                 <span class="text-dark-muted text-sm ml-2">
-                    ${new Date(firstEvent.timestamp).toLocaleString()} - ${endTime.toLocaleTimeString()}
+                    ${startTimeStr} - ${endTimeStr}
                 </span>
             </div>
             <div class="flex items-center space-x-4 text-sm text-dark-muted">
@@ -213,7 +315,14 @@ export async function renderSessionNavigator(events, state) {
         const eventsList = document.createElement('div');
         eventsList.className = 'p-3 space-y-1';
 
-        // Fetch blog posts and comments for this session's time range (async)
+        // Extract comment IDs from allActivity (which respects assignment tracking)
+        const assignedCommentIds = new Set(
+            allActivity
+                .filter(a => a.type === 'comment')
+                .map(a => a.data.comment_id)
+        );
+
+        // Fetch blog posts and comments for this session (async)
         const sessionStart = startTime.getTime();
         const sessionEnd = endTime.getTime() + (60 * 60 * 1000); // +1 hour buffer
 
@@ -223,13 +332,16 @@ export async function renderSessionNavigator(events, state) {
             .gte('published_at', new Date(sessionStart).toISOString())
             .lte('published_at', new Date(sessionEnd).toISOString())
             .then(({ data: blogPosts }) => {
-                state.supabase
-                    .from('blog_comments')
-                    .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
-                    .or('is_maki.eq.true,is_frank.eq.true')
-                    .gte('comment_date', new Date(sessionStart).toISOString())
-                    .lte('comment_date', new Date(sessionEnd).toISOString())
-                    .then(({ data: blogComments }) => {
+                // Query comments by ID instead of time range to ensure ALL assigned comments are fetched
+                // This fixes the bug where comments outside the time buffer wouldn't render despite showing icon
+                const commentPromise = assignedCommentIds.size > 0
+                    ? state.supabase
+                        .from('blog_comments')
+                        .select('comment_id, post_id, post_url, author_name, comment_text, comment_date, is_maki, is_frank')
+                        .in('comment_id', Array.from(assignedCommentIds))
+                    : Promise.resolve({ data: [] });
+
+                commentPromise.then(({ data: blogComments }) => {
                         // Merge events with blog data
                         const allSessionEvents = [];
 
@@ -253,24 +365,14 @@ export async function renderSessionNavigator(events, state) {
                             });
                         }
 
-                        // Add blog comments - only ones that were assigned to this session
-                        // Extract comment IDs from allActivity (which respects assignment tracking)
-                        const assignedCommentIds = new Set(
-                            allActivity
-                                .filter(a => a.type === 'comment')
-                                .map(a => a.data.comment_id)
-                        );
-
+                        // Add blog comments - query now fetches ALL assigned comments by ID
                         if (blogComments) {
                             blogComments.forEach(comment => {
-                                // Only include if this comment was assigned to this session
-                                if (assignedCommentIds.has(comment.comment_id)) {
-                                    allSessionEvents.push({
-                                        timestamp: new Date(comment.comment_date),
-                                        type: comment.is_maki ? 'maki_comment' : 'frank_comment',
-                                        data: comment
-                                    });
-                                }
+                                allSessionEvents.push({
+                                    timestamp: new Date(comment.comment_date),
+                                    type: comment.is_maki ? 'maki_comment' : 'frank_comment',
+                                    data: comment
+                                });
                             });
                         }
 
@@ -282,10 +384,16 @@ export async function renderSessionNavigator(events, state) {
 
                         allSessionEvents.forEach(item => {
                             const eventDiv = document.createElement('div');
-                            const time = item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                            const time = formatTimezone ? formatTimezone(item.timestamp, timezone, 'time') : item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
                             if (item.type === 'page_visit') {
                                 const event = item.data;
+
+                                // Extract comment ID from URL if present
+                                const commentId = extractCommentIdFromUrl(event.landed_url);
+                                const targetComment = commentId ? allCommentsForPreview.find(c => c.comment_id === commentId) : null;
+
+                                // Referral logic
                                 let referralText = 'Direct';
                                 let referralClass = '';
                                 if (event.referral_url) {
@@ -302,16 +410,52 @@ export async function renderSessionNavigator(events, state) {
                                         referralText = event.referral_url;
                                     }
                                 }
-                                const title = event.landed_title || event.landed_url;
+
+                                // If navigating to specific comment, use special styling
+                                if (targetComment) {
+                                    referralClass = 'bg-warning bg-opacity-10 border-l-2 border-warning';
+                                }
+
+                                // Title: show "Post Title → Comment #62" if comment navigation
+                                let displayTitle = event.landed_title || event.landed_url;
+                                if (targetComment) {
+                                    const postTitle = event.landed_title || 'Post';
+                                    displayTitle = `${postTitle} → Comment #${commentId}`;
+                                }
+
                                 eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors ${referralClass}`;
 
-                                eventDiv.innerHTML = `
+                                // Build HTML with comment preview if present
+                                let innerHTML = `
                                     <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
                                     <div class="flex-1 min-w-0">
-                                        <div class="text-white truncate">${escapeHtml(title)}</div>
+                                        <div class="text-white truncate">${escapeHtml(displayTitle)}</div>
                                         <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
-                                    </div>
                                 `;
+
+                                // Add comment preview if navigating to specific comment
+                                if (targetComment) {
+                                    const authorBadgeColor = targetComment.is_frank ? 'brand-blue' :
+                                                             targetComment.is_maki ? 'brand-purple' : 'dark-muted';
+                                    const authorLabel = targetComment.is_frank ? 'Frank' :
+                                                       targetComment.is_maki ? 'Maki' : targetComment.author_name;
+
+                                    // Truncate to 100 words (preserve HTML)
+                                    const words = targetComment.comment_text.split(/\s+/);
+                                    const truncated = words.slice(0, 100).join(' ') + (words.length > 100 ? '...' : '');
+
+                                    innerHTML += `
+                                        <div class="mt-2 p-2 bg-dark-surface rounded border border-dark-border">
+                                            <div class="flex items-center space-x-2 mb-1">
+                                                <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${authorLabel}</span>
+                                            </div>
+                                            <div class="text-xs text-dark-muted leading-relaxed">${truncated}</div>
+                                        </div>
+                                    `;
+                                }
+
+                                innerHTML += `</div>`;
+                                eventDiv.innerHTML = innerHTML;
                             } else if (item.type === 'blog_post') {
                                 const post = item.data;
                                 eventDiv.className = 'flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-success bg-opacity-10 border-l-2 border-success';
@@ -334,9 +478,9 @@ export async function renderSessionNavigator(events, state) {
                                 // Confidence badge
                                 const confidence = comment.assignment_confidence || 'none';
                                 const confidenceBadges = {
-                                    'high': '<span class="text-xs px-1.5 py-0.5 bg-success bg-opacity-20 text-success rounded" title="High confidence: URL match + close time">🟢</span>',
-                                    'medium': '<span class="text-xs px-1.5 py-0.5 bg-warning bg-opacity-20 text-warning rounded" title="Medium confidence: URL match + 60-120min gap">🟡</span>',
-                                    'low': '<span class="text-xs px-1.5 py-0.5 bg-error bg-opacity-20 text-error rounded" title="Low confidence: No URL match, proximity only">🔴</span>',
+                                    'high': '<span class="text-xs px-1.5 py-0.5 bg-success bg-opacity-20 text-success rounded" title="High confidence: URL match + 0-60 min from session start">🟢</span>',
+                                    'medium': '<span class="text-xs px-1.5 py-0.5 bg-warning bg-opacity-20 text-warning rounded" title="Medium confidence: URL match + 60-120 min from session start">🟡</span>',
+                                    'low': '<span class="text-xs px-1.5 py-0.5 bg-error bg-opacity-20 text-error rounded" title="Low confidence: No URL match, time proximity only">🔴</span>',
                                     'none': '<span class="text-xs px-1.5 py-0.5 bg-dark-border text-dark-muted rounded" title="No match found">⚫</span>'
                                 };
                                 const confidenceBadge = confidenceBadges[confidence] || confidenceBadges['none'];
@@ -373,7 +517,13 @@ export async function renderSessionNavigator(events, state) {
         // Initially render just the page visits (blog data will load async)
         sessionEvents.forEach((event, index) => {
             const eventDiv = document.createElement('div');
-            const time = new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const time = formatTimezone ? formatTimezone(event.timestamp, timezone, 'time') : new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            // Extract comment ID from URL if present
+            const commentId = extractCommentIdFromUrl(event.landed_url);
+            const targetComment = commentId ? allCommentsForPreview.find(c => c.comment_id === commentId) : null;
+
+            // Referral logic
             let referralText = 'Direct';
             let referralClass = '';
             if (event.referral_url) {
@@ -390,16 +540,52 @@ export async function renderSessionNavigator(events, state) {
                     referralText = event.referral_url;
                 }
             }
-            const title = event.landed_title || event.landed_url;
+
+            // If navigating to specific comment, use special styling
+            if (targetComment) {
+                referralClass = 'bg-warning bg-opacity-10 border-l-2 border-warning';
+            }
+
+            // Title: show "Post Title → Comment #62" if comment navigation
+            let displayTitle = event.landed_title || event.landed_url;
+            if (targetComment) {
+                const postTitle = event.landed_title || 'Post';
+                displayTitle = `${postTitle} → Comment #${commentId}`;
+            }
+
             eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors ${referralClass}`;
 
-            eventDiv.innerHTML = `
+            // Build HTML with comment preview if present
+            let innerHTML = `
                 <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
                 <div class="flex-1 min-w-0">
-                    <div class="text-white truncate">${escapeHtml(title)}</div>
+                    <div class="text-white truncate">${escapeHtml(displayTitle)}</div>
                     <div class="text-dark-muted text-xs truncate">← ${escapeHtml(referralText)}</div>
-                </div>
             `;
+
+            // Add comment preview if navigating to specific comment
+            if (targetComment) {
+                const authorBadgeColor = targetComment.is_frank ? 'brand-blue' :
+                                         targetComment.is_maki ? 'brand-purple' : 'dark-muted';
+                const authorLabel = targetComment.is_frank ? 'Frank' :
+                                   targetComment.is_maki ? 'Maki' : targetComment.author_name;
+
+                // Truncate to 100 words (preserve HTML)
+                const words = targetComment.comment_text.split(/\s+/);
+                const truncated = words.slice(0, 100).join(' ') + (words.length > 100 ? '...' : '');
+
+                innerHTML += `
+                    <div class="mt-2 p-2 bg-dark-surface rounded border border-dark-border">
+                        <div class="flex items-center space-x-2 mb-1">
+                            <span class="text-xs px-1.5 py-0.5 bg-${authorBadgeColor} bg-opacity-20 text-${authorBadgeColor} rounded">${authorLabel}</span>
+                        </div>
+                        <div class="text-xs text-dark-muted leading-relaxed">${truncated}</div>
+                    </div>
+                `;
+            }
+
+            innerHTML += `</div>`;
+            eventDiv.innerHTML = innerHTML;
 
             eventsList.appendChild(eventDiv);
         });
@@ -492,8 +678,10 @@ export async function renderSessionNavigator(events, state) {
  * @param {Array} events - Visitor log events
  * @param {object} state - Module state
  * @param {function} navigateToBlogPost - Function to navigate to blog post details
+ * @param {string} timezone - Selected timezone ('CT' or 'PT')
+ * @param {function} formatTimezone - Timezone formatting function
  */
-export async function renderEventsTable(events, state, navigateToBlogPost) {
+export async function renderEventsTable(events, state, navigateToBlogPost, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('all-events-container');
     const tbody = document.getElementById('events-table-body');
     const searchInput = document.getElementById('events-search');
@@ -588,7 +776,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost) {
 
             row.className = rowClass;
 
-            const timestamp = event.timestamp.toLocaleString();
+            const timestamp = formatTimezone ? formatTimezone(event.timestamp, timezone, 'datetime') : event.timestamp.toLocaleString();
             let eventTypeBadge = '';
 
             switch(event.type) {
