@@ -6,6 +6,8 @@ import { initializeTableResizing, TableSorter } from './table-utils.js';
 import { DateUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
 import DASHBOARD_CONFIG from '../config.js';
+import { initializeClickEventsData } from './visitor-logs/click-events-ui.js';
+import { fetchQuotes } from './visitor-logs/click-events-analysis.js';
 
 // Use shared formatDateWithTimezone
 const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
@@ -515,6 +517,9 @@ export async function loadVisitorAnalytics() {
 
 export async function loadClickEvents() {
     try {
+        // Fetch quotes first for lookup
+        await fetchQuotes(state.supabase);
+
         // If IPs are filtered, get valid session IDs first
         let validSessionIds = null;
         const validFilteredIPs3 = getValidFilteredIPs();
@@ -550,7 +555,10 @@ export async function loadClickEvents() {
             data = result.data;
         }
 
-        // Process click data
+        // Initialize click events data for new views
+        initializeClickEventsData(data || []);
+
+        // Process click data for aggregated view
         const clickStats = {};
         data?.forEach(click => {
             const key = click.element_text || click.element_url || `${click.element_type}_unknown`;

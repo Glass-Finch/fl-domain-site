@@ -945,50 +945,114 @@
 
                 <!-- Interactions Section -->
                 <section id="interactions-section" class="space-y-6 hidden">
+                    <!-- Header with View Toggle -->
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
-                        <h3 class="text-lg font-semibold text-white mb-4">Click Events & User Interactions</h3>
-                        <div class="overflow-x-auto">
-                            <table class="w-full table-fixed-layout" id="interactionsTable">
-                                <thead class="analytics-table-header">
-                                    <tr>
-                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 50%" data-sort-column="text">
-                                            <div class="flex items-center justify-between">
-                                                <span>Element</span>
-                                                <span class="sort-indicator text-dark-muted"> ↕</span>
-                                            </div>
-                                            <div class="table-resize-handle"></div>
-                                        </th>
-                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 20%" data-sort-column="clicks">
-                                            <div class="flex items-center justify-between">
-                                                <span>Clicks</span>
-                                                <span class="sort-indicator text-dark-muted"> ↕</span>
-                                            </div>
-                                            <div class="table-resize-handle"></div>
-                                        </th>
-                                        <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="uniqueUsers">
-                                            <div class="flex items-center justify-between">
-                                                <span>Users</span>
-                                                <span class="sort-indicator text-dark-muted"> ↕</span>
-                                            </div>
-                                            <div class="table-resize-handle"></div>
-                                        </th>
-                                        <th class="analytics-table-th cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="rate">
-                                            <div class="flex items-center justify-between">
-                                                <span>Rate</span>
-                                                <span class="sort-indicator text-dark-muted"> ↕</span>
-                                            </div>
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody id="clicksTableBody" class="divide-y divide-dark-border">
-                                    <tr>
-                                        <td colspan="4" class="px-4 py-8 text-center">
-                                            <div class="loading-spinner mx-auto mb-2"></div>
-                                            <div class="text-dark-muted">Loading interactions...</div>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                            <h3 class="text-lg font-semibold text-white">Click Events & User Interactions</h3>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="view-aggregated-btn"
+                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-brand-purple text-white"
+                                        onclick="switchInteractionsView('aggregated')">
+                                    Aggregated
+                                </button>
+                                <button id="view-sessions-btn"
+                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-dark-elevated text-dark-text hover:bg-dark-border"
+                                        onclick="switchInteractionsView('sessions')">
+                                    By Session
+                                </button>
+                                <button id="view-quotes-btn"
+                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-dark-elevated text-dark-text hover:bg-dark-border"
+                                        onclick="switchInteractionsView('quotes')">
+                                    Quote Metrics
+                                </button>
+                                <button id="view-iframe-btn"
+                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-dark-elevated text-dark-text hover:bg-dark-border"
+                                        onclick="switchInteractionsView('iframe')">
+                                    Iframe Activity
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Aggregated View (Original) -->
+                        <div id="aggregated-view" class="interactions-view">
+                            <div class="overflow-x-auto">
+                                <table class="w-full table-fixed-layout" id="interactionsTable">
+                                    <thead class="analytics-table-header">
+                                        <tr>
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 50%" data-sort-column="text">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Element</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 20%" data-sort-column="clicks">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Clicks</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="uniqueUsers">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Users</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th cursor-pointer hover:bg-dark-elevated" style="width: 15%" data-sort-column="rate">
+                                                <div class="flex items-center justify-between">
+                                                    <span>Rate</span>
+                                                    <span class="sort-indicator text-dark-muted"> ↕</span>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="clicksTableBody" class="divide-y divide-dark-border">
+                                        <tr>
+                                            <td colspan="4" class="px-4 py-8 text-center">
+                                                <div class="loading-spinner mx-auto mb-2"></div>
+                                                <div class="text-dark-muted">Loading interactions...</div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Session-Based View -->
+                        <div id="sessions-view" class="interactions-view hidden">
+                            <div id="sessionsViewContainer" class="space-y-4">
+                                <div class="text-center py-8">
+                                    <div class="loading-spinner mx-auto mb-2"></div>
+                                    <div class="text-dark-muted">Loading session data...</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quote Metrics View -->
+                        <div id="quotes-view" class="interactions-view hidden">
+                            <div id="quotesViewContainer" class="space-y-4">
+                                <div class="text-center py-8">
+                                    <div class="loading-spinner mx-auto mb-2"></div>
+                                    <div class="text-dark-muted">Loading quote metrics...</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Iframe Activity View -->
+                        <div id="iframe-view" class="interactions-view hidden">
+                            <!-- Overall Stats -->
+                            <div id="iframeStatsCards" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                                <!-- Stats will be populated here -->
+                            </div>
+                            <!-- Session Details -->
+                            <div id="iframeViewContainer" class="space-y-4">
+                                <div class="text-center py-8">
+                                    <div class="loading-spinner mx-auto mb-2"></div>
+                                    <div class="text-dark-muted">Loading iframe activity...</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </section>
