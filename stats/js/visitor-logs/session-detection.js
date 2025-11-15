@@ -5,7 +5,7 @@ import { DateTime } from 'https://cdn.jsdelivr.net/npm/luxon@3/build/es6/luxon.j
 
 // Session detection constants
 export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)
-export const FRANKLISK_DOMAIN = 'notfranklisk.com';
+export const INTERNAL_DOMAIN = 'secretblog.shubadub.com'; // Internal domain
 
 // Extract domain from URL
 export function extractDomain(url) {
@@ -176,14 +176,14 @@ export function detectSessions(events, comments = []) {
             const minutesSinceLastEvent = (currentTime - lastEventTime) / (1000 * 60);
 
             // Start new session if:
-            // 1. Gap > 90 minutes (checked first to fix bug with internal referrals), OR
-            // 2. Referral is from notfranklisk.com (external - indicates return visit)
+            // 1. Gap > 60 minutes, OR
+            // 2. Referral is from external domain (not secretblog.shubadub.com - indicates return visit)
             if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
                 sessionNumber++;
             } else if (event.referral_url) {
                 const referralDomain = extractDomain(event.referral_url);
-                if (referralDomain && referralDomain.includes(FRANKLISK_DOMAIN)) {
-                    sessionNumber++;
+                if (referralDomain && referralDomain !== INTERNAL_DOMAIN) {
+                    sessionNumber++; // External referral triggers new session
                 }
             }
         }

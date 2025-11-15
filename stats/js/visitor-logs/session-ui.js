@@ -461,7 +461,14 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
 
         // Get entry referral
         const entryReferral = firstEvent.referral_url || 'Direct';
-        const entryDomain = entryReferral !== 'Direct' ? new URL(entryReferral).hostname : 'Direct';
+        let entryDomain = 'Direct';
+        if (entryReferral !== 'Direct') {
+            try {
+                entryDomain = new URL(entryReferral).hostname;
+            } catch (e) {
+                entryDomain = entryReferral; // Use raw value if URL parsing fails
+            }
+        }
 
         // Create session header
         const sessionDiv = document.createElement('div');

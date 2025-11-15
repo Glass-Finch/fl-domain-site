@@ -351,21 +351,35 @@ export async function processAndUpload(state, callbacks) {
             console.error('Error inserting events:', insertError);
         }
 
-        // Calculate actual counts
+        // Calculate counts from upsert operation
         const added = insertedEvents ? insertedEvents.length : 0;
-        const skipped = eventsToInsert.length - added;
+        const skippedDuringInsert = eventsToInsert.length - added;
+
+        // Run automatic deduplication to clean up any existing duplicates
+        const { data: dedupeCount, error: dedupeError } = await supabase
+            .rpc('deduplicate_snapshot_events', { p_snapshot_id: snapshot.id });
+
+        if (dedupeError) {
+            console.error('Error deduplicating events:', dedupeError);
+        }
+
+        // Total skipped = duplicates ignored during insert + duplicates cleaned up
+        const duplicatesRemoved = dedupeCount || 0;
+        const totalSkipped = skippedDuringInsert + duplicatesRemoved;
+
+        console.log(`Events processed: ${added} added, ${skippedDuringInsert} skipped during insert, ${duplicatesRemoved} duplicates removed`);
 
         // Update snapshot with actual counts
         await supabase
             .from('visitor_log_snapshots')
             .update({
                 events_added: added,
-                events_skipped: skipped
+                events_skipped: totalSkipped
             })
             .eq('id', snapshot.id);
 
         // Show results
-        showUploadResults(metadata.total_events, added, skipped, metadata.session_count);
+        showUploadResults(metadata.total_events, added, totalSkipped, metadata.session_count);
 
         // Update state with new snapshot
         state.currentSnapshotId = snapshot.id;

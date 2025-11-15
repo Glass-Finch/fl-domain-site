@@ -307,6 +307,68 @@ CREATE TRIGGER update_blog_comments_updated_at
     EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================================================
+-- DEDUPLICATION FUNCTIONS
+-- ============================================================================
+
+-- Deduplicate visitor log events within a snapshot
+-- Keeps the event with most complete data (non-null referral_url and landed_title preferred)
+-- Returns the number of duplicates removed
+CREATE OR REPLACE FUNCTION deduplicate_snapshot_events(p_snapshot_id UUID)
+RETURNS INTEGER AS $$
+DECLARE
+    v_deleted_count INTEGER := 0;
+BEGIN
+    -- Delete duplicates, keeping the one with most complete data
+    WITH duplicates AS (
+        -- Find all groups of duplicates (same snapshot_id, timestamp, landed_url)
+        SELECT
+            snapshot_id,
+            timestamp,
+            landed_url,
+            COUNT(*) as duplicate_count
+        FROM visitor_log_events
+        WHERE snapshot_id = p_snapshot_id
+        GROUP BY snapshot_id, timestamp, landed_url
+        HAVING COUNT(*) > 1
+    ),
+    ranked_events AS (
+        -- Rank events within each duplicate group by data completeness
+        SELECT
+            e.id,
+            e.snapshot_id,
+            e.timestamp,
+            e.landed_url,
+            ROW_NUMBER() OVER (
+                PARTITION BY e.snapshot_id, e.timestamp, e.landed_url
+                ORDER BY
+                    -- Prefer events with referral_url
+                    CASE WHEN e.referral_url IS NOT NULL AND e.referral_url != '' THEN 0 ELSE 1 END,
+                    -- Then prefer events with landed_title
+                    CASE WHEN e.landed_title IS NOT NULL AND e.landed_title != '' THEN 0 ELSE 1 END,
+                    -- Finally, keep the earliest inserted (smallest id)
+                    e.created_at ASC
+            ) as rank
+        FROM visitor_log_events e
+        INNER JOIN duplicates d
+            ON e.snapshot_id = d.snapshot_id
+            AND e.timestamp = d.timestamp
+            AND e.landed_url = d.landed_url
+    ),
+    deleted AS (
+        -- Delete all duplicates except the best one (rank = 1)
+        DELETE FROM visitor_log_events
+        WHERE id IN (
+            SELECT id FROM ranked_events WHERE rank > 1
+        )
+        RETURNING id
+    )
+    SELECT COUNT(*) INTO v_deleted_count FROM deleted;
+
+    RETURN v_deleted_count;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ============================================================================
 -- VIEWS
 -- ============================================================================
 
