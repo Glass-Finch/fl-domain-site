@@ -1,4 +1,4 @@
-// SEO Configuration for Frank Lisk Domain Site
+// SEO Configuration for Not Frank Lisk Domain Site
 const SEO_CONFIG = {
     // Primary Information
     primaryName: "Not Frank Lisk",
