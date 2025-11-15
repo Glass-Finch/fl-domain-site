@@ -199,11 +199,12 @@ export async function exportToCSV() {
                 const { data: sessions } = await sessionsQuery;
 
                 data = sessions || [];
-                headers = ['IP Address', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
+                headers = ['IP Address', 'Connection Label', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
                 filename = `overview-${getDateString()}.csv`;
 
                 data = data.map(s => [
                     s.ip_address || '',
+                    s.connection_label || '',
                     s.browser || '',
                     s.operating_system || '',
                     s.device_type || '',
@@ -219,11 +220,12 @@ export async function exportToCSV() {
                 const visitorSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
                 const { data: visitorSessions } = await visitorSessionsQuery;
                 data = visitorSessions || [];
-                headers = ['IP Address', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
+                headers = ['IP Address', 'Connection Label', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
                 filename = `visitors-${getDateString()}.csv`;
 
                 data = data.map(s => [
                     s.ip_address || '',
+                    s.connection_label || '',
                     s.browser || '',
                     s.operating_system || '',
                     s.device_type || '',
@@ -239,7 +241,7 @@ export async function exportToCSV() {
                 const geoSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
                 const { data: geoSessions } = await geoSessionsQuery;
                 data = geoSessions || [];
-                headers = ['Country', 'Region', 'City', 'IP Address', 'Created At'];
+                headers = ['Country', 'Region', 'City', 'IP Address', 'Connection Label', 'Created At'];
                 filename = `geographic-${getDateString()}.csv`;
 
                 data = data.map(s => [
@@ -247,6 +249,7 @@ export async function exportToCSV() {
                     s.region || '',
                     s.city || '',
                     s.ip_address || '',
+                    s.connection_label || '',
                     new Date(s.created_at).toLocaleString()
                 ]);
                 break;
@@ -255,7 +258,7 @@ export async function exportToCSV() {
                 const deviceSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
                 const { data: deviceSessions } = await deviceSessionsQuery;
                 data = deviceSessions || [];
-                headers = ['Browser', 'OS', 'Device Type', 'IP Address', 'Created At'];
+                headers = ['Browser', 'OS', 'Device Type', 'IP Address', 'Connection Label', 'Created At'];
                 filename = `devices-${getDateString()}.csv`;
 
                 data = data.map(s => [
@@ -263,6 +266,7 @@ export async function exportToCSV() {
                     s.operating_system || '',
                     s.device_type || '',
                     s.ip_address || '',
+                    s.connection_label || '',
                     new Date(s.created_at).toLocaleString()
                 ]);
                 break;
@@ -307,13 +311,14 @@ export async function exportToCSV() {
                 const bannerEditsQuery = await getFilteredData('user_banner_text', 'created_at', null, 'ip_address');
                 const { data: bannerEdits } = await bannerEditsQuery;
                 data = bannerEdits || [];
-                headers = ['Text', 'Author', 'IP Address', 'Country', 'Region', 'City', 'Created At', 'Expires At'];
+                headers = ['Text', 'Author', 'IP Address', 'Connection Label', 'Country', 'Region', 'City', 'Created At', 'Expires At'];
                 filename = `banner-edits-${getDateString()}.csv`;
 
                 data = data.map(b => [
                     b.text || '',
                     b.author || '',
                     b.ip_address || '',
+                    b.connection_label || '',
                     b.country || '',
                     b.region || '',
                     b.city || '',
@@ -380,7 +385,7 @@ export async function exportToCSV() {
                 });
 
                 headers = [
-                    'Session ID', 'IP Address', 'User Agent', 'Browser', 'OS', 'Device Type',
+                    'Session ID', 'IP Address', 'Connection Label', 'User Agent', 'Browser', 'OS', 'Device Type',
                     'Screen Resolution', 'Language', 'Timezone', 'Country', 'Region', 'City',
                     'Referrer', 'Landing Page', 'Is Returning Visitor', 'Session Start', 'Session End',
                     'Total Time (s)', 'Page Views Count', 'Created At', 'Updated At',
@@ -419,6 +424,7 @@ export async function exportToCSV() {
                     return [
                         s.session_id || '',
                         s.ip_address || '',
+                        s.connection_label || '',
                         s.user_agent || '',
                         s.browser || '',
                         s.operating_system || '',

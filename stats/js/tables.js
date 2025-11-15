@@ -14,7 +14,7 @@ const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
 
 // Default column widths for tables
 const SESSIONS_TABLE_WIDTHS = ['15%', '15%', '20%', '10%', '10%', '10%', '10%', '10%'];
-const UNIQUE_VISITORS_WIDTHS = ['12%', '15%', '8%', '8%', '8%', '10%', '10%', '7%', '10%', '10%', '8%'];
+const UNIQUE_VISITORS_WIDTHS = ['12%', '15%', '8%', '8%', '8%', '10%', '10%', '7%', '10%', '10%', '8%', '8%'];
 const INTERACTIONS_TABLE_WIDTHS = ['50%', '20%', '15%', '15%'];
 
 // Table sorters
@@ -90,11 +90,12 @@ export async function loadUniqueVisitorTable() {
                 visitorStats[ip] = {
                     ip: ip,
                     country: session.country || 'Unknown',
-                    region: session.region || 'Unknown', 
+                    region: session.region || 'Unknown',
                     city: session.city || 'Unknown',
                     device_type: session.device_type || 'Unknown',
                     browser: session.browser || 'Unknown',
                     operating_system: session.operating_system || 'Unknown',
+                    connection_label: session.connection_label || null,
                     sessions: [],
                     totalTime: 0,
                     totalPageViews: 0,
@@ -108,7 +109,12 @@ export async function loadUniqueVisitorTable() {
             stats.sessions.push(session);
             stats.totalTime += session.total_time_seconds || 0;
             stats.totalPageViews += session.page_views || 0;
-            
+
+            // Update connection label from most recent session
+            if (session.connection_label && new Date(session.created_at) > new Date(stats.lastVisit)) {
+                stats.connection_label = session.connection_label;
+            }
+
             // Update visit dates
             if (new Date(session.created_at) < new Date(stats.firstVisit)) {
                 stats.firstVisit = session.created_at;
@@ -210,12 +216,29 @@ function renderUniqueVisitorsTable(data) {
                     ${formatDateWithTimezone(visitor.lastVisit)}
                 </td>
                 <td class="px-4 py-3 text-sm">
+                    <select class="connection-label-select bg-dark-elevated border border-dark-border rounded px-2 py-1 text-xs text-dark-text" data-ip="${visitor.ip}">
+                        <option value="">None</option>
+                        <option value="home" ${visitor.connection_label === 'home' ? 'selected' : ''}>🏠 Home</option>
+                        <option value="work" ${visitor.connection_label === 'work' ? 'selected' : ''}>💼 Work</option>
+                        <option value="mobile" ${visitor.connection_label === 'mobile' ? 'selected' : ''}>📱 Mobile</option>
+                    </select>
+                </td>
+                <td class="px-4 py-3 text-sm">
                     <span class="px-2 py-1 text-xs bg-opacity-20 rounded-full ${typeColor.replace('text-', 'bg-')} ${typeColor}">
                         ${visitorType}
                     </span>
                 </td>
             `;
             tbody.appendChild(row);
+        });
+
+        // Add event listeners for label changes
+        tbody.querySelectorAll('.connection-label-select').forEach(select => {
+            select.addEventListener('change', async (e) => {
+                const ip = e.target.dataset.ip;
+                const label = e.target.value || null;
+                await updateConnectionLabel(ip, label);
+            });
         });
 }
 
@@ -512,6 +535,32 @@ export async function loadVisitorAnalytics() {
 
     } catch (error) {
         console.error('Error loading visitor analytics:', error);
+    }
+}
+
+/**
+ * Update connection label for all sessions with a given IP address
+ * @param {string} ip - IP address to update
+ * @param {string|null} label - Label to set ('home', 'work', 'mobile', or null)
+ */
+async function updateConnectionLabel(ip, label) {
+    try {
+        // Update all sessions with this IP address
+        const { error } = await state.supabase
+            .from('visitor_sessions')
+            .update({ connection_label: label })
+            .eq('ip_address', ip);
+
+        if (error) {
+            console.error('Error updating connection label:', error);
+            alert('Failed to update connection label. Please try again.');
+            return;
+        }
+
+        console.log(`Updated connection label for IP ${ip} to ${label || 'none'}`);
+    } catch (error) {
+        console.error('Error updating connection label:', error);
+        alert('Failed to update connection label. Please try again.');
     }
 }
 

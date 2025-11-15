@@ -365,8 +365,22 @@ export async function processPastedUpload(state, callbacks) {
         }
 
         const totalInserted = insertedEvents ? insertedEvents.length : 0;
+        const skippedDuringInsert = allEventsToInsert.length - totalInserted;
+
+        // Run automatic deduplication to clean up any existing duplicates
+        const { data: dedupeCount, error: dedupeError } = await supabase
+            .rpc('deduplicate_snapshot_events', { p_snapshot_id: newSnapshot.id });
+
+        if (dedupeError) {
+            console.error('Error deduplicating events:', dedupeError);
+        }
+
+        // Total skipped = duplicates ignored during insert + duplicates cleaned up
+        const duplicatesRemoved = dedupeCount || 0;
+        const totalSkipped = skippedDuringInsert + duplicatesRemoved;
         const added = events.length;  // New events added from paste
-        const skipped = allEventsToInsert.length - totalInserted;
+
+        console.log(`Events processed: ${totalInserted} inserted, ${skippedDuringInsert} skipped during insert, ${duplicatesRemoved} duplicates removed`);
 
         if (statusDiv) {
             statusDiv.textContent = `Inserted ${totalInserted} events. Recalculating sessions...`;
@@ -399,7 +413,7 @@ export async function processPastedUpload(state, callbacks) {
             unique_pages: new Set(sortedEvents.map(e => e.landed_url)).size,
             session_count: result.sessionCount,
             events_added: added,
-            events_skipped: skipped
+            events_skipped: totalSkipped
         };
 
         // Update NEW snapshot with metadata
@@ -418,7 +432,7 @@ export async function processPastedUpload(state, callbacks) {
         if (snapshotError) throw snapshotError;
 
         // Show results
-        showUploadResults(metadata.total_events, added, skipped, metadata.session_count);
+        showUploadResults(metadata.total_events, added, totalSkipped, metadata.session_count);
 
         // Clear the paste-status div to avoid duplicate success messages
         if (statusDiv) {

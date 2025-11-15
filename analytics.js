@@ -1,5 +1,5 @@
 // Supabase Analytics Tracking System
-// Comprehensive visitor analytics for FrankLisk.com
+// Comprehensive visitor analytics for NotFrankLisk.com
 
 import supabaseConfig from './js/supabase-config.js';
 import { StorageUtils, LocationUtils } from './shared/utils.js';
