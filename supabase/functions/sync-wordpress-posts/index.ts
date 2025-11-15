@@ -58,44 +58,66 @@ serve(async (req) => {
       })
       .eq('id', jobId)
 
-    console.log(`Fetching blog posts from WordPress REST API`)
+    console.log(`Fetching blog posts and pages from WordPress REST API`)
 
     // Extract base URL from rssUrl (e.g., https://secretblog.shubadub.com)
     const baseUrl = rssUrl.replace(/\/feed\/?$/, '')
-    const wpApiUrl = `${baseUrl}/wp-json/wp/v2/posts?per_page=100&_embed&orderby=date&order=desc`
 
-    console.log(`WordPress API URL: ${wpApiUrl}`)
+    // Fetch both posts and pages
+    const postsApiUrl = `${baseUrl}/wp-json/wp/v2/posts?per_page=100&_embed&orderby=date&order=desc`
+    const pagesApiUrl = `${baseUrl}/wp-json/wp/v2/pages?per_page=100&_embed&orderby=date&order=desc`
+
+    console.log(`WordPress Posts API URL: ${postsApiUrl}`)
+    console.log(`WordPress Pages API URL: ${pagesApiUrl}`)
 
     // Fetch posts from WordPress REST API
-    const response = await fetch(wpApiUrl, {
+    const postsResponse = await fetch(postsApiUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; BlogSync/1.0)',
       },
     })
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+    if (!postsResponse.ok) {
+      throw new Error(`Posts API HTTP ${postsResponse.status}: ${postsResponse.statusText}`)
     }
 
-    const posts: WPPost[] = await response.json()
+    const posts: WPPost[] = await postsResponse.json()
+    console.log(`Fetched ${posts.length} posts from WordPress API`)
+
+    // Fetch pages from WordPress REST API
+    const pagesResponse = await fetch(pagesApiUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; BlogSync/1.0)',
+      },
+    })
+
+    if (!pagesResponse.ok) {
+      throw new Error(`Pages API HTTP ${pagesResponse.status}: ${pagesResponse.statusText}`)
+    }
+
+    const pages: WPPost[] = await pagesResponse.json()
+    console.log(`Fetched ${pages.length} pages from WordPress API`)
+
+    // Combine posts and pages into single array for processing
+    const allContent: WPPost[] = [...posts, ...pages]
 
     let processedItems = 0
     let successfulItems = 0
     let failedItems = 0
     const errors: string[] = []
 
-    console.log(`Fetched ${posts.length} posts from WordPress API`)
+    console.log(`Total content items to process: ${allContent.length} (${posts.length} posts + ${pages.length} pages)`)
 
     // Update total items
     await supabase
       .from('scraping_jobs')
       .update({
-        total_items: posts.length,
+        total_items: allContent.length,
       })
       .eq('id', jobId)
 
-    // Process each post
-    for (const post of posts) {
+    // Process each post/page
+    for (const post of allContent) {
       try {
         // Extract fields from WordPress REST API response
         const postId = post.id
@@ -178,12 +200,12 @@ serve(async (req) => {
         }
 
         successfulItems++
-        console.log(`Synced post ${postId}: ${title}`)
+        console.log(`Synced content ${postId}: ${title}`)
       } catch (err) {
         failedItems++
         const errorMsg = err instanceof Error ? err.message : String(err)
         errors.push(errorMsg)
-        console.error('Error syncing post:', err)
+        console.error('Error syncing content:', err)
       }
 
       processedItems++
@@ -203,7 +225,7 @@ serve(async (req) => {
     await supabase
       .from('scraping_jobs')
       .update({
-        status: errors.length === posts.length ? 'failed' : 'completed',
+        status: errors.length === allContent.length ? 'failed' : 'completed',
         completed_at: new Date().toISOString(),
         error_message: errors.length > 0 ? errors.join('; ') : null,
       })

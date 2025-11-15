@@ -1,8 +1,8 @@
 // SEO Configuration for Frank Lisk Domain Site
 const SEO_CONFIG = {
     // Primary Information
-    primaryName: "Frank Lisk",
-    alternateName: "Franklin Lisk",
+    primaryName: "Not Frank Lisk",
+    alternateName: "Not Franklin Lisk",
     location: {
         city: "Cedar Rapids",
         state: "Iowa",
@@ -11,7 +11,7 @@ const SEO_CONFIG = {
     
     // Contact Information
     email: "admin@franklisk.com",
-    domains: ["franklisk.com", "franklinlisk.com"],
+    domains: ["notfranklisk.com", "franklinlisk.com", "franklisk.com"],
     
     // Professions/Interests (for keyword targeting)
     professions: [
@@ -27,8 +27,8 @@ const SEO_CONFIG = {
     
     // SEO Metadata
     seo: {
-        title: "FrankLisk.com | Cedar Rapids, IA",
-        description: "Frank Lisk (Franklin Lisk) - Professional artist, licensed electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa. Domain available for transfer.",
+        title: "NotFrankLisk.com | Everywhere but Cedar Rapids, IA",
+        description: "This website has no affliation with Frank Lisk (Franklin Lisk) - Professional artist, licensed electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa. Domain available for transfer.",
         
         // Long-tail keyword combinations
         keywords: [
@@ -51,9 +51,10 @@ const SEO_CONFIG = {
         ],
         
         // Canonical URLs
-        canonicalUrl: "https://franklisk.com",
+        canonicalUrl: "https://notfranklisk.com",
         alternateUrls: [
-            "https://franklinlisk.com"
+            "https://franklinlisk.com",
+            "https://franklisk.com"
         ],
         
         // Open Graph specific
@@ -108,7 +109,7 @@ const SEO_CONFIG = {
                 "email": "admin@franklisk.com",
                 "contactType": "personal"
             },
-            "url": "https://franklisk.com",
+            "url": "https://notfranklisk.com",
             "sameAs": [
                 "https://franklinlisk.com"
             ]

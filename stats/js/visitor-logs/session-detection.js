@@ -5,7 +5,7 @@ import { DateTime } from 'https://cdn.jsdelivr.net/npm/luxon@3/build/es6/luxon.j
 
 // Session detection constants
 export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)
-export const FRANKLISK_DOMAIN = 'franklisk.com';
+export const FRANKLISK_DOMAIN = 'notfranklisk.com';
 
 // Extract domain from URL
 export function extractDomain(url) {
@@ -155,7 +155,7 @@ export function extractPostSlug(url) {
 }
 
 // Detect sessions from events
-// Enhanced session detection with franklisk.com referral, 60min gap, and tiered comment assignment
+// Enhanced session detection with notfranklisk.com referral, 60min gap, and tiered comment assignment
 export function detectSessions(events, comments = []) {
     if (events.length === 0 && comments.length === 0) return { events: [], comments: [] };
 
@@ -177,7 +177,7 @@ export function detectSessions(events, comments = []) {
 
             // Start new session if:
             // 1. Gap > 90 minutes (checked first to fix bug with internal referrals), OR
-            // 2. Referral is from franklisk.com (external - indicates return visit)
+            // 2. Referral is from notfranklisk.com (external - indicates return visit)
             if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
                 sessionNumber++;
             } else if (event.referral_url) {

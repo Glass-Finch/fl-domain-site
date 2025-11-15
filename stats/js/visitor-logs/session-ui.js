@@ -3,6 +3,8 @@
 // Ensures all Frank comments are linked to sessions
 
 import supabaseConfig from '../../../js/supabase-config.js';
+import { getValidFilteredIPs } from '../utils.js';
+import { getQuoteDisplay, parseEventData, getEventBadgeColor, getEventDisplayName } from './click-events-analysis.js';
 
 /**
  * Escape HTML special characters
@@ -126,6 +128,95 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         console.error('Error loading all comments for preview:', err);
     }
 
+    // Load ALL visitor_sessions with IP and connection_label for the snapshot date range
+    let visitorSessionsByIP = {};
+    let visitorSessionsByTime = [];
+    let clickEventsBySessionId = {};
+
+    try {
+        // Get snapshot date range
+        const snapshotStartDate = state.currentSnapshot?.date_range_start;
+        const snapshotEndDate = state.currentSnapshot?.date_range_end;
+
+        if (snapshotStartDate && snapshotEndDate) {
+            // Apply IP filtering to exclude filtered IPs
+            const validFilteredIPs = getValidFilteredIPs();
+            let query = state.supabase
+                .from('visitor_sessions')
+                .select('session_id, ip_address, connection_label, session_start')
+                .gte('session_start', snapshotStartDate)
+                .lte('session_start', snapshotEndDate)
+                .order('session_start', { ascending: true });
+
+            // Filter out excluded IPs if any exist
+            if (validFilteredIPs.length > 0) {
+                query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
+            }
+
+            const { data: allVisitorSessions, error: sessionsError } = await query;
+
+            if (!sessionsError && allVisitorSessions) {
+                // Group by IP for lookup
+                allVisitorSessions.forEach(vs => {
+                    if (vs.ip_address) {
+                        if (!visitorSessionsByIP[vs.ip_address]) {
+                            visitorSessionsByIP[vs.ip_address] = [];
+                        }
+                        visitorSessionsByIP[vs.ip_address].push(vs);
+                    }
+                });
+
+                // Store all for time-based matching
+                visitorSessionsByTime = allVisitorSessions;
+
+                console.log(`Loaded ${allVisitorSessions.length} visitor sessions for IP matching`);
+            }
+        }
+
+        // Load click events from visitor_sessions with proper IP filtering
+        // Build query with date range filtering
+        let clickSessionQuery = state.supabase
+            .from('visitor_sessions')
+            .select('session_id, ip_address')
+            .gte('session_start', snapshotStartDate)
+            .lte('session_start', snapshotEndDate);
+
+        // Apply IP filtering to exclude filtered IPs (if any)
+        const validFilteredIPs = getValidFilteredIPs();
+        if (validFilteredIPs.length > 0) {
+            clickSessionQuery = clickSessionQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
+        }
+
+        const { data: visitorSessions, error: sessionsError2 } = await clickSessionQuery;
+
+        if (!sessionsError2 && visitorSessions && visitorSessions.length > 0) {
+            const sessionIds = visitorSessions.map(s => s.session_id);
+
+            // Query click_events for those session_ids within the date range
+            const { data: clickEvents, error: eventsError } = await state.supabase
+                .from('click_events')
+                .select('session_id, element_type, element_text, element_url, timestamp')
+                .in('session_id', sessionIds)
+                .gte('timestamp', snapshotStartDate)
+                .lte('timestamp', snapshotEndDate)
+                .order('timestamp', { ascending: true });
+
+            if (!eventsError && clickEvents) {
+                // Group click events by session_id for easy lookup
+                clickEvents.forEach(event => {
+                    if (!clickEventsBySessionId[event.session_id]) {
+                        clickEventsBySessionId[event.session_id] = [];
+                    }
+                    clickEventsBySessionId[event.session_id].push(event);
+                });
+
+                console.log(`Loaded ${clickEvents.length} click events from ${Object.keys(clickEventsBySessionId).length} sessions`);
+            }
+        }
+    } catch (err) {
+        console.error('Error loading visitor sessions and click events:', err);
+    }
+
     // Group events by session
     const sessions = {};
     events.forEach(event => {
@@ -149,8 +240,8 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             return 0;
         }
 
-        // Rule 2: No extension if last event came from franklisk.com referral
-        if (lastEvent.referral_url && lastEvent.referral_url.includes('franklisk.com')) {
+        // Rule 2: No extension if last event came from notfranklisk.com referral
+        if (lastEvent.referral_url && lastEvent.referral_url.includes('notfranklisk.com')) {
             return 0;
         }
 
@@ -181,8 +272,9 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
     // Clear existing content
     listContainer.innerHTML = '';
 
-    // Track which comments have been assigned to prevent duplicates
+    // Track which comments and click events have been assigned to prevent duplicates
     const assignedComments = new Set();
+    const assignedClickEvents = new Set();
 
     // Render each session in REVERSE chronological order (most recent first gets comments)
     Object.keys(sessions).sort((a, b) => Number(b) - Number(a)).forEach(sessionNum => {
@@ -239,6 +331,43 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             }
         });
 
+        // Add click events from visitor_sessions that match this session's time window
+        // Match click events to visitor log sessions by finding website analytics sessions
+        // that occurred during the visitor log session time window
+        // Use existing sessionStartTime and sessionEndTime variables from comment matching above
+
+        // For each click event session, check if it overlaps with this visitor log session
+        Object.entries(clickEventsBySessionId).forEach(([webSessionId, webClickEvents]) => {
+            if (webClickEvents.length === 0) return;
+
+            // Check if any click event in this web session falls within the visitor log session time window
+            // Click events must occur AT or AFTER session start (never before)
+            // Window: session start to session end + 60 min
+            const windowStart = sessionStartTime; // No buffer before session start
+            const windowEnd = new Date(sessionEndTime.getTime() + (60 * 60 * 1000));
+
+            webClickEvents.forEach(clickEvent => {
+                // Create unique key for this click event
+                const clickKey = `${clickEvent.session_id}-${clickEvent.timestamp}`;
+
+                // Skip if already assigned to another session
+                if (assignedClickEvents.has(clickKey)) return;
+
+                const clickTime = new Date(clickEvent.timestamp);
+
+                // If click event is within window, add it to timeline
+                if (clickTime >= windowStart && clickTime <= windowEnd) {
+                    allActivity.push({
+                        time: clickTime,
+                        type: 'click_event',
+                        data: clickEvent
+                    });
+                    // Mark as assigned
+                    assignedClickEvents.add(clickKey);
+                }
+            });
+        });
+
         // Sort by time
         allActivity.sort((a, b) => a.time - b.time);
 
@@ -262,6 +391,15 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             }
         }
 
+        // Check if click events extend the session end time
+        const clickActivitiesForTiming = allActivity.filter(a => a.type === 'click_event');
+        if (clickActivitiesForTiming.length > 0) {
+            const lastClickEvent = clickActivitiesForTiming[clickActivitiesForTiming.length - 1];
+            if (lastClickEvent.time > endTime) {
+                endTime = lastClickEvent.time;
+            }
+        }
+
         // Apply content-based time extension
         const extensionMinutes = calculateSessionExtension(lastEvent, frankComments, blogPosts);
         if (extensionMinutes > 0) {
@@ -274,6 +412,52 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         const hasFrankComment = allActivity.some(a =>
             a.type === 'comment' && a.data.is_frank === true
         );
+
+        // Count click events in this session
+        const clickEventCount = allActivity.filter(a => a.type === 'click_event').length;
+
+        // Match this visitor log session to an IP address
+        let sessionIP = null;
+        let connectionLabel = null;
+
+        // Strategy 1: If session has click events, get IP from those
+        const clickActivities = allActivity.filter(a => a.type === 'click_event');
+        if (clickActivities.length > 0) {
+            // Get the IP from the matched click event
+            const firstClickEvent = clickActivities[0].data;
+            // Find the visitor_session that contains this click event
+            for (const sessionId in clickEventsBySessionId) {
+                const clicks = clickEventsBySessionId[sessionId];
+                if (clicks.some(c => c.session_id === firstClickEvent.session_id && c.timestamp === firstClickEvent.timestamp)) {
+                    // Found it - now get the IP from visitorSessionsByTime
+                    const matchedVS = visitorSessionsByTime.find(vs => vs.session_id === sessionId);
+                    if (matchedVS) {
+                        sessionIP = matchedVS.ip_address;
+                        connectionLabel = matchedVS.connection_label;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Strategy 2: If no click events, match by session start time (±5 min window)
+        if (!sessionIP) {
+            const sessionStartMs = startTime.getTime();
+            const timeWindow = 5 * 60 * 1000; // 5 minutes in milliseconds
+
+            for (const vs of visitorSessionsByTime) {
+                if (vs.session_start && vs.ip_address) {
+                    const vsStartMs = new Date(vs.session_start).getTime();
+                    const timeDiff = Math.abs(vsStartMs - sessionStartMs);
+
+                    if (timeDiff <= timeWindow) {
+                        sessionIP = vs.ip_address;
+                        connectionLabel = vs.connection_label;
+                        break;
+                    }
+                }
+            }
+        }
 
         // Get entry referral
         const entryReferral = firstEvent.referral_url || 'Direct';
@@ -290,18 +474,39 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         const startTimeStr = formatTimezone ? formatTimezone(firstEvent.timestamp, timezone, 'datetime') : new Date(firstEvent.timestamp).toLocaleString();
         const endTimeStr = formatTimezone ? formatTimezone(endTime, timezone, 'time') : endTime.toLocaleTimeString();
 
+        // Count Frank comments and viewed content
+        const frankCommentCount = allActivity.filter(a => a.type === 'comment' && a.data.is_frank).length;
+
+        // Count viewed content: page visits to specific comments + Maki comments in timeline
+        const commentViewCount = sessionEvents.filter(e => extractCommentIdFromUrl(e.landed_url) !== null).length;
+        const makiCommentCount = allActivity.filter(a => a.type === 'comment' && a.data.is_maki).length;
+        const viewedCount = commentViewCount + makiCommentCount;
+
+        // Format IP/connection label display
+        const ipDisplay = sessionIP ?
+            `<span class="text-xs px-2 py-1 bg-dark-border rounded">
+                ${sessionIP}${connectionLabel ? ` • ${connectionLabel}` : ''}
+            </span>` : '';
+
         header.innerHTML = `
             <div class="flex-1">
-                <span class="text-white font-medium">Session ${sessionNum}</span>
-                ${hasFrankComment ? '<span class="ml-2">💬</span>' : ''}
-                <span class="text-dark-muted text-sm ml-2">
-                    ${startTimeStr} - ${endTimeStr}
-                </span>
+                <div class="flex items-center gap-2">
+                    <span class="text-white font-medium">Session ${sessionNum}</span>
+                    ${ipDisplay}
+                </div>
+                <div class="flex items-center gap-3 mt-1 text-xs text-dark-muted">
+                    <span>${startTimeStr} - ${endTimeStr}</span>
+                    <span>•</span>
+                    <span>${durationMinutes} min</span>
+                    <span>•</span>
+                    <span>${sessionEvents.length} pages</span>
+                    ${frankCommentCount > 0 ? `<span>•</span><span>💬 ${frankCommentCount} comment${frankCommentCount !== 1 ? 's' : ''}</span>` : ''}
+                    ${viewedCount > 0 ? `<span>•</span><span title="Comments viewed + Maki comments">👁️ ${viewedCount} viewed</span>` : ''}
+                    ${clickEventCount > 0 ? `<span>•</span><span title="${clickEventCount} click interaction${clickEventCount !== 1 ? 's' : ''}">🖱️ ${clickEventCount} click${clickEventCount !== 1 ? 's' : ''}</span>` : ''}
+                </div>
             </div>
-            <div class="flex items-center space-x-4 text-sm text-dark-muted">
-                <span>${durationMinutes} min</span>
-                <span>${sessionEvents.length} pages</span>
-                <span class="text-xs max-w-[200px] truncate">${entryDomain}</span>
+            <div class="flex items-center space-x-2">
+                <span class="text-xs text-dark-muted max-w-[150px] truncate">${entryDomain}</span>
                 <svg class="w-4 h-4 transition-transform session-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
@@ -375,6 +580,17 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
                                 });
                             });
                         }
+
+                        // Add click events that are in the allActivity array
+                        allActivity.forEach(activity => {
+                            if (activity.type === 'click_event') {
+                                allSessionEvents.push({
+                                    timestamp: activity.time,
+                                    type: 'click_event',
+                                    data: activity.data
+                                });
+                            }
+                        });
 
                         // Sort by timestamp
                         allSessionEvents.sort((a, b) => a.timestamp - b.timestamp);
@@ -495,6 +711,37 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
                                             ${confidenceBadge}
                                         </div>
                                         <div class="text-dark-muted text-xs truncate">${escapeHtml(preview)}</div>
+                                    </div>
+                                `;
+                            } else if (item.type === 'click_event') {
+                                const clickEvent = item.data;
+                                const eventType = clickEvent.element_text || clickEvent.element_type;
+                                const badgeColor = getEventBadgeColor(eventType);
+                                const displayName = getEventDisplayName(eventType);
+                                const eventData = parseEventData(clickEvent.element_url);
+
+                                eventDiv.className = `flex items-start space-x-3 text-sm py-2 px-3 hover:bg-dark-elevated rounded transition-colors bg-brand-green bg-opacity-10 border-l-2 border-brand-green`;
+
+                                let detailsHTML = '';
+                                // Show quote text for quote events
+                                if (eventData && eventData.quote_id) {
+                                    const quoteText = getQuoteDisplay(eventData.quote_id, 60);
+                                    detailsHTML = `<div class="text-dark-muted text-xs truncate" title="${escapeHtml(quoteText)}">${escapeHtml(quoteText)}</div>`;
+                                }
+                                // Show iframe src for iframe events
+                                else if (eventData && eventData.iframe_src) {
+                                    detailsHTML = `<div class="text-dark-muted text-xs truncate">Iframe: ${escapeHtml(eventData.iframe_src)}</div>`;
+                                }
+
+                                eventDiv.innerHTML = `
+                                    <span class="text-dark-muted w-16 flex-shrink-0">${time}</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center space-x-2">
+                                            <span class="px-2 py-0.5 text-xs ${badgeColor} text-white rounded">
+                                                ${displayName}
+                                            </span>
+                                        </div>
+                                        ${detailsHTML}
                                     </div>
                                 `;
                             }
@@ -745,6 +992,72 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
         });
     }
 
+    // Add click events with proper IP filtering
+    try {
+        // Get snapshot date range
+        const snapshotStartDate = state.currentSnapshot?.date_range_start;
+        const snapshotEndDate = state.currentSnapshot?.date_range_end;
+
+        if (snapshotStartDate && snapshotEndDate) {
+            // Build query with date range filtering
+            let clickSessionQuery = state.supabase
+                .from('visitor_sessions')
+                .select('session_id, ip_address, connection_label')
+                .gte('session_start', snapshotStartDate)
+                .lte('session_start', snapshotEndDate);
+
+            // Apply IP filtering to exclude filtered IPs (if any)
+            const validFilteredIPs = getValidFilteredIPs();
+            if (validFilteredIPs.length > 0) {
+                clickSessionQuery = clickSessionQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
+            }
+
+            const { data: visitorSessions, error: sessionsError } = await clickSessionQuery;
+
+            if (!sessionsError && visitorSessions && visitorSessions.length > 0) {
+                const sessionIds = visitorSessions.map(s => s.session_id);
+
+                // Create map of session_id -> IP/label for displaying
+                const sessionIPMap = {};
+                visitorSessions.forEach(vs => {
+                    sessionIPMap[vs.session_id] = {
+                        ip: vs.ip_address,
+                        label: vs.connection_label
+                    };
+                });
+
+                // Query click_events for those session_ids within the date range
+                const { data: clickEvents, error: eventsError } = await state.supabase
+                    .from('click_events')
+                    .select('session_id, element_type, element_text, element_url, timestamp')
+                    .in('session_id', sessionIds)
+                    .gte('timestamp', snapshotStartDate)
+                    .lte('timestamp', snapshotEndDate)
+                    .order('timestamp', { ascending: false });
+
+                if (!eventsError && clickEvents) {
+                    clickEvents.forEach(clickEvent => {
+                        const eventType = clickEvent.element_text || clickEvent.element_type || 'Click';
+                        const sessionInfo = sessionIPMap[clickEvent.session_id] || {};
+
+                        allEvents.push({
+                            timestamp: new Date(clickEvent.timestamp),
+                            type: 'click_event',
+                            title: eventType,
+                            url: clickEvent.element_url || '-',
+                            session: '-',
+                            ipAddress: sessionInfo.ip || '',
+                            connectionLabel: sessionInfo.label || '',
+                            data: clickEvent
+                        });
+                    });
+                }
+            }
+        }
+    } catch (err) {
+        console.error('Error loading click events for events table:', err);
+    }
+
     // Sort by timestamp (descending - latest first)
     allEvents.sort((a, b) => b.timestamp - a.timestamp);
 
@@ -773,6 +1086,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
             if (event.type === 'blog_post') rowClass += ' bg-success bg-opacity-5';
             if (event.type === 'maki_comment') rowClass += ' bg-brand-purple bg-opacity-5';
             if (event.type === 'frank_comment') rowClass += ' bg-brand-blue bg-opacity-5';
+            if (event.type === 'click_event') rowClass += ' bg-brand-green bg-opacity-5';
 
             row.className = rowClass;
 
@@ -792,9 +1106,21 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                 case 'frank_comment':
                     eventTypeBadge = '<span class="px-2 py-1 bg-brand-blue text-white text-xs rounded">💬 Frank</span>';
                     break;
+                case 'click_event':
+                    eventTypeBadge = '<span class="px-2 py-1 bg-brand-green text-white text-xs rounded">🖱️ Click Event</span>';
+                    break;
             }
 
-            const referral = event.referral ? (new URL(event.referral).hostname) : '-';
+            // For click events, show IP/label instead of referral
+            let referralDisplay;
+            if (event.type === 'click_event' && event.ipAddress) {
+                referralDisplay = event.connectionLabel
+                    ? `${event.ipAddress} (${event.connectionLabel})`
+                    : event.ipAddress;
+            } else {
+                referralDisplay = event.referral ? (new URL(event.referral).hostname) : '-';
+            }
+
             const title = event.title || 'Untitled';
             const url = event.url || '-';
 
@@ -809,7 +1135,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                 <td class="px-4 py-3 text-sm">${eventTypeBadge}</td>
                 <td class="px-4 py-3 text-sm truncate max-w-xs">${titleHtml}</td>
                 <td class="px-4 py-3 text-sm truncate max-w-xs">${escapeHtml(url)}</td>
-                <td class="px-4 py-3 text-sm truncate">${escapeHtml(referral)}</td>
+                <td class="px-4 py-3 text-sm truncate">${escapeHtml(referralDisplay)}</td>
                 <td class="px-4 py-3 text-sm text-center">${event.session}</td>
             `;
 

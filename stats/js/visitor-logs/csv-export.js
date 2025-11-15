@@ -82,7 +82,30 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
 
         if (commentsError) throw commentsError;
 
-        console.log(`Loaded ${events.length} events, ${blogPosts.length} posts, ${allComments.length} comments`);
+        // Fetch click events with IP addresses (join with visitor_sessions)
+        // Filter by date range matching the snapshot
+        const snapshotStartDate = state.currentSnapshot.date_range_start;
+        const snapshotEndDate = state.currentSnapshot.date_range_end;
+
+        const { data: clickEventsData, error: clicksError } = await supabase
+            .from('click_events')
+            .select(`
+                *,
+                visitor_sessions!inner(ip_address)
+            `)
+            .gte('timestamp', snapshotStartDate)
+            .lte('timestamp', snapshotEndDate)
+            .order('timestamp', { ascending: true });
+
+        if (clicksError) throw clicksError;
+
+        // Flatten the click events data
+        const clickEvents = clickEventsData ? clickEventsData.map(ce => ({
+            ...ce,
+            ip_address: ce.visitor_sessions?.ip_address
+        })) : [];
+
+        console.log(`Loaded ${events.length} events, ${blogPosts.length} posts, ${allComments.length} comments, ${clickEvents.length} click events`);
 
         // Build session metadata (start/end/duration for each session)
         const sessionMetadata = {};
@@ -120,15 +143,98 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 });
             }
 
+            // Apply content-based extension (+60 min buffer for click events)
+            const extendedEndTime = new Date(finalEndTime.getTime() + (60 * 60 * 1000));
+
             const durationMinutes = Math.max(1, Math.round((finalEndTime - startTime) / (1000 * 60)));
 
             sessionMetadata[sessionNum] = {
                 start: startTime,
                 end: finalEndTime,
+                endWithBuffer: extendedEndTime, // For matching click events
                 duration: durationMinutes,
                 startFormatted: formatTimezone ? formatTimezone(startTime, state.selectedTimezone, 'datetime') : startTime.toLocaleString(),
-                endFormatted: formatTimezone ? formatTimezone(finalEndTime, state.selectedTimezone, 'datetime') : finalEndTime.toLocaleString()
+                endFormatted: formatTimezone ? formatTimezone(finalEndTime, state.selectedTimezone, 'datetime') : finalEndTime.toLocaleString(),
+                ipAddress: null,
+                connectionLabel: null,
+                matchedClicks: [] // Track clicks matched to this session
             };
+        });
+
+        // Match click events to sessions BEFORE building events array
+        // This allows us to update session metadata with click timing
+        const assignedClickEvents = new Set();
+        const sortedSessionNumbers = Object.keys(sessionMetadata).sort((a, b) => Number(a) - Number(b));
+
+        clickEvents.forEach(clickEvent => {
+            const clickTime = new Date(clickEvent.timestamp);
+            const clickKey = `${clickEvent.session_id}-${clickEvent.timestamp}`;
+
+            if (assignedClickEvents.has(clickKey)) return;
+
+            // Find matching session
+            let matchedSessionNum = null;
+            for (const sessionNum of sortedSessionNumbers) {
+                const session = sessionMetadata[sessionNum];
+                if (clickTime >= session.start && clickTime <= session.endWithBuffer) {
+                    matchedSessionNum = sessionNum;
+                    break;
+                }
+            }
+
+            if (matchedSessionNum) {
+                // Store matched click with session
+                sessionMetadata[matchedSessionNum].matchedClicks.push({
+                    ...clickEvent,
+                    clickTime: clickTime
+                });
+                assignedClickEvents.add(clickKey);
+            }
+        });
+
+        // Query visitor_sessions for connection labels
+        const allMatchedIPs = new Set();
+        Object.values(sessionMetadata).forEach(session => {
+            session.matchedClicks.forEach(click => {
+                if (click.ip_address) allMatchedIPs.add(click.ip_address);
+            });
+        });
+
+        let ipConnectionLabels = {};
+        if (allMatchedIPs.size > 0) {
+            const { data: ipData, error: ipError } = await supabase
+                .from('visitor_sessions')
+                .select('ip_address, connection_label')
+                .in('ip_address', Array.from(allMatchedIPs));
+
+            if (!ipError && ipData) {
+                // Build map: IP → connection_label (use most recent label)
+                ipData.forEach(row => {
+                    if (row.ip_address && row.connection_label) {
+                        ipConnectionLabels[row.ip_address] = row.connection_label;
+                    }
+                });
+            }
+        }
+
+        // Update session metadata with IPs, labels, and extended end times
+        Object.entries(sessionMetadata).forEach(([sessionNum, session]) => {
+            if (session.matchedClicks.length > 0) {
+                // Get IP from first click (could also use most common)
+                const firstClick = session.matchedClicks[0];
+                session.ipAddress = firstClick.ip_address;
+                session.connectionLabel = ipConnectionLabels[firstClick.ip_address] || null;
+
+                // Check if any click extends session end time
+                const lastClickTime = session.matchedClicks[session.matchedClicks.length - 1].clickTime;
+                if (lastClickTime > session.end) {
+                    session.end = lastClickTime;
+                    session.duration = Math.max(1, Math.round((session.end - session.start) / (1000 * 60)));
+                    session.endFormatted = formatTimezone
+                        ? formatTimezone(session.end, state.selectedTimezone, 'datetime')
+                        : session.end.toLocaleString();
+                }
+            }
         });
 
         // Build unified events array
@@ -158,7 +264,9 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 sessionStart: session ? session.startFormatted : '',
                 sessionEnd: session ? session.endFormatted : '',
                 sessionDuration: session ? session.duration : '',
-                assignmentConfidence: ''
+                assignmentConfidence: '',
+                ipAddress: session ? session.ipAddress : '',
+                connectionLabel: session ? session.connectionLabel : ''
             });
         });
 
@@ -181,7 +289,9 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 sessionStart: '',
                 sessionEnd: '',
                 sessionDuration: '',
-                assignmentConfidence: ''
+                assignmentConfidence: '',
+                ipAddress: '',
+                connectionLabel: ''
             });
         });
 
@@ -207,7 +317,9 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 sessionStart: session ? session.startFormatted : '',
                 sessionEnd: session ? session.endFormatted : '',
                 sessionDuration: session ? session.duration : '',
-                assignmentConfidence: comment.assignment_confidence || ''
+                assignmentConfidence: comment.assignment_confidence || '',
+                ipAddress: session ? session.ipAddress : '',
+                connectionLabel: session ? session.connectionLabel : ''
             });
         });
 
@@ -231,7 +343,38 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 sessionStart: '', // No session metadata for Maki
                 sessionEnd: '',
                 sessionDuration: '',
-                assignmentConfidence: ''
+                assignmentConfidence: '',
+                ipAddress: '',
+                connectionLabel: ''
+            });
+        });
+
+        // Add click events from matched clicks stored in sessionMetadata
+        Object.entries(sessionMetadata).forEach(([sessionNum, session]) => {
+            session.matchedClicks.forEach(clickEvent => {
+                const elementDisplay = clickEvent.element_text || clickEvent.element_type || 'Unknown';
+
+                allEvents.push({
+                    timestamp: clickEvent.clickTime,
+                    type: 'click_event',
+                    sessionNumber: sessionNum,
+                    title: `Click: ${elementDisplay}`,
+                    url: clickEvent.element_url || '',
+                    referral: clickEvent.ip_address || '',
+                    postContent: '',
+                    commentText: clickEvent.element_type || '',
+                    commentAuthorName: clickEvent.element_text || '',
+                    commentPerson: '',
+                    viewedCommentId: '',
+                    viewedCommentAuthor: '',
+                    viewedCommentText: '',
+                    sessionStart: session.startFormatted,
+                    sessionEnd: session.endFormatted,
+                    sessionDuration: session.duration,
+                    assignmentConfidence: '',
+                    ipAddress: session.ipAddress || '',
+                    connectionLabel: session.connectionLabel || ''
+                });
             });
         });
 
@@ -258,7 +401,9 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             'Session_Start',
             'Session_End',
             'Session_Duration_Min',
-            'Assignment_Confidence'
+            'Assignment_Confidence',
+            'IP_Address',
+            'Connection_Label'
         ];
 
         let csvContent = headers.join(',') + '\n';
@@ -285,7 +430,9 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 escapeCSV(event.sessionStart),
                 escapeCSV(event.sessionEnd),
                 escapeCSV(event.sessionDuration),
-                escapeCSV(event.assignmentConfidence)
+                escapeCSV(event.assignmentConfidence),
+                escapeCSV(event.ipAddress),
+                escapeCSV(event.connectionLabel)
             ];
 
             csvContent += row.join(',') + '\n';

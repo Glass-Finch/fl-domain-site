@@ -5,6 +5,6 @@ const CONFIG = {
     
     // You can also add other configurable options here in the future
     contactEmail: 'admin@franklisk.com',
-    domainOwner: 'Frank Lisk',
-    location: 'Cedar Rapids, Iowa'
+    domainOwner: 'Not Frank Lisk',
+    location: 'Everywhere but Cedar Rapids, Iowa'
 };

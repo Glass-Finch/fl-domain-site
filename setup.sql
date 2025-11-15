@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS visitor_sessions (
   referrer TEXT,
   landing_page TEXT,
   is_returning_visitor BOOLEAN DEFAULT FALSE,
+  connection_label TEXT CHECK (connection_label IN ('home', 'work', 'mobile')),
   session_start TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   session_end TIMESTAMP WITH TIME ZONE,
   total_time_seconds INTEGER DEFAULT 0,
@@ -214,6 +215,8 @@ CREATE INDEX IF NOT EXISTS idx_visitor_sessions_created_at ON visitor_sessions(c
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_country ON visitor_sessions(country);
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_device_type ON visitor_sessions(device_type);
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_is_returning ON visitor_sessions(is_returning_visitor);
+CREATE INDEX IF NOT EXISTS idx_visitor_sessions_connection_label ON visitor_sessions(connection_label);
+CREATE INDEX IF NOT EXISTS idx_visitor_sessions_ip_address ON visitor_sessions(ip_address);
 CREATE INDEX IF NOT EXISTS idx_page_views_session_id ON page_views(session_id);
 CREATE INDEX IF NOT EXISTS idx_page_views_timestamp ON page_views(timestamp);
 CREATE INDEX IF NOT EXISTS idx_page_views_page_url ON page_views(page_url);
