@@ -6,7 +6,7 @@
     
     <!-- Main domain page -->
     <url>
-        <loc>https://notfranklisk.com/</loc>
+        <loc>https://catmoodyisabusive.com/</loc>
         <lastmod>2025-11-15</lastmod>
         <changefreq>monthly</changefreq>
         <priority>1.0</priority>
@@ -21,10 +21,17 @@
     </url>
 
     <url>
-        <loc>https://franklinlisk.com/</loc>
+        <loc>https://notfranklisk.com/</loc>
         <lastmod>2025-09-09</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
+    </url>
+
+    <url>
+        <loc>https://franklinlisk.com/</loc>
+        <lastmod>2025-09-09</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.7</priority>
     </url>
     
 </urlset>

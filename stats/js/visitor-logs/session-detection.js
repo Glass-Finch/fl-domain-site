@@ -155,7 +155,7 @@ export function extractPostSlug(url) {
 }
 
 // Detect sessions from events
-// Enhanced session detection with notfranklisk.com referral, 60min gap, and tiered comment assignment
+// Enhanced session detection with catmoodyisabusive.com referral, 60min gap, and tiered comment assignment
 export function detectSessions(events, comments = []) {
     if (events.length === 0 && comments.length === 0) return { events: [], comments: [] };
 

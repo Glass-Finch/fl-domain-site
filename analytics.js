@@ -1,5 +1,5 @@
 // Supabase Analytics Tracking System
-// Comprehensive visitor analytics for NotFrankLisk.com
+// Comprehensive visitor analytics for CatMoodyIsAbusive.com
 
 import supabaseConfig from './js/supabase-config.js';
 import { StorageUtils, LocationUtils } from './shared/utils.js';
@@ -172,8 +172,8 @@ class AnalyticsTracker {
             click_position: JSON.stringify({
                 x: event.clientX,
                 y: event.clientY
-            }),
-            timestamp: new Date().toISOString()
+            })
+            // timestamp removed - let database DEFAULT NOW() set correct UTC timestamp
         };
 
         try {
@@ -284,8 +284,8 @@ class AnalyticsTracker {
                 if (document.activeElement === iframe && !iframeClicked) {
                     iframeClicked = true;
                     this.trackCustomEvent('iframe_interaction', {
-                        iframe_src: iframe.src,
-                        timestamp: new Date().toISOString()
+                        iframe_src: iframe.src
+                        // timestamp removed - trackCustomEvent will let DB set correct UTC timestamp
                     });
                 }
             });
@@ -303,8 +303,8 @@ class AnalyticsTracker {
             session_id: this.sessionId,
             element_type: 'custom_event',
             element_text: eventName,
-            element_url: JSON.stringify(eventData),
-            timestamp: new Date().toISOString()
+            element_url: JSON.stringify(eventData)
+            // timestamp removed - let database DEFAULT NOW() set correct UTC timestamp
         };
 
         try {
