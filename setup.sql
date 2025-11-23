@@ -368,6 +368,223 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Correct click event timezones for sessions captured in CT (Central Time)
+-- Converts CT timestamps to PT (Pacific Time) with automatic DST handling
+-- This fixes the 1-2 hour offset issue between click events and page visits
+CREATE OR REPLACE FUNCTION correct_click_event_timezones()
+RETURNS TABLE(
+    session_id_fixed TEXT,
+    events_corrected INTEGER,
+    session_timezone TEXT
+) AS $$
+BEGIN
+    RETURN QUERY
+    WITH corrected_events AS (
+        UPDATE click_events ce
+        SET timestamp = (
+            -- Convert: assumed UTC -> interpret as CT -> convert to PT -> back to UTC
+            (ce.timestamp AT TIME ZONE 'America/Chicago') AT TIME ZONE 'America/Los_Angeles'
+        )
+        FROM visitor_sessions vs
+        WHERE ce.session_id = vs.session_id
+          AND vs.timezone = 'America/Chicago'
+          AND ce.timestamp > vs.session_start  -- Only fix events after session start
+        RETURNING ce.session_id, vs.timezone
+    )
+    SELECT
+        ce.session_id,
+        COUNT(*)::INTEGER as events_corrected,
+        ce.timezone
+    FROM corrected_events ce
+    GROUP BY ce.session_id, ce.timezone;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Recalculate session end times and durations based on latest activity
+-- Fixes sessions that were extended incorrectly due to timezone offset issues
+CREATE OR REPLACE FUNCTION recalculate_session_times()
+RETURNS TABLE(
+    session_id_updated TEXT,
+    old_end TIMESTAMPTZ,
+    new_end TIMESTAMPTZ,
+    old_duration_min INTEGER,
+    new_duration_min INTEGER,
+    duration_change_min INTEGER
+) AS $$
+BEGIN
+    RETURN QUERY
+    WITH session_calcs AS (
+        SELECT
+            vs.session_id,
+            vs.session_start,
+            vs.session_end AS old_end,
+            vs.total_time_seconds,
+            GREATEST(
+                COALESCE(MAX(pv.timestamp), vs.session_start),
+                COALESCE(MAX(ce.timestamp), vs.session_start),
+                vs.session_start
+            ) AS new_end
+        FROM visitor_sessions vs
+        LEFT JOIN page_views pv ON vs.session_id = pv.session_id
+        LEFT JOIN click_events ce ON vs.session_id = ce.session_id
+        GROUP BY vs.session_id, vs.session_start, vs.session_end, vs.total_time_seconds
+    ),
+    updates AS (
+        UPDATE visitor_sessions vs
+        SET
+            session_end = sc.new_end,
+            total_time_seconds = EXTRACT(EPOCH FROM (sc.new_end - vs.session_start))::INTEGER,
+            updated_at = NOW()
+        FROM session_calcs sc
+        WHERE vs.session_id = sc.session_id
+          AND (vs.session_end IS DISTINCT FROM sc.new_end OR vs.session_end IS NULL)
+        RETURNING
+            vs.session_id,
+            sc.old_end,
+            sc.new_end,
+            sc.total_time_seconds AS old_duration_sec,
+            EXTRACT(EPOCH FROM (sc.new_end - vs.session_start))::INTEGER AS new_duration_sec
+    )
+    SELECT
+        session_id,
+        old_end,
+        new_end,
+        (old_duration_sec / 60)::INTEGER AS old_duration_min,
+        (new_duration_sec / 60)::INTEGER AS new_duration_min,
+        ((new_duration_sec - old_duration_sec) / 60)::INTEGER AS duration_change_min
+    FROM updates;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ============================================================================
+-- DIAGNOSTIC QUERIES - Run these first to understand the data
+-- ============================================================================
+
+-- DIAGNOSTIC 1: Check if click_events exist and their timezone distribution
+-- Run: SELECT * FROM diagnostic_click_events_overview();
+CREATE OR REPLACE FUNCTION diagnostic_click_events_overview()
+RETURNS TABLE(
+    total_click_events BIGINT,
+    total_visitor_sessions BIGINT,
+    sessions_with_clicks BIGINT,
+    sessions_with_timezone BIGINT,
+    ct_timezone_count BIGINT,
+    pt_timezone_count BIGINT,
+    null_timezone_count BIGINT,
+    date_range_start TIMESTAMPTZ,
+    date_range_end TIMESTAMPTZ
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        (SELECT COUNT(*) FROM click_events) AS total_click_events,
+        (SELECT COUNT(*) FROM visitor_sessions) AS total_visitor_sessions,
+        (SELECT COUNT(DISTINCT session_id) FROM click_events) AS sessions_with_clicks,
+        (SELECT COUNT(*) FROM visitor_sessions WHERE timezone IS NOT NULL) AS sessions_with_timezone,
+        (SELECT COUNT(*) FROM visitor_sessions WHERE timezone = 'America/Chicago') AS ct_timezone_count,
+        (SELECT COUNT(*) FROM visitor_sessions WHERE timezone = 'America/Los_Angeles') AS pt_timezone_count,
+        (SELECT COUNT(*) FROM visitor_sessions WHERE timezone IS NULL) AS null_timezone_count,
+        (SELECT MIN(timestamp) FROM click_events) AS date_range_start,
+        (SELECT MAX(timestamp) FROM click_events) AS date_range_end;
+END;
+$$ LANGUAGE plpgsql;
+
+-- DIAGNOSTIC 2: Sample click events with their session info
+-- Run: SELECT * FROM diagnostic_click_events_sample(10);
+CREATE OR REPLACE FUNCTION diagnostic_click_events_sample(sample_size INTEGER DEFAULT 10)
+RETURNS TABLE(
+    click_id UUID,
+    session_id TEXT,
+    click_timestamp TIMESTAMPTZ,
+    click_timestamp_local TEXT,
+    element_type TEXT,
+    session_timezone TEXT,
+    session_start TIMESTAMPTZ,
+    session_ip INET,
+    hours_since_session_start NUMERIC
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        ce.id AS click_id,
+        ce.session_id,
+        ce.timestamp AS click_timestamp,
+        to_char(ce.timestamp AT TIME ZONE COALESCE(vs.timezone, 'UTC'), 'YYYY-MM-DD HH24:MI:SS TZ') AS click_timestamp_local,
+        ce.element_type,
+        vs.timezone AS session_timezone,
+        vs.session_start,
+        vs.ip_address AS session_ip,
+        ROUND(EXTRACT(EPOCH FROM (ce.timestamp - vs.session_start)) / 3600::NUMERIC, 2) AS hours_since_session_start
+    FROM click_events ce
+    LEFT JOIN visitor_sessions vs ON ce.session_id = vs.session_id
+    ORDER BY ce.timestamp DESC
+    LIMIT sample_size;
+END;
+$$ LANGUAGE plpgsql;
+
+-- DIAGNOSTIC 3: Find iframe interactions specifically
+-- Run: SELECT * FROM diagnostic_iframe_interactions();
+CREATE OR REPLACE FUNCTION diagnostic_iframe_interactions()
+RETURNS TABLE(
+    click_id UUID,
+    session_id TEXT,
+    click_timestamp TIMESTAMPTZ,
+    session_timezone TEXT,
+    session_start TIMESTAMPTZ,
+    iframe_src TEXT
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        ce.id AS click_id,
+        ce.session_id,
+        ce.timestamp AS click_timestamp,
+        vs.timezone AS session_timezone,
+        vs.session_start,
+        ce.element_url AS iframe_src
+    FROM click_events ce
+    LEFT JOIN visitor_sessions vs ON ce.session_id = vs.session_id
+    WHERE ce.element_type = 'custom_event'
+      AND ce.element_text = 'iframe_interaction'
+    ORDER BY ce.timestamp DESC;
+END;
+$$ LANGUAGE plpgsql;
+
+-- DIAGNOSTIC 4: Check for timezone offset patterns
+-- Run: SELECT * FROM diagnostic_timezone_offsets();
+CREATE OR REPLACE FUNCTION diagnostic_timezone_offsets()
+RETURNS TABLE(
+    session_timezone TEXT,
+    click_count BIGINT,
+    avg_timestamp_hour NUMERIC,
+    sample_timestamp TIMESTAMPTZ,
+    sample_timestamp_ct TEXT,
+    sample_timestamp_pt TEXT
+) AS $$
+BEGIN
+    RETURN QUERY
+    WITH samples AS (
+        SELECT DISTINCT ON (vs.timezone)
+            vs.timezone,
+            ce.timestamp,
+            COUNT(*) OVER (PARTITION BY vs.timezone) as cnt
+        FROM click_events ce
+        JOIN visitor_sessions vs ON ce.session_id = vs.session_id
+        WHERE vs.timezone IS NOT NULL
+        ORDER BY vs.timezone, ce.timestamp DESC
+    )
+    SELECT
+        timezone AS session_timezone,
+        cnt AS click_count,
+        ROUND(EXTRACT(HOUR FROM timestamp)::NUMERIC, 0) AS avg_timestamp_hour,
+        timestamp AS sample_timestamp,
+        to_char(timestamp AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD HH24:MI:SS TZ') AS sample_timestamp_ct,
+        to_char(timestamp AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI:SS TZ') AS sample_timestamp_pt
+    FROM samples
+    ORDER BY click_count DESC;
+END;
+$$ LANGUAGE plpgsql;
+
 -- ============================================================================
 -- VIEWS
 -- ============================================================================

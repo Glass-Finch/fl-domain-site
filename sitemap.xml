@@ -6,7 +6,7 @@
     
     <!-- Main domain page -->
     <url>
-        <loc>https://catmoodyisabusive.com/</loc>
+        <loc>https://forcemeetsobject.com/</loc>
         <lastmod>2025-11-15</lastmod>
         <changefreq>monthly</changefreq>
         <priority>1.0</priority>
@@ -32,6 +32,13 @@
         <lastmod>2025-09-09</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.7</priority>
+    </url>
+
+    <url>
+        <loc>https://catmoodyisabusive.com/</loc>
+        <lastmod>2025-11-15</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.6</priority>
     </url>
     
 </urlset>

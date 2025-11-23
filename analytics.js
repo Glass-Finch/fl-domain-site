@@ -1,5 +1,5 @@
 // Supabase Analytics Tracking System
-// Comprehensive visitor analytics for CatMoodyIsAbusive.com
+// Comprehensive visitor analytics for ForceMeetsObject.com
 
 import supabaseConfig from './js/supabase-config.js';
 import { StorageUtils, LocationUtils } from './shared/utils.js';
