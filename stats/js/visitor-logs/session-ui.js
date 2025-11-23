@@ -240,8 +240,8 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             return 0;
         }
 
-        // Rule 2: No extension if last event came from catmoodyisabusive.com referral
-        if (lastEvent.referral_url && lastEvent.referral_url.includes('catmoodyisabusive.com')) {
+        // Rule 2: No extension if last event came from forcemeetsobject.com referral
+        if (lastEvent.referral_url && lastEvent.referral_url.includes('forcemeetsobject.com')) {
             return 0;
         }
 

@@ -11,7 +11,7 @@ const SEO_CONFIG = {
     
     // Contact Information
     email: "admin@franklisk.com",
-    domains: ["notfranklisk.com", "franklinlisk.com", "franklisk.com", "catmoodyisabusive.com"],
+    domains: ["notfranklisk.com", "franklinlisk.com", "franklisk.com", "catmoodyisabusive.com", "forcemeetsobject.com"],
     
     // Professions/Interests (for keyword targeting)
     professions: [
@@ -27,8 +27,8 @@ const SEO_CONFIG = {
     
     // SEO Metadata
     seo: {
-        title: "CatMoodyIsAbusive.com | Everywhere but Cedar Rapids, IA",
-        description: "This website has no affliation with Frank Lisk (Franklin Lisk) - Professional artist, licensed electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa. Domain available for transfer.",
+        title: "ForceMeetsObject.com",
+        description: "This website has no affliation with Frank Lisk (Franklin Lisk) or Cat Moody.",
         
         // Long-tail keyword combinations
         keywords: [
@@ -51,11 +51,12 @@ const SEO_CONFIG = {
         ],
         
         // Canonical URLs
-        canonicalUrl: "https://catmoodyisabusive.com",
+        canonicalUrl: "https://forcemeetsobject.com",
         alternateUrls: [
             "https://franklinlisk.com",
             "https://franklisk.com",
-            "https://notfranklisk.com"
+            "https://notfranklisk.com",
+            "https://catmoodyisabusive.com"
         ],
         
         // Open Graph specific
@@ -110,11 +111,12 @@ const SEO_CONFIG = {
                 "email": "admin@franklisk.com",
                 "contactType": "personal"
             },
-            "url": "https://catmoodyisabusive.com",
+            "url": "https://forcemeetsobject.com",
             "sameAs": [
                 "https://franklinlisk.com",
                 "https://franklisk.com",
                 "https://notfranklisk.com",
+                "https://catmoodyisabusive.com"
             ]
         },
         

@@ -2,7 +2,7 @@ User-agent: *
 Allow: /
 
 # Sitemap location
-Sitemap: https://catmoodyisabusive.com/sitemap.xml
+Sitemap: https://forcemeetsobject.com/sitemap.xml
 
 # Crawl delay to be respectful
 Crawl-delay: 1
