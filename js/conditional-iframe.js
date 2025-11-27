@@ -78,6 +78,13 @@ async function loadIframeUrls() {
             if (settings.default) {
                 DEVICE_CONFIGS.default = settings.default;
             }
+            // Load redirect URLs for direct visits to catmoodyisabusive.com
+            if (settings.cat_direct) {
+                DEVICE_CONFIGS.cat_direct = settings.cat_direct;
+            }
+            if (settings.other_direct) {
+                DEVICE_CONFIGS.other_direct = settings.other_direct;
+            }
 
             console.log('Loaded iframe URLs from database');
         }
@@ -135,7 +142,45 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     // Load iframe URLs from database (with fallback to defaults)
     await loadIframeUrls();
 
-    // Set the conditional URL
+    // Check for redirect scenarios BEFORE loading iframe
+    const hostname = window.location.hostname;
+    const pathname = window.location.pathname;
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasSourceParam = urlParams.has('source');
+    const isCatMoodyDomain = hostname.includes('catmoodyisabusive.com');
+    const isHomepage = pathname === '/';
+
+    // Cat's device redirect logic
+    if (deviceDetector.matches(DEVICE_CONFIGS.cat)) {
+        // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
+        if (!isCatMoodyDomain) {
+            console.log('Redirecting Cat from', hostname, 'to catmoodyisabusive.com');
+            window.location.href = 'https://catmoodyisabusive.com?source=frank';
+            return;
+        }
+
+        // If Cat is on catmoodyisabusive.com homepage without source param, redirect to cat_direct URL
+        if (isCatMoodyDomain && isHomepage && !hasSourceParam) {
+            const catDirectUrl = DEVICE_CONFIGS.cat_direct || 'https://secretblog.shubadub.com';
+            console.log('Redirecting Cat direct visit to:', catDirectUrl);
+            window.location.href = catDirectUrl;
+            return;
+        }
+
+        // Otherwise (has source param or not homepage), continue with iframe loading
+    }
+    // Non-Cat visitor redirect logic
+    else {
+        // If non-Cat visitor is on catmoodyisabusive.com homepage, redirect to other_direct URL
+        if (isCatMoodyDomain && isHomepage) {
+            const otherDirectUrl = DEVICE_CONFIGS.other_direct || 'https://franklisk.com';
+            console.log('Redirecting non-Cat visitor from catmoodyisabusive.com to:', otherDirectUrl);
+            window.location.href = otherDirectUrl;
+            return;
+        }
+    }
+
+    // No redirect needed - load iframe normally
     const url = getConditionalIframeUrl();
     iframe.src = url;
 
