@@ -1,6 +1,12 @@
 {
   "trailingSlash": false,
   "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/stats",
+      "destination": "/stats/index.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -96,17 +96,25 @@ class BannerQuotes {
 
     async loadQuote() {
         try {
-            // Get escape fund amounts and banner template
+            // Get escape fund amounts
             this.escapeFund = await getEscapeFund();
 
-            // Check if Cat is viewing - if so, load escape fund banner from escape_fund table
+            // Check if Cat is viewing - if so, load ONLY escape fund template
             if (shouldShowEscapeFundBanner()) {
-                // Cat sees the banner template stored in escape_fund table
-                // This is completely decoupled from quotes/notifications system
-                this.currentQuote = {
-                    text: this.escapeFund.banner_template,
+                // Cat should see ONLY the escape fund template, not user edits or other quotes
+                const result = await quotesAPI.getAllQuotes();
+                const allQuotes = result.success ? result.data : [];
+
+                // Find the escape fund template (notification with template variables)
+                const escapeFundTemplate = allQuotes.find(q =>
+                    q.type === 'notification' &&
+                    (q.text.includes('{{total_amount}}') || q.text.includes('{{cat_contribution}}'))
+                );
+
+                this.currentQuote = escapeFundTemplate || {
+                    text: 'Frank\'s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat\'s contributions)',
                     author: null,
-                    type: 'escape_fund'
+                    type: 'notification'
                 };
             } else {
                 // For everyone else, use normal daily quote system

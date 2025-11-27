@@ -25,7 +25,7 @@ const DEFAULT_DEVICE_CONFIGS = {
     frank: {
         iosVersion: '18_3_2',  // Update if iOS version changes
         screen: '375x667',      // Screen resolution (iPhone SE/8/7)
-        url: 'https://franklisk.shubadub.com' // Normal blog link for Frank
+        url: 'https://secretblog.shubadub.com' // Normal blog link for Frank
     },
     // Cat's device - randomly selects from pool of URLs
     // Current as of: 2025-11-26

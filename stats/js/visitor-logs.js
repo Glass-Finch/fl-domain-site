@@ -1292,7 +1292,7 @@ async function loadSnapshotData(snapshotId) {
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
-        // Silently log error - don't show alert to user
+        alert('Error loading snapshot: ' + error.message);
     }
 }
 

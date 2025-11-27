@@ -36,8 +36,15 @@ export async function loadQuotesData() {
 
         if (quotesError) throw quotesError;
 
+        // Filter out Cat's escape fund template (contains template variables)
+        // This template is managed separately in Banner Edits section
+        const filteredQuotes = (quotes || []).filter(q =>
+            !q.text.includes('{{total_amount}}') &&
+            !q.text.includes('{{cat_contribution}}')
+        );
+
         // Store quotes globally for editing
-        allQuotes = quotes || [];
+        allQuotes = filteredQuotes;
 
         // Load current daily quote (from quotes table, not user edits)
         const { data: settings, error: settingsError } = await state.supabase
@@ -62,18 +69,18 @@ export async function loadQuotesData() {
             startCountdownTimer(settings.last_updated);
         }
 
-        // Calculate stats
-        const totalQuotes = quotes.length;
-        const activeQuotes = quotes.filter(q => q.active && q.type === 'quote').length;
-        const totalNotifications = quotes.filter(q => q.type === 'notification').length;
+        // Calculate stats (using filtered quotes - excludes Cat's escape fund template)
+        const totalQuotes = filteredQuotes.length;
+        const activeQuotes = filteredQuotes.filter(q => q.active && q.type === 'quote').length;
+        const totalNotifications = filteredQuotes.filter(q => q.type === 'notification').length;
 
         // Update stats display
         document.getElementById('totalQuotes').textContent = totalQuotes;
         document.getElementById('activeQuotes').textContent = activeQuotes;
         document.getElementById('totalNotifications').textContent = totalNotifications;
 
-        // Display quotes in table
-        displayQuotesTable(quotes);
+        // Display quotes in table (filtered quotes only)
+        displayQuotesTable(filteredQuotes);
 
         // Initialize column resizing for desktop
         if (!isMobile()) {

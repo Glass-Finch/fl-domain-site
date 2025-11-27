@@ -108,24 +108,14 @@ CREATE TABLE IF NOT EXISTS escape_fund (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   total_amount INTEGER DEFAULT 23800,
   cat_contribution INTEGER DEFAULT 3800,
-  banner_template TEXT DEFAULT 'Frank''s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat''s contributions)',
   last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   last_cat_session_id UUID
 );
 
 -- Initialize escape fund if empty
-INSERT INTO escape_fund (total_amount, cat_contribution, banner_template)
-SELECT 23800, 3800, 'Frank''s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat''s contributions)'
+INSERT INTO escape_fund (total_amount, cat_contribution)
+SELECT 23800, 3800
 WHERE NOT EXISTS (SELECT 1 FROM escape_fund);
-
--- Add banner_template column if it doesn't exist (for existing databases)
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_name = 'escape_fund' AND column_name = 'banner_template') THEN
-    ALTER TABLE escape_fund ADD COLUMN banner_template TEXT DEFAULT 'Frank''s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat''s contributions)';
-  END IF;
-END $$;
 
 -- ============================================================================
 -- APP SETTINGS TABLE
@@ -142,7 +132,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 -- Initialize iframe URL settings with defaults
 INSERT INTO app_settings (setting_key, setting_value) VALUES
 ('iframe_urls', '{
-  "frank": "https://franklisk.shubadub.com",
+  "frank": "https://secretblog.shubadub.com",
   "cat": [
     "https://www.thehotline.org/",
     "https://ncadv.org/HELP",
