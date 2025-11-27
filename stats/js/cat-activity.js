@@ -27,7 +27,7 @@ export async function loadCatActivity() {
 async function loadCurrentValues() {
     const { data, error } = await state.supabase
         .from('escape_fund')
-        .select('total_amount, cat_contribution, updated_at')
+        .select('total_amount, cat_contribution, last_updated')
         .single();
 
     if (error) {
