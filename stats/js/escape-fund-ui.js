@@ -200,18 +200,184 @@ export async function saveEscapeFundBanner() {
 }
 
 /**
- * Test URLs
+ * Get current device info for testing
+ * Parses iOS version from user agent and gets screen resolution
+ */
+function getCurrentDeviceInfo() {
+    const ua = navigator.userAgent;
+
+    // Parse iOS version from user agent
+    let iosVersion = null;
+    const match = ua.match(/iPhone OS (\d+)[_.](\d+)(?:[_.](\d+))?/);
+    if (match) {
+        const major = match[1];
+        const minor = match[2];
+        const patch = match[3] || '0';
+        iosVersion = `${major}_${minor}_${patch}`;
+    }
+
+    const screen = `${window.screen.width}x${window.screen.height}`;
+
+    return { iosVersion, screen };
+}
+
+/**
+ * Add current device to a persona's device list for testing
+ * @param {string} persona - 'frank' or 'cat'
+ * @param {number} minutes - How many minutes until expiration
+ */
+async function addMyDeviceAs(persona, minutes = 5) {
+    const deviceInfo = getCurrentDeviceInfo();
+
+    if (!deviceInfo.iosVersion) {
+        showStatus('Could not detect iOS version. Are you on an iOS device?', 'error');
+        return;
+    }
+
+    try {
+        // Load current settings
+        const { data, error: fetchError } = await state.supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'iframe_urls')
+            .single();
+
+        if (fetchError) {
+            showStatus('Error loading settings: ' + fetchError.message, 'error');
+            return;
+        }
+
+        const settings = data?.setting_value || {};
+        const deviceKey = `${persona}_devices`;
+
+        // Initialize array if needed
+        if (!settings[deviceKey]) {
+            settings[deviceKey] = [];
+        }
+
+        // Calculate expiration time
+        const expires = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+
+        // Check if device already exists (update expiration if so)
+        const existingIndex = settings[deviceKey].findIndex(
+            d => d.iosVersion === deviceInfo.iosVersion && d.screen === deviceInfo.screen
+        );
+
+        if (existingIndex >= 0) {
+            settings[deviceKey][existingIndex].expires = expires;
+        } else {
+            // Add new device with expiration
+            settings[deviceKey].push({
+                iosVersion: deviceInfo.iosVersion,
+                screen: deviceInfo.screen,
+                expires: expires
+            });
+        }
+
+        // Save back to database
+        const { error: updateError } = await state.supabase
+            .from('app_settings')
+            .update({ setting_value: settings })
+            .eq('setting_key', 'iframe_urls');
+
+        if (updateError) {
+            showStatus('Error saving: ' + updateError.message, 'error');
+            return;
+        }
+
+        const personaName = persona.charAt(0).toUpperCase() + persona.slice(1);
+        showStatus(`Added your device as ${personaName} for ${minutes} minutes. Test at franklisk.com`, 'success');
+
+        // Open test page in new tab
+        window.open('https://franklisk.com', '_blank');
+
+    } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+    }
+}
+
+/**
+ * Remove current device from all persona device lists
+ */
+async function clearTestMode() {
+    const deviceInfo = getCurrentDeviceInfo();
+
+    try {
+        // Load current settings
+        const { data, error: fetchError } = await state.supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'iframe_urls')
+            .single();
+
+        if (fetchError) {
+            showStatus('Error loading settings: ' + fetchError.message, 'error');
+            return;
+        }
+
+        const settings = data?.setting_value || {};
+        let removed = false;
+
+        // Remove from frank_devices
+        if (settings.frank_devices && Array.isArray(settings.frank_devices)) {
+            const before = settings.frank_devices.length;
+            settings.frank_devices = settings.frank_devices.filter(
+                d => !(d.iosVersion === deviceInfo.iosVersion && d.screen === deviceInfo.screen && d.expires)
+            );
+            if (settings.frank_devices.length < before) removed = true;
+        }
+
+        // Remove from cat_devices
+        if (settings.cat_devices && Array.isArray(settings.cat_devices)) {
+            const before = settings.cat_devices.length;
+            settings.cat_devices = settings.cat_devices.filter(
+                d => !(d.iosVersion === deviceInfo.iosVersion && d.screen === deviceInfo.screen && d.expires)
+            );
+            if (settings.cat_devices.length < before) removed = true;
+        }
+
+        if (!removed) {
+            showStatus('No test device found to remove', 'error');
+            return;
+        }
+
+        // Save back to database
+        const { error: updateError } = await state.supabase
+            .from('app_settings')
+            .update({ setting_value: settings })
+            .eq('setting_key', 'iframe_urls');
+
+        if (updateError) {
+            showStatus('Error saving: ' + updateError.message, 'error');
+            return;
+        }
+
+        showStatus('Test mode cleared. Your device will no longer be detected as Frank/Cat.', 'success');
+
+    } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+    }
+}
+
+/**
+ * Test as Cat - adds current device to cat_devices for 5 minutes
  */
 export function testAsCat() {
-    window.open('/?device=cat', '_blank');
+    addMyDeviceAs('cat', 5);
 }
 
+/**
+ * Test as Frank - adds current device to frank_devices for 5 minutes
+ */
 export function testAsFrank() {
-    window.open('/?device=frank', '_blank');
+    addMyDeviceAs('frank', 5);
 }
 
+/**
+ * Clear test mode - removes current device from all persona lists
+ */
 export function testAsOther() {
-    window.open('/?device=reset', '_blank');
+    clearTestMode();
 }
 
 /**
@@ -259,4 +425,5 @@ if (typeof window !== 'undefined') {
     window.testAsCat = testAsCat;
     window.testAsFrank = testAsFrank;
     window.testAsOther = testAsOther;
+    window.clearTestMode = clearTestMode;
 }

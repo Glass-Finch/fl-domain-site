@@ -1,5 +1,5 @@
 // Click Events UI Module
-// Handles rendering of session-based, quote metrics, and iframe activity views
+// Handles rendering of session-based, quote metrics, iframe activity, and redirect log views
 
 import {
     groupEventsBySession,
@@ -15,6 +15,7 @@ import {
 } from './click-events-analysis.js';
 import { formatTimezone } from './blog-content.js';
 import { DOMUtils } from '../../../shared/utils.js';
+import { loadIframeRedirects, renderRedirectTable } from '../iframe-redirects.js';
 
 const escapeHtml = DOMUtils.escapeHtml;
 
@@ -36,7 +37,7 @@ export function initializeClickEventsData(events) {
 
 /**
  * Switch between interaction views
- * @param {string} view - View name: 'aggregated', 'sessions', 'quotes', 'iframe'
+ * @param {string} view - View name: 'aggregated', 'sessions', 'quotes', 'iframe', 'redirects'
  */
 export function switchView(view) {
     currentView = view;
@@ -55,7 +56,8 @@ export function switchView(view) {
         'aggregated': document.getElementById('view-aggregated-btn'),
         'sessions': document.getElementById('view-sessions-btn'),
         'quotes': document.getElementById('view-quotes-btn'),
-        'iframe': document.getElementById('view-iframe-btn')
+        'iframe': document.getElementById('view-iframe-btn'),
+        'redirects': document.getElementById('view-redirects-btn')
     };
 
     Object.entries(buttons).forEach(([viewName, button]) => {
@@ -85,7 +87,32 @@ export function switchView(view) {
         case 'iframe':
             renderIframeView();
             break;
+        case 'redirects':
+            renderRedirectsView();
+            break;
         // 'aggregated' is handled by existing table code
+    }
+}
+
+/**
+ * Render redirects view - shows where each device was redirected to
+ */
+async function renderRedirectsView() {
+    const container = document.getElementById('redirectsViewContainer');
+    if (!container) {
+        console.error('Redirects view container not found');
+        return;
+    }
+
+    // Show loading state
+    container.innerHTML = '<div class="text-center py-8 text-dark-muted">Loading redirect data...</div>';
+
+    try {
+        const redirects = await loadIframeRedirects();
+        renderRedirectTable('redirectsViewContainer', redirects);
+    } catch (error) {
+        console.error('Error loading redirects:', error);
+        container.innerHTML = '<div class="text-center py-8 text-red-400">Error loading redirect data</div>';
     }
 }
 

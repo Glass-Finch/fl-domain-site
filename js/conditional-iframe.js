@@ -18,42 +18,37 @@ import supabaseConfig from './supabase-config.js';
 
 // Default configuration for device-specific URLs
 // These are used as fallback if database is unavailable
-// Update these values as iOS versions change or devices are replaced
 const DEFAULT_DEVICE_CONFIGS = {
-    // Frank's device
-    // Current as of: 2025-11-26
-    frank: {
-        iosVersion: '18_3_2',  // Update if iOS version changes
-        screen: '375x667',      // Screen resolution (iPhone SE/8/7)
-        url: 'https://franklisk.shubadub.com' // Normal blog link for Frank
-    },
-    // Cat's device - randomly selects from pool of URLs
-    // Current as of: 2025-11-26
-    cat: {
-        iosVersion: '18_7_1',  // Update if iOS version changes
-        screen: '414x896',      // Screen resolution (iPhone XR/11)
-        urls: [
-            'https://respectphoneline.org.uk/resources/resources-for-perpetrators/self-help-guide-for-heterosexual-women-using-abusive-behaviours-in-intimate-relationships/',
-            'https://ecr.umbc.edu/wp-content/uploads/sites/609/2021/06/Gender-Neutral-Power-and-Control-Wheel.pdf',
-            'https://safety.utk.edu/police/wp-content/uploads/sites/2/2013/01/Signs-to-Look-for-in-an-Abusive-Personality.pdf',
-            'https://transformharm.org/ca_resource/9-ways-to-be-accountable-when-youve-been-abusive/',
-            'https://www.ananiasfoundation.org/reconciliation-after-domestic-violence/',
-            'https://mankind.org.uk/wp-content/uploads/2021/07/Male-Victims-of-Coercive-Control-2021-Summary.pdf',
-            'https://www.bexleydomesticabuseservices.org.uk/am-i-an-abuser/',
-            'https://www.waypointservices.org/what-we-do/domestic-violence-victim-services/10-red-flags-domestic-or-dating-violence-1',
-            'https://youtu.be/CTFiP6jBVvo?si=zQ-QglWnu4tm4XHW',
-            'https://www.gottman.com/blog/the-four-horsemen-recognizing-criticism-contempt-defensiveness-and-stonewalling/'
-        ]
-    },
-    // Default URL for other devices
-    default: 'https://franklisk.shubadub.com'
+    // Device arrays - each person can have multiple devices (for testing)
+    // Devices with 'expires' field are temporary test devices
+    frank_devices: [
+        { iosVersion: '18_3_2', screen: '375x667' }  // Frank's iPhone SE/8/7
+    ],
+    cat_devices: [
+        { iosVersion: '18_7_1', screen: '414x896' }  // Cat's iPhone XR/11
+    ],
+    // URLs
+    frank_url: 'https://franklisk.shubadub.com',
+    cat_urls: [
+        'https://respectphoneline.org.uk/resources/resources-for-perpetrators/self-help-guide-for-heterosexual-women-using-abusive-behaviours-in-intimate-relationships/',
+        'https://ecr.umbc.edu/wp-content/uploads/sites/609/2021/06/Gender-Neutral-Power-and-Control-Wheel.pdf',
+        'https://safety.utk.edu/police/wp-content/uploads/sites/2/2013/01/Signs-to-Look-for-in-an-Abusive-Personality.pdf',
+        'https://transformharm.org/ca_resource/9-ways-to-be-accountable-when-youve-been-abusive/',
+        'https://www.ananiasfoundation.org/reconciliation-after-domestic-violence/',
+        'https://mankind.org.uk/wp-content/uploads/2021/07/Male-Victims-of-Coercive-Control-2021-Summary.pdf',
+        'https://www.bexleydomesticabuseservices.org.uk/am-i-an-abuser/',
+        'https://www.waypointservices.org/what-we-do/domestic-violence-victim-services/10-red-flags-domestic-or-dating-violence-1',
+        'https://youtu.be/CTFiP6jBVvo?si=zQ-QglWnu4tm4XHW',
+        'https://www.gottman.com/blog/the-four-horsemen-recognizing-criticism-contempt-defensiveness-and-stonewalling/'
+    ],
+    default_url: 'https://franklisk.shubadub.com'
 };
 
 // Active configuration (loaded from database or defaults)
 let DEVICE_CONFIGS = { ...DEFAULT_DEVICE_CONFIGS };
 
 /**
- * Load iframe URLs from database
+ * Load iframe URLs and device configs from database
  * Falls back to hardcoded defaults if database is unavailable
  */
 async function loadIframeUrls() {
@@ -68,15 +63,23 @@ async function loadIframeUrls() {
         if (!error && data?.setting_value) {
             const settings = data.setting_value;
 
-            // Merge database settings with defaults (preserve device characteristics)
+            // Load device arrays (for test device support)
+            if (settings.frank_devices && Array.isArray(settings.frank_devices)) {
+                DEVICE_CONFIGS.frank_devices = settings.frank_devices;
+            }
+            if (settings.cat_devices && Array.isArray(settings.cat_devices)) {
+                DEVICE_CONFIGS.cat_devices = settings.cat_devices;
+            }
+
+            // Load URLs
             if (settings.frank) {
-                DEVICE_CONFIGS.frank.url = settings.frank;
+                DEVICE_CONFIGS.frank_url = settings.frank;
             }
             if (settings.cat && Array.isArray(settings.cat)) {
-                DEVICE_CONFIGS.cat.urls = settings.cat;
+                DEVICE_CONFIGS.cat_urls = settings.cat;
             }
             if (settings.default) {
-                DEVICE_CONFIGS.default = settings.default;
+                DEVICE_CONFIGS.default_url = settings.default;
             }
             // Load redirect URLs for direct visits to catmoodyisabusive.com
             if (settings.cat_direct) {
@@ -86,11 +89,53 @@ async function loadIframeUrls() {
                 DEVICE_CONFIGS.other_direct = settings.other_direct;
             }
 
-            console.log('Loaded iframe URLs from database');
+            console.log('Loaded iframe URLs and device configs from database');
         }
     } catch (error) {
         console.log('Using default iframe URLs (database unavailable)');
     }
+}
+
+/**
+ * Check if current device matches any device in an array
+ * Filters out expired test devices
+ * @param {Array} deviceArray - Array of device configs
+ * @returns {boolean} True if current device matches any non-expired device in array
+ */
+function matchesAnyDevice(deviceArray) {
+    if (!deviceArray || !Array.isArray(deviceArray)) return false;
+
+    const deviceInfo = deviceDetector.getDeviceInfo();
+    const now = new Date();
+
+    return deviceArray.some(device => {
+        // Skip expired test devices
+        if (device.expires) {
+            const expiresDate = new Date(device.expires);
+            if (expiresDate < now) {
+                return false;
+            }
+        }
+        // Check if iOS version and screen match
+        return device.iosVersion === deviceInfo.iosVersion &&
+               device.screen === deviceInfo.screen;
+    });
+}
+
+/**
+ * Check if current device is Frank
+ * @returns {boolean}
+ */
+export function isFrank() {
+    return matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
+}
+
+/**
+ * Check if current device is Cat
+ * @returns {boolean}
+ */
+export function isCat() {
+    return matchesAnyDevice(DEVICE_CONFIGS.cat_devices);
 }
 
 /**
@@ -110,14 +155,14 @@ export function getConditionalIframeUrl() {
     const device = deviceDetector.getDeviceInfo();
 
     // Check if this is Frank's device
-    if (deviceDetector.matches(DEVICE_CONFIGS.frank)) {
+    if (isFrank()) {
         console.log('Detected Frank\'s device - loading blog');
-        return DEVICE_CONFIGS.frank.url;
+        return DEVICE_CONFIGS.frank_url;
     }
 
     // Check if this is Cat's device
-    if (deviceDetector.matches(DEVICE_CONFIGS.cat)) {
-        const randomUrl = getRandomUrl(DEVICE_CONFIGS.cat.urls);
+    if (isCat()) {
+        const randomUrl = getRandomUrl(DEVICE_CONFIGS.cat_urls);
         console.log('Detected Cat\'s device - loading random URL:', randomUrl);
         return randomUrl;
     }
@@ -125,7 +170,7 @@ export function getConditionalIframeUrl() {
     // Default for other devices
     console.log('Unknown device - loading default URL');
     console.log('Device info:', device);
-    return DEVICE_CONFIGS.default;
+    return DEVICE_CONFIGS.default_url;
 }
 
 /**
@@ -151,7 +196,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     const isHomepage = pathname === '/';
 
     // Cat's device redirect logic
-    if (deviceDetector.matches(DEVICE_CONFIGS.cat)) {
+    if (isCat()) {
         // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
         if (!isCatMoodyDomain) {
             console.log('Redirecting Cat from', hostname, 'to catmoodyisabusive.com');
@@ -227,12 +272,11 @@ function trackIframeRedirect(url, deviceInfo) {
  * @returns {string} Device type
  */
 function determineDeviceType(deviceInfo) {
-    if (deviceInfo.iosVersion === DEVICE_CONFIGS.frank.iosVersion &&
-        deviceInfo.screen === DEVICE_CONFIGS.frank.screen) {
+    // Use the isFrank/isCat functions which check against device arrays
+    if (isFrank()) {
         return 'frank';
     }
-    if (deviceInfo.iosVersion === DEVICE_CONFIGS.cat.iosVersion &&
-        deviceInfo.screen === DEVICE_CONFIGS.cat.screen) {
+    if (isCat()) {
         return 'cat';
     }
     return 'other';
