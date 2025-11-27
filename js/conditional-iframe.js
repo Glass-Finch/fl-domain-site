@@ -25,7 +25,7 @@ const DEFAULT_DEVICE_CONFIGS = {
     frank: {
         iosVersion: '18_3_2',  // Update if iOS version changes
         screen: '375x667',      // Screen resolution (iPhone SE/8/7)
-        url: 'https://secretblog.shubadub.com' // Normal blog link for Frank
+        url: 'https://franklisk.shubadub.com' // Normal blog link for Frank
     },
     // Cat's device - randomly selects from pool of URLs
     // Current as of: 2025-11-26
@@ -46,7 +46,7 @@ const DEFAULT_DEVICE_CONFIGS = {
         ]
     },
     // Default URL for other devices
-    default: 'https://secretblog.shubadub.com'
+    default: 'https://franklisk.shubadub.com'
 };
 
 // Active configuration (loaded from database or defaults)
@@ -166,7 +166,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
 
         // If Cat is on catmoodyisabusive.com homepage without source param, redirect to cat_direct URL
         if (isCatMoodyDomain && isHomepage && !hasSourceParam) {
-            const catDirectUrl = DEVICE_CONFIGS.cat_direct || 'https://secretblog.shubadub.com';
+            const catDirectUrl = DEVICE_CONFIGS.cat_direct || 'https://franklisk.shubadub.com';
             console.log('Redirecting Cat direct visit to:', catDirectUrl);
             window.location.href = catDirectUrl;
             return;

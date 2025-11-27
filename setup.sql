@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 -- Initialize iframe URL settings with defaults
 INSERT INTO app_settings (setting_key, setting_value) VALUES
 ('iframe_urls', '{
-  "frank": "https://secretblog.shubadub.com",
+  "frank": "https://franklisk.shubadub.com",
   "cat": [
     "https://www.thehotline.org/",
     "https://ncadv.org/HELP",
@@ -145,7 +145,7 @@ INSERT INTO app_settings (setting_key, setting_value) VALUES
     "https://www.thehotline.org/resources/accountability-and-non-abusive-behavior-wheel/",
     "https://www.joinonelove.org/signs-unhealthy-relationship/"
   ],
-  "default": "https://secretblog.shubadub.com"
+  "default": "https://franklisk.shubadub.com"
 }'::jsonb)
 ON CONFLICT (setting_key) DO NOTHING;
 
