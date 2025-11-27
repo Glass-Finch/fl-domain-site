@@ -155,7 +155,12 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
         if (!isCatMoodyDomain) {
             console.log('Redirecting Cat from', hostname, 'to catmoodyisabusive.com');
-            window.location.href = 'https://catmoodyisabusive.com?source=frank';
+            // Preserve device override param for cross-origin testing
+            const deviceParam = urlParams.get('device');
+            const redirectUrl = deviceParam
+                ? `https://catmoodyisabusive.com?source=frank&device=${deviceParam}`
+                : 'https://catmoodyisabusive.com?source=frank';
+            window.location.href = redirectUrl;
             return;
         }
 
