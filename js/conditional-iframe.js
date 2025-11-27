@@ -60,15 +60,20 @@ async function loadIframeUrls() {
             .eq('setting_key', 'iframe_urls')
             .single();
 
+        console.log('📦 loadIframeUrls - Database response:', { data, error });
+
         if (!error && data?.setting_value) {
             const settings = data.setting_value;
+            console.log('📦 loadIframeUrls - Settings from DB:', settings);
 
             // Load device arrays (for test device support)
             if (settings.frank_devices && Array.isArray(settings.frank_devices)) {
                 DEVICE_CONFIGS.frank_devices = settings.frank_devices;
+                console.log('📦 Loaded frank_devices:', settings.frank_devices);
             }
             if (settings.cat_devices && Array.isArray(settings.cat_devices)) {
                 DEVICE_CONFIGS.cat_devices = settings.cat_devices;
+                console.log('📦 Loaded cat_devices:', settings.cat_devices);
             }
 
             // Load URLs
@@ -84,14 +89,19 @@ async function loadIframeUrls() {
             // Load redirect URLs for direct visits to catmoodyisabusive.com
             if (settings.cat_direct) {
                 DEVICE_CONFIGS.cat_direct = settings.cat_direct;
+                console.log('📦 Loaded cat_direct:', settings.cat_direct);
             }
             if (settings.other_direct) {
                 DEVICE_CONFIGS.other_direct = settings.other_direct;
+                console.log('📦 Loaded other_direct:', settings.other_direct);
             }
 
-            console.log('Loaded iframe URLs and device configs from database');
+            console.log('✅ Loaded iframe URLs and device configs from database');
+        } else {
+            console.log('⚠️ No iframe_urls settings found in database, using defaults');
         }
     } catch (error) {
+        console.log('❌ Error loading iframe URLs from database:', error);
         console.log('Using default iframe URLs (database unavailable)');
     }
 }
@@ -103,23 +113,42 @@ async function loadIframeUrls() {
  * @returns {boolean} True if current device matches any non-expired device in array
  */
 function matchesAnyDevice(deviceArray) {
-    if (!deviceArray || !Array.isArray(deviceArray)) return false;
+    if (!deviceArray || !Array.isArray(deviceArray)) {
+        console.log('🔎 matchesAnyDevice: No valid device array provided');
+        return false;
+    }
 
     const deviceInfo = deviceDetector.getDeviceInfo();
     const now = new Date();
 
-    return deviceArray.some(device => {
+    console.log('🔎 matchesAnyDevice - Checking current device:', {
+        iosVersion: deviceInfo.iosVersion,
+        screen: deviceInfo.screen
+    });
+    console.log('🔎 matchesAnyDevice - Against array:', deviceArray);
+
+    const result = deviceArray.some(device => {
         // Skip expired test devices
         if (device.expires) {
             const expiresDate = new Date(device.expires);
             if (expiresDate < now) {
+                console.log('🔎 matchesAnyDevice - Skipping expired device:', device);
                 return false;
             }
         }
         // Check if iOS version and screen match
-        return device.iosVersion === deviceInfo.iosVersion &&
+        const matches = device.iosVersion === deviceInfo.iosVersion &&
                device.screen === deviceInfo.screen;
+        console.log('🔎 matchesAnyDevice - Comparing:', {
+            deviceInArray: device,
+            currentDevice: { iosVersion: deviceInfo.iosVersion, screen: deviceInfo.screen },
+            matches
+        });
+        return matches;
     });
+
+    console.log('🔎 matchesAnyDevice - Final result:', result);
+    return result;
 }
 
 /**
@@ -195,16 +224,46 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     const isCatMoodyDomain = hostname.includes('catmoodyisabusive.com');
     const isHomepage = pathname === '/';
 
+    // DEBUG: Log all decision variables
+    const deviceInfo = deviceDetector.getDeviceInfo();
+    const isFrankDevice = isFrank();
+    const isCatDevice = isCat();
+
+    console.log('🔍 REDIRECT DEBUG - Decision Variables:', {
+        hostname,
+        pathname,
+        hasSourceParam,
+        isCatMoodyDomain,
+        isHomepage,
+        isFrankDevice,
+        isCatDevice,
+        deviceInfo: {
+            iosVersion: deviceInfo.iosVersion,
+            screen: deviceInfo.screen
+        }
+    });
+
+    console.log('🔍 REDIRECT DEBUG - Loaded configs:', {
+        frank_devices: DEVICE_CONFIGS.frank_devices,
+        cat_devices: DEVICE_CONFIGS.cat_devices,
+        cat_direct: DEVICE_CONFIGS.cat_direct,
+        other_direct: DEVICE_CONFIGS.other_direct,
+        default_url: DEVICE_CONFIGS.default_url
+    });
+
     // Cat's device redirect logic
-    if (isCat()) {
+    if (isCatDevice) {
+        console.log('🐱 Device detected as CAT');
+
         // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
         if (!isCatMoodyDomain) {
-            console.log('Redirecting Cat from', hostname, 'to catmoodyisabusive.com');
+            console.log('🐱 BRANCH: Cat on non-catmoodyisabusive domain → redirecting to catmoodyisabusive.com');
             // Preserve device override param for cross-origin testing
             const deviceParam = urlParams.get('device');
             const redirectUrl = deviceParam
                 ? `https://catmoodyisabusive.com?source=frank&device=${deviceParam}`
                 : 'https://catmoodyisabusive.com?source=frank';
+            console.log('🐱 Redirect URL:', redirectUrl);
             window.location.href = redirectUrl;
             return;
         }
@@ -212,31 +271,36 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         // If Cat is on catmoodyisabusive.com homepage without source param, redirect to cat_direct URL
         if (isCatMoodyDomain && isHomepage && !hasSourceParam) {
             const catDirectUrl = DEVICE_CONFIGS.cat_direct || 'https://franklisk.shubadub.com';
-            console.log('Redirecting Cat direct visit to:', catDirectUrl);
+            console.log('🐱 BRANCH: Cat on catmoodyisabusive.com homepage (no source) → redirecting to cat_direct');
+            console.log('🐱 cat_direct URL:', catDirectUrl);
             window.location.href = catDirectUrl;
             return;
         }
 
         // Otherwise (has source param or not homepage), continue with iframe loading
+        console.log('🐱 BRANCH: Cat on catmoodyisabusive.com with source param → loading iframe');
     }
     // Non-Cat visitor redirect logic
     else {
+        console.log('👤 Device detected as NON-CAT (isFrank:', isFrankDevice, ')');
+
         // If non-Cat visitor is on catmoodyisabusive.com homepage, redirect to other_direct URL
         if (isCatMoodyDomain && isHomepage) {
             const otherDirectUrl = DEVICE_CONFIGS.other_direct || 'https://franklisk.com';
-            console.log('Redirecting non-Cat visitor from catmoodyisabusive.com to:', otherDirectUrl);
+            console.log('👤 BRANCH: Non-Cat on catmoodyisabusive.com homepage → redirecting to other_direct');
+            console.log('👤 other_direct URL:', otherDirectUrl);
             window.location.href = otherDirectUrl;
             return;
         }
+
+        console.log('👤 BRANCH: Non-Cat on other domain → loading iframe normally');
     }
 
     // No redirect needed - load iframe normally
     const url = getConditionalIframeUrl();
     iframe.src = url;
 
-    const deviceInfo = deviceDetector.getDeviceInfo();
-
-    console.log('Conditional iframe initialized:', {
+    console.log('✅ Conditional iframe initialized:', {
         device: deviceInfo,
         url: url
     });

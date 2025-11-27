@@ -3,7 +3,7 @@
  * Displays Cat's visit history and current fund values
  */
 
-import { supabase } from '../config.js';
+import { state } from './utils.js';
 
 /**
  * Load and display Cat's escape fund activity
@@ -25,7 +25,7 @@ export async function loadCatActivity() {
  * Fetch and display current escape fund values
  */
 async function loadCurrentValues() {
-    const { data, error } = await supabase
+    const { data, error } = await state.supabase
         .from('escape_fund')
         .select('total_amount, cat_contribution, updated_at')
         .single();
@@ -49,7 +49,7 @@ async function loadCurrentValues() {
  */
 async function loadVisitHistory() {
     // Query visitor_sessions for Cat's visits
-    const { data: sessions, error } = await supabase
+    const { data: sessions, error } = await state.supabase
         .from('visitor_sessions')
         .select('session_id, created_at, device_label')
         .eq('device_label', 'Cat')
@@ -119,7 +119,7 @@ async function fetchFundValuesAtTime(timestamp, row) {
     // Since we don't have historical snapshots, we'll calculate backwards
     // from current values based on the number of visits after this timestamp
 
-    const { data: currentFund, error: fundError } = await supabase
+    const { data: currentFund, error: fundError } = await state.supabase
         .from('escape_fund')
         .select('total_amount, cat_contribution')
         .single();
@@ -131,7 +131,7 @@ async function fetchFundValuesAtTime(timestamp, row) {
     }
 
     // Count how many Cat visits occurred after this timestamp
-    const { data: laterVisits, error: visitsError } = await supabase
+    const { data: laterVisits, error: visitsError } = await state.supabase
         .from('visitor_sessions')
         .select('session_id', { count: 'exact', head: true })
         .eq('device_label', 'Cat')
