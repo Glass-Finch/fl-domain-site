@@ -467,16 +467,16 @@
                     <!-- Device & Iframe Testing -->
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                         <h3 class="text-lg font-semibold text-white mb-2">Device & Iframe Testing</h3>
-                        <p class="text-sm text-dark-muted mb-4">Test site appearance for different devices and iframe redirects</p>
+                        <p class="text-sm text-dark-muted mb-4">Add your device temporarily to test as Frank or Cat (expires in 5 min)</p>
                         <div class="flex flex-wrap items-center gap-3">
-                            <button onclick="testAsOther()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white text-sm font-medium rounded-lg transition-colors" title="Test as other device">
-                                Test Other Device
+                            <button onclick="testAsFrank()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Add your device as Frank for 5 minutes">
+                                Test as Frank (5 min)
                             </button>
-                            <button onclick="testAsFrank()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test as Frank">
-                                Test Frank's Device
+                            <button onclick="testAsCat()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Add your device as Cat for 5 minutes">
+                                Test as Cat (5 min)
                             </button>
-                            <button onclick="testAsCat()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test as Cat">
-                                Test Cat's Device
+                            <button onclick="clearTestMode()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white text-sm font-medium rounded-lg transition-colors" title="Remove your device from test mode">
+                                Clear Test Mode
                             </button>
                         </div>
                     </div>
@@ -1053,6 +1053,11 @@
                                         onclick="switchInteractionsView('iframe')">
                                     Iframe Activity
                                 </button>
+                                <button id="view-redirects-btn"
+                                        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-dark-elevated text-dark-text hover:bg-dark-border"
+                                        onclick="switchInteractionsView('redirects')">
+                                    Redirect Log
+                                </button>
                             </div>
                         </div>
 
@@ -1134,6 +1139,16 @@
                                 <div class="text-center py-8">
                                     <div class="loading-spinner mx-auto mb-2"></div>
                                     <div class="text-dark-muted">Loading iframe activity...</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Redirect Log View -->
+                        <div id="redirects-view" class="interactions-view hidden">
+                            <div id="redirectsViewContainer" class="space-y-4">
+                                <div class="text-center py-8">
+                                    <div class="loading-spinner mx-auto mb-2"></div>
+                                    <div class="text-dark-muted">Loading redirect log...</div>
                                 </div>
                             </div>
                         </div>

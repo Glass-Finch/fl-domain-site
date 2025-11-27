@@ -4,25 +4,12 @@
  * Increments by $100 each time Cat visits
  */
 
-import { deviceDetector } from './device-detector.js';
 import supabaseConfig from './supabase-config.js';
+// Import isCat from conditional-iframe to use shared device array logic
+import { isCat } from './conditional-iframe.js';
 
-const DEVICE_CONFIGS = {
-    cat: {
-        iosVersion: '18_7_1',
-        screen: '414x896'
-    }
-};
-
-/**
- * Check if current visitor is Cat
- * @returns {boolean}
- */
-export function isCat() {
-    const deviceInfo = deviceDetector.getDeviceInfo();
-    return deviceInfo.iosVersion === DEVICE_CONFIGS.cat.iosVersion &&
-           deviceInfo.screen === DEVICE_CONFIGS.cat.screen;
-}
+// Re-export isCat for backwards compatibility
+export { isCat };
 
 /**
  * Get current escape fund amounts
