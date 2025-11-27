@@ -18,7 +18,7 @@ const DEVICE_CONFIGS = {
  * Check if current visitor is Cat
  * @returns {boolean}
  */
-function isCat() {
+export function isCat() {
     const deviceInfo = deviceDetector.getDeviceInfo();
     return deviceInfo.iosVersion === DEVICE_CONFIGS.cat.iosVersion &&
            deviceInfo.screen === DEVICE_CONFIGS.cat.screen;

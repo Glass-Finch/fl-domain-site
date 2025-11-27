@@ -142,7 +142,7 @@ export class QuoteModal {
         });
     }
 
-    show(quote) {
+    show(quote, isCatViewing = false, replacedText = null) {
         if (!this.modalElement || !quote) return;
 
         // Store current quote for edit button
@@ -150,13 +150,26 @@ export class QuoteModal {
 
         const content = document.getElementById('quote-modal-content');
         const author = quote.author;
+        // Use replacedText if provided (for template variable replacement), otherwise use quote.text
+        const displayText = replacedText || quote.text;
 
         content.innerHTML = `
             <blockquote class="text-lg leading-relaxed">
-                <p class="mb-4">"${DOMUtils.escapeHtml(quote.text)}"</p>
+                <p class="mb-4">"${DOMUtils.escapeHtml(displayText)}"</p>
                 ${author ? `<footer class="text-sm text-gray-600 text-right">— ${DOMUtils.escapeHtml(author)}</footer>` : ''}
             </blockquote>
         `;
+
+        // Hide edit and refresh buttons if Cat is viewing
+        const editBtn = document.getElementById('edit-quote-btn');
+        const refreshBtn = document.getElementById('refresh-quote-btn');
+
+        if (editBtn) {
+            editBtn.style.display = isCatViewing ? 'none' : 'block';
+        }
+        if (refreshBtn) {
+            refreshBtn.style.display = isCatViewing ? 'none' : 'block';
+        }
 
         this.modalElement.classList.remove('hidden');
 

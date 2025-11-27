@@ -3,7 +3,7 @@
 import quotesAPI from './js/quotes.js';
 import { quoteModal } from './components/quote-modal.js';
 import { bannerEditModal } from './components/banner-edit-modal.js';
-import { getEscapeFund, handleCatVisit, shouldShowEscapeFundBanner, replaceTemplateVariables } from './js/escape-fund.js';
+import { getEscapeFund, handleCatVisit, isCat, shouldShowEscapeFundBanner, replaceTemplateVariables } from './js/escape-fund.js';
 
 class BannerQuotes {
     constructor() {
@@ -61,9 +61,10 @@ class BannerQuotes {
         // Load and display quote
         await this.loadQuote();
 
-        // Only set up quote rotation and realtime features if NOT Cat viewing
-        // Cat's escape fund banner is static and doesn't need rotation/realtime updates
-        if (!shouldShowEscapeFundBanner()) {
+        // Only set up quote rotation and realtime features if NOT showing escape fund banner
+        // Escape fund banner is static and doesn't need rotation/realtime updates
+        const showEscapeFund = isCat() || shouldShowEscapeFundBanner();
+        if (!showEscapeFund) {
             // Check if rotation is needed (client-side redundancy)
             await this.checkRotationNeeded();
 
@@ -99,9 +100,12 @@ class BannerQuotes {
             // Get escape fund amounts
             this.escapeFund = await getEscapeFund();
 
-            // Check if Cat is viewing - if so, load ONLY escape fund template
-            if (shouldShowEscapeFundBanner()) {
-                // Cat should see ONLY the escape fund template, not user edits or other quotes
+            // Check if escape fund banner should be shown
+            // Show if: Cat is viewing OR banner should be shown to everyone (24h after Cat visit)
+            const showEscapeFund = isCat() || shouldShowEscapeFundBanner();
+
+            if (showEscapeFund) {
+                // Load escape fund template
                 const result = await quotesAPI.getAllQuotes();
                 const allQuotes = result.success ? result.data : [];
 
@@ -135,11 +139,14 @@ class BannerQuotes {
             return;
         }
 
-        // Check if Cat should see escape fund banner
-        const isCatViewing = shouldShowEscapeFundBanner();
+        // Check if this is Cat viewing (for hiding edit button)
+        const isCatViewing = isCat();
 
-        // Replace template variables ONLY if Cat is viewing
-        const fullText = isCatViewing
+        // Check if escape fund banner should be shown
+        const showEscapeFund = isCatViewing || shouldShowEscapeFundBanner();
+
+        // Replace template variables if showing escape fund banner
+        const fullText = showEscapeFund
             ? replaceTemplateVariables(this.currentQuote.text, this.escapeFund)
             : this.currentQuote.text;
         const author = this.currentQuote.author;
@@ -175,7 +182,8 @@ class BannerQuotes {
         span.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
-            quoteModal.show(this.currentQuote);
+            // Pass fullText to modal so template variables are replaced for Cat
+            quoteModal.show(this.currentQuote, isCatViewing, fullText);
             if (window.trackCustomEvent) {
                 window.trackCustomEvent('quote_clicked', {
                     quote_id: this.currentQuote.id,
@@ -248,7 +256,9 @@ class BannerQuotes {
 
                     // Update both banner and modal
                     this.displayQuote();
-                    quoteModal.show(this.currentQuote); // Re-show modal with new quote
+                    // Re-show modal with new quote (Cat should never be here, but passing for safety)
+                    // No template replacement needed here since only regular quotes are refreshed
+                    quoteModal.show(this.currentQuote, isCat(), null);
 
                     // Track the refresh
                     if (window.trackCustomEvent) {
