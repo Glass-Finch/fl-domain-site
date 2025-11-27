@@ -1,0 +1,228 @@
+/**
+ * Escape Fund UI Module
+ * Manages the escape fund banner UI in the stats dashboard
+ */
+
+import { state } from './utils.js';
+import { getEscapeFund, replaceTemplateVariables } from '../../js/escape-fund.js';
+
+/**
+ * Load escape fund data and populate UI
+ */
+export async function loadEscapeFundUI() {
+    try {
+        const fund = await getEscapeFund();
+
+        // Update displays
+        const totalDisplay = document.getElementById('escapeFundTotal');
+        const catDisplay = document.getElementById('escapeFundCat');
+
+        if (totalDisplay) {
+            totalDisplay.textContent = `$${fund.total_amount.toLocaleString()}`;
+        }
+        if (catDisplay) {
+            catDisplay.textContent = `$${fund.cat_contribution.toLocaleString()}`;
+        }
+
+        // Load current banner template
+        await loadEscapeFundBanner();
+
+    } catch (error) {
+        console.error('Error loading escape fund UI:', error);
+    }
+}
+
+/**
+ * Load escape fund banner template from escape_fund table
+ */
+async function loadEscapeFundBanner() {
+    try {
+        const fund = await getEscapeFund();
+        const textarea = document.getElementById('escapeFundBannerText');
+
+        if (textarea && fund.banner_template) {
+            textarea.value = fund.banner_template;
+            updateBannerPreview();
+        }
+    } catch (error) {
+        console.error('Error loading escape fund banner:', error);
+    }
+}
+
+/**
+ * Update banner preview with current values
+ */
+async function updateBannerPreview() {
+    const textarea = document.getElementById('escapeFundBannerText');
+    const preview = document.getElementById('escapeFundBannerPreview');
+
+    if (!textarea || !preview) return;
+
+    const fund = await getEscapeFund();
+    const previewText = replaceTemplateVariables(textarea.value, fund);
+    preview.textContent = `Preview: ${previewText}`;
+}
+
+/**
+ * Update total escape fund amount
+ */
+export async function updateEscapeFundTotal() {
+    const input = document.getElementById('escapeFundTotalInput');
+    const status = document.getElementById('escapeFundStatus');
+
+    if (!input || !input.value) {
+        showStatus('Please enter an amount', 'error');
+        return;
+    }
+
+    const newAmount = parseInt(input.value);
+
+    try {
+        const { error } = await state.supabase
+            .from('escape_fund')
+            .update({
+                total_amount: newAmount,
+                last_updated: new Date().toISOString()
+            })
+            .eq('id', (await getFirstEscapeFundId()));
+
+        if (error) {
+            showStatus('Error updating total: ' + error.message, 'error');
+        } else {
+            showStatus('Total amount updated successfully', 'success');
+            input.value = '';
+            await loadEscapeFundUI();
+        }
+    } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+    }
+}
+
+/**
+ * Update Cat's contribution amount
+ */
+export async function updateEscapeFundCat() {
+    const input = document.getElementById('escapeFundCatInput');
+    const status = document.getElementById('escapeFundStatus');
+
+    if (!input || !input.value) {
+        showStatus('Please enter an amount', 'error');
+        return;
+    }
+
+    const newAmount = parseInt(input.value);
+
+    try {
+        const { error } = await state.supabase
+            .from('escape_fund')
+            .update({
+                cat_contribution: newAmount,
+                last_updated: new Date().toISOString()
+            })
+            .eq('id', (await getFirstEscapeFundId()));
+
+        if (error) {
+            showStatus('Error updating contribution: ' + error.message, 'error');
+        } else {
+            showStatus('Cat contribution updated successfully', 'success');
+            input.value = '';
+            await loadEscapeFundUI();
+        }
+    } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+    }
+}
+
+/**
+ * Save escape fund banner template to escape_fund table
+ */
+export async function saveEscapeFundBanner() {
+    const textarea = document.getElementById('escapeFundBannerText');
+
+    if (!textarea || !textarea.value.trim()) {
+        showStatus('Please enter banner text', 'error');
+        return;
+    }
+
+    try {
+        // Update banner template in escape_fund table
+        const { error } = await state.supabase
+            .from('escape_fund')
+            .update({
+                banner_template: textarea.value.trim(),
+                last_updated: new Date().toISOString()
+            })
+            .eq('id', (await getFirstEscapeFundId()));
+
+        if (error) {
+            showStatus('Error saving banner: ' + error.message, 'error');
+        } else {
+            showStatus('Banner template saved successfully', 'success');
+            await updateBannerPreview();
+        }
+    } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+    }
+}
+
+/**
+ * Test URLs
+ */
+export function testAsCat() {
+    window.open('/?device=cat', '_blank');
+}
+
+export function testAsFrank() {
+    window.open('/?device=frank', '_blank');
+}
+
+export function testAsOther() {
+    window.open('/?device=reset', '_blank');
+}
+
+/**
+ * Helper: Get first escape fund ID
+ */
+async function getFirstEscapeFundId() {
+    const { data } = await state.supabase
+        .from('escape_fund')
+        .select('id')
+        .limit(1)
+        .single();
+    return data?.id;
+}
+
+/**
+ * Show status message
+ */
+function showStatus(message, type = 'success') {
+    const status = document.getElementById('escapeFundStatus');
+    if (!status) return;
+
+    status.textContent = message;
+    status.className = `p-3 rounded-lg text-sm ${type === 'error' ? 'bg-red-900 bg-opacity-20 text-red-400 border border-red-500' : 'bg-green-900 bg-opacity-20 text-green-400 border border-green-500'}`;
+    status.classList.remove('hidden');
+
+    setTimeout(() => {
+        status.classList.add('hidden');
+    }, 5000);
+}
+
+// Auto-update preview when typing
+document.addEventListener('DOMContentLoaded', () => {
+    const textarea = document.getElementById('escapeFundBannerText');
+    if (textarea) {
+        textarea.addEventListener('input', updateBannerPreview);
+    }
+});
+
+// Export functions globally for onclick handlers
+if (typeof window !== 'undefined') {
+    window.loadEscapeFundUI = loadEscapeFundUI;
+    window.updateEscapeFundTotal = updateEscapeFundTotal;
+    window.updateEscapeFundCat = updateEscapeFundCat;
+    window.saveEscapeFundBanner = saveEscapeFundBanner;
+    window.testAsCat = testAsCat;
+    window.testAsFrank = testAsFrank;
+    window.testAsOther = testAsOther;
+}

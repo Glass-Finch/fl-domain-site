@@ -1,7 +1,7 @@
 // Analytics Data Module  
 // Handles data loading, processing, and KPI calculations
 
-import { state, getDateFilter, updateUI, updateLastUpdated, getValidFilteredIPs } from './utils.js';
+import { state, getDateFilter, updateUI, updateLastUpdated, getValidFilteredIPs, applyDeviceFilter } from './utils.js';
 import { loadAllCharts } from './charts.js';
 import { loadAllTables } from './tables.js';
 
@@ -58,6 +58,13 @@ export async function loadKeyMetrics() {
             // Filter page_views via JOIN with visitor_sessions
             pageViewsQuery = pageViewsQuery.not('visitor_sessions.ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
+
+        // Apply device filter
+        uniqueQuery = applyDeviceFilter(uniqueQuery);
+        totalSessionsQuery = applyDeviceFilter(totalSessionsQuery);
+        sessionsQuery = applyDeviceFilter(sessionsQuery);
+        // Note: pageViewsQuery filtering by device_label would require the JOIN, so we skip it here
+        // and rely on visitor_sessions filtering
 
         // Apply date filters
         if (dateFilter?.start) {

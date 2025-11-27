@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS visitor_sessions (
   landing_page TEXT,
   is_returning_visitor BOOLEAN DEFAULT FALSE,
   connection_label TEXT CHECK (connection_label IN ('home', 'work', 'mobile')),
+  device_label TEXT,
   session_start TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   session_end TIMESTAMP WITH TIME ZONE,
   total_time_seconds INTEGER DEFAULT 0,
@@ -75,6 +76,7 @@ CREATE TABLE IF NOT EXISTS visitor_log_snapshots (
   events_skipped INTEGER NOT NULL,
   unique_pages INTEGER NOT NULL,
   session_count INTEGER NOT NULL,
+  device_label TEXT, -- Optional: manually tag entire snapshot with device label
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -88,15 +90,80 @@ CREATE TABLE IF NOT EXISTS visitor_log_events (
   landed_url TEXT NOT NULL,
   date DATE NOT NULL,
   session_number INTEGER,
+  device_label TEXT, -- Device label: 'Frank', 'Cat', 'Frank and Cat', etc.
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   UNIQUE(snapshot_id, timestamp, landed_url)
 );
+
+-- Indexes for visitor log events
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_device_label ON visitor_log_events(device_label);
+CREATE INDEX IF NOT EXISTS idx_visitor_log_events_timestamp ON visitor_log_events(timestamp);
+
+-- ============================================================================
+-- ESCAPE FUND TABLE
+-- ============================================================================
+
+-- Escape Fund Tracker
+CREATE TABLE IF NOT EXISTS escape_fund (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  total_amount INTEGER DEFAULT 23800,
+  cat_contribution INTEGER DEFAULT 3800,
+  banner_template TEXT DEFAULT 'Frank''s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat''s contributions)',
+  last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  last_cat_session_id UUID
+);
+
+-- Initialize escape fund if empty
+INSERT INTO escape_fund (total_amount, cat_contribution, banner_template)
+SELECT 23800, 3800, 'Frank''s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat''s contributions)'
+WHERE NOT EXISTS (SELECT 1 FROM escape_fund);
+
+-- Add banner_template column if it doesn't exist (for existing databases)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'escape_fund' AND column_name = 'banner_template') THEN
+    ALTER TABLE escape_fund ADD COLUMN banner_template TEXT DEFAULT 'Frank''s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat''s contributions)';
+  END IF;
+END $$;
+
+-- ============================================================================
+-- APP SETTINGS TABLE
+-- ============================================================================
+
+-- Application Settings (stores iframe URLs and other configuration)
+CREATE TABLE IF NOT EXISTS app_settings (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  setting_key TEXT UNIQUE NOT NULL,
+  setting_value JSONB NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Initialize iframe URL settings with defaults
+INSERT INTO app_settings (setting_key, setting_value) VALUES
+('iframe_urls', '{
+  "frank": "https://secretblog.shubadub.com",
+  "cat": [
+    "https://www.thehotline.org/",
+    "https://ncadv.org/HELP",
+    "https://www.domesticshelters.org/",
+    "https://www.loveisrespect.org/",
+    "https://www.womenslaw.org/",
+    "https://www.acf.hhs.gov/fysb/programs/family-violence-prevention-services",
+    "https://www.thehotline.org/what-is-domestic-violence/",
+    "https://www.thehotline.org/resources/power-and-control-wheel/",
+    "https://www.thehotline.org/resources/accountability-and-non-abusive-behavior-wheel/",
+    "https://www.joinonelove.org/signs-unhealthy-relationship/"
+  ],
+  "default": "https://secretblog.shubadub.com"
+}'::jsonb)
+ON CONFLICT (setting_key) DO NOTHING;
 
 -- ============================================================================
 -- QUOTES TABLES
 -- ============================================================================
 
--- Quotes
+-- Quotes (supports template variables: {{total_amount}}, {{cat_contribution}})
 CREATE TABLE IF NOT EXISTS quotes (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   text TEXT NOT NULL,
@@ -216,6 +283,7 @@ CREATE INDEX IF NOT EXISTS idx_visitor_sessions_country ON visitor_sessions(coun
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_device_type ON visitor_sessions(device_type);
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_is_returning ON visitor_sessions(is_returning_visitor);
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_connection_label ON visitor_sessions(connection_label);
+CREATE INDEX IF NOT EXISTS idx_visitor_sessions_device_label ON visitor_sessions(device_label);
 CREATE INDEX IF NOT EXISTS idx_visitor_sessions_ip_address ON visitor_sessions(ip_address);
 CREATE INDEX IF NOT EXISTS idx_page_views_session_id ON page_views(session_id);
 CREATE INDEX IF NOT EXISTS idx_page_views_timestamp ON page_views(timestamp);

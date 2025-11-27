@@ -1,19 +1,20 @@
 // Tables Module
 // Handles all table loading, rendering, and data display
 
-import { state, getDateFilter, getValidFilteredIPs } from './utils.js';
+import { state, getDateFilter, getValidFilteredIPs, applyDeviceFilter } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
 import { DateUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
 import DASHBOARD_CONFIG from '../config.js';
 import { initializeClickEventsData } from './visitor-logs/click-events-ui.js';
 import { fetchQuotes } from './visitor-logs/click-events-analysis.js';
+import { parseIOSVersion, formatIOSVersion, getDeviceFingerprint } from './device-utils.js';
 
 // Use shared formatDateWithTimezone
 const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
 
-// Default column widths for tables
-const SESSIONS_TABLE_WIDTHS = ['15%', '15%', '20%', '10%', '10%', '10%', '10%', '10%'];
+// Default column widths for tables (updated for iOS Ver + Device Label columns)
+const SESSIONS_TABLE_WIDTHS = ['13%', '13%', '15%', '9%', '9%', '8%', '10%', '9%', '9%', '8%'];
 const UNIQUE_VISITORS_WIDTHS = ['12%', '15%', '8%', '8%', '8%', '10%', '10%', '7%', '10%', '10%', '8%', '8%'];
 const INTERACTIONS_TABLE_WIDTHS = ['50%', '20%', '15%', '15%'];
 
@@ -69,6 +70,9 @@ export async function loadUniqueVisitorTable() {
             // IPs must be quoted because dots are PostgREST reserved characters
             query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
+
+        // Apply device filter
+        query = applyDeviceFilter(query);
 
         const dateFilter = getDateFilter();
         if (dateFilter && dateFilter.start) {
@@ -256,6 +260,9 @@ export async function loadRecentSessions() {
             query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
 
+        // Apply device filter
+        query = applyDeviceFilter(query);
+
         const dateFilter = getDateFilter();
         if (dateFilter && dateFilter.start) {
             query = query.gte('created_at', dateFilter.start);
@@ -298,7 +305,7 @@ function renderSessionsTable(data) {
     if (!data || data.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" class="${TableClasses.emptyRow}">
+                <td colspan="10" class="${TableClasses.emptyRow}">
                     No visitor sessions found for the selected period
                 </td>
             </tr>
@@ -307,12 +314,19 @@ function renderSessionsTable(data) {
     }
 
     data.forEach(session => {
-            const isActive = session.session_end ? false : 
+            const isActive = session.session_end ? false :
                 (Date.now() - new Date(session.created_at).getTime()) < DASHBOARD_CONFIG.settings.sessionTimeout;
-            
-            const statusBadge = isActive ? 
+
+            const statusBadge = isActive ?
                 '<span class="px-2 py-1 text-xs bg-success bg-opacity-20 text-success rounded-full">Active</span>' :
                 '<span class="px-2 py-1 text-xs bg-dark-elevated text-dark-muted rounded-full">Ended</span>';
+
+            // Parse iOS version
+            const iosVersion = parseIOSVersion(session.user_agent);
+            const iosDisplay = iosVersion ? formatIOSVersion(iosVersion) : '-';
+
+            // Device fingerprint for labeling
+            const fingerprint = getDeviceFingerprint(session);
 
             const row = document.createElement('tr');
             row.className = TableClasses.tr;
@@ -332,6 +346,15 @@ function renderSessionsTable(data) {
                 <td class="px-6 py-4 text-sm text-dark-text truncate max-w-[100px] hidden lg:table-cell" title="${session.browser || 'Unknown'}">
                     ${session.browser || 'Unknown'}
                 </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-muted hidden lg:table-cell" title="${iosVersion || 'Not iOS'}">
+                    ${iosDisplay}
+                </td>
+                <td class="px-6 py-4 text-sm">
+                    ${session.device_label ?
+                        `<span class="px-2 py-1 text-xs bg-brand-blue bg-opacity-20 text-brand-blue rounded">${session.device_label}</span>` :
+                        `<button class="device-label-btn px-2 py-1 text-xs bg-dark-elevated hover:bg-dark-border text-dark-text rounded" data-session-id="${session.id}" data-fingerprint="${fingerprint.fingerprint_key}">Label</button>`
+                    }
+                </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
                     ${Math.round((session.total_time_seconds || 0) / 60)}m
                 </td>
@@ -343,6 +366,15 @@ function renderSessionsTable(data) {
                 </td>
             `;
             tbody.appendChild(row);
+        });
+
+        // Add event listeners for label buttons
+        tbody.querySelectorAll('.device-label-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const sessionId = e.target.dataset.sessionId;
+                const fingerprint = e.target.dataset.fingerprint;
+                showDeviceLabelModal(sessionId, fingerprint);
+            });
         });
 }
 
@@ -359,6 +391,9 @@ export async function loadGeographicDistribution() {
             // IPs must be quoted because dots are PostgREST reserved characters
             query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
+
+        // Apply device filter
+        query = applyDeviceFilter(query);
 
         const { data } = await query;
 
@@ -415,6 +450,9 @@ export async function loadOperatingSystems() {
             // IPs must be quoted because dots are PostgREST reserved characters
             query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
         }
+
+        // Apply device filter
+        query = applyDeviceFilter(query);
 
         const { data } = await query;
 
@@ -561,6 +599,115 @@ async function updateConnectionLabel(ip, label) {
     } catch (error) {
         console.error('Error updating connection label:', error);
         alert('Failed to update connection label. Please try again.');
+    }
+}
+
+// Device labeling functions
+function showDeviceLabelModal(sessionId, fingerprint) {
+    const modal = document.getElementById('deviceLabelModal');
+    const input = document.getElementById('deviceLabelInput');
+    const applyAll = document.getElementById('applyToAllMatching');
+    const saveBtn = document.getElementById('saveDeviceLabel');
+    const cancelBtn = document.getElementById('cancelDeviceLabel');
+
+    if (!modal || !input || !applyAll || !saveBtn || !cancelBtn) {
+        console.error('Device label modal elements not found');
+        return;
+    }
+
+    // Reset form
+    input.value = '';
+    applyAll.checked = false;
+
+    // Show modal
+    modal.classList.remove('hidden');
+
+    // Handle save
+    const handleSave = async () => {
+        const label = input.value.trim();
+        if (!label) {
+            alert('Please enter a device label');
+            return;
+        }
+
+        await updateDeviceLabel(sessionId, label, applyAll.checked ? fingerprint : null);
+        modal.classList.add('hidden');
+        saveBtn.removeEventListener('click', handleSave);
+        cancelBtn.removeEventListener('click', handleCancel);
+
+        // Reload the table to show updated labels
+        await loadRecentSessions();
+    };
+
+    // Handle cancel
+    const handleCancel = () => {
+        modal.classList.add('hidden');
+        saveBtn.removeEventListener('click', handleSave);
+        cancelBtn.removeEventListener('click', handleCancel);
+    };
+
+    saveBtn.addEventListener('click', handleSave);
+    cancelBtn.addEventListener('click', handleCancel);
+
+    // Close on escape
+    const handleEscape = (e) => {
+        if (e.key === 'Escape') {
+            handleCancel();
+            document.removeEventListener('keydown', handleEscape);
+        }
+    };
+    document.addEventListener('keydown', handleEscape);
+
+    // Focus input
+    input.focus();
+}
+
+async function updateDeviceLabel(sessionId, label, fingerprint = null) {
+    try {
+        if (fingerprint) {
+            // Apply to all sessions with matching device fingerprint
+            const { data: allSessions } = await state.supabase
+                .from('visitor_sessions')
+                .select('*');
+
+            // Filter sessions with matching fingerprint
+            const matchingSessions = allSessions.filter(session => {
+                const fp = getDeviceFingerprint(session);
+                return fp.fingerprint_key === fingerprint;
+            });
+
+            // Update all matching sessions
+            const sessionIds = matchingSessions.map(s => s.id);
+            const { error } = await state.supabase
+                .from('visitor_sessions')
+                .update({ device_label: label })
+                .in('id', sessionIds);
+
+            if (error) {
+                console.error('Error updating device labels:', error);
+                alert('Failed to update device labels. Please try again.');
+                return;
+            }
+
+            console.log(`Updated ${sessionIds.length} sessions with label "${label}"`);
+        } else {
+            // Update only this session
+            const { error } = await state.supabase
+                .from('visitor_sessions')
+                .update({ device_label: label })
+                .eq('id', sessionId);
+
+            if (error) {
+                console.error('Error updating device label:', error);
+                alert('Failed to update device label. Please try again.');
+                return;
+            }
+
+            console.log(`Updated session ${sessionId} with label "${label}"`);
+        }
+    } catch (error) {
+        console.error('Error updating device label:', error);
+        alert('Failed to update device label. Please try again.');
     }
 }
 

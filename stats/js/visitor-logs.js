@@ -11,6 +11,7 @@ import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/s
 import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
 import { processPastedUpload } from './visitor-logs/paste-upload.js';
 import { exportSnapshotToCSV } from './visitor-logs/csv-export.js';
+import { matchVisitorLogsToSessions, getMatchingStats, filterEventsByDevice } from './visitor-logs/device-matching.js';
 
 console.log('Visitor Logs module loading...');
 
@@ -23,7 +24,8 @@ let state = {
     currentSnapshotId: null,
     currentSnapshot: null,
     currentEvents: null, // Cache events to avoid re-fetching
-    selectedTimezone: 'CT' // Default to Central Time (Frank's timezone)
+    selectedTimezone: 'CT', // Default to Central Time (Frank's timezone)
+    visitorLogsDeviceFilter: '' // Device filter for visitor logs: '', 'Frank', 'Cat', 'Both'
 };
 
 // Helper functions for Calculate Analysis button state
@@ -396,6 +398,18 @@ function setupEventListeners() {
         tzCtBtn.addEventListener('click', () => setSessionTimezone('CT', tzCtBtn, tzPtBtn));
         tzPtBtn.addEventListener('click', () => setSessionTimezone('PT', tzPtBtn, tzCtBtn));
     }
+
+    // Match devices button (for visitor logs)
+    const matchDevicesBtn = document.getElementById('match-devices-btn');
+    if (matchDevicesBtn) {
+        matchDevicesBtn.addEventListener('click', handleMatchDevices);
+    }
+
+    // Visitor logs device filter
+    const visitorLogsDeviceFilter = document.getElementById('visitor-logs-device-filter');
+    if (visitorLogsDeviceFilter) {
+        visitorLogsDeviceFilter.addEventListener('change', handleVisitorLogsDeviceFilter);
+    }
 }
 
 // Set session timezone and re-render sessions
@@ -440,6 +454,80 @@ function updateTimezoneButtons(timezone, activeBtn, inactiveBtn) {
     // Remove blue styling from inactive button
     inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
     inactiveBtn.classList.add('text-dark-text', 'hover:bg-dark-border');
+}
+
+// Handle Match Devices button
+async function handleMatchDevices() {
+    if (!state.currentSnapshotId) {
+        alert('Please select a snapshot first');
+        return;
+    }
+
+    const btn = document.getElementById('match-devices-btn');
+    const statusDiv = document.getElementById('match-devices-status');
+
+    try {
+        // Disable button and show status
+        if (btn) btn.disabled = true;
+        if (statusDiv) {
+            statusDiv.classList.remove('hidden');
+            statusDiv.innerHTML = '<div class="text-sm text-brand-blue">Matching devices...</div>';
+        }
+
+        // Run matching
+        const results = await matchVisitorLogsToSessions(state.supabase, state.currentSnapshotId);
+
+        // Show results
+        if (results.error) {
+            if (statusDiv) {
+                statusDiv.innerHTML = `<div class="text-sm text-error">Error: ${results.error}</div>`;
+            }
+        } else {
+            if (statusDiv) {
+                statusDiv.innerHTML = `
+                    <div class="text-sm text-success">
+                        ✅ Matched ${results.matched} of ${results.total} events
+                        (Frank: ${results.frank}, Cat: ${results.cat}, Overlapping: ${results.overlapping || 0}, Unmatched: ${results.unmatched})
+                    </div>
+                `;
+            }
+
+            // Reload snapshot data to show updated labels
+            if (state.currentSnapshotId) {
+                await loadSnapshotData(state.currentSnapshotId);
+            }
+
+            // Hide status after 5 seconds
+            setTimeout(() => {
+                if (statusDiv) statusDiv.classList.add('hidden');
+            }, 5000);
+        }
+    } catch (error) {
+        console.error('Error matching devices:', error);
+        if (statusDiv) {
+            statusDiv.innerHTML = `<div class="text-sm text-error">Error: ${error.message}</div>`;
+        }
+    } finally {
+        // Re-enable button
+        if (btn) btn.disabled = false;
+    }
+}
+
+// Handle visitor logs device filter change
+async function handleVisitorLogsDeviceFilter() {
+    const filterValue = document.getElementById('visitor-logs-device-filter').value;
+    state.visitorLogsDeviceFilter = filterValue;
+
+    if (state.currentEvents && state.currentSnapshot) {
+        const filteredEvents = filterEventsByDevice(state.currentEvents, filterValue);
+
+        showOverview(state.currentSnapshot, state.selectedTimezone, formatTimezone);
+        const summaryStats = calculateSummaryStats(filteredEvents, state.selectedTimezone, formatTimezone);
+        renderSummaryVisuals(summaryStats);
+
+        await renderSessionNavigator(filteredEvents, state, state.selectedTimezone, formatTimezone);
+        await renderEventsTable(filteredEvents, state, navigateToBlogPost, state.selectedTimezone, formatTimezone);
+    }
 }
 
 // Handle Calculate Analysis button
@@ -1204,7 +1292,7 @@ async function loadSnapshotData(snapshotId) {
 
     } catch (error) {
         console.error('Error loading snapshot data:', error);
-        alert('Error loading snapshot: ' + error.message);
+        // Silently log error - don't show alert to user
     }
 }
 
@@ -1285,7 +1373,6 @@ function escapeHtml(text) {
 // ============================================================================
 // BLOG POST NAVIGATION
 // ============================================================================
-// TODO: Consider moving this to blog-content.js in future refactor
 
 // Navigate to blog post/comment in accordion
 async function navigateToBlogPost(postId, commentId = null) {

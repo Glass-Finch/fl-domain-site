@@ -405,13 +405,23 @@
                             <div class="flex flex-wrap items-center gap-4">
                                 <div>
                                     <label for="timePeriod" class="block text-sm font-medium text-dark-text mb-1">Time Period</label>
-                                    <select id="timePeriod" 
+                                    <select id="timePeriod"
                                             class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
                                         <option value="1">Last 24 Hours</option>
                                         <option value="7">Last 7 Days</option>
-                                        <option value="30" selected>Last 30 Days</option>
-                                        <option value="90">Last 90 Days</option>
+                                        <option value="30">Last 30 Days</option>
+                                        <option value="90" selected>Last 90 Days</option>
                                         <option value="all">All Time</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="deviceFilter" class="block text-sm font-medium text-dark-text mb-1">Device</label>
+                                    <select id="deviceFilter"
+                                            class="px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                                        <option value="">All Devices</option>
+                                        <option value="Frank">Frank</option>
+                                        <option value="Cat">Cat</option>
+                                        <option value="Both">Both (Frank + Cat)</option>
                                     </select>
                                 </div>
                                 <div class="flex items-center space-x-2">
@@ -451,6 +461,23 @@
                                     </button>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Device & Iframe Testing -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-2">Device & Iframe Testing</h3>
+                        <p class="text-sm text-dark-muted mb-4">Test site appearance for different devices and iframe redirects</p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button onclick="testAsOther()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white text-sm font-medium rounded-lg transition-colors" title="Test as other device">
+                                Test Other Device
+                            </button>
+                            <button onclick="testAsFrank()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test as Frank">
+                                Test Frank's Device
+                            </button>
+                            <button onclick="testAsCat()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test as Cat">
+                                Test Cat's Device
+                            </button>
                         </div>
                     </div>
 
@@ -650,6 +677,18 @@
                                                 </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
+                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 8%; position: relative;">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>iOS Ver</span>
+                                                </div>
+                                                <div class="table-resize-handle"></div>
+                                            </th>
+                                            <th class="analytics-table-th table-resizable" style="width: 10%; position: relative;">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Device Label</span>
+                                                </div>
+                                                <div class="table-resize-handle"></div>
+                                            </th>
                                             <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%; position: relative;" data-sort-column="total_time_seconds">
                                                 <div class="flex items-center justify-between pr-4">
                                                     <span>Duration</span>
@@ -675,7 +714,7 @@
                                     </thead>
                                     <tbody id="sessionsTableBody" class="divide-y divide-dark-border">
                                         <tr>
-                                            <td colspan="8" class="px-6 py-8 text-center">
+                                            <td colspan="10" class="px-6 py-8 text-center">
                                                 <div class="loading-spinner mx-auto mb-2"></div>
                                                 <div class="text-dark-muted">Loading sessions...</div>
                                             </td>
@@ -1065,6 +1104,56 @@
 
                 <!-- Banner Edits Section -->
                 <section id="banner-edits-section" class="space-y-6 hidden">
+                    <!-- Cat's Escape Fund Banner -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <div class="mb-6">
+                            <h3 class="text-lg font-semibold text-white">Cat's Escape Fund Banner</h3>
+                            <p class="text-sm text-dark-muted mt-1">Automatic banner shown when Cat visits. Increments by $100 per visit. Completely separate from quotes/notifications.</p>
+                        </div>
+
+                        <!-- Current Fund Amounts -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-dark-muted text-sm mb-2">Total Escape Fund</p>
+                                <p class="text-xl font-bold text-brand-green mb-2" id="escapeFundTotal">$0</p>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="escapeFundTotalInput" class="flex-1 px-3 py-2 bg-dark-surface border border-dark-border rounded text-white text-sm" placeholder="23800">
+                                    <button onclick="updateEscapeFundTotal()" class="px-3 py-2 bg-brand-green hover:bg-green-600 text-white text-sm rounded-lg">
+                                        Update
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-dark-muted text-sm mb-2">Cat's Contributions</p>
+                                <p class="text-xl font-bold text-brand-pink mb-2" id="escapeFundCat">$0</p>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="escapeFundCatInput" class="flex-1 px-3 py-2 bg-dark-surface border border-dark-border rounded text-white text-sm" placeholder="3800">
+                                    <button onclick="updateEscapeFundCat()" class="px-3 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm rounded-lg">
+                                        Update
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Banner Template -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-dark-text mb-2">Banner Template</label>
+                            <div class="mb-2 p-2 bg-blue-900 bg-opacity-20 border border-blue-500 rounded text-xs text-blue-200">
+                                <strong>Template Variables:</strong> Use <code class="bg-dark-surface px-1 rounded">{{total_amount}}</code> and <code class="bg-dark-surface px-1 rounded">{{cat_contribution}}</code>
+                            </div>
+                            <textarea id="escapeFundBannerText" rows="3" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded text-white text-sm resize-none" placeholder="Frank's Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat's contributions)"></textarea>
+                            <div class="mt-2 flex items-center justify-between">
+                                <div id="escapeFundBannerPreview" class="text-sm text-dark-muted italic"></div>
+                                <button onclick="saveEscapeFundBanner()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg">
+                                    Save Banner
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Status Message -->
+                        <div id="escapeFundStatus" class="hidden p-3 rounded-lg text-sm"></div>
+                    </div>
+
                     <!-- Stats Cards -->
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
@@ -1201,6 +1290,41 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Iframe Configuration -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Iframe URL Configuration</h3>
+                        <p class="text-sm text-dark-muted mb-6">Configure iframe URLs for different devices. Changes take effect immediately.</p>
+
+                        <div class="space-y-6">
+                            <div>
+                                <label class="block text-sm font-medium text-dark-text mb-2">Frank's Device URL</label>
+                                <input type="url" id="frankIframeUrl" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://secretblog.shubadub.com">
+                                <p class="text-xs text-dark-muted mt-1">URL shown when Frank visits the site</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-dark-text mb-2">Cat's Device URLs</label>
+                                <textarea id="catIframeUrls" rows="6" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm font-mono resize-none" placeholder="https://www.thehotline.org/
+https://ncadv.org/HELP
+https://www.domesticshelters.org/"></textarea>
+                                <p class="text-xs text-dark-muted mt-1">One URL per line. A random URL from this list will be shown on each visit.</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-dark-text mb-2">Default URL</label>
+                                <input type="url" id="defaultIframeUrl" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://secretblog.shubadub.com">
+                                <p class="text-xs text-dark-muted mt-1">URL shown for all other visitors</p>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-4 border-t border-dark-border">
+                                <div id="iframeSettingsStatus" class="text-sm hidden"></div>
+                                <button onclick="saveIframeSettings()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg transition-colors">
+                                    Save Iframe Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 <!-- Field Mapping Modal (hidden by default) -->
@@ -1224,7 +1348,7 @@
                     </div>
                 </div>
 
-                <section id="visitor-logs-section" class="space-y-6">
+                <section id="visitor-logs-section" class="space-y-6 hidden">
                     <!-- ===================================================================== -->
                     <!-- DATA SOURCE MANAGEMENT - NEW WORKFLOW -->
                     <!-- ===================================================================== -->
@@ -1297,6 +1421,39 @@
                                             </svg>
                                         </button>
                                     </div>
+                                </div>
+
+                                <!-- Device Matching Controls -->
+                                <div class="mb-4 p-3 bg-dark-elevated border border-dark-border rounded-lg">
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                        <div class="flex items-center space-x-3">
+                                            <div>
+                                                <label for="visitor-logs-device-filter" class="block text-xs font-medium text-dark-muted mb-1">Filter by Device</label>
+                                                <select id="visitor-logs-device-filter"
+                                                        class="px-3 py-1.5 bg-dark-surface border border-dark-border rounded-lg text-xs text-dark-text focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent">
+                                                    <option value="">All Devices</option>
+                                                    <option value="Frank">Frank</option>
+                                                    <option value="Cat">Cat</option>
+                                                    <option value="Both">Both (Frank + Cat)</option>
+                                                </select>
+                                            </div>
+                                            <div class="flex-1">
+                                                <label class="block text-xs font-medium text-dark-muted mb-1">Match to Sessions</label>
+                                                <button id="match-devices-btn"
+                                                        class="px-3 py-1.5 bg-brand-purple hover:bg-purple-600 text-white font-medium text-xs rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1.5"
+                                                        title="Match visitor logs to Frank/Cat sessions by timestamp">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path>
+                                                    </svg>
+                                                    <span>Match Devices</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div id="match-devices-status" class="hidden text-xs"></div>
+                                    </div>
+                                    <p class="text-xs text-dark-muted mt-2">
+                                        Match visitor log events to Frank/Cat sessions by timestamp. Overlapping sessions will be labeled "Frank and Cat".
+                                    </p>
                                 </div>
 
                                 <!-- Upload Methods - Side by Side Grid -->
@@ -1612,6 +1769,7 @@
                                         <th class="analytics-table-th cursor-pointer">URL</th>
                                         <th class="analytics-table-th cursor-pointer">Referral</th>
                                         <th class="analytics-table-th-center cursor-pointer">Session</th>
+                                        <th class="analytics-table-th-center cursor-pointer">Device</th>
                                     </tr>
                                 </thead>
                                 <tbody id="events-table-body" class="text-dark-text">
@@ -1725,6 +1883,7 @@
                             </table>
                         </div>
                     </div>
+
                 </section>
             </main>
         </div>
@@ -1736,7 +1895,7 @@
         document.addEventListener('DOMContentLoaded', async function() {
             try {
                 // Load all modules dynamically
-                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, visitorLogs, sharedUtils] = await Promise.all([
+                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, visitorLogs, sharedUtils, autoLabelDevices, escapeFundUI, iframeSettings] = await Promise.all([
                     import('/stats/config.js'),
                     import('/stats/js/utils.js'),
                     import('/stats/js/auth.js'),
@@ -1746,7 +1905,10 @@
                     import('/stats/components/maps.js'),
                     import('/stats/js/quotes.js'),
                     import('/stats/js/visitor-logs.js'),
-                    import('/shared/utils.js')
+                    import('/shared/utils.js'),
+                    import('/stats/js/auto-label-devices.js'),
+                    import('/stats/js/escape-fund-ui.js'),
+                    import('/stats/js/iframe-settings.js')
                 ]);
 
                 // Expose StorageUtils globally for inline functions
@@ -1853,6 +2015,13 @@
                 // Initialize everything
                 await utils.initializeSupabase();
 
+                // Auto-label all visitor sessions based on known device characteristics
+                console.log('Running auto-labeling for all visitor sessions...');
+                const labelResults = await autoLabelDevices.autoLabelAllSessions();
+                if (labelResults.labeled > 0) {
+                    console.log(`✅ Auto-labeled ${labelResults.labeled} sessions (Frank: ${labelResults.frank}, Cat: ${labelResults.cat})`);
+                }
+
                 // Load filtered IPs
                 utils.loadFilteredIPs();
                 updateFilteredIPsList();
@@ -1874,5 +2043,45 @@
             }
         });
     </script>
+
+    <!-- Device Label Modal -->
+    <div id="deviceLabelModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-dark-surface border border-dark-border rounded-xl p-6 max-w-md w-full mx-4">
+            <h3 class="text-xl font-semibold text-white mb-4">Label Device</h3>
+            <p class="text-sm text-dark-muted mb-4">
+                Enter a label for this device (e.g., "Frank", "Cat"). This helps identify different users on the same network.
+            </p>
+            <input
+                type="text"
+                id="deviceLabelInput"
+                placeholder="Enter device label..."
+                class="w-full px-4 py-2 bg-dark-elevated border border-dark-border rounded text-dark-text focus:outline-none focus:border-brand-blue mb-4"
+            />
+            <div class="mb-4">
+                <label class="flex items-center text-sm text-dark-text">
+                    <input
+                        type="checkbox"
+                        id="applyToAllMatching"
+                        class="mr-2 rounded"
+                    />
+                    Apply to all sessions with same device characteristics
+                </label>
+            </div>
+            <div class="flex gap-3">
+                <button
+                    id="saveDeviceLabel"
+                    class="flex-1 px-4 py-2 bg-brand-blue hover:bg-opacity-80 text-white rounded transition-colors"
+                >
+                    Save
+                </button>
+                <button
+                    id="cancelDeviceLabel"
+                    class="flex-1 px-4 py-2 bg-dark-elevated hover:bg-dark-border text-dark-text rounded transition-colors"
+                >
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

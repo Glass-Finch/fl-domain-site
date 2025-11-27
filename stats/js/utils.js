@@ -9,14 +9,15 @@ export const state = {
     supabase: null,
     charts: {},
     refreshInterval: null,
-    currentTimePeriod: 30,
+    currentTimePeriod: '90',
     selectedTimezone: 'auto',
     customStartDate: null,
     customEndDate: null,
     currentSection: 'overview',
     maxRows: 50,
     maxVisitorRows: 50,
-    filteredIPs: []
+    filteredIPs: [],
+    selectedDeviceLabel: '' // Device filter: '', 'Frank', 'Cat', etc.
 };
 
 // Initialize Supabase client
@@ -29,18 +30,36 @@ export async function initializeSupabase() {
 // Date and time utilities
 export function getDateFilter() {
     if (state.currentTimePeriod === 'all') return null;
-    
+
     return {
         start: state.customStartDate ? new Date(state.customStartDate).toISOString() : null,
         end: state.customEndDate ? new Date(state.customEndDate + 'T23:59:59').toISOString() : null
     };
 }
 
+// Device filter utility
+export function getDeviceFilter() {
+    return state.selectedDeviceLabel || null;
+}
+
+// Apply device filter to Supabase query
+export function applyDeviceFilter(query) {
+    const deviceLabel = getDeviceFilter();
+    if (deviceLabel === 'Both') {
+        // Show only Frank and Cat sessions, exclude others
+        return query.in('device_label', ['Frank', 'Cat']);
+    } else if (deviceLabel) {
+        return query.eq('device_label', deviceLabel);
+    }
+    return query;
+}
+
 export function updateDateInputsForPeriod() {
     const endDate = new Date();
     let startDate = new Date();
     
-    switch(state.currentTimePeriod) {
+    const period = String(state.currentTimePeriod);
+    switch(period) {
         case '1':
             startDate.setDate(endDate.getDate() - 1);
             break;
@@ -57,7 +76,7 @@ export function updateDateInputsForPeriod() {
             startDate = new Date('2024-01-01');
             break;
         default:
-            startDate.setDate(endDate.getDate() - 30);
+            startDate.setDate(endDate.getDate() - 90);
     }
     
     document.getElementById('startDate').value = startDate.toISOString().split('T')[0];

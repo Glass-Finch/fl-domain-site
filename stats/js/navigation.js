@@ -80,6 +80,13 @@ export function switchSection(section) {
         });
     }
 
+    // Load iframe settings when switching to settings section
+    if (section === 'settings') {
+        import('./iframe-settings.js').then(module => {
+            module.loadIframeSettings();
+        });
+    }
+
     // Close mobile menu if open
     if (window.innerWidth < 1024) {
         toggleSidebar();
