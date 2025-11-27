@@ -240,15 +240,15 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             return 0;
         }
 
-        // Rule 2: No extension if last event came from forcemeetsobject.com referral
-        if (lastEvent.referral_url && lastEvent.referral_url.includes('forcemeetsobject.com')) {
+        // Rule 2: No extension if last event came from franklisk.com referral
+        if (lastEvent.referral_url && lastEvent.referral_url.includes('franklisk.com')) {
             return 0;
         }
 
         const lastUrl = lastEvent.landed_url || '';
 
         // Rule 3: Home page or latest comments → +0.5 min
-        if (lastUrl === '/' || lastUrl === 'https://secretblog.shubadub.com/' ||
+        if (lastUrl === '/' || lastUrl === 'https://franklisk.shubadub.com/' ||
             lastUrl.includes('/latest-comments')) {
             return 0.5;
         }
@@ -622,7 +622,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
                                 if (event.referral_url) {
                                     try {
                                         const url = new URL(event.referral_url);
-                                        if (url.hostname.includes('secretblog.shubadub.com')) {
+                                        if (url.hostname.includes('franklisk.shubadub.com')) {
                                             referralText = url.pathname || '/';
                                         } else {
                                             // External referral - show hostname and highlight
@@ -783,7 +783,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             if (event.referral_url) {
                 try {
                     const url = new URL(event.referral_url);
-                    if (url.hostname.includes('secretblog.shubadub.com')) {
+                    if (url.hostname.includes('franklisk.shubadub.com')) {
                         referralText = url.pathname || '/';
                     } else {
                         // External referral - show hostname and highlight
@@ -964,6 +964,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
             url: event.landed_url,
             referral: event.referral_url,
             session: event.session_number,
+            deviceLabel: event.device_label || null,
             data: event
         });
     });
@@ -1137,6 +1138,20 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                 titleHtml = `<a href="#" class="blog-event-link text-brand-blue hover:underline" data-post-id="${event.postId}" data-comment-id="${event.commentId || ''}">${escapeHtml(title)}</a>`;
             }
 
+            // Device label badge (only for page visits)
+            let deviceLabelHtml = '-';
+            if (event.type === 'page_visit' && event.deviceLabel) {
+                if (event.deviceLabel === 'Frank') {
+                    deviceLabelHtml = '<span class="px-2 py-0.5 bg-brand-blue text-white text-xs rounded">Frank</span>';
+                } else if (event.deviceLabel === 'Cat') {
+                    deviceLabelHtml = '<span class="px-2 py-0.5 bg-brand-pink text-white text-xs rounded">Cat</span>';
+                } else if (event.deviceLabel === 'Frank and Cat') {
+                    deviceLabelHtml = '<span class="px-2 py-0.5 bg-gradient-to-r from-brand-blue to-brand-pink text-white text-xs rounded">Frank & Cat</span>';
+                } else {
+                    deviceLabelHtml = `<span class="px-2 py-0.5 bg-dark-elevated text-dark-text text-xs rounded">${escapeHtml(event.deviceLabel)}</span>`;
+                }
+            }
+
             row.innerHTML = `
                 <td class="px-4 py-3 text-sm">${escapeHtml(timestamp)}</td>
                 <td class="px-4 py-3 text-sm">${eventTypeBadge}</td>
@@ -1144,6 +1159,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                 <td class="px-4 py-3 text-sm truncate max-w-xs">${escapeHtml(url)}</td>
                 <td class="px-4 py-3 text-sm truncate">${escapeHtml(referralDisplay)}</td>
                 <td class="px-4 py-3 text-sm text-center">${event.session}</td>
+                <td class="px-4 py-3 text-sm text-center">${deviceLabelHtml}</td>
             `;
 
             tbody.appendChild(row);

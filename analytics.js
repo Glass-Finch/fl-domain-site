@@ -1,5 +1,5 @@
 // Supabase Analytics Tracking System
-// Comprehensive visitor analytics for ForceMeetsObject.com
+// Comprehensive visitor analytics for FrankLisk.com
 
 import supabaseConfig from './js/supabase-config.js';
 import { StorageUtils, LocationUtils } from './shared/utils.js';
@@ -21,7 +21,10 @@ class AnalyticsTracker {
         
         // Generate or retrieve session ID
         this.sessionId = this.generateSessionId();
-        
+
+        // Expose session ID globally for other modules (e.g., escape fund)
+        window.analyticsSessionId = this.sessionId;
+
         // Check if returning visitor
         this.isReturningVisitor = this.checkReturningVisitor();
         
@@ -85,13 +88,13 @@ class AnalyticsTracker {
         else if (ua.includes('Safari')) browser = 'Safari';
         else if (ua.includes('Edge')) browser = 'Edge';
         
-        // Detect OS
+        // Detect OS (check mobile OS first before desktop OS)
         let os = 'Unknown';
-        if (ua.includes('Windows')) os = 'Windows';
+        if (ua.includes('iPhone') || ua.includes('iPad') || ua.includes('iPod')) os = 'iOS';
+        else if (ua.includes('Android')) os = 'Android';
+        else if (ua.includes('Windows')) os = 'Windows';
         else if (ua.includes('Mac')) os = 'macOS';
         else if (ua.includes('Linux')) os = 'Linux';
-        else if (ua.includes('Android')) os = 'Android';
-        else if (ua.includes('iOS')) os = 'iOS';
         
         return {
             user_agent: ua,

@@ -5,7 +5,7 @@ import { DateTime } from 'https://cdn.jsdelivr.net/npm/luxon@3/build/es6/luxon.j
 
 // Session detection constants
 export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)
-export const INTERNAL_DOMAIN = 'secretblog.shubadub.com'; // Internal domain
+export const INTERNAL_DOMAIN = 'franklisk.shubadub.com'; // Internal domain
 
 // Extract domain from URL
 export function extractDomain(url) {
@@ -125,7 +125,7 @@ export function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'A
 }
 
 // Extract post slug from URL for matching comments to posts
-// Example: https://secretblog.shubadub.com/2025/09/02/life-update-for-august/comment-page-1/
+// Example: https://franklisk.shubadub.com/2025/09/02/life-update-for-august/comment-page-1/
 //       -> "life-update-for-august"
 // Handles URL encoding and emoji normalization
 export function extractPostSlug(url) {
@@ -177,7 +177,7 @@ export function detectSessions(events, comments = []) {
 
             // Start new session if:
             // 1. Gap > 60 minutes, OR
-            // 2. Referral is from external domain (not secretblog.shubadub.com - indicates return visit)
+            // 2. Referral is from external domain (not franklisk.shubadub.com - indicates return visit)
             if (minutesSinceLastEvent > ENHANCED_SESSION_GAP_MINUTES) {
                 sessionNumber++;
             } else if (event.referral_url) {

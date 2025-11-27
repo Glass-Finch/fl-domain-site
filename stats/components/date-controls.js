@@ -24,6 +24,12 @@ export function setupDateControls() {
         timezoneSelect.addEventListener('change', changeTimezone);
     }
 
+    // Device filter control
+    const deviceFilter = document.getElementById('deviceFilter');
+    if (deviceFilter) {
+        deviceFilter.addEventListener('change', changeDeviceFilter);
+    }
+
     // Row count controls
     const rowCountSelect = document.getElementById('rowCount');
     if (rowCountSelect) {
@@ -53,16 +59,19 @@ function changeTimezone() {
     loadAnalyticsData();
 }
 
+function changeDeviceFilter() {
+    state.selectedDeviceLabel = document.getElementById('deviceFilter').value;
+    loadAnalyticsData();
+}
+
 function changeRowCount() {
     const value = document.getElementById('rowCount').value;
     state.maxRows = value === 'all' ? 1000 : parseInt(value);
-    console.log('Row count changed to:', state.maxRows);
     loadRecentSessions();
 }
 
 function changeVisitorRowCount() {
     const value = document.getElementById('visitorRowCount').value;
     state.maxVisitorRows = value === 'all' ? 1000 : parseInt(value);
-    console.log('Visitor row count changed to:', state.maxVisitorRows);
     loadUniqueVisitorTable();
 }

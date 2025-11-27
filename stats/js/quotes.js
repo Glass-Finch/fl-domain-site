@@ -20,6 +20,11 @@ let countdownInterval = null;
 
 export async function loadQuotesData() {
     try {
+        // Load escape fund UI
+        if (window.loadEscapeFundUI) {
+            await window.loadEscapeFundUI();
+        }
+
         // Check if we need to rotate the daily quote (24 hours have passed)
         await checkAndRotateDailyQuote();
 

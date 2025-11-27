@@ -66,7 +66,7 @@ serve(async (req) => {
     console.log('Fetching comments from WordPress REST API')
 
     // Extract base URL from first postUrl if provided, otherwise use default
-    let baseUrl = 'https://secretblog.shubadub.com'
+    let baseUrl = 'https://franklisk.shubadub.com'
     if (postUrls && postUrls.length > 0) {
       const urlMatch = postUrls[0].match(/^(https?:\/\/[^\/]+)/)
       if (urlMatch) {

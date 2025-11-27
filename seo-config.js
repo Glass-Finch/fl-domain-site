@@ -1,8 +1,8 @@
-// SEO Configuration for Not Frank Lisk Domain Site
+// SEO Configuration for Frank Lisk Domain Site
 const SEO_CONFIG = {
     // Primary Information
-    primaryName: "Not Frank Lisk",
-    alternateName: "Not Franklin Lisk",
+    primaryName: "Frank Lisk",
+    alternateName: "Franklin Lisk",
     location: {
         city: "Cedar Rapids",
         state: "Iowa",
@@ -27,8 +27,8 @@ const SEO_CONFIG = {
     
     // SEO Metadata
     seo: {
-        title: "ForceMeetsObject.com",
-        description: "This website has no affliation with Frank Lisk (Franklin Lisk) or Cat Moody.",
+        title: "FrankLisk.com",
+        description: "This website has no affliation with Frank (Franklin Gerald Lisk) or Cat (Catherine Diane Moody).",
         
         // Long-tail keyword combinations
         keywords: [
@@ -51,12 +51,13 @@ const SEO_CONFIG = {
         ],
         
         // Canonical URLs
-        canonicalUrl: "https://forcemeetsobject.com",
+        canonicalUrl: "https://franklisk.com",
         alternateUrls: [
             "https://franklinlisk.com",
             "https://franklisk.com",
             "https://notfranklisk.com",
-            "https://catmoodyisabusive.com"
+            "https://catmoodyisabusive.com",
+            "https://forcemeetsobject.com"
         ],
         
         // Open Graph specific
@@ -111,12 +112,13 @@ const SEO_CONFIG = {
                 "email": "admin@franklisk.com",
                 "contactType": "personal"
             },
-            "url": "https://forcemeetsobject.com",
+            "url": "https://franklisk.com",
             "sameAs": [
                 "https://franklinlisk.com",
                 "https://franklisk.com",
                 "https://notfranklisk.com",
-                "https://catmoodyisabusive.com"
+                "https://catmoodyisabusive.com",
+                "https://forcemeetsobject.com"
             ]
         },
         

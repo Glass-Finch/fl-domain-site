@@ -1,0 +1,192 @@
+/**
+ * Conditional iframe Module
+ * Sets iframe URL based on device characteristics
+ * Different content for Frank vs Cat vs others
+ *
+ * IMPORTANT: Device characteristics work across different IP addresses.
+ * The system identifies devices by iOS version + screen resolution,
+ * NOT by IP address. This means Frank and Cat will be recognized
+ * even when visiting from different networks.
+ *
+ * NOTE: iOS versions may change with OS updates. Update the iosVersion
+ * values below as needed. You can check current device info in the
+ * stats dashboard under "Recent Sessions" → "iOS Ver" column.
+ */
+
+import { deviceDetector } from './device-detector.js';
+import supabaseConfig from './supabase-config.js';
+
+// Default configuration for device-specific URLs
+// These are used as fallback if database is unavailable
+// Update these values as iOS versions change or devices are replaced
+const DEFAULT_DEVICE_CONFIGS = {
+    // Frank's device
+    // Current as of: 2025-11-26
+    frank: {
+        iosVersion: '18_3_2',  // Update if iOS version changes
+        screen: '375x667',      // Screen resolution (iPhone SE/8/7)
+        url: 'https://franklisk.shubadub.com' // Normal blog link for Frank
+    },
+    // Cat's device - randomly selects from pool of URLs
+    // Current as of: 2025-11-26
+    cat: {
+        iosVersion: '18_7_1',  // Update if iOS version changes
+        screen: '414x896',      // Screen resolution (iPhone XR/11)
+        urls: [
+            'https://respectphoneline.org.uk/resources/resources-for-perpetrators/self-help-guide-for-heterosexual-women-using-abusive-behaviours-in-intimate-relationships/',
+            'https://ecr.umbc.edu/wp-content/uploads/sites/609/2021/06/Gender-Neutral-Power-and-Control-Wheel.pdf',
+            'https://safety.utk.edu/police/wp-content/uploads/sites/2/2013/01/Signs-to-Look-for-in-an-Abusive-Personality.pdf',
+            'https://transformharm.org/ca_resource/9-ways-to-be-accountable-when-youve-been-abusive/',
+            'https://www.ananiasfoundation.org/reconciliation-after-domestic-violence/',
+            'https://mankind.org.uk/wp-content/uploads/2021/07/Male-Victims-of-Coercive-Control-2021-Summary.pdf',
+            'https://www.bexleydomesticabuseservices.org.uk/am-i-an-abuser/',
+            'https://www.waypointservices.org/what-we-do/domestic-violence-victim-services/10-red-flags-domestic-or-dating-violence-1',
+            'https://youtu.be/CTFiP6jBVvo?si=zQ-QglWnu4tm4XHW',
+            'https://www.gottman.com/blog/the-four-horsemen-recognizing-criticism-contempt-defensiveness-and-stonewalling/'
+        ]
+    },
+    // Default URL for other devices
+    default: 'https://secretblog.shubadub.com'
+};
+
+// Active configuration (loaded from database or defaults)
+let DEVICE_CONFIGS = { ...DEFAULT_DEVICE_CONFIGS };
+
+/**
+ * Load iframe URLs from database
+ * Falls back to hardcoded defaults if database is unavailable
+ */
+async function loadIframeUrls() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data, error } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'iframe_urls')
+            .single();
+
+        if (!error && data?.setting_value) {
+            const settings = data.setting_value;
+
+            // Merge database settings with defaults (preserve device characteristics)
+            if (settings.frank) {
+                DEVICE_CONFIGS.frank.url = settings.frank;
+            }
+            if (settings.cat && Array.isArray(settings.cat)) {
+                DEVICE_CONFIGS.cat.urls = settings.cat;
+            }
+            if (settings.default) {
+                DEVICE_CONFIGS.default = settings.default;
+            }
+
+            console.log('Loaded iframe URLs from database');
+        }
+    } catch (error) {
+        console.log('Using default iframe URLs (database unavailable)');
+    }
+}
+
+/**
+ * Get random URL from array
+ * @param {Array<string>} urls - Array of URLs to choose from
+ * @returns {string} Randomly selected URL
+ */
+function getRandomUrl(urls) {
+    return urls[Math.floor(Math.random() * urls.length)];
+}
+
+/**
+ * Determine which URL to load based on device characteristics
+ * @returns {string} URL to load in iframe
+ */
+export function getConditionalIframeUrl() {
+    const device = deviceDetector.getDeviceInfo();
+
+    // Check if this is Frank's device
+    if (deviceDetector.matches(DEVICE_CONFIGS.frank)) {
+        console.log('Detected Frank\'s device - loading blog');
+        return DEVICE_CONFIGS.frank.url;
+    }
+
+    // Check if this is Cat's device
+    if (deviceDetector.matches(DEVICE_CONFIGS.cat)) {
+        const randomUrl = getRandomUrl(DEVICE_CONFIGS.cat.urls);
+        console.log('Detected Cat\'s device - loading random URL:', randomUrl);
+        return randomUrl;
+    }
+
+    // Default for other devices
+    console.log('Unknown device - loading default URL');
+    console.log('Device info:', device);
+    return DEVICE_CONFIGS.default;
+}
+
+/**
+ * Initialize conditional iframe loading
+ * @param {string} iframeId - ID of the iframe element
+ */
+export async function initConditionalIframe(iframeId = 'embedded-content') {
+    const iframe = document.getElementById(iframeId);
+    if (!iframe) {
+        console.error(`Iframe with ID "${iframeId}" not found`);
+        return;
+    }
+
+    // Load iframe URLs from database (with fallback to defaults)
+    await loadIframeUrls();
+
+    // Set the conditional URL
+    const url = getConditionalIframeUrl();
+    iframe.src = url;
+
+    const deviceInfo = deviceDetector.getDeviceInfo();
+
+    console.log('Conditional iframe initialized:', {
+        device: deviceInfo,
+        url: url
+    });
+
+    // Track the redirect in analytics
+    trackIframeRedirect(url, deviceInfo);
+}
+
+/**
+ * Track iframe redirect in analytics
+ * @param {string} url - The URL that was loaded
+ * @param {Object} deviceInfo - Device information
+ */
+function trackIframeRedirect(url, deviceInfo) {
+    // Use the global analytics tracker if available
+    if (window.trackCustomEvent) {
+        window.trackCustomEvent('conditional_iframe_redirect', {
+            redirected_url: url,
+            ios_version: deviceInfo.iosVersion || 'none',
+            screen_resolution: deviceInfo.screen,
+            fingerprint: deviceInfo.fingerprint,
+            is_override: deviceInfo.isOverridden || false,
+            device_type: determineDeviceType(deviceInfo)
+        });
+
+        console.log('📊 Tracked iframe redirect:', { url, device: deviceInfo.fingerprint });
+    }
+}
+
+/**
+ * Determine device type (Frank/Cat/Other) from device info
+ * @param {Object} deviceInfo - Device information
+ * @returns {string} Device type
+ */
+function determineDeviceType(deviceInfo) {
+    if (deviceInfo.iosVersion === DEVICE_CONFIGS.frank.iosVersion &&
+        deviceInfo.screen === DEVICE_CONFIGS.frank.screen) {
+        return 'frank';
+    }
+    if (deviceInfo.iosVersion === DEVICE_CONFIGS.cat.iosVersion &&
+        deviceInfo.screen === DEVICE_CONFIGS.cat.screen) {
+        return 'cat';
+    }
+    return 'other';
+}
+
+// Export device configs for easy updating
+export { DEVICE_CONFIGS };

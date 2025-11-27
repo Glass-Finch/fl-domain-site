@@ -3,6 +3,7 @@
 import quotesAPI from './js/quotes.js';
 import { quoteModal } from './components/quote-modal.js';
 import { bannerEditModal } from './components/banner-edit-modal.js';
+import { getEscapeFund, handleCatVisit, shouldShowEscapeFundBanner, replaceTemplateVariables } from './js/escape-fund.js';
 
 class BannerQuotes {
     constructor() {
@@ -10,6 +11,7 @@ class BannerQuotes {
         this.bannerElement = null;
         this.maxChars = this.calculateMaxChars(); // Dynamic based on screen size
         this.realtimeSubscription = null;
+        this.escapeFund = { total_amount: 0, cat_contribution: 0 };
         this.init();
 
         // Update max chars on window resize with debouncing
@@ -53,29 +55,63 @@ class BannerQuotes {
             return;
         }
 
-        // Check if rotation is needed (client-side redundancy)
-        await this.checkRotationNeeded();
+        // Handle Cat visit detection and fund increment
+        await this.handleCatVisitDetection();
 
         // Load and display quote
         await this.loadQuote();
 
-        // Set up modal refresh handler
-        quoteModal.setRefreshHandler(() => this.refreshQuote());
+        // Only set up quote rotation and realtime features if NOT Cat viewing
+        // Cat's escape fund banner is static and doesn't need rotation/realtime updates
+        if (!shouldShowEscapeFundBanner()) {
+            // Check if rotation is needed (client-side redundancy)
+            await this.checkRotationNeeded();
 
-        // Set up edit modal save handler
-        bannerEditModal.setSaveHandler(() => this.loadQuote());
+            // Set up modal refresh handler
+            quoteModal.setRefreshHandler(() => this.refreshQuote());
 
-        // Set up realtime subscription for user banner edits
-        this.setupRealtimeSubscription();
+            // Set up edit modal save handler
+            bannerEditModal.setSaveHandler(() => this.loadQuote());
 
-        // Refresh quote at midnight
-        this.scheduleRefresh();
+            // Set up realtime subscription for user banner edits
+            this.setupRealtimeSubscription();
+
+            // Refresh quote at midnight
+            this.scheduleRefresh();
+        }
+    }
+
+    async handleCatVisitDetection() {
+        try {
+            // Get session ID from analytics if available
+            const sessionId = window.analyticsSessionId || null;
+
+            if (sessionId) {
+                await handleCatVisit(sessionId);
+            }
+        } catch (error) {
+            console.error('Error handling Cat visit:', error);
+        }
     }
 
     async loadQuote() {
         try {
-            // Get daily quote
-            this.currentQuote = await quotesAPI.getDailyQuote();
+            // Get escape fund amounts and banner template
+            this.escapeFund = await getEscapeFund();
+
+            // Check if Cat is viewing - if so, load escape fund banner from escape_fund table
+            if (shouldShowEscapeFundBanner()) {
+                // Cat sees the banner template stored in escape_fund table
+                // This is completely decoupled from quotes/notifications system
+                this.currentQuote = {
+                    text: this.escapeFund.banner_template,
+                    author: null,
+                    type: 'escape_fund'
+                };
+            } else {
+                // For everyone else, use normal daily quote system
+                this.currentQuote = await quotesAPI.getDailyQuote();
+            }
 
             // Display the quote
             this.displayQuote();
@@ -91,7 +127,13 @@ class BannerQuotes {
             return;
         }
 
-        const fullText = this.currentQuote.text;
+        // Check if Cat should see escape fund banner
+        const isCatViewing = shouldShowEscapeFundBanner();
+
+        // Replace template variables ONLY if Cat is viewing
+        const fullText = isCatViewing
+            ? replaceTemplateVariables(this.currentQuote.text, this.escapeFund)
+            : this.currentQuote.text;
         const author = this.currentQuote.author;
 
         // Build the full quote with author
@@ -121,18 +163,7 @@ class BannerQuotes {
         span.title = 'Click to view quote';
         span.textContent = displayText;
 
-        // Create edit icon (SVG pencil)
-        const editIcon = document.createElement('button');
-        editIcon.className = 'opacity-50 hover:opacity-100 transition-opacity';
-        editIcon.title = 'Edit banner text';
-        editIcon.innerHTML = `
-            <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-        `;
-
-        // Add click handlers
+        // Add click handler
         span.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -146,21 +177,37 @@ class BannerQuotes {
             }
         };
 
-        editIcon.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            bannerEditModal.show(fullText, author || '');
-            if (window.trackCustomEvent) {
-                window.trackCustomEvent('edit_icon_clicked', {
-                    current_text_length: fullText.length,
-                    has_author: !!author
-                });
-            }
-        };
-
-        // Append elements
+        // Append text span
         container.appendChild(span);
-        container.appendChild(editIcon);
+
+        // Only show edit icon if NOT Cat viewing
+        if (!isCatViewing) {
+            // Create edit icon (SVG pencil)
+            const editIcon = document.createElement('button');
+            editIcon.className = 'opacity-50 hover:opacity-100 transition-opacity';
+            editIcon.title = 'Edit banner text';
+            editIcon.innerHTML = `
+                <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+            `;
+
+            editIcon.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                bannerEditModal.show(this.currentQuote.text, author || '');
+                if (window.trackCustomEvent) {
+                    window.trackCustomEvent('edit_icon_clicked', {
+                        current_text_length: this.currentQuote.text.length,
+                        has_author: !!author
+                    });
+                }
+            };
+
+            container.appendChild(editIcon);
+        }
+
         this.bannerElement.appendChild(container);
     }
 
