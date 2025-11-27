@@ -60,7 +60,7 @@ serve(async (req) => {
 
     console.log(`Fetching blog posts and pages from WordPress REST API`)
 
-    // Extract base URL from rssUrl (e.g., https://secretblog.shubadub.com)
+    // Extract base URL from rssUrl (e.g., https://franklisk.shubadub.com)
     const baseUrl = rssUrl.replace(/\/feed\/?$/, '')
 
     // Fetch both posts and pages

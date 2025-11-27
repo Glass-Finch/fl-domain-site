@@ -142,7 +142,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 -- Initialize iframe URL settings with defaults
 INSERT INTO app_settings (setting_key, setting_value) VALUES
 ('iframe_urls', '{
-  "frank": "https://secretblog.shubadub.com",
+  "frank": "https://franklisk.shubadub.com",
   "cat": [
     "https://www.thehotline.org/",
     "https://ncadv.org/HELP",

@@ -10,7 +10,7 @@ import supabaseConfig from '../../../js/supabase-config.js';
 export async function syncWordPressPosts() {
     try {
         // Use default RSS URL
-        const rssUrl = 'https://secretblog.shubadub.com/feed/';
+        const rssUrl = 'https://franklisk.shubadub.com/feed/';
         console.log(`Starting WordPress posts sync from: ${rssUrl}`);
 
         // Get Supabase client
@@ -88,8 +88,8 @@ export async function syncWordPressComments(currentSnapshotId = null) {
                     if (url && url.includes('#')) {
                         url = url.split('#')[0];
                     }
-                    // Only include secretblog.shubadub.com URLs that look like posts
-                    if (url && url.includes('secretblog.shubadub.com') && url.match(/\/\d{4}\/\d{2}\//)) {
+                    // Only include franklisk.shubadub.com URLs that look like posts
+                    if (url && url.includes('franklisk.shubadub.com') && url.match(/\/\d{4}\/\d{2}\//)) {
                         postUrls.add(url);
                     }
                 });
