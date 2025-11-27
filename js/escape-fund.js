@@ -39,25 +39,16 @@ export async function getEscapeFund() {
 
         if (error) {
             console.error('Error fetching escape fund:', error);
-            return {
-                total_amount: 0,
-                cat_contribution: 0,
-                banner_template: 'Frank\'s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat\'s contributions)'
-            };
+            return { total_amount: 0, cat_contribution: 0 };
         }
 
         return {
             total_amount: data?.total_amount || 0,
-            cat_contribution: data?.cat_contribution || 0,
-            banner_template: data?.banner_template || 'Frank\'s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat\'s contributions)'
+            cat_contribution: data?.cat_contribution || 0
         };
     } catch (error) {
         console.error('Error in getEscapeFund:', error);
-        return {
-            total_amount: 0,
-            cat_contribution: 0,
-            banner_template: 'Frank\'s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat\'s contributions)'
-        };
+        return { total_amount: 0, cat_contribution: 0 };
     }
 }
 

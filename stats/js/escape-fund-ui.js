@@ -33,15 +33,22 @@ export async function loadEscapeFundUI() {
 }
 
 /**
- * Load escape fund banner template from escape_fund table
+ * Load escape fund banner template
  */
 async function loadEscapeFundBanner() {
     try {
-        const fund = await getEscapeFund();
-        const textarea = document.getElementById('escapeFundBannerText');
+        // Get the escape fund quote/notification from database
+        const { data, error } = await state.supabase
+            .from('quotes')
+            .select('*')
+            .eq('type', 'notification')
+            .or('text.ilike.%{{total_amount}}%,text.ilike.%{{cat_contribution}}%')
+            .limit(1)
+            .single();
 
-        if (textarea && fund.banner_template) {
-            textarea.value = fund.banner_template;
+        const textarea = document.getElementById('escapeFundBannerText');
+        if (textarea && data) {
+            textarea.value = data.text;
             updateBannerPreview();
         }
     } catch (error) {
@@ -134,7 +141,7 @@ export async function updateEscapeFundCat() {
 }
 
 /**
- * Save escape fund banner template to escape_fund table
+ * Save escape fund banner template
  */
 export async function saveEscapeFundBanner() {
     const textarea = document.getElementById('escapeFundBannerText');
@@ -145,20 +152,47 @@ export async function saveEscapeFundBanner() {
     }
 
     try {
-        // Update banner template in escape_fund table
-        const { error } = await state.supabase
-            .from('escape_fund')
-            .update({
-                banner_template: textarea.value.trim(),
-                last_updated: new Date().toISOString()
-            })
-            .eq('id', (await getFirstEscapeFundId()));
+        // Check if escape fund banner already exists
+        const { data: existing } = await state.supabase
+            .from('quotes')
+            .select('id')
+            .eq('type', 'notification')
+            .or('text.ilike.%{{total_amount}}%,text.ilike.%{{cat_contribution}}%')
+            .limit(1)
+            .single();
 
-        if (error) {
-            showStatus('Error saving banner: ' + error.message, 'error');
+        if (existing) {
+            // Update existing
+            const { error } = await state.supabase
+                .from('quotes')
+                .update({
+                    text: textarea.value.trim(),
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', existing.id);
+
+            if (error) {
+                showStatus('Error updating banner: ' + error.message, 'error');
+            } else {
+                showStatus('Banner template saved successfully', 'success');
+                await updateBannerPreview();
+            }
         } else {
-            showStatus('Banner template saved successfully', 'success');
-            await updateBannerPreview();
+            // Create new
+            const { error } = await state.supabase
+                .from('quotes')
+                .insert({
+                    text: textarea.value.trim(),
+                    type: 'notification',
+                    active: true
+                });
+
+            if (error) {
+                showStatus('Error creating banner: ' + error.message, 'error');
+            } else {
+                showStatus('Banner template created successfully', 'success');
+                await updateBannerPreview();
+            }
         }
     } catch (error) {
         showStatus('Error: ' + error.message, 'error');

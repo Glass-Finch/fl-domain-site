@@ -248,7 +248,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         const lastUrl = lastEvent.landed_url || '';
 
         // Rule 3: Home page or latest comments → +0.5 min
-        if (lastUrl === '/' || lastUrl === 'https://franklisk.shubadub.com/' ||
+        if (lastUrl === '/' || lastUrl === 'https://secretblog.shubadub.com/' ||
             lastUrl.includes('/latest-comments')) {
             return 0.5;
         }
@@ -622,7 +622,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
                                 if (event.referral_url) {
                                     try {
                                         const url = new URL(event.referral_url);
-                                        if (url.hostname.includes('franklisk.shubadub.com')) {
+                                        if (url.hostname.includes('secretblog.shubadub.com')) {
                                             referralText = url.pathname || '/';
                                         } else {
                                             // External referral - show hostname and highlight
@@ -783,7 +783,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             if (event.referral_url) {
                 try {
                     const url = new URL(event.referral_url);
-                    if (url.hostname.includes('franklisk.shubadub.com')) {
+                    if (url.hostname.includes('secretblog.shubadub.com')) {
                         referralText = url.pathname || '/';
                     } else {
                         // External referral - show hostname and highlight
@@ -1126,7 +1126,17 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                     ? `${event.ipAddress} (${event.connectionLabel})`
                     : event.ipAddress;
             } else {
-                referralDisplay = event.referral ? (new URL(event.referral).hostname) : '-';
+                // Safely parse referral URL
+                if (event.referral) {
+                    try {
+                        referralDisplay = new URL(event.referral).hostname;
+                    } catch (e) {
+                        // If URL parsing fails (e.g., bare IP address), use the referral as-is
+                        referralDisplay = event.referral;
+                    }
+                } else {
+                    referralDisplay = '-';
+                }
             }
 
             const title = event.title || 'Untitled';
