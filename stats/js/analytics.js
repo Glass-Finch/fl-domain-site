@@ -24,6 +24,10 @@ async function loadOverviewWidgets() {
         const quotesModule = await import('./quotes.js');
         await quotesModule.loadOverviewQuote();
         await quotesModule.loadRecentBannerEdits();
+
+        // Load Cat's Escape Fund activity widget
+        const catActivityModule = await import('./cat-activity.js');
+        await catActivityModule.loadCatActivity();
     } catch (widgetError) {
         console.error('Error loading overview widgets:', widgetError);
     }

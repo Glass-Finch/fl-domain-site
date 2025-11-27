@@ -616,6 +616,44 @@
                         </div>
                     </div>
 
+                    <!-- Cat's Escape Fund Activity -->
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <h3 class="text-lg font-semibold text-white mb-4">Cat's Escape Fund Activity</h3>
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-sm text-dark-muted mb-1">Current Total</p>
+                                <p class="text-2xl font-bold text-brand-green" id="catFundTotal">$0</p>
+                            </div>
+                            <div class="p-4 bg-dark-elevated rounded-lg">
+                                <p class="text-sm text-dark-muted mb-1">Cat's Contribution</p>
+                                <p class="text-2xl font-bold text-brand-pink" id="catFundCat">$0</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between mb-4 pb-4 border-b border-dark-border">
+                            <div>
+                                <p class="text-sm text-dark-muted">Last Visit: <span class="text-white" id="catLastVisit">Never</span></p>
+                                <p class="text-xs text-dark-muted mt-1">Auto-increment: <span class="text-green-400">+$100 per visit</span></p>
+                            </div>
+                        </div>
+
+                        <!-- Recent visits table -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="text-left text-dark-muted border-b border-dark-border">
+                                        <th class="pb-2 pr-4">Timestamp</th>
+                                        <th class="pb-2 pr-4">Session</th>
+                                        <th class="pb-2 pr-4">Total</th>
+                                        <th class="pb-2">Cat Contrib</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="catVisitsHistory" class="divide-y divide-dark-border">
+                                    <tr><td colspan="4" class="py-4 text-center text-dark-muted">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <!-- Recent Activity Table -->
                     <div class="bg-dark-surface border border-dark-border rounded-xl overflow-hidden">
                         <div class="p-6 border-b border-dark-border">
