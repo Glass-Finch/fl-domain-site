@@ -274,7 +274,12 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         // If Frank is on catmoodyisabusive.com, redirect to franklisk.com
         if (isCatMoodyDomain) {
             console.log('👤 BRANCH: Frank on catmoodyisabusive.com → redirecting to franklisk.com');
-            window.location.href = 'https://franklisk.com';
+            // Preserve device override param for cross-origin testing
+            const deviceParam = urlParams.get('device');
+            const redirectUrl = deviceParam
+                ? `https://franklisk.com?device=${deviceParam}`
+                : 'https://franklisk.com';
+            window.location.href = redirectUrl;
             return;
         }
 

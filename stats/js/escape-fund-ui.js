@@ -211,6 +211,54 @@ function openTestUrl(domain, persona) {
 }
 
 /**
+ * Load and display redirect behavior info in test cards
+ * Shows what each persona (Frank, Cat, Others) sees on each domain
+ */
+export async function loadTestCardInfo() {
+    try {
+        const { data, error } = await state.supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'iframe_urls')
+            .single();
+
+        if (error || !data?.setting_value) {
+            console.log('Could not load iframe settings for test cards');
+            return;
+        }
+
+        const settings = data.setting_value;
+        const otherDirect = settings.other_direct;
+
+        // Update franklisk.com card helper text
+        const frankliskHelper = document.getElementById('frankliskTestHelper');
+        if (frankliskHelper) {
+            frankliskHelper.innerHTML = `
+                <span class="block">Frank → Blog iframe</span>
+                <span class="block">Cat → Redirects to catmoodyisabusive.com</span>
+                <span class="block">Others → Blog iframe</span>
+            `;
+        }
+
+        // Update catmoodyisabusive.com card helper text
+        const catmoodyHelper = document.getElementById('catmoodyTestHelper');
+        if (catmoodyHelper) {
+            const othersDestination = otherDirect
+                ? `Redirects to ${new URL(otherDirect).hostname}`
+                : 'Banner + rotating URLs';
+
+            catmoodyHelper.innerHTML = `
+                <span class="block">Frank → Redirects to franklisk.com</span>
+                <span class="block">Cat → Banner + rotating URLs</span>
+                <span class="block">Others → ${othersDestination}</span>
+            `;
+        }
+    } catch (error) {
+        console.error('Error loading test card info:', error);
+    }
+}
+
+/**
  * Test franklisk.com as Frank
  */
 export function testFrankOnFranklisk() {
@@ -238,21 +286,6 @@ export function testCatOnCatmoody() {
     openTestUrl('catmoodyisabusive.com', 'cat');
 }
 
-// Legacy functions for backwards compatibility
-export function testAsCat() {
-    testCatOnFranklisk();
-}
-
-export function testAsFrank() {
-    testFrankOnFranklisk();
-}
-
-export function testAsOther() {
-    console.log('🧪 testAsOther button clicked');
-    // Open franklisk.com without any override
-    window.open('https://franklisk.com', '_blank');
-}
-
 /**
  * Helper: Get first escape fund ID
  */
@@ -266,28 +299,16 @@ async function getFirstEscapeFundId() {
 }
 
 /**
- * Show status message - logs to console and displays in both testModeStatus and escapeFundStatus
+ * Show status message in escapeFundStatus element
  */
 function showStatus(message, type = 'success') {
-    // Always log to console
     console.log(`📢 Status (${type}):`, message);
 
-    const statusClass = type === 'error'
-        ? 'p-3 rounded-lg text-sm bg-red-900 bg-opacity-20 text-red-400 border border-red-500'
-        : 'p-3 rounded-lg text-sm bg-green-900 bg-opacity-20 text-green-400 border border-green-500';
-
-    // Show in testModeStatus (near test buttons in Overview section) if it exists
-    const testStatus = document.getElementById('testModeStatus');
-    if (testStatus) {
-        testStatus.textContent = message;
-        testStatus.className = statusClass;
-        testStatus.classList.remove('hidden');
-        setTimeout(() => testStatus.classList.add('hidden'), 5000);
-    }
-
-    // Also show in escapeFundStatus (in Banner Edits section) if it exists
     const escapeFundStatus = document.getElementById('escapeFundStatus');
     if (escapeFundStatus) {
+        const statusClass = type === 'error'
+            ? 'p-3 rounded-lg text-sm bg-red-900 bg-opacity-20 text-red-400 border border-red-500'
+            : 'p-3 rounded-lg text-sm bg-green-900 bg-opacity-20 text-green-400 border border-green-500';
         escapeFundStatus.textContent = message;
         escapeFundStatus.className = statusClass;
         escapeFundStatus.classList.remove('hidden');
@@ -309,13 +330,9 @@ if (typeof window !== 'undefined') {
     window.updateEscapeFundTotal = updateEscapeFundTotal;
     window.updateEscapeFundCat = updateEscapeFundCat;
     window.saveEscapeFundBanner = saveEscapeFundBanner;
-    // New 4-button test functions
     window.testFrankOnFranklisk = testFrankOnFranklisk;
     window.testCatOnFranklisk = testCatOnFranklisk;
     window.testFrankOnCatmoody = testFrankOnCatmoody;
     window.testCatOnCatmoody = testCatOnCatmoody;
-    // Legacy functions
-    window.testAsCat = testAsCat;
-    window.testAsFrank = testAsFrank;
-    window.testAsOther = testAsOther;
+    window.loadTestCardInfo = loadTestCardInfo;
 }
