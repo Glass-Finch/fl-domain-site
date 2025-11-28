@@ -142,7 +142,7 @@ export class QuoteModal {
         });
     }
 
-    show(quote, isCatViewing = false, replacedText = null) {
+    show(quote, isCatViewing = false, replacedText = null, editingEnabled = true) {
         if (!this.modalElement || !quote) return;
 
         // Store current quote for edit button
@@ -160,12 +160,13 @@ export class QuoteModal {
             </blockquote>
         `;
 
-        // Hide edit and refresh buttons if Cat is viewing
+        // Hide edit button if Cat is viewing OR editing is disabled
+        // Hide refresh button only if Cat is viewing
         const editBtn = document.getElementById('edit-quote-btn');
         const refreshBtn = document.getElementById('refresh-quote-btn');
 
         if (editBtn) {
-            editBtn.style.display = isCatViewing ? 'none' : 'block';
+            editBtn.style.display = (isCatViewing || !editingEnabled) ? 'none' : 'block';
         }
         if (refreshBtn) {
             refreshBtn.style.display = isCatViewing ? 'none' : 'block';

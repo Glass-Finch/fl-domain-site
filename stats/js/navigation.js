@@ -77,6 +77,7 @@ export function switchSection(section) {
     if (section === 'banner-edits') {
         import('./banner-edits.js').then(module => {
             module.loadBannerEditsData();
+            module.loadBannerEditingToggle();
         });
     }
 

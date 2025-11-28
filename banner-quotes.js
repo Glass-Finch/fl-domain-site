@@ -12,6 +12,7 @@ class BannerQuotes {
         this.maxChars = this.calculateMaxChars(); // Dynamic based on screen size
         this.realtimeSubscription = null;
         this.escapeFund = { total_amount: 0, cat_contribution: 0 };
+        this.bannerSettings = { editing_enabled: true }; // Default to enabled
         this.init();
 
         // Update max chars on window resize with debouncing
@@ -55,6 +56,9 @@ class BannerQuotes {
             return;
         }
 
+        // Load banner settings (editing enabled/disabled)
+        await this.loadBannerSettings();
+
         // Handle Cat visit detection and fund increment
         await this.handleCatVisitDetection();
 
@@ -79,6 +83,17 @@ class BannerQuotes {
 
             // Refresh quote at midnight
             this.scheduleRefresh();
+        }
+    }
+
+    async loadBannerSettings() {
+        try {
+            const result = await quotesAPI.getBannerSettings();
+            if (result.success) {
+                this.bannerSettings = result.data;
+            }
+        } catch (error) {
+            console.error('Error loading banner settings:', error);
         }
     }
 
@@ -179,11 +194,13 @@ class BannerQuotes {
         span.textContent = displayText;
 
         // Add click handler
+        const editingEnabled = this.bannerSettings?.editing_enabled !== false;
         span.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
             // Pass fullText to modal so template variables are replaced for Cat
-            quoteModal.show(this.currentQuote, isCatViewing, fullText);
+            // Also pass editingEnabled to control edit button visibility
+            quoteModal.show(this.currentQuote, isCatViewing, fullText, editingEnabled);
             if (window.trackCustomEvent) {
                 window.trackCustomEvent('quote_clicked', {
                     quote_id: this.currentQuote.id,
@@ -196,8 +213,8 @@ class BannerQuotes {
         // Append text span
         container.appendChild(span);
 
-        // Only show edit icon if NOT Cat viewing
-        if (!isCatViewing) {
+        // Only show edit icon if NOT Cat viewing AND editing is enabled
+        if (!isCatViewing && editingEnabled) {
             // Create edit icon (SVG pencil)
             const editIcon = document.createElement('button');
             editIcon.className = 'opacity-50 hover:opacity-100 transition-opacity';

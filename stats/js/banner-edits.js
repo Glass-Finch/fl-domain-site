@@ -2,7 +2,7 @@
 // Handles loading and displaying user banner edit history
 
 import { state } from './utils.js';
-import { initializeTableResizing, TableSorter } from './table-utils.js';
+import { initializeTableResizing, resetTableColumnWidths, TableSorter } from './table-utils.js';
 import { DateUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
 import quotesAPI from '../../js/quotes.js';
@@ -388,6 +388,37 @@ function escapeHtml(text) {
 
 // Reset column widths to defaults
 window.resetBannerEditsColumnWidths = function() {
-    const { resetTableColumnWidths } = require('./table-utils.js');
     resetTableColumnWidths('bannerEditsTable', BANNER_EDITS_DEFAULT_WIDTHS);
+};
+
+// Load and set the banner editing toggle state
+export async function loadBannerEditingToggle() {
+    try {
+        const result = await quotesAPI.getBannerSettings();
+        const toggle = document.getElementById('bannerEditingToggle');
+
+        if (toggle && result.success) {
+            toggle.checked = result.data.editing_enabled !== false;
+        }
+    } catch (error) {
+        console.error('Error loading banner editing toggle:', error);
+    }
+}
+
+// Toggle banner editing on/off
+window.toggleBannerEditing = async function(enabled) {
+    try {
+        const result = await quotesAPI.setBannerSettings({ editing_enabled: enabled });
+
+        if (result.success) {
+            console.log(`Banner editing ${enabled ? 'enabled' : 'disabled'}`);
+        } else {
+            console.error('Failed to save banner editing setting:', result.error);
+            // Revert toggle on failure
+            const toggle = document.getElementById('bannerEditingToggle');
+            if (toggle) toggle.checked = !enabled;
+        }
+    } catch (error) {
+        console.error('Error toggling banner editing:', error);
+    }
 };
