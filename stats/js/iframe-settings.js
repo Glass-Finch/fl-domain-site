@@ -25,7 +25,6 @@ export async function loadIframeSettings() {
         const frankInput = document.getElementById('frankIframeUrl');
         const catTextarea = document.getElementById('catIframeUrls');
         const defaultInput = document.getElementById('defaultIframeUrl');
-        const catDirectInput = document.getElementById('catDirectUrl');
         const otherDirectInput = document.getElementById('otherDirectUrl');
 
         if (frankInput && settings.frank) {
@@ -38,10 +37,6 @@ export async function loadIframeSettings() {
 
         if (defaultInput && settings.default) {
             defaultInput.value = settings.default;
-        }
-
-        if (catDirectInput && settings.cat_direct) {
-            catDirectInput.value = settings.cat_direct;
         }
 
         if (otherDirectInput && settings.other_direct) {
@@ -60,7 +55,6 @@ export async function saveIframeSettings() {
     const frankInput = document.getElementById('frankIframeUrl');
     const catTextarea = document.getElementById('catIframeUrls');
     const defaultInput = document.getElementById('defaultIframeUrl');
-    const catDirectInput = document.getElementById('catDirectUrl');
     const otherDirectInput = document.getElementById('otherDirectUrl');
     const status = document.getElementById('iframeSettingsStatus');
 
@@ -96,11 +90,7 @@ export async function saveIframeSettings() {
             default: defaultInput.value.trim()
         };
 
-        // Add optional redirect URLs
-        if (catDirectInput && catDirectInput.value.trim()) {
-            settings.cat_direct = catDirectInput.value.trim();
-        }
-
+        // Add optional redirect URL for non-Cat visitors on catmoodyisabusive.com
         if (otherDirectInput && otherDirectInput.value.trim()) {
             settings.other_direct = otherDirectInput.value.trim();
         }
