@@ -465,26 +465,34 @@
                     </div>
 
                     <!-- Device & Iframe Testing -->
-                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
-                        <h3 class="text-lg font-semibold text-white mb-2">Device & Iframe Testing</h3>
-                        <p class="text-sm text-dark-muted mb-4">Test how each site behaves for Frank or Cat</p>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <button onclick="testFrankOnFranklisk()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test franklisk.com as Frank">
-                                franklisk.com as Frank
-                            </button>
-                            <button onclick="testCatOnFranklisk()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test franklisk.com as Cat (redirects to catmoodyisabusive.com)">
-                                franklisk.com as Cat
-                            </button>
-                            <button onclick="testFrankOnCatmoody()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test catmoodyisabusive.com as Frank (redirects to franklisk.com)">
-                                catmoody as Frank
-                            </button>
-                            <button onclick="testCatOnCatmoody()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test catmoodyisabusive.com as Cat">
-                                catmoody as Cat
-                            </button>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- franklisk.com card -->
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                            <h4 class="text-sm font-medium text-white mb-3">franklisk.com</h4>
+                            <div class="flex gap-2">
+                                <button onclick="testFrankOnFranklisk()" class="flex-1 px-3 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                    As Frank
+                                </button>
+                                <button onclick="testCatOnFranklisk()" class="flex-1 px-3 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                    As Cat
+                                </button>
+                            </div>
+                            <p id="frankliskTestHelper" class="text-xs text-dark-muted mt-2">Loading...</p>
                         </div>
 
-                        <!-- Status message for test mode (displays near buttons) -->
-                        <div id="testModeStatus" class="hidden p-3 rounded-lg text-sm mt-3"></div>
+                        <!-- catmoodyisabusive.com card -->
+                        <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
+                            <h4 class="text-sm font-medium text-white mb-3">catmoodyisabusive.com</h4>
+                            <div class="flex gap-2">
+                                <button onclick="testFrankOnCatmoody()" class="flex-1 px-3 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                    As Frank
+                                </button>
+                                <button onclick="testCatOnCatmoody()" class="flex-1 px-3 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                    As Cat
+                                </button>
+                            </div>
+                            <p id="catmoodyTestHelper" class="text-xs text-dark-muted mt-2">Loading...</p>
+                        </div>
                     </div>
 
                     <!-- KPI Cards -->
@@ -2110,7 +2118,10 @@ https://www.domesticshelters.org/"></textarea>
 
                 // Load overview quote
                 quotes.loadOverviewQuote();
-                
+
+                // Load test card redirect info
+                escapeFundUI.loadTestCardInfo();
+
             } catch (error) {
                 console.error('Error loading dashboard modules:', error);
             }
