@@ -213,6 +213,53 @@ class QuotesAPI {
             return { success: false, data: null, error: error.message };
         }
     }
+
+    // Banner settings (editing enabled/disabled)
+    async getBannerSettings() {
+        await this.init();
+
+        try {
+            const { data, error } = await this.supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'banner_settings')
+                .maybeSingle();
+
+            if (error) throw error;
+
+            // Default to editing enabled if no setting exists
+            return {
+                success: true,
+                data: data?.setting_value || { editing_enabled: true }
+            };
+        } catch (error) {
+            return { success: false, data: { editing_enabled: true }, error: error.message };
+        }
+    }
+
+    async setBannerSettings(settings) {
+        await this.init();
+
+        try {
+            // Upsert the banner_settings
+            const { data, error } = await this.supabase
+                .from('app_settings')
+                .upsert({
+                    setting_key: 'banner_settings',
+                    setting_value: settings
+                }, {
+                    onConflict: 'setting_key'
+                })
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            return { success: true, data: data.setting_value };
+        } catch (error) {
+            return { success: false, data: null, error: error.message };
+        }
+    }
 }
 
 // Create and export singleton instance
