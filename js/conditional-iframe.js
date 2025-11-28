@@ -86,11 +86,7 @@ async function loadIframeUrls() {
             if (settings.default) {
                 DEVICE_CONFIGS.default_url = settings.default;
             }
-            // Load redirect URLs for direct visits to catmoodyisabusive.com
-            if (settings.cat_direct) {
-                DEVICE_CONFIGS.cat_direct = settings.cat_direct;
-                console.log('📦 Loaded cat_direct:', settings.cat_direct);
-            }
+            // Load redirect URL for non-Cat visitors on catmoodyisabusive.com
             if (settings.other_direct) {
                 DEVICE_CONFIGS.other_direct = settings.other_direct;
                 console.log('📦 Loaded other_direct:', settings.other_direct);
@@ -246,7 +242,6 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     console.log('🔍 REDIRECT DEBUG - Loaded configs:', {
         frank_devices: DEVICE_CONFIGS.frank_devices,
         cat_devices: DEVICE_CONFIGS.cat_devices,
-        cat_direct: DEVICE_CONFIGS.cat_direct,
         other_direct: DEVICE_CONFIGS.other_direct,
         default_url: DEVICE_CONFIGS.default_url
     });
@@ -272,15 +267,28 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         // (rotating URLs + banner, regardless of entry point)
         console.log('🐱 Cat on catmoodyisabusive.com → loading iframe with rotating URLs');
     }
-    // Non-Cat visitor redirect logic
-    else {
-        console.log('👤 Device detected as NON-CAT (isFrank:', isFrankDevice, ')');
+    // Frank's device redirect logic
+    else if (isFrankDevice) {
+        console.log('👤 Device detected as FRANK');
 
-        // If non-Cat visitor is on catmoodyisabusive.com homepage, redirect to other_direct URL (if set)
+        // If Frank is on catmoodyisabusive.com, redirect to franklisk.com
+        if (isCatMoodyDomain) {
+            console.log('👤 BRANCH: Frank on catmoodyisabusive.com → redirecting to franklisk.com');
+            window.location.href = 'https://franklisk.com';
+            return;
+        }
+
+        console.log('👤 BRANCH: Frank on franklisk.com → loading iframe normally');
+    }
+    // Other visitor redirect logic
+    else {
+        console.log('👤 Device detected as OTHER (not Frank or Cat)');
+
+        // If other visitor is on catmoodyisabusive.com homepage, redirect to other_direct URL (if set)
         if (isCatMoodyDomain && isHomepage) {
             const otherDirectUrl = DEVICE_CONFIGS.other_direct;
             if (otherDirectUrl) {
-                console.log('👤 BRANCH: Non-Cat on catmoodyisabusive.com homepage → redirecting to other_direct');
+                console.log('👤 BRANCH: Other visitor on catmoodyisabusive.com homepage → redirecting to other_direct');
                 console.log('👤 other_direct URL:', otherDirectUrl);
                 window.location.href = otherDirectUrl;
                 return;
@@ -290,7 +298,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
             }
         }
 
-        console.log('👤 BRANCH: Non-Cat on other domain → loading iframe normally');
+        console.log('👤 BRANCH: Other visitor → loading iframe normally');
     }
 
     // No redirect needed - load iframe normally

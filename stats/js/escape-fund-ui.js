@@ -245,17 +245,11 @@ async function testAsPersona(persona) {
 
         console.log(`🧪 Loaded ${persona} device specs:`, deviceSpecs);
 
-        // Store in sessionStorage using the same key as device-override.js
-        sessionStorage.setItem('device_override', JSON.stringify({
-            iosVersion: deviceSpecs.iosVersion,
-            screen: deviceSpecs.screen
-        }));
-
         const personaName = persona.charAt(0).toUpperCase() + persona.slice(1);
-        showStatus(`Test mode: Using ${personaName}'s device (${deviceSpecs.iosVersion}, ${deviceSpecs.screen}). Opening franklisk.com...`, 'success');
+        showStatus(`Test mode: Opening as ${personaName} (${deviceSpecs.iosVersion}, ${deviceSpecs.screen})...`, 'success');
 
-        // Open test page in new tab
-        window.open('https://franklisk.com', '_blank');
+        // Use URL parameters for cross-origin testing (sessionStorage doesn't work cross-origin)
+        window.open(`https://franklisk.com?device=${persona}`, '_blank');
 
     } catch (error) {
         console.error('❌ Exception:', error);
