@@ -6,13 +6,6 @@
 import { state } from './utils.js';
 import { getEscapeFund, replaceTemplateVariables } from '../../js/escape-fund.js';
 
-// Default device specs - same as conditional-iframe.js and device-override.js
-// These use real iOS version and screen size for device matching
-const DEFAULT_DEVICE_SPECS = {
-    frank: { iosVersion: '18_3_2', screen: '375x667' },  // Frank's iPhone SE/8/7
-    cat: { iosVersion: '18_7_1', screen: '414x896' }     // Cat's iPhone XR/11
-};
-
 /**
  * Load escape fund data and populate UI
  */
@@ -207,91 +200,55 @@ export async function saveEscapeFundBanner() {
 }
 
 /**
- * Test as a specific persona by impersonating their device characteristics
- * Loads device specs from database and stores in sessionStorage for override
+ * Open a test URL with device override parameter
+ * @param {string} domain - 'franklisk.com' or 'catmoodyisabusive.com'
  * @param {string} persona - 'frank' or 'cat'
  */
-async function testAsPersona(persona) {
-    console.log('🧪 testAsPersona called:', persona);
-
-    try {
-        // Load device specs from database
-        const { data, error } = await state.supabase
-            .from('app_settings')
-            .select('setting_value')
-            .eq('setting_key', 'iframe_urls')
-            .single();
-
-        if (error) {
-            console.error('❌ Error loading settings:', error);
-            showStatus('Error loading settings: ' + error.message, 'error');
-            return;
-        }
-
-        const deviceKey = `${persona}_devices`;
-        let deviceSpecs = data?.setting_value?.[deviceKey]?.[0];
-
-        // Fall back to hardcoded defaults if not in database
-        if (!deviceSpecs) {
-            deviceSpecs = DEFAULT_DEVICE_SPECS[persona];
-            console.log(`📦 Using default device specs for ${persona}:`, deviceSpecs);
-        }
-
-        if (!deviceSpecs) {
-            console.error(`❌ No ${persona} device configured`);
-            showStatus(`No ${persona} device configured`, 'error');
-            return;
-        }
-
-        console.log(`🧪 Loaded ${persona} device specs:`, deviceSpecs);
-
-        const personaName = persona.charAt(0).toUpperCase() + persona.slice(1);
-        showStatus(`Test mode: Opening as ${personaName} (${deviceSpecs.iosVersion}, ${deviceSpecs.screen})...`, 'success');
-
-        // Use URL parameters for cross-origin testing (sessionStorage doesn't work cross-origin)
-        window.open(`https://franklisk.com?device=${persona}`, '_blank');
-
-    } catch (error) {
-        console.error('❌ Exception:', error);
-        showStatus('Error: ' + error.message, 'error');
-    }
+function openTestUrl(domain, persona) {
+    const url = `https://${domain}?device=${persona}`;
+    console.log(`🧪 Opening test URL: ${url}`);
+    window.open(url, '_blank');
 }
 
 /**
- * Clear test mode override
+ * Test franklisk.com as Frank
  */
-function clearTestMode() {
-    console.log('🧪 clearTestMode called');
-
-    // Remove the sessionStorage override
-    sessionStorage.removeItem('device_override');
-
-    console.log('✅ Test mode cleared');
-    showStatus('Test mode cleared. Device detection will use real browser values.', 'success');
+export function testFrankOnFranklisk() {
+    openTestUrl('franklisk.com', 'frank');
 }
 
 /**
- * Test as Cat - impersonate Cat's device characteristics
+ * Test franklisk.com as Cat (will redirect to catmoodyisabusive.com)
  */
+export function testCatOnFranklisk() {
+    openTestUrl('franklisk.com', 'cat');
+}
+
+/**
+ * Test catmoodyisabusive.com as Frank (will redirect to franklisk.com)
+ */
+export function testFrankOnCatmoody() {
+    openTestUrl('catmoodyisabusive.com', 'frank');
+}
+
+/**
+ * Test catmoodyisabusive.com as Cat
+ */
+export function testCatOnCatmoody() {
+    openTestUrl('catmoodyisabusive.com', 'cat');
+}
+
+// Legacy functions for backwards compatibility
 export function testAsCat() {
-    console.log('🧪 testAsCat button clicked');
-    testAsPersona('cat');
+    testCatOnFranklisk();
 }
 
-/**
- * Test as Frank - impersonate Frank's device characteristics
- */
 export function testAsFrank() {
-    console.log('🧪 testAsFrank button clicked');
-    testAsPersona('frank');
+    testFrankOnFranklisk();
 }
 
-/**
- * Test as Other - clear any device override, use real browser values
- */
 export function testAsOther() {
     console.log('🧪 testAsOther button clicked');
-    clearTestMode();
     // Open franklisk.com without any override
     window.open('https://franklisk.com', '_blank');
 }
@@ -352,8 +309,13 @@ if (typeof window !== 'undefined') {
     window.updateEscapeFundTotal = updateEscapeFundTotal;
     window.updateEscapeFundCat = updateEscapeFundCat;
     window.saveEscapeFundBanner = saveEscapeFundBanner;
+    // New 4-button test functions
+    window.testFrankOnFranklisk = testFrankOnFranklisk;
+    window.testCatOnFranklisk = testCatOnFranklisk;
+    window.testFrankOnCatmoody = testFrankOnCatmoody;
+    window.testCatOnCatmoody = testCatOnCatmoody;
+    // Legacy functions
     window.testAsCat = testAsCat;
     window.testAsFrank = testAsFrank;
     window.testAsOther = testAsOther;
-    window.clearTestMode = clearTestMode;
 }

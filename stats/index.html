@@ -467,16 +467,19 @@
                     <!-- Device & Iframe Testing -->
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
                         <h3 class="text-lg font-semibold text-white mb-2">Device & Iframe Testing</h3>
-                        <p class="text-sm text-dark-muted mb-4">Add your device temporarily to test as Frank or Cat (expires in 5 min)</p>
+                        <p class="text-sm text-dark-muted mb-4">Test how each site behaves for Frank or Cat</p>
                         <div class="flex flex-wrap items-center gap-3">
-                            <button onclick="testAsFrank()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Add your device as Frank for 5 minutes">
-                                Test as Frank (5 min)
+                            <button onclick="testFrankOnFranklisk()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test franklisk.com as Frank">
+                                franklisk.com as Frank
                             </button>
-                            <button onclick="testAsCat()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Add your device as Cat for 5 minutes">
-                                Test as Cat (5 min)
+                            <button onclick="testCatOnFranklisk()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test franklisk.com as Cat (redirects to catmoodyisabusive.com)">
+                                franklisk.com as Cat
                             </button>
-                            <button onclick="clearTestMode()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white text-sm font-medium rounded-lg transition-colors" title="Remove your device from test mode">
-                                Clear Test Mode
+                            <button onclick="testFrankOnCatmoody()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test catmoodyisabusive.com as Frank (redirects to franklisk.com)">
+                                catmoody as Frank
+                            </button>
+                            <button onclick="testCatOnCatmoody()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors" title="Test catmoodyisabusive.com as Cat">
+                                catmoody as Cat
                             </button>
                         </div>
 
