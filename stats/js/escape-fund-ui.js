@@ -6,6 +6,13 @@
 import { state } from './utils.js';
 import { getEscapeFund, replaceTemplateVariables } from '../../js/escape-fund.js';
 
+// Default device specs - same as conditional-iframe.js and device-override.js
+// These use real iOS version and screen size for device matching
+const DEFAULT_DEVICE_SPECS = {
+    frank: { iosVersion: '18_3_2', screen: '375x667' },  // Frank's iPhone SE/8/7
+    cat: { iosVersion: '18_7_1', screen: '414x896' }     // Cat's iPhone XR/11
+};
+
 /**
  * Load escape fund data and populate UI
  */
@@ -222,11 +229,17 @@ async function testAsPersona(persona) {
         }
 
         const deviceKey = `${persona}_devices`;
-        const deviceSpecs = data?.setting_value?.[deviceKey]?.[0];
+        let deviceSpecs = data?.setting_value?.[deviceKey]?.[0];
+
+        // Fall back to hardcoded defaults if not in database
+        if (!deviceSpecs) {
+            deviceSpecs = DEFAULT_DEVICE_SPECS[persona];
+            console.log(`📦 Using default device specs for ${persona}:`, deviceSpecs);
+        }
 
         if (!deviceSpecs) {
-            console.error(`❌ No ${persona} device configured in database`);
-            showStatus(`No ${persona} device configured in database`, 'error');
+            console.error(`❌ No ${persona} device configured`);
+            showStatus(`No ${persona} device configured`, 'error');
             return;
         }
 
