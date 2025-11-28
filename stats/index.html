@@ -479,6 +479,26 @@
                                 Clear Test Mode
                             </button>
                         </div>
+
+                        <!-- Status message for test mode (displays near buttons) -->
+                        <div id="testModeStatus" class="hidden p-3 rounded-lg text-sm mt-3"></div>
+
+                        <!-- Manual device entry for desktop testing -->
+                        <div class="mt-4 pt-4 border-t border-dark-border">
+                            <p class="text-xs text-dark-muted mb-2">Manual device entry (for desktop testing):</p>
+                            <div class="flex flex-wrap gap-2 items-center">
+                                <input type="text" id="manualIosVersion" placeholder="iOS (e.g. 18_6_2)"
+                                       class="px-3 py-1.5 bg-dark-elevated border border-dark-border rounded text-white text-sm w-32 focus:border-brand-purple focus:outline-none">
+                                <input type="text" id="manualScreen" placeholder="Screen (e.g. 402x874)"
+                                       class="px-3 py-1.5 bg-dark-elevated border border-dark-border rounded text-white text-sm w-32 focus:border-brand-purple focus:outline-none">
+                                <button onclick="testWithManualDevice('frank')" class="px-3 py-1.5 bg-brand-blue hover:bg-blue-600 text-white text-xs font-medium rounded transition-colors">
+                                    Add as Frank
+                                </button>
+                                <button onclick="testWithManualDevice('cat')" class="px-3 py-1.5 bg-brand-pink hover:bg-pink-600 text-white text-xs font-medium rounded transition-colors">
+                                    Add as Cat
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- KPI Cards -->
