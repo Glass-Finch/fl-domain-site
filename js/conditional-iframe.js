@@ -268,22 +268,9 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
             return;
         }
 
-        // If Cat is on catmoodyisabusive.com homepage without source param, redirect to cat_direct URL (if set)
-        if (isCatMoodyDomain && isHomepage && !hasSourceParam) {
-            const catDirectUrl = DEVICE_CONFIGS.cat_direct;
-            if (catDirectUrl) {
-                console.log('🐱 BRANCH: Cat on catmoodyisabusive.com homepage (no source) → redirecting to cat_direct');
-                console.log('🐱 cat_direct URL:', catDirectUrl);
-                window.location.href = catDirectUrl;
-                return;
-            } else {
-                console.log('🐱 cat_direct not set in database - loading iframe normally');
-                // Fall through to load iframe
-            }
-        }
-
-        // Otherwise (has source param or not homepage), continue with iframe loading
-        console.log('🐱 BRANCH: Cat on catmoodyisabusive.com with source param → loading iframe');
+        // Cat on catmoodyisabusive.com always gets the iframe experience
+        // (rotating URLs + banner, regardless of entry point)
+        console.log('🐱 Cat on catmoodyisabusive.com → loading iframe with rotating URLs');
     }
     // Non-Cat visitor redirect logic
     else {

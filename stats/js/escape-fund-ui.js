@@ -200,120 +200,46 @@ export async function saveEscapeFundBanner() {
 }
 
 /**
- * Get current device info for testing
- * Parses iOS version from user agent and gets screen resolution
- */
-function getCurrentDeviceInfo() {
-    const ua = navigator.userAgent;
-    console.log('🧪 getCurrentDeviceInfo - User agent:', ua);
-
-    // Parse iOS version from user agent
-    let iosVersion = null;
-    const match = ua.match(/iPhone OS (\d+)[_.](\d+)(?:[_.](\d+))?/);
-    if (match) {
-        const major = match[1];
-        const minor = match[2];
-        const patch = match[3] || '0';
-        iosVersion = `${major}_${minor}_${patch}`;
-    }
-
-    const screen = `${window.screen.width}x${window.screen.height}`;
-
-    console.log('🧪 getCurrentDeviceInfo - Result:', { iosVersion, screen });
-    return { iosVersion, screen };
-}
-
-/**
- * Add current device to a persona's device list for testing
- * Uses auto-detected device info (iOS only)
+ * Test as a specific persona by impersonating their device characteristics
+ * Loads device specs from database and stores in sessionStorage for override
  * @param {string} persona - 'frank' or 'cat'
- * @param {number} minutes - How many minutes until expiration
  */
-async function addMyDeviceAs(persona, minutes = 5) {
-    console.log('🧪 addMyDeviceAs called:', { persona, minutes });
-
-    const deviceInfo = getCurrentDeviceInfo();
-
-    if (!deviceInfo.iosVersion) {
-        console.log('⚠️ No iOS version detected - use manual input fields on desktop');
-        showStatus('No iOS detected. Use manual device entry below for desktop testing.', 'error');
-        return;
-    }
-
-    await addDeviceToPersona(persona, deviceInfo, minutes);
-}
-
-/**
- * Add a device to a persona's device list in the database
- * @param {string} persona - 'frank' or 'cat'
- * @param {Object} deviceInfo - { iosVersion, screen }
- * @param {number} minutes - How many minutes until expiration
- */
-async function addDeviceToPersona(persona, deviceInfo, minutes) {
-    console.log('🧪 addDeviceToPersona:', { persona, deviceInfo, minutes });
+async function testAsPersona(persona) {
+    console.log('🧪 testAsPersona called:', persona);
 
     try {
-        // Load current settings
-        const { data, error: fetchError } = await state.supabase
+        // Load device specs from database
+        const { data, error } = await state.supabase
             .from('app_settings')
             .select('setting_value')
             .eq('setting_key', 'iframe_urls')
             .single();
 
-        if (fetchError) {
-            console.error('❌ Error loading settings:', fetchError);
-            showStatus('Error loading settings: ' + fetchError.message, 'error');
+        if (error) {
+            console.error('❌ Error loading settings:', error);
+            showStatus('Error loading settings: ' + error.message, 'error');
             return;
         }
 
-        console.log('🧪 Current settings:', data?.setting_value);
-
-        const settings = data?.setting_value || {};
         const deviceKey = `${persona}_devices`;
+        const deviceSpecs = data?.setting_value?.[deviceKey]?.[0];
 
-        // Initialize array if needed
-        if (!settings[deviceKey]) {
-            settings[deviceKey] = [];
-        }
-
-        // Calculate expiration time
-        const expires = new Date(Date.now() + minutes * 60 * 1000).toISOString();
-
-        // Check if device already exists (update expiration if so)
-        const existingIndex = settings[deviceKey].findIndex(
-            d => d.iosVersion === deviceInfo.iosVersion && d.screen === deviceInfo.screen
-        );
-
-        if (existingIndex >= 0) {
-            console.log('🧪 Device already exists, updating expiration');
-            settings[deviceKey][existingIndex].expires = expires;
-        } else {
-            console.log('🧪 Adding new device entry');
-            // Add new device with expiration
-            settings[deviceKey].push({
-                iosVersion: deviceInfo.iosVersion,
-                screen: deviceInfo.screen,
-                expires: expires
-            });
-        }
-
-        console.log('🧪 Saving updated settings:', settings);
-
-        // Save back to database
-        const { error: updateError } = await state.supabase
-            .from('app_settings')
-            .update({ setting_value: settings })
-            .eq('setting_key', 'iframe_urls');
-
-        if (updateError) {
-            console.error('❌ Error saving:', updateError);
-            showStatus('Error saving: ' + updateError.message, 'error');
+        if (!deviceSpecs) {
+            console.error(`❌ No ${persona} device configured in database`);
+            showStatus(`No ${persona} device configured in database`, 'error');
             return;
         }
+
+        console.log(`🧪 Loaded ${persona} device specs:`, deviceSpecs);
+
+        // Store in sessionStorage using the same key as device-override.js
+        sessionStorage.setItem('device_override', JSON.stringify({
+            iosVersion: deviceSpecs.iosVersion,
+            screen: deviceSpecs.screen
+        }));
 
         const personaName = persona.charAt(0).toUpperCase() + persona.slice(1);
-        console.log(`✅ Successfully added device as ${personaName}`);
-        showStatus(`Added device (${deviceInfo.iosVersion}, ${deviceInfo.screen}) as ${personaName} for ${minutes} minutes. Test at franklisk.com`, 'success');
+        showStatus(`Test mode: Using ${personaName}'s device (${deviceSpecs.iosVersion}, ${deviceSpecs.screen}). Opening franklisk.com...`, 'success');
 
         // Open test page in new tab
         window.open('https://franklisk.com', '_blank');
@@ -325,129 +251,42 @@ async function addDeviceToPersona(persona, deviceInfo, minutes) {
 }
 
 /**
- * Test with manually entered device info (for desktop testing)
- * @param {string} persona - 'frank' or 'cat'
+ * Clear test mode override
  */
-async function testWithManualDevice(persona) {
-    console.log('🧪 testWithManualDevice called:', persona);
-
-    const iosVersion = document.getElementById('manualIosVersion')?.value?.trim();
-    const screen = document.getElementById('manualScreen')?.value?.trim();
-
-    console.log('🧪 Manual values:', { iosVersion, screen });
-
-    if (!iosVersion || !screen) {
-        showStatus('Please enter both iOS version (e.g. 18_6_2) and screen resolution (e.g. 402x874)', 'error');
-        return;
-    }
-
-    // Use manual values instead of auto-detected
-    const deviceInfo = { iosVersion, screen };
-    await addDeviceToPersona(persona, deviceInfo, 5);
-}
-
-/**
- * Remove current device from all persona device lists
- */
-async function clearTestMode() {
+function clearTestMode() {
     console.log('🧪 clearTestMode called');
-    const deviceInfo = getCurrentDeviceInfo();
-    console.log('🧪 Device to remove:', deviceInfo);
 
-    try {
-        // Load current settings
-        const { data, error: fetchError } = await state.supabase
-            .from('app_settings')
-            .select('setting_value')
-            .eq('setting_key', 'iframe_urls')
-            .single();
+    // Remove the sessionStorage override
+    sessionStorage.removeItem('device_override');
 
-        if (fetchError) {
-            console.error('❌ Error loading settings:', fetchError);
-            showStatus('Error loading settings: ' + fetchError.message, 'error');
-            return;
-        }
-
-        console.log('🧪 Current settings:', data?.setting_value);
-
-        const settings = data?.setting_value || {};
-        let removed = false;
-
-        // Remove from frank_devices
-        if (settings.frank_devices && Array.isArray(settings.frank_devices)) {
-            const before = settings.frank_devices.length;
-            settings.frank_devices = settings.frank_devices.filter(
-                d => !(d.iosVersion === deviceInfo.iosVersion && d.screen === deviceInfo.screen && d.expires)
-            );
-            if (settings.frank_devices.length < before) {
-                console.log('🧪 Removed from frank_devices');
-                removed = true;
-            }
-        }
-
-        // Remove from cat_devices
-        if (settings.cat_devices && Array.isArray(settings.cat_devices)) {
-            const before = settings.cat_devices.length;
-            settings.cat_devices = settings.cat_devices.filter(
-                d => !(d.iosVersion === deviceInfo.iosVersion && d.screen === deviceInfo.screen && d.expires)
-            );
-            if (settings.cat_devices.length < before) {
-                console.log('🧪 Removed from cat_devices');
-                removed = true;
-            }
-        }
-
-        if (!removed) {
-            console.log('⚠️ No test device found to remove');
-            showStatus('No test device found to remove', 'error');
-            return;
-        }
-
-        console.log('🧪 Saving updated settings:', settings);
-
-        // Save back to database
-        const { error: updateError } = await state.supabase
-            .from('app_settings')
-            .update({ setting_value: settings })
-            .eq('setting_key', 'iframe_urls');
-
-        if (updateError) {
-            console.error('❌ Error saving:', updateError);
-            showStatus('Error saving: ' + updateError.message, 'error');
-            return;
-        }
-
-        console.log('✅ Test mode cleared successfully');
-        showStatus('Test mode cleared. Your device will no longer be detected as Frank/Cat.', 'success');
-
-    } catch (error) {
-        console.error('❌ Exception:', error);
-        showStatus('Error: ' + error.message, 'error');
-    }
+    console.log('✅ Test mode cleared');
+    showStatus('Test mode cleared. Device detection will use real browser values.', 'success');
 }
 
 /**
- * Test as Cat - adds current device to cat_devices for 5 minutes
+ * Test as Cat - impersonate Cat's device characteristics
  */
 export function testAsCat() {
     console.log('🧪 testAsCat button clicked');
-    addMyDeviceAs('cat', 5);
+    testAsPersona('cat');
 }
 
 /**
- * Test as Frank - adds current device to frank_devices for 5 minutes
+ * Test as Frank - impersonate Frank's device characteristics
  */
 export function testAsFrank() {
     console.log('🧪 testAsFrank button clicked');
-    addMyDeviceAs('frank', 5);
+    testAsPersona('frank');
 }
 
 /**
- * Clear test mode - removes current device from all persona lists
+ * Test as Other - clear any device override, use real browser values
  */
 export function testAsOther() {
-    console.log('🧪 testAsOther (clearTestMode) button clicked');
+    console.log('🧪 testAsOther button clicked');
     clearTestMode();
+    // Open franklisk.com without any override
+    window.open('https://franklisk.com', '_blank');
 }
 
 /**
@@ -510,5 +349,4 @@ if (typeof window !== 'undefined') {
     window.testAsFrank = testAsFrank;
     window.testAsOther = testAsOther;
     window.clearTestMode = clearTestMode;
-    window.testWithManualDevice = testWithManualDevice;
 }
