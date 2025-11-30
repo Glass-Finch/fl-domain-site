@@ -210,11 +210,15 @@ function openTestUrl(domain, persona) {
     window.open(url, '_blank');
 }
 
+// Cache for iframe settings
+let iframeSettings = null;
+
 /**
- * Load and display redirect behavior info in test cards
- * Shows what each persona (Frank, Cat, Others) sees on each domain
+ * Load iframe settings from database for test card helper text
  */
-export async function loadTestCardInfo() {
+async function loadIframeSettings() {
+    if (iframeSettings) return iframeSettings;
+
     try {
         const { data, error } = await state.supabase
             .from('app_settings')
@@ -222,68 +226,100 @@ export async function loadTestCardInfo() {
             .eq('setting_key', 'iframe_urls')
             .single();
 
-        if (error || !data?.setting_value) {
-            console.log('Could not load iframe settings for test cards');
-            return;
-        }
-
-        const settings = data.setting_value;
-        const otherDirect = settings.other_direct;
-
-        // Update franklisk.com card helper text
-        const frankliskHelper = document.getElementById('frankliskTestHelper');
-        if (frankliskHelper) {
-            frankliskHelper.innerHTML = `
-                <span class="block">Frank → Blog iframe</span>
-                <span class="block">Cat → Redirects to catmoodyisabusive.com</span>
-                <span class="block">Others → Blog iframe</span>
-            `;
-        }
-
-        // Update catmoodyisabusive.com card helper text
-        const catmoodyHelper = document.getElementById('catmoodyTestHelper');
-        if (catmoodyHelper) {
-            const othersDestination = otherDirect
-                ? `Redirects to ${new URL(otherDirect).hostname}`
-                : 'Banner + rotating URLs';
-
-            catmoodyHelper.innerHTML = `
-                <span class="block">Frank → Redirects to franklisk.com</span>
-                <span class="block">Cat → Banner + rotating URLs</span>
-                <span class="block">Others → ${othersDestination}</span>
-            `;
+        if (!error && data?.setting_value) {
+            iframeSettings = data.setting_value;
         }
     } catch (error) {
-        console.error('Error loading test card info:', error);
+        console.error('Error loading iframe settings:', error);
+    }
+    return iframeSettings;
+}
+
+/**
+ * Get helper text for all personas on a specific domain
+ * Shows what Frank, Cat, and Others will see - all values from database
+ */
+function getHelperTextForDomain(domain) {
+    const isCatDomain = domain === 'catmoodyisabusive.com';
+
+    // Get URLs from database settings
+    const frankUrl = iframeSettings?.frank || 'Not set';
+    const catUrls = iframeSettings?.cat || [];
+    const defaultUrl = iframeSettings?.default || 'Not set';
+
+    let frankText, catText, otherText;
+
+    if (isCatDomain) {
+        // On catmoodyisabusive.com: Frank redirects away, Cat sees rotating URLs
+        frankText = `Frank → Redirects to https://franklisk.com`;
+        catText = `Cat → ${catUrls.length} rotating URLs`;
+    } else {
+        // On other domains: Frank stays, Cat redirects to catmoodyisabusive.com
+        frankText = `Frank → ${frankUrl}`;
+        catText = `Cat → Redirects to https://catmoodyisabusive.com`;
+    }
+
+    // Others always use defaultUrl
+    otherText = `Others → ${defaultUrl}`;
+
+    return { frankText, catText, otherText };
+}
+
+/**
+ * Update Frank test card helper text when domain changes
+ */
+export function updateFrankHelper() {
+    const domain = document.getElementById('frankDomainSelect')?.value;
+    const helper = document.getElementById('frankTestHelper');
+    if (domain && helper) {
+        const { frankText, catText, otherText } = getHelperTextForDomain(domain);
+        helper.innerHTML = `
+            <span class="block">${frankText}</span>
+            <span class="block">${catText}</span>
+            <span class="block">${otherText}</span>
+        `;
     }
 }
 
 /**
- * Test franklisk.com as Frank
+ * Update Cat test card helper text when domain changes
  */
-export function testFrankOnFranklisk() {
-    openTestUrl('franklisk.com', 'frank');
+export function updateCatHelper() {
+    const domain = document.getElementById('catDomainSelect')?.value;
+    const helper = document.getElementById('catTestHelper');
+    if (domain && helper) {
+        const { frankText, catText, otherText } = getHelperTextForDomain(domain);
+        helper.innerHTML = `
+            <span class="block">${frankText}</span>
+            <span class="block">${catText}</span>
+            <span class="block">${otherText}</span>
+        `;
+    }
 }
 
 /**
- * Test franklisk.com as Cat (will redirect to catmoodyisabusive.com)
+ * Initialize test card helper text on page load
  */
-export function testCatOnFranklisk() {
-    openTestUrl('franklisk.com', 'cat');
+export async function initTestCardHelpers() {
+    await loadIframeSettings();
+    updateFrankHelper();
+    updateCatHelper();
 }
 
 /**
- * Test catmoodyisabusive.com as Frank (will redirect to franklisk.com)
+ * Test selected domain as Frank
  */
-export function testFrankOnCatmoody() {
-    openTestUrl('catmoodyisabusive.com', 'frank');
+export function testAsFrank() {
+    const domain = document.getElementById('frankDomainSelect').value;
+    openTestUrl(domain, 'frank');
 }
 
 /**
- * Test catmoodyisabusive.com as Cat
+ * Test selected domain as Cat
  */
-export function testCatOnCatmoody() {
-    openTestUrl('catmoodyisabusive.com', 'cat');
+export function testAsCat() {
+    const domain = document.getElementById('catDomainSelect').value;
+    openTestUrl(domain, 'cat');
 }
 
 /**
@@ -330,9 +366,9 @@ if (typeof window !== 'undefined') {
     window.updateEscapeFundTotal = updateEscapeFundTotal;
     window.updateEscapeFundCat = updateEscapeFundCat;
     window.saveEscapeFundBanner = saveEscapeFundBanner;
-    window.testFrankOnFranklisk = testFrankOnFranklisk;
-    window.testCatOnFranklisk = testCatOnFranklisk;
-    window.testFrankOnCatmoody = testFrankOnCatmoody;
-    window.testCatOnCatmoody = testCatOnCatmoody;
-    window.loadTestCardInfo = loadTestCardInfo;
+    window.testAsFrank = testAsFrank;
+    window.testAsCat = testAsCat;
+    window.updateFrankHelper = updateFrankHelper;
+    window.updateCatHelper = updateCatHelper;
+    window.initTestCardHelpers = initTestCardHelpers;
 }

@@ -466,32 +466,38 @@
 
                     <!-- Device & Iframe Testing -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <!-- franklisk.com card -->
+                        <!-- Test as Frank card -->
                         <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
-                            <h4 class="text-sm font-medium text-white mb-3">franklisk.com</h4>
+                            <h4 class="text-sm font-medium text-white mb-3">Test as Frank</h4>
                             <div class="flex gap-2">
-                                <button onclick="testFrankOnFranklisk()" class="flex-1 px-3 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
-                                    As Frank
-                                </button>
-                                <button onclick="testCatOnFranklisk()" class="flex-1 px-3 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors">
-                                    As Cat
+                                <select id="frankDomainSelect" onchange="updateFrankHelper()" class="flex-1 px-3 py-2 bg-dark-bg border border-dark-border text-white text-sm rounded-lg">
+                                    <option value="franklisk.com">franklisk.com</option>
+                                    <option value="franklinlisk.com">franklinlisk.com</option>
+                                    <option value="catmoodyisabusive.com">catmoodyisabusive.com</option>
+                                    <option value="summersavefile.com">summersavefile.com</option>
+                                </select>
+                                <button onclick="testAsFrank()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                    Test
                                 </button>
                             </div>
-                            <p id="frankliskTestHelper" class="text-xs text-dark-muted mt-2">Loading...</p>
+                            <p id="frankTestHelper" class="text-xs text-dark-muted mt-2">Loading...</p>
                         </div>
 
-                        <!-- catmoodyisabusive.com card -->
+                        <!-- Test as Cat card -->
                         <div class="bg-dark-surface border border-dark-border rounded-xl p-4">
-                            <h4 class="text-sm font-medium text-white mb-3">catmoodyisabusive.com</h4>
+                            <h4 class="text-sm font-medium text-white mb-3">Test as Cat</h4>
                             <div class="flex gap-2">
-                                <button onclick="testFrankOnCatmoody()" class="flex-1 px-3 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
-                                    As Frank
-                                </button>
-                                <button onclick="testCatOnCatmoody()" class="flex-1 px-3 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors">
-                                    As Cat
+                                <select id="catDomainSelect" onchange="updateCatHelper()" class="flex-1 px-3 py-2 bg-dark-bg border border-dark-border text-white text-sm rounded-lg">
+                                    <option value="franklisk.com">franklisk.com</option>
+                                    <option value="franklinlisk.com">franklinlisk.com</option>
+                                    <option value="catmoodyisabusive.com">catmoodyisabusive.com</option>
+                                    <option value="summersavefile.com">summersavefile.com</option>
+                                </select>
+                                <button onclick="testAsCat()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors">
+                                    Test
                                 </button>
                             </div>
-                            <p id="catmoodyTestHelper" class="text-xs text-dark-muted mt-2">Loading...</p>
+                            <p id="catTestHelper" class="text-xs text-dark-muted mt-2">Loading...</p>
                         </div>
                     </div>
 
@@ -2133,8 +2139,8 @@ https://www.domesticshelters.org/"></textarea>
                 // Load overview quote
                 quotes.loadOverviewQuote();
 
-                // Load test card redirect info
-                escapeFundUI.loadTestCardInfo();
+                // Initialize test card helper text
+                escapeFundUI.initTestCardHelpers();
 
             } catch (error) {
                 console.error('Error loading dashboard modules:', error);

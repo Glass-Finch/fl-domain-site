@@ -16,6 +16,10 @@
 import { deviceDetector } from './device-detector.js';
 import supabaseConfig from './supabase-config.js';
 
+// Domain configuration
+const CAT_REDIRECT_DOMAIN = 'catmoodyisabusive.com';
+const FRANK_PRIMARY_DOMAIN = 'franklisk.com';
+
 // Default configuration for device-specific URLs
 // These are used as fallback if database is unavailable
 const DEFAULT_DEVICE_CONFIGS = {
@@ -217,7 +221,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     const pathname = window.location.pathname;
     const urlParams = new URLSearchParams(window.location.search);
     const hasSourceParam = urlParams.has('source');
-    const isCatMoodyDomain = hostname.includes('catmoodyisabusive.com');
+    const isCatDomain = hostname.includes(CAT_REDIRECT_DOMAIN);
     const isHomepage = pathname === '/';
 
     // DEBUG: Log all decision variables
@@ -229,7 +233,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         hostname,
         pathname,
         hasSourceParam,
-        isCatMoodyDomain,
+        isCatDomain,
         isHomepage,
         isFrankDevice,
         isCatDevice,
@@ -251,13 +255,13 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         console.log('🐱 Device detected as CAT');
 
         // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
-        if (!isCatMoodyDomain) {
-            console.log('🐱 BRANCH: Cat on non-catmoodyisabusive domain → redirecting to catmoodyisabusive.com');
+        if (!isCatDomain) {
+            console.log(`🐱 BRANCH: Cat on non-${CAT_REDIRECT_DOMAIN} domain → redirecting`);
             // Preserve device override param for cross-origin testing
             const deviceParam = urlParams.get('device');
             const redirectUrl = deviceParam
-                ? `https://catmoodyisabusive.com?source=frank&device=${deviceParam}`
-                : 'https://catmoodyisabusive.com?source=frank';
+                ? `https://${CAT_REDIRECT_DOMAIN}?source=frank&device=${deviceParam}`
+                : `https://${CAT_REDIRECT_DOMAIN}?source=frank`;
             console.log('🐱 Redirect URL:', redirectUrl);
             window.location.href = redirectUrl;
             return;
@@ -265,35 +269,35 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
 
         // Cat on catmoodyisabusive.com always gets the iframe experience
         // (rotating URLs + banner, regardless of entry point)
-        console.log('🐱 Cat on catmoodyisabusive.com → loading iframe with rotating URLs');
+        console.log(`🐱 Cat on ${CAT_REDIRECT_DOMAIN} → loading iframe with rotating URLs`);
     }
     // Frank's device redirect logic
     else if (isFrankDevice) {
         console.log('👤 Device detected as FRANK');
 
         // If Frank is on catmoodyisabusive.com, redirect to franklisk.com
-        if (isCatMoodyDomain) {
-            console.log('👤 BRANCH: Frank on catmoodyisabusive.com → redirecting to franklisk.com');
+        if (isCatDomain) {
+            console.log(`👤 BRANCH: Frank on ${CAT_REDIRECT_DOMAIN} → redirecting to ${FRANK_PRIMARY_DOMAIN}`);
             // Preserve device override param for cross-origin testing
             const deviceParam = urlParams.get('device');
             const redirectUrl = deviceParam
-                ? `https://franklisk.com?device=${deviceParam}`
-                : 'https://franklisk.com';
+                ? `https://${FRANK_PRIMARY_DOMAIN}?device=${deviceParam}`
+                : `https://${FRANK_PRIMARY_DOMAIN}`;
             window.location.href = redirectUrl;
             return;
         }
 
-        console.log('👤 BRANCH: Frank on franklisk.com → loading iframe normally');
+        console.log('👤 BRANCH: Frank on current domain → loading iframe normally');
     }
     // Other visitor redirect logic
     else {
         console.log('👤 Device detected as OTHER (not Frank or Cat)');
 
-        // If other visitor is on catmoodyisabusive.com homepage, redirect to other_direct URL (if set)
-        if (isCatMoodyDomain && isHomepage) {
+        // On homepage of ANY domain, use other_direct URL if set (flying-monkey page)
+        if (isHomepage) {
             const otherDirectUrl = DEVICE_CONFIGS.other_direct;
             if (otherDirectUrl) {
-                console.log('👤 BRANCH: Other visitor on catmoodyisabusive.com homepage → redirecting to other_direct');
+                console.log('👤 BRANCH: Other visitor on homepage → redirecting to other_direct');
                 console.log('👤 other_direct URL:', otherDirectUrl);
                 window.location.href = otherDirectUrl;
                 return;
