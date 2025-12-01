@@ -92,26 +92,44 @@
             loadSEOData();
         });
         
+        // Domain to title case mapping
+        function getDomainTitle(hostname) {
+            const titleMap = {
+                'franklisk.com': 'FrankLisk.com',
+                'franklinlisk.com': 'FranklinLisk.com',
+                'catmoodyisabusive.com': 'CatMoodyIsAbusive.com',
+                'summersavefile.com': 'SummerSaveFile.com',
+                'fucktheseahawks.com': 'FuckTheSeahawks.com',
+                'notfranklisk.com': 'NotFrankLisk.com',
+                'forcemeetsobject.com': 'ForceMeetsObject.com'
+            };
+            return titleMap[hostname] || hostname;
+        }
+
         function loadSEOData() {
             const seo = SEO_CONFIG.seo;
-            
+
+            // Generate dynamic title from current hostname
+            const hostname = window.location.hostname;
+            const domainTitle = getDomainTitle(hostname);
+
             // Update title and meta tags
-            document.getElementById('page-title').textContent = seo.title;
+            document.getElementById('page-title').textContent = domainTitle;
             document.getElementById('meta-description').setAttribute('content', seo.description);
             document.getElementById('meta-keywords').setAttribute('content', seo.keywords.join(', '));
             document.getElementById('meta-author').setAttribute('content', SEO_CONFIG.primaryName);
             document.getElementById('canonical-url').setAttribute('href', seo.canonicalUrl);
-            
+
             // Update Open Graph tags
-            document.getElementById('og-title').setAttribute('content', seo.title);
+            document.getElementById('og-title').setAttribute('content', domainTitle);
             document.getElementById('og-description').setAttribute('content', seo.description);
             document.getElementById('og-type').setAttribute('content', seo.ogType);
             document.getElementById('og-url').setAttribute('content', seo.canonicalUrl);
-            
+
             // Update Twitter tags
-            document.getElementById('twitter-title').setAttribute('content', seo.title);
+            document.getElementById('twitter-title').setAttribute('content', domainTitle);
             document.getElementById('twitter-description').setAttribute('content', seo.description);
-            
+
             // Load structured data
             document.getElementById('person-schema').textContent = JSON.stringify(seo.personSchema);
             document.getElementById('business-schema').textContent = JSON.stringify(seo.businessSchema);

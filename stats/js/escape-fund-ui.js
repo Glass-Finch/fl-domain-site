@@ -246,6 +246,8 @@ function getHelperTextForDomain(domain) {
     const frankUrl = iframeSettings?.frank || 'Not set';
     const catUrls = iframeSettings?.cat || [];
     const defaultUrl = iframeSettings?.default || 'Not set';
+    const otherRedirectCatDomain = iframeSettings?.other_direct_cat_domain;
+    const otherRedirectOtherDomains = iframeSettings?.other_direct_other_domains;
 
     let frankText, catText, otherText;
 
@@ -253,14 +255,19 @@ function getHelperTextForDomain(domain) {
         // On catmoodyisabusive.com: Frank redirects away, Cat sees rotating URLs
         frankText = `Frank → Redirects to https://franklisk.com`;
         catText = `Cat → ${catUrls.length} rotating URLs`;
+        // Others: use catmoodyisabusive.com-specific redirect, or default iframe
+        otherText = otherRedirectCatDomain
+            ? `Others → Redirects to ${otherRedirectCatDomain}`
+            : `Others → ${defaultUrl}`;
     } else {
         // On other domains: Frank stays, Cat redirects to catmoodyisabusive.com
         frankText = `Frank → ${frankUrl}`;
         catText = `Cat → Redirects to https://catmoodyisabusive.com`;
+        // Others: use other-domains-specific redirect, or default iframe
+        otherText = otherRedirectOtherDomains
+            ? `Others → Redirects to ${otherRedirectOtherDomains}`
+            : `Others → ${defaultUrl}`;
     }
-
-    // Others always use defaultUrl
-    otherText = `Others → ${defaultUrl}`;
 
     return { frankText, catText, otherText };
 }

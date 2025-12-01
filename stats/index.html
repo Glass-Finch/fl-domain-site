@@ -475,6 +475,9 @@
                                     <option value="franklinlisk.com">franklinlisk.com</option>
                                     <option value="catmoodyisabusive.com">catmoodyisabusive.com</option>
                                     <option value="summersavefile.com">summersavefile.com</option>
+                                    <option value="fucktheseahawks.com">fucktheseahawks.com</option>
+                                    <option value="notfranklisk.com">notfranklisk.com</option>
+                                    <option value="forcemeetsobject.com">forcemeetsobject.com</option>
                                 </select>
                                 <button onclick="testAsFrank()" class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
                                     Test
@@ -492,6 +495,9 @@
                                     <option value="franklinlisk.com">franklinlisk.com</option>
                                     <option value="catmoodyisabusive.com">catmoodyisabusive.com</option>
                                     <option value="summersavefile.com">summersavefile.com</option>
+                                    <option value="fucktheseahawks.com">fucktheseahawks.com</option>
+                                    <option value="notfranklisk.com">notfranklisk.com</option>
+                                    <option value="forcemeetsobject.com">forcemeetsobject.com</option>
                                 </select>
                                 <button onclick="testAsCat()" class="px-4 py-2 bg-brand-pink hover:bg-pink-600 text-white text-sm font-medium rounded-lg transition-colors">
                                     Test
@@ -1405,13 +1411,21 @@ https://www.domesticshelters.org/"></textarea>
                             </div>
 
                             <div class="pt-4 border-t border-dark-border">
-                                <h4 class="text-sm font-medium text-white mb-4">Direct Visit Redirect</h4>
-                                <p class="text-xs text-dark-muted mb-4">Where to redirect non-Cat visitors who visit catmoodyisabusive.com directly</p>
+                                <h4 class="text-sm font-medium text-white mb-4">Direct Visit Redirects</h4>
+                                <p class="text-xs text-dark-muted mb-4">Where to redirect "other" visitors (non-Frank, non-Cat) based on which domain they visit. Leave blank to disable redirect.</p>
 
-                                <div>
-                                    <label class="block text-sm font-medium text-dark-text mb-2">General Visitor URL</label>
-                                    <input type="url" id="otherDirectUrl" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://franklisk.com">
-                                    <p class="text-xs text-dark-muted mt-1">Non-Cat visitors on catmoodyisabusive.com homepage are redirected here</p>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-dark-text mb-2">catmoodyisabusive.com Redirect</label>
+                                        <input type="url" id="otherDirectCatDomain" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://franklisk.com">
+                                        <p class="text-xs text-dark-muted mt-1">Other visitors on catmoodyisabusive.com → redirect here</p>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-dark-text mb-2">Other Domains Redirect</label>
+                                        <input type="url" id="otherDirectOtherDomains" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://catmoodyisabusive.com">
+                                        <p class="text-xs text-dark-muted mt-1">Other visitors on franklisk.com, franklinlisk.com, etc. → redirect here</p>
+                                    </div>
                                 </div>
                             </div>
 
