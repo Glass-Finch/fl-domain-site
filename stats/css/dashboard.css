@@ -87,11 +87,21 @@
 .table-scroll-container {
     max-height: 400px;
     overflow-y: auto;
+    overflow-x: auto;
+}
+
+.table-scroll-container table {
+    min-width: 1200px;
 }
 
 .table-scroll-container-tall {
     max-height: 500px;
     overflow-y: auto;
+    overflow-x: auto;
+}
+
+.table-scroll-container-tall table {
+    min-width: 1200px;
 }
 
 /* Blog post content styling */

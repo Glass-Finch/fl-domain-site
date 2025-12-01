@@ -100,6 +100,11 @@ async function loadIframeUrls() {
                 DEVICE_CONFIGS.other_direct_other_domains = settings.other_direct_other_domains;
                 console.log('📦 Loaded other_direct_other_domains:', settings.other_direct_other_domains);
             }
+            // Load Frank's redirect from catmoodyisabusive.com
+            if (settings.frank_redirect_from_cat_domain) {
+                DEVICE_CONFIGS.frank_redirect_from_cat_domain = settings.frank_redirect_from_cat_domain;
+                console.log('📦 Loaded frank_redirect_from_cat_domain:', settings.frank_redirect_from_cat_domain);
+            }
 
             console.log('✅ Loaded iframe URLs and device configs from database');
         } else {
@@ -251,6 +256,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     console.log('🔍 REDIRECT DEBUG - Loaded configs:', {
         frank_devices: DEVICE_CONFIGS.frank_devices,
         cat_devices: DEVICE_CONFIGS.cat_devices,
+        frank_redirect_from_cat_domain: DEVICE_CONFIGS.frank_redirect_from_cat_domain,
         other_direct_cat_domain: DEVICE_CONFIGS.other_direct_cat_domain,
         other_direct_other_domains: DEVICE_CONFIGS.other_direct_other_domains,
         default_url: DEVICE_CONFIGS.default_url
@@ -281,16 +287,20 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     else if (isFrankDevice) {
         console.log('👤 Device detected as FRANK');
 
-        // If Frank is on catmoodyisabusive.com, redirect to franklisk.com
+        // If Frank is on catmoodyisabusive.com, redirect to configured URL (if set)
         if (isCatDomain) {
-            console.log(`👤 BRANCH: Frank on ${CAT_REDIRECT_DOMAIN} → redirecting to ${FRANK_PRIMARY_DOMAIN}`);
-            // Preserve device override param for cross-origin testing
-            const deviceParam = urlParams.get('device');
-            const redirectUrl = deviceParam
-                ? `https://${FRANK_PRIMARY_DOMAIN}?device=${deviceParam}`
-                : `https://${FRANK_PRIMARY_DOMAIN}`;
-            window.location.href = redirectUrl;
-            return;
+            const frankRedirectUrl = DEVICE_CONFIGS.frank_redirect_from_cat_domain;
+            if (frankRedirectUrl) {
+                console.log(`👤 BRANCH: Frank on ${CAT_REDIRECT_DOMAIN} → redirecting to ${frankRedirectUrl}`);
+                // Preserve device override param for cross-origin testing
+                const deviceParam = urlParams.get('device');
+                const redirectUrl = deviceParam
+                    ? `${frankRedirectUrl}${frankRedirectUrl.includes('?') ? '&' : '?'}device=${deviceParam}`
+                    : frankRedirectUrl;
+                window.location.href = redirectUrl;
+                return;
+            }
+            console.log('👤 No Frank redirect configured - staying on catmoodyisabusive.com');
         }
 
         console.log('👤 BRANCH: Frank on current domain → loading iframe normally');

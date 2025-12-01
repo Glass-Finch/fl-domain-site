@@ -753,6 +753,12 @@
                                                 </div>
                                                 <div class="table-resize-handle"></div>
                                             </th>
+                                            <th class="analytics-table-th table-resizable hidden lg:table-cell" style="width: 10%; position: relative;">
+                                                <div class="flex items-center justify-between pr-4">
+                                                    <span>Entry Domain</span>
+                                                </div>
+                                                <div class="table-resize-handle"></div>
+                                            </th>
                                             <th class="analytics-table-th table-resizable cursor-pointer hover:bg-dark-elevated" style="width: 10%; position: relative;" data-sort-column="total_time_seconds">
                                                 <div class="flex items-center justify-between pr-4">
                                                     <span>Duration</span>
@@ -778,7 +784,7 @@
                                     </thead>
                                     <tbody id="sessionsTableBody" class="divide-y divide-dark-border">
                                         <tr>
-                                            <td colspan="10" class="px-6 py-8 text-center">
+                                            <td colspan="11" class="px-6 py-8 text-center">
                                                 <div class="loading-spinner mx-auto mb-2"></div>
                                                 <div class="text-dark-muted">Loading sessions...</div>
                                             </td>
@@ -1411,18 +1417,24 @@ https://www.domesticshelters.org/"></textarea>
                             </div>
 
                             <div class="pt-4 border-t border-dark-border">
-                                <h4 class="text-sm font-medium text-white mb-4">Direct Visit Redirects</h4>
-                                <p class="text-xs text-dark-muted mb-4">Where to redirect "other" visitors (non-Frank, non-Cat) based on which domain they visit. Leave blank to disable redirect.</p>
+                                <h4 class="text-sm font-medium text-white mb-4">Cross-Domain Redirects</h4>
+                                <p class="text-xs text-dark-muted mb-4">Configure where visitors go when on specific domains. Leave blank to disable redirect.</p>
 
                                 <div class="space-y-4">
                                     <div>
-                                        <label class="block text-sm font-medium text-dark-text mb-2">catmoodyisabusive.com Redirect</label>
+                                        <label class="block text-sm font-medium text-dark-text mb-2">Frank on catmoodyisabusive.com</label>
+                                        <input type="url" id="frankRedirectFromCatDomain" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://franklisk.com">
+                                        <p class="text-xs text-dark-muted mt-1">Where Frank goes when visiting catmoodyisabusive.com</p>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium text-dark-text mb-2">Others on catmoodyisabusive.com</label>
                                         <input type="url" id="otherDirectCatDomain" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://franklisk.com">
                                         <p class="text-xs text-dark-muted mt-1">Other visitors on catmoodyisabusive.com → redirect here</p>
                                     </div>
 
                                     <div>
-                                        <label class="block text-sm font-medium text-dark-text mb-2">Other Domains Redirect</label>
+                                        <label class="block text-sm font-medium text-dark-text mb-2">Others on Other Domains</label>
                                         <input type="url" id="otherDirectOtherDomains" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-white text-sm" placeholder="https://catmoodyisabusive.com">
                                         <p class="text-xs text-dark-muted mt-1">Other visitors on franklisk.com, franklinlisk.com, etc. → redirect here</p>
                                     </div>

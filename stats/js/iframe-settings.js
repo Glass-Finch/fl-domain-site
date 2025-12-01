@@ -50,6 +50,12 @@ export async function loadIframeSettings() {
             otherDirectOtherDomainsInput.value = settings.other_direct_other_domains;
         }
 
+        // Load Frank's redirect from catmoodyisabusive.com
+        const frankRedirectInput = document.getElementById('frankRedirectFromCatDomain');
+        if (frankRedirectInput && settings.frank_redirect_from_cat_domain) {
+            frankRedirectInput.value = settings.frank_redirect_from_cat_domain;
+        }
+
     } catch (error) {
         console.error('Error in loadIframeSettings:', error);
     }
@@ -106,6 +112,12 @@ export async function saveIframeSettings() {
         // Add optional redirect URL for other visitors on other domains
         if (otherDirectOtherDomainsInput && otherDirectOtherDomainsInput.value.trim()) {
             settings.other_direct_other_domains = otherDirectOtherDomainsInput.value.trim();
+        }
+
+        // Add optional redirect URL for Frank on catmoodyisabusive.com
+        const frankRedirectInput = document.getElementById('frankRedirectFromCatDomain');
+        if (frankRedirectInput && frankRedirectInput.value.trim()) {
+            settings.frank_redirect_from_cat_domain = frankRedirectInput.value.trim();
         }
 
         // Save to database

@@ -252,8 +252,11 @@ function getHelperTextForDomain(domain) {
     let frankText, catText, otherText;
 
     if (isCatDomain) {
-        // On catmoodyisabusive.com: Frank redirects away, Cat sees rotating URLs
-        frankText = `Frank → Redirects to https://franklisk.com`;
+        // On catmoodyisabusive.com: Frank redirects away (if configured), Cat sees rotating URLs
+        const frankRedirect = iframeSettings?.frank_redirect_from_cat_domain;
+        frankText = frankRedirect
+            ? `Frank → Redirects to ${frankRedirect}`
+            : `Frank → Stays on page (default iframe)`;
         catText = `Cat → ${catUrls.length} rotating URLs`;
         // Others: use catmoodyisabusive.com-specific redirect, or default iframe
         otherText = otherRedirectCatDomain
