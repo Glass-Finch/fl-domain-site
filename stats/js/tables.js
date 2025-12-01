@@ -13,8 +13,22 @@ import { parseIOSVersion, formatIOSVersion, getDeviceFingerprint } from './devic
 // Use shared formatDateWithTimezone
 const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
 
-// Default column widths for tables (updated for iOS Ver + Device Label columns)
-const SESSIONS_TABLE_WIDTHS = ['13%', '13%', '15%', '9%', '9%', '8%', '10%', '9%', '9%', '8%'];
+// Default column widths for tables (updated for iOS Ver + Device Label + Entry Domain columns)
+const SESSIONS_TABLE_WIDTHS = ['12%', '12%', '13%', '8%', '8%', '7%', '9%', '10%', '8%', '7%', '6%'];
+
+/**
+ * Extract domain from URL for historical data fallback
+ * @param {string} url - URL to extract domain from
+ * @returns {string|null} Domain or null if extraction fails
+ */
+function extractDomain(url) {
+    if (!url) return null;
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return null;
+    }
+}
 const UNIQUE_VISITORS_WIDTHS = ['12%', '15%', '8%', '8%', '8%', '10%', '10%', '7%', '10%', '10%', '8%', '8%'];
 const INTERACTIONS_TABLE_WIDTHS = ['50%', '20%', '15%', '15%'];
 
@@ -305,7 +319,7 @@ function renderSessionsTable(data) {
     if (!data || data.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="10" class="${TableClasses.emptyRow}">
+                <td colspan="11" class="${TableClasses.emptyRow}">
                     No visitor sessions found for the selected period
                 </td>
             </tr>
@@ -354,6 +368,9 @@ function renderSessionsTable(data) {
                         `<span class="px-2 py-1 text-xs bg-brand-blue bg-opacity-20 text-brand-blue rounded">${session.device_label}</span>` :
                         `<button class="device-label-btn px-2 py-1 text-xs bg-dark-elevated hover:bg-dark-border text-dark-text rounded" data-session-id="${session.id}" data-fingerprint="${fingerprint.fingerprint_key}">Label</button>`
                     }
+                </td>
+                <td class="px-6 py-4 text-sm text-dark-text truncate max-w-[100px] hidden lg:table-cell" title="${session.entry_domain || extractDomain(session.landing_page) || '-'}">
+                    ${session.entry_domain || extractDomain(session.landing_page) || '-'}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-dark-text">
                     ${Math.round((session.total_time_seconds || 0) / 60)}m
