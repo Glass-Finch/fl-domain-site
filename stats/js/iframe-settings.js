@@ -25,7 +25,8 @@ export async function loadIframeSettings() {
         const frankInput = document.getElementById('frankIframeUrl');
         const catTextarea = document.getElementById('catIframeUrls');
         const defaultInput = document.getElementById('defaultIframeUrl');
-        const otherDirectInput = document.getElementById('otherDirectUrl');
+        const otherDirectCatDomainInput = document.getElementById('otherDirectCatDomain');
+        const otherDirectOtherDomainsInput = document.getElementById('otherDirectOtherDomains');
 
         if (frankInput && settings.frank) {
             frankInput.value = settings.frank;
@@ -39,8 +40,14 @@ export async function loadIframeSettings() {
             defaultInput.value = settings.default;
         }
 
-        if (otherDirectInput && settings.other_direct) {
-            otherDirectInput.value = settings.other_direct;
+        // Load redirect for other visitors on catmoodyisabusive.com
+        if (otherDirectCatDomainInput && settings.other_direct_cat_domain) {
+            otherDirectCatDomainInput.value = settings.other_direct_cat_domain;
+        }
+
+        // Load redirect for other visitors on other domains
+        if (otherDirectOtherDomainsInput && settings.other_direct_other_domains) {
+            otherDirectOtherDomainsInput.value = settings.other_direct_other_domains;
         }
 
     } catch (error) {
@@ -55,7 +62,8 @@ export async function saveIframeSettings() {
     const frankInput = document.getElementById('frankIframeUrl');
     const catTextarea = document.getElementById('catIframeUrls');
     const defaultInput = document.getElementById('defaultIframeUrl');
-    const otherDirectInput = document.getElementById('otherDirectUrl');
+    const otherDirectCatDomainInput = document.getElementById('otherDirectCatDomain');
+    const otherDirectOtherDomainsInput = document.getElementById('otherDirectOtherDomains');
     const status = document.getElementById('iframeSettingsStatus');
 
     if (!frankInput || !catTextarea || !defaultInput || !status) return;
@@ -90,9 +98,14 @@ export async function saveIframeSettings() {
             default: defaultInput.value.trim()
         };
 
-        // Add optional redirect URL for non-Cat visitors on catmoodyisabusive.com
-        if (otherDirectInput && otherDirectInput.value.trim()) {
-            settings.other_direct = otherDirectInput.value.trim();
+        // Add optional redirect URL for other visitors on catmoodyisabusive.com
+        if (otherDirectCatDomainInput && otherDirectCatDomainInput.value.trim()) {
+            settings.other_direct_cat_domain = otherDirectCatDomainInput.value.trim();
+        }
+
+        // Add optional redirect URL for other visitors on other domains
+        if (otherDirectOtherDomainsInput && otherDirectOtherDomainsInput.value.trim()) {
+            settings.other_direct_other_domains = otherDirectOtherDomainsInput.value.trim();
         }
 
         // Save to database

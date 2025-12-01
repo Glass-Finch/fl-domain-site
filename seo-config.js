@@ -11,7 +11,7 @@ const SEO_CONFIG = {
     
     // Contact Information
     email: "admin@franklisk.com",
-    domains: ["notfranklisk.com", "franklinlisk.com", "franklisk.com", "catmoodyisabusive.com", "forcemeetsobject.com", "summersavefile.com"],
+    domains: ["notfranklisk.com", "franklinlisk.com", "franklisk.com", "catmoodyisabusive.com", "forcemeetsobject.com", "summersavefile.com", "fucktheseahawks.com"],
     
     // Professions/Interests (for keyword targeting)
     professions: [
@@ -58,7 +58,8 @@ const SEO_CONFIG = {
             "https://notfranklisk.com",
             "https://catmoodyisabusive.com",
             "https://forcemeetsobject.com",
-            "https://summersavefile.com"
+            "https://summersavefile.com",
+            "https://fucktheseahawks.com"
         ],
         
         // Open Graph specific
@@ -120,7 +121,8 @@ const SEO_CONFIG = {
                 "https://notfranklisk.com",
                 "https://catmoodyisabusive.com",
                 "https://forcemeetsobject.com",
-                "https://summersavefile.com"
+                "https://summersavefile.com",
+                "https://fucktheseahawks.com"
             ]
         },
         

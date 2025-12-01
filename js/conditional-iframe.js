@@ -90,10 +90,15 @@ async function loadIframeUrls() {
             if (settings.default) {
                 DEVICE_CONFIGS.default_url = settings.default;
             }
-            // Load redirect URL for non-Cat visitors on catmoodyisabusive.com
-            if (settings.other_direct) {
-                DEVICE_CONFIGS.other_direct = settings.other_direct;
-                console.log('📦 Loaded other_direct:', settings.other_direct);
+            // Load redirect URL for other visitors on catmoodyisabusive.com
+            if (settings.other_direct_cat_domain) {
+                DEVICE_CONFIGS.other_direct_cat_domain = settings.other_direct_cat_domain;
+                console.log('📦 Loaded other_direct_cat_domain:', settings.other_direct_cat_domain);
+            }
+            // Load redirect URL for other visitors on other domains
+            if (settings.other_direct_other_domains) {
+                DEVICE_CONFIGS.other_direct_other_domains = settings.other_direct_other_domains;
+                console.log('📦 Loaded other_direct_other_domains:', settings.other_direct_other_domains);
             }
 
             console.log('✅ Loaded iframe URLs and device configs from database');
@@ -246,7 +251,8 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     console.log('🔍 REDIRECT DEBUG - Loaded configs:', {
         frank_devices: DEVICE_CONFIGS.frank_devices,
         cat_devices: DEVICE_CONFIGS.cat_devices,
-        other_direct: DEVICE_CONFIGS.other_direct,
+        other_direct_cat_domain: DEVICE_CONFIGS.other_direct_cat_domain,
+        other_direct_other_domains: DEVICE_CONFIGS.other_direct_other_domains,
         default_url: DEVICE_CONFIGS.default_url
     });
 
@@ -293,17 +299,32 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     else {
         console.log('👤 Device detected as OTHER (not Frank or Cat)');
 
-        // On homepage of ANY domain, use other_direct URL if set (flying-monkey page)
+        // On homepage, optionally redirect based on which domain they're on
         if (isHomepage) {
-            const otherDirectUrl = DEVICE_CONFIGS.other_direct;
+            // Choose the correct redirect URL based on current domain
+            const otherDirectUrl = isCatDomain
+                ? DEVICE_CONFIGS.other_direct_cat_domain
+                : DEVICE_CONFIGS.other_direct_other_domains;
+
+            console.log('👤 Checking redirect for domain:', hostname);
+            console.log('👤 isCatDomain:', isCatDomain);
+            console.log('👤 Applicable redirect URL:', otherDirectUrl || 'none set');
+
             if (otherDirectUrl) {
-                console.log('👤 BRANCH: Other visitor on homepage → redirecting to other_direct');
-                console.log('👤 other_direct URL:', otherDirectUrl);
-                window.location.href = otherDirectUrl;
-                return;
+                try {
+                    const targetHostname = new URL(otherDirectUrl).hostname;
+                    if (targetHostname !== hostname) {
+                        console.log('👤 BRANCH: Other visitor → redirecting');
+                        console.log('👤 Redirect URL:', otherDirectUrl);
+                        window.location.href = otherDirectUrl;
+                        return;
+                    }
+                    console.log('👤 Redirect URL is same domain - staying on page');
+                } catch (e) {
+                    console.log('👤 Invalid redirect URL - staying on page');
+                }
             } else {
-                console.log('👤 other_direct not set in database - loading iframe normally');
-                // Fall through to load iframe
+                console.log('👤 No redirect URL configured for this domain - staying on page');
             }
         }
 
