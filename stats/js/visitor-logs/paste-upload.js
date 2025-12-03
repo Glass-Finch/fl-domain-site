@@ -80,7 +80,7 @@ function parseEntry(lines) {
             event.landed_title = title;
         }
         // Handle landed URL (indented https:// line)
-        else if (line.match(/^\s*https:\/\/secretblog/)) {
+        else if (line.match(/^\s*https?:\/\//)) {
             event.landed_url = line.trim();
         }
         // Skip "Record ID" line
