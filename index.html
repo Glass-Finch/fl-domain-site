@@ -115,6 +115,7 @@
 
             // Update title and meta tags
             document.getElementById('page-title').textContent = domainTitle;
+            document.title = domainTitle;  // Set browser tab title directly
             document.getElementById('meta-description').setAttribute('content', seo.description);
             document.getElementById('meta-keywords').setAttribute('content', seo.keywords.join(', '));
             document.getElementById('meta-author').setAttribute('content', SEO_CONFIG.primaryName);
