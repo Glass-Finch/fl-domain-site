@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>This Domain Is Reserved</title>
+
+    <!-- Prevent indexing -->
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'dark-bg': '#0a0a14',
+                        'dark-surface': '#12121f',
+                        'dark-border': '#1e1e32',
+                        'dark-text': '#e8e8e8',
+                        'dark-muted': '#8a8a9a',
+                        'accent-blue': '#516CF1',
+                        'accent-purple': '#8D4FF1',
+                        'accent-warning': '#ff6b35'
+                    },
+                    fontFamily: {
+                        'sans': ['Poppins', 'system-ui', 'sans-serif'],
+                        'mono': ['Special Elite', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html { scroll-behavior: smooth; }
+
+        /* Subtle fade in */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            opacity: 0;
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .delay-3 { animation-delay: 0.3s; }
+        .delay-4 { animation-delay: 0.4s; }
+        .delay-5 { animation-delay: 0.5s; }
+        .delay-6 { animation-delay: 0.6s; }
+
+        /* List marker */
+        .marker::before {
+            content: '>';
+            color: #516CF1;
+            font-family: 'Special Elite', monospace;
+            margin-right: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        /* Callout box */
+        .callout {
+            border-left: 3px solid #8D4FF1;
+            background: rgba(141, 79, 241, 0.08);
+        }
+
+        /* Escape fund highlight */
+        .escape-fund {
+            background: linear-gradient(135deg, rgba(81, 108, 241, 0.15), rgba(141, 79, 241, 0.15));
+            border: 1px solid rgba(141, 79, 241, 0.3);
+        }
+
+        /* Choice boxes */
+        .choice-stop {
+            border-left: 3px solid #516CF1;
+            background: rgba(81, 108, 241, 0.08);
+        }
+
+        .choice-continue {
+            border-left: 3px solid #8D4FF1;
+            background: rgba(141, 79, 241, 0.08);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .fade-in { animation: none; opacity: 1; }
+            html { scroll-behavior: auto; }
+        }
+    </style>
+</head>
+
+<body class="bg-dark-bg text-dark-text min-h-screen font-sans leading-relaxed">
+
+    <main class="max-w-xl mx-auto px-5 py-10 md:py-16">
+
+        <!-- Hero -->
+        <header class="mb-12 md:mb-16 fade-in delay-1">
+            <h1 class="font-mono text-accent-blue text-2xl sm:text-3xl md:text-4xl leading-tight tracking-wide mb-6">
+                catmoodyisabusive.com
+            </h1>
+            <p class="text-base md:text-lg text-dark-text mb-4">
+                This site is prepared to publish documented proof of abusive control.
+            </p>
+            <p class="text-base md:text-lg text-dark-text mb-4">
+                Right now, it is empty.
+            </p>
+            <p class="text-base md:text-lg text-dark-text">
+                It will stay empty as long as the coercive control stops.
+            </p>
+        </header>
+
+        <!-- What Stopping Means -->
+        <section class="mb-10 md:mb-14 fade-in delay-2">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-accent-purple mb-4">
+                Stopping Means Frank Has Full Autonomy
+            </h2>
+            <p class="text-sm md:text-base text-dark-text mb-4">
+                Without surveillance or punishment:
+            </p>
+            <ul class="space-y-2 text-sm md:text-base text-dark-text">
+                <li class="flex marker">Private use of his phone, messages, and email</li>
+                <li class="flex marker">Sole control of his devices and social media</li>
+                <li class="flex marker">Freedom to see and talk to anyone he chooses</li>
+                <li class="flex marker">Space for his own relationships and feelings</li>
+            </ul>
+        </section>
+
+        <!-- Verification -->
+        <section class="mb-10 md:mb-14 fade-in delay-3">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-accent-purple mb-4">
+                Verification
+            </h2>
+            <div class="callout rounded-lg p-4 space-y-4">
+                <p class="text-sm md:text-base text-dark-text">
+                    You impersonated Frank on this website. Therefore, I cannot trust texts or emails, leaving me with only phone calls.
+                </p>
+                <p class="text-sm md:text-base text-dark-text">
+                    I need to hear his real voice on a private call to know he is free. It can be brief. He can be angry. He can tell me to leave him alone. I need to hear him say it in his own words though, where it will be clear to me if he is censoring on your behalf.
+                </p>
+                <p class="text-sm md:text-base text-dark-text">
+                    This is not about reconnection. It's the only way I have to verify my friend who I care deeply about is safe.
+                </p>
+            </div>
+        </section>
+
+        <!-- What Happens Next -->
+        <section class="mb-10 md:mb-14 fade-in delay-4">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-accent-purple mb-4">
+                What Happens Next
+            </h2>
+            <div class="space-y-4 mb-6">
+                <div class="choice-stop rounded-lg p-4">
+                    <p class="text-sm md:text-base text-dark-text">
+                        <strong class="text-accent-blue">If Frank is free and I can verify it:</strong>
+                        This site disappears. No one sees anything.
+                    </p>
+                </div>
+                <div class="choice-continue rounded-lg p-4">
+                    <p class="text-sm md:text-base text-dark-text">
+                        <strong class="text-accent-purple">If there is no proof Frank is free:</strong>
+                        All documentation will be published and made easy to find online.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- The Choice -->
+        <section class="mb-10 md:mb-14 fade-in delay-5">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-accent-purple mb-4">
+                The Choice Is Yours
+            </h2>
+            <p class="text-sm md:text-base text-dark-text mb-4">
+                Stop the control, and nothing is published.
+            </p>
+            <p class="text-sm md:text-base text-dark-text">
+                Continue, and the proof will be released to alert the community and protect others from similar harm.
+            </p>
+            <div class="escape-fund rounded-lg p-4 mt-6">
+                <p class="text-sm md:text-base text-dark-text">
+                    Current contribution to his escape fund from your visits:
+                </p>
+                <p class="text-2xl font-bold text-accent-purple mt-2" id="escapeFundAmount">
+                    $24,000
+                </p>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="pt-6 border-t border-dark-border fade-in delay-6">
+        </footer>
+
+        <div class="h-8"></div>
+
+    </main>
+
+    <!-- Escape Fund Script (optional - can fetch from database) -->
+    <script type="module">
+        // If you want to dynamically load the escape fund amount:
+        // import { getEscapeFund } from './js/escape-fund.js';
+        // const fund = await getEscapeFund();
+        // document.getElementById('escapeFundAmount').textContent = `$${fund.total_amount.toLocaleString()}`;
+    </script>
+
+</body>
+</html>
