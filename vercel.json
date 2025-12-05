@@ -5,6 +5,14 @@
     {
       "source": "/stats",
       "destination": "/stats/index.html"
+    },
+    {
+      "source": "/cat-terms.html",
+      "destination": "/cat/index.html"
+    },
+    {
+      "source": "/flying-monkey.html",
+      "destination": "/cat/flying-monkey.html"
     }
   ],
   "headers": [
