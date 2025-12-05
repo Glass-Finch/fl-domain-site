@@ -13,7 +13,7 @@
             if (hostname !== canonicalHost &&
                 hostname !== 'localhost' &&
                 hostname.indexOf('127.0.0.1') === -1) {
-                window.location.href = 'https://' + canonicalHost + '/stats' + window.location.search;
+                window.location.href = 'https://' + canonicalHost + '/stats?' + window.location.search.slice(1);
             }
         })();
     </script>
