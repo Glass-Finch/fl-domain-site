@@ -21,6 +21,89 @@ const KNOWN_DEVICES = {
 };
 
 /**
+ * Core labeling logic - shared between autoLabelAllSessions and autoLabelNewSessions
+ * @param {Array} sessions - Sessions to process
+ * @param {boolean} skipLabeled - If true, skip already labeled sessions
+ * @returns {Promise<Object>} Labeling results
+ */
+async function labelSessionsCore(sessions, skipLabeled = false) {
+    const results = {
+        total: sessions.length,
+        labeled: 0,
+        frank: 0,
+        cat: 0,
+        skipped: 0,
+        updated: 0
+    };
+
+    if (sessions.length === 0) {
+        return results;
+    }
+
+    // Group sessions by label for batch updates
+    const labelUpdates = {
+        frank: [],
+        cat: []
+    };
+
+    sessions.forEach(session => {
+        const fingerprint = getDeviceFingerprint(session);
+
+        // Skip if already labeled (when requested)
+        if (skipLabeled && session.device_label) {
+            results.skipped++;
+            return;
+        }
+
+        // Check if matches Frank's device
+        if (fingerprint.ios_version === KNOWN_DEVICES.frank.iosVersion &&
+            fingerprint.screen === KNOWN_DEVICES.frank.screen) {
+            labelUpdates.frank.push(session.id);
+            results.frank++;
+            return;
+        }
+
+        // Check if matches Cat's device
+        if (fingerprint.ios_version === KNOWN_DEVICES.cat.iosVersion &&
+            fingerprint.screen === KNOWN_DEVICES.cat.screen) {
+            labelUpdates.cat.push(session.id);
+            results.cat++;
+            return;
+        }
+    });
+
+    // Apply labels in batch
+    if (labelUpdates.frank.length > 0) {
+        const { error } = await state.supabase
+            .from('visitor_sessions')
+            .update({ device_label: KNOWN_DEVICES.frank.label })
+            .in('id', labelUpdates.frank);
+
+        if (error) {
+            console.error('Error labeling Frank sessions:', error);
+        } else {
+            results.updated += labelUpdates.frank.length;
+        }
+    }
+
+    if (labelUpdates.cat.length > 0) {
+        const { error } = await state.supabase
+            .from('visitor_sessions')
+            .update({ device_label: KNOWN_DEVICES.cat.label })
+            .in('id', labelUpdates.cat);
+
+        if (error) {
+            console.error('Error labeling Cat sessions:', error);
+        } else {
+            results.updated += labelUpdates.cat.length;
+        }
+    }
+
+    results.labeled = results.frank + results.cat;
+    return results;
+}
+
+/**
  * Auto-label all visitor sessions based on known device characteristics
  * @param {boolean} forceUpdate - If true, updates even already labeled sessions
  * @returns {Promise<Object>} Summary of labeling results
@@ -29,7 +112,7 @@ export async function autoLabelAllSessions(forceUpdate = false) {
     console.log('🏷️ Starting auto-labeling of all visitor sessions...');
 
     try {
-        // Fetch ALL visitor sessions (not just recent)
+        // Fetch ALL visitor sessions
         const { data: allSessions, error } = await state.supabase
             .from('visitor_sessions')
             .select('*');
@@ -39,76 +122,8 @@ export async function autoLabelAllSessions(forceUpdate = false) {
             return { error: error.message };
         }
 
-        const results = {
-            total: allSessions.length,
-            labeled: 0,
-            frank: 0,
-            cat: 0,
-            skipped: 0,
-            updated: 0
-        };
-
-        // Group sessions by fingerprint for batch updates
-        const labelUpdates = {
-            frank: [],
-            cat: []
-        };
-
-        allSessions.forEach(session => {
-            const fingerprint = getDeviceFingerprint(session);
-
-            // Skip if already labeled and not forcing update
-            if (session.device_label && !forceUpdate) {
-                results.skipped++;
-                return;
-            }
-
-            // Check if matches Frank's device
-            if (fingerprint.ios_version === KNOWN_DEVICES.frank.iosVersion &&
-                fingerprint.screen === KNOWN_DEVICES.frank.screen) {
-                labelUpdates.frank.push(session.id);
-                results.frank++;
-                return;
-            }
-
-            // Check if matches Cat's device
-            if (fingerprint.ios_version === KNOWN_DEVICES.cat.iosVersion &&
-                fingerprint.screen === KNOWN_DEVICES.cat.screen) {
-                labelUpdates.cat.push(session.id);
-                results.cat++;
-                return;
-            }
-        });
-
-        // Apply labels in batch
-        if (labelUpdates.frank.length > 0) {
-            const { error: frankError } = await state.supabase
-                .from('visitor_sessions')
-                .update({ device_label: KNOWN_DEVICES.frank.label })
-                .in('id', labelUpdates.frank);
-
-            if (frankError) {
-                console.error('Error labeling Frank sessions:', frankError);
-            } else {
-                results.updated += labelUpdates.frank.length;
-            }
-        }
-
-        if (labelUpdates.cat.length > 0) {
-            const { error: catError } = await state.supabase
-                .from('visitor_sessions')
-                .update({ device_label: KNOWN_DEVICES.cat.label })
-                .in('id', labelUpdates.cat);
-
-            if (catError) {
-                console.error('Error labeling Cat sessions:', catError);
-            } else {
-                results.updated += labelUpdates.cat.length;
-            }
-        }
-
-        results.labeled = results.frank + results.cat;
-        return results;
+        // Label with skip option based on forceUpdate
+        return await labelSessionsCore(allSessions, !forceUpdate);
 
     } catch (error) {
         console.error('Error in auto-labeling:', error);
@@ -121,7 +136,6 @@ export async function autoLabelAllSessions(forceUpdate = false) {
  * @returns {Promise<Object>} Summary of labeling results
  */
 export async function autoLabelNewSessions() {
-
     try {
         // Fetch only unlabeled sessions
         const { data: unlabeledSessions, error } = await state.supabase
@@ -134,68 +148,8 @@ export async function autoLabelNewSessions() {
             return { error: error.message };
         }
 
-        if (unlabeledSessions.length === 0) {
-            return { total: 0, labeled: 0, frank: 0, cat: 0 };
-        }
-
-        const results = {
-            total: unlabeledSessions.length,
-            labeled: 0,
-            frank: 0,
-            cat: 0,
-            updated: 0
-        };
-
-        const labelUpdates = {
-            frank: [],
-            cat: []
-        };
-
-        unlabeledSessions.forEach(session => {
-            const fingerprint = getDeviceFingerprint(session);
-
-            // Check if matches Frank's device
-            if (fingerprint.ios_version === KNOWN_DEVICES.frank.iosVersion &&
-                fingerprint.screen === KNOWN_DEVICES.frank.screen) {
-                labelUpdates.frank.push(session.id);
-                results.frank++;
-                return;
-            }
-
-            // Check if matches Cat's device
-            if (fingerprint.ios_version === KNOWN_DEVICES.cat.iosVersion &&
-                fingerprint.screen === KNOWN_DEVICES.cat.screen) {
-                labelUpdates.cat.push(session.id);
-                results.cat++;
-                return;
-            }
-        });
-
-        // Apply labels in batch
-        if (labelUpdates.frank.length > 0) {
-            const { error: frankError } = await state.supabase
-                .from('visitor_sessions')
-                .update({ device_label: KNOWN_DEVICES.frank.label })
-                .in('id', labelUpdates.frank);
-
-            if (!frankError) {
-                results.updated += labelUpdates.frank.length;
-            }
-        }
-
-        if (labelUpdates.cat.length > 0) {
-            const { error: catError } = await state.supabase
-                .from('visitor_sessions')
-                .update({ device_label: KNOWN_DEVICES.cat.label })
-                .in('id', labelUpdates.cat);
-
-            if (!catError) {
-                results.updated += labelUpdates.cat.length;
-            }
-        }
-
-        results.labeled = results.frank + results.cat;
-        return results;
+        // All fetched sessions are unlabeled, no need to skip
+        return await labelSessionsCore(unlabeledSessions, false);
 
     } catch (error) {
         console.error('Error in auto-labeling new sessions:', error);

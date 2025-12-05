@@ -1,11 +1,29 @@
 // Visitor Logs Module - MVP Core Functions
 // Handles CSV upload, field mapping, session detection, and storage
 
-import supabaseConfig from '../../js/supabase-config.js';
-import { DateUtils } from '../../shared/utils.js';
+import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import { state as globalState } from './utils.js';
+import {
+    getSupabaseClient,
+    getVisitorLogsState,
+    setVisitorLogsState,
+    updateVisitorLogsState,
+    getCurrentSnapshot,
+    setCurrentSnapshot,
+    clearCurrentSnapshot,
+    getCachedEvents,
+    setCachedEvents,
+    setTimezone,
+    getTimezone
+} from './services/state-manager.js';
+import {
+    getHourInTimezone,
+    getDateInTimezone
+} from './services/timezone-utils.js';
 import { autoSyncWordPressData as autoSyncWP } from './visitor-logs/wordpress-sync.js';
 import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors, formatTimezone } from './visitor-logs/blog-content.js';
+import { calculateSummaryStats, renderSummaryVisuals } from './visitor-logs/summary-charts.js';
+import { initializeBlogView, toggleBlogDataView, loadPostsWithComments, setBlogTimezone } from './visitor-logs/blog-view.js';
 import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
 import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/session-detection.js';
 import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
@@ -15,17 +33,37 @@ import { matchVisitorLogsToSessions, getMatchingStats, filterEventsByDevice } fr
 
 console.log('Visitor Logs module loading...');
 
-// Module state
-let state = {
-    supabase: null,
-    currentFile: null,
-    parsedData: null,
-    fieldMapping: null,
-    currentSnapshotId: null,
-    currentSnapshot: null,
-    currentEvents: null, // Cache events to avoid re-fetching
-    selectedTimezone: 'CT', // Default to Central Time (Frank's timezone)
-    visitorLogsDeviceFilter: '' // Device filter for visitor logs: '', 'Frank', 'Cat', 'Both'
+// Module state - now uses state manager but keeps local reference for compatibility
+// This object is a facade that delegates to the state manager
+let supabaseClient = null;
+
+// Legacy state object for backwards compatibility with child modules
+// TODO: Gradually migrate child modules to use state manager directly
+const state = {
+    get supabase() { return supabaseClient; },
+    set supabase(val) { supabaseClient = val; },
+    get currentFile() { return getVisitorLogsState().currentFile; },
+    set currentFile(val) { setVisitorLogsState('currentFile', val); },
+    get parsedData() { return getVisitorLogsState().parsedData; },
+    set parsedData(val) { setVisitorLogsState('parsedData', val); },
+    get fieldMapping() { return getVisitorLogsState().fieldMapping; },
+    set fieldMapping(val) { setVisitorLogsState('fieldMapping', val); },
+    get csvTimezone() { return getVisitorLogsState().csvTimezone; },
+    set csvTimezone(val) { setVisitorLogsState('csvTimezone', val); },
+    get currentSnapshotId() { return getCurrentSnapshot().id; },
+    set currentSnapshotId(val) { setCurrentSnapshot(val, getCurrentSnapshot().data, getCurrentSnapshot().events); },
+    get currentSnapshot() { return getCurrentSnapshot().data; },
+    set currentSnapshot(val) { setCurrentSnapshot(getCurrentSnapshot().id, val, getCurrentSnapshot().events); },
+    get currentEvents() { return getCachedEvents(); },
+    set currentEvents(val) { setCachedEvents(val); },
+    get selectedTimezone() {
+        // Use 'CT' as default for visitor logs if global is 'auto'
+        const tz = getTimezone();
+        return tz === 'auto' ? 'CT' : tz;
+    },
+    set selectedTimezone(val) { setTimezone(val); },
+    get visitorLogsDeviceFilter() { return getVisitorLogsState().visitorLogsDeviceFilter; },
+    set visitorLogsDeviceFilter(val) { setVisitorLogsState('visitorLogsDeviceFilter', val); }
 };
 
 // Helper functions for Calculate Analysis button state
@@ -54,9 +92,9 @@ function disableExportButton() {
 export async function initializeVisitorLogs() {
     console.log('=== Initializing Visitor Logs Module ===');
 
-    // Get Supabase client
+    // Get Supabase client from state manager
     console.log('Getting Supabase client...');
-    state.supabase = await supabaseConfig.getClient();
+    supabaseClient = await getSupabaseClient();
     console.log('Supabase client initialized');
 
     // Set up event listeners
@@ -70,7 +108,7 @@ export async function initializeVisitorLogs() {
 
     // Initialize blog content module (handles comments and blog posts viewing)
     console.log('Initializing blog content module...');
-    initializeBlogContent(state, escapeHtml, updateDataSourceStatus);
+    initializeBlogContent(state, updateDataSourceStatus);
 
     // Expose blog functions globally for onclick handlers
     window.blogContent = { viewPostDetails, loadBlogPosts, loadCommentsList };
@@ -87,9 +125,9 @@ export async function initializeVisitorLogs() {
         console.log('Initializing author mappings...');
         initializeAuthorMappings();
 
-        // Initialize scraping UI (toggleBlogDataView and timezone handlers)
-        console.log('Initializing scraping UI...');
-        initializeScrapingUI();
+        // Initialize blog view UI (toggleBlogDataView and timezone handlers)
+        console.log('Initializing blog view...');
+        initializeBlogView(supabaseClient, globalState);
 
         // Load comment stats
         console.log('Loading comment stats...');
@@ -974,254 +1012,7 @@ function updateActiveDatasetCard(snapshot) {
     }
 }
 
-// Calculate summary statistics from events
-function calculateSummaryStats(events, timezone = 'CT', formatTimezone = null) {
-    if (!events || events.length === 0) {
-        return {
-            totalTimeMinutes: 0,
-            sessionsByHour: {},
-            sessionsByDay: {},
-            pageViewsByDay: {}
-        };
-    }
-
-    // Helper to extract hour in selected timezone (handles DST correctly)
-    const getHourInTimezone = (timestamp) => {
-        const timezoneMap = {
-            'CT': 'America/Chicago',
-            'PT': 'America/Los_Angeles'
-        };
-        const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
-        const dateObj = new Date(timestamp);
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: ianaTimezone,
-            hour: 'numeric',
-            hour12: false
-        });
-        const parts = formatter.formatToParts(dateObj);
-        const hour = parseInt(parts.find(p => p.type === 'hour').value);
-        return hour;
-    };
-
-    // Helper to extract date in selected timezone (handles DST correctly)
-    const getDateInTimezone = (timestamp) => {
-        const timezoneMap = {
-            'CT': 'America/Chicago',
-            'PT': 'America/Los_Angeles'
-        };
-        const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
-        const dateObj = new Date(timestamp);
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: ianaTimezone,
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
-        });
-        const parts = formatter.formatToParts(dateObj);
-        const year = parts.find(p => p.type === 'year').value;
-        const month = parts.find(p => p.type === 'month').value;
-        const day = parts.find(p => p.type === 'day').value;
-        return `${year}-${month}-${day}`;
-    };
-
-    // Group events by session
-    const sessions = {};
-    events.forEach(event => {
-        const sn = event.session_number;
-        if (!sessions[sn]) sessions[sn] = [];
-        sessions[sn].push(event);
-    });
-
-    // Calculate total time (sum of session durations)
-    let totalTimeMinutes = 0;
-    Object.values(sessions).forEach(sessionEvents => {
-        const start = new Date(sessionEvents[0].timestamp);
-        const end = new Date(sessionEvents[sessionEvents.length - 1].timestamp);
-        totalTimeMinutes += (end - start) / (1000 * 60);
-    });
-
-    // Sessions by hour (0-23) - using selected timezone
-    const sessionsByHour = {};
-    for (let h = 0; h < 24; h++) sessionsByHour[h] = 0;
-
-    Object.values(sessions).forEach(sessionEvents => {
-        const hour = getHourInTimezone(sessionEvents[0].timestamp);
-        sessionsByHour[hour]++;
-    });
-
-    // Sessions per day - using selected timezone
-    const sessionsByDay = {};
-    Object.values(sessions).forEach(sessionEvents => {
-        const date = getDateInTimezone(sessionEvents[0].timestamp);
-        sessionsByDay[date] = (sessionsByDay[date] || 0) + 1;
-    });
-
-    // Page views per day - using selected timezone
-    const pageViewsByDay = {};
-    events.forEach(event => {
-        const date = getDateInTimezone(event.timestamp);
-        pageViewsByDay[date] = (pageViewsByDay[date] || 0) + 1;
-    });
-
-    return { totalTimeMinutes, sessionsByHour, sessionsByDay, pageViewsByDay };
-}
-
-// Render summary visuals with simple CSS bar charts
-function renderSummaryVisuals(stats) {
-    const container = document.getElementById('summary-visuals');
-    if (!container) return;
-
-    // Show container
-    container.classList.remove('hidden');
-
-    // 1. Total Time Spent
-    const totalTimeEl = document.getElementById('summary-total-time');
-    if (totalTimeEl) {
-        const hours = Math.floor(stats.totalTimeMinutes / 60);
-        const mins = Math.round(stats.totalTimeMinutes % 60);
-        totalTimeEl.textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
-    }
-
-    // 2. Sessions by Hour (24-hour bar chart with am/pm x-axis)
-    const hourChartEl = document.getElementById('chart-sessions-by-hour');
-    if (hourChartEl) {
-        const maxSessions = Math.max(...Object.values(stats.sessionsByHour));
-        hourChartEl.innerHTML = '';
-
-        // Create wrapper for chart + axes
-        const wrapper = document.createElement('div');
-        wrapper.className = 'flex flex-col h-full';
-
-        // Create chart area
-        const chartArea = document.createElement('div');
-        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
-
-        for (let hour = 0; hour < 24; hour++) {
-            const count = stats.sessionsByHour[hour] || 0;
-            const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
-
-            // Convert hour to am/pm format
-            const ampm = hour >= 12 ? 'pm' : 'am';
-            const displayHour = hour % 12 || 12;
-            const timeLabel = `${displayHour}${ampm}`;
-
-            const bar = document.createElement('div');
-            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
-            bar.style.height = `${heightPercent}%`;
-            bar.title = `${timeLabel} - ${count} session${count !== 1 ? 's' : ''}`;
-
-            chartArea.appendChild(bar);
-        }
-
-        // Create x-axis (show every 3 hours)
-        const xAxis = document.createElement('div');
-        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
-        for (let hour = 0; hour < 24; hour += 3) {
-            const ampm = hour >= 12 ? 'pm' : 'am';
-            const displayHour = hour % 12 || 12;
-            const label = document.createElement('span');
-            label.textContent = `${displayHour}${ampm}`;
-            label.className = 'flex-1 text-center';
-            xAxis.appendChild(label);
-        }
-
-        wrapper.appendChild(chartArea);
-        wrapper.appendChild(xAxis);
-        hourChartEl.appendChild(wrapper);
-    }
-
-    // 3. Sessions Per Day (bar chart with date x-axis)
-    const sessionDayChartEl = document.getElementById('chart-sessions-per-day');
-    if (sessionDayChartEl) {
-        const days = Object.keys(stats.sessionsByDay).sort();
-        const maxSessions = Math.max(...Object.values(stats.sessionsByDay));
-        sessionDayChartEl.innerHTML = '';
-
-        // Create wrapper for chart + axes
-        const wrapper = document.createElement('div');
-        wrapper.className = 'flex flex-col h-full';
-
-        // Create chart area
-        const chartArea = document.createElement('div');
-        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
-
-        days.forEach(date => {
-            const count = stats.sessionsByDay[date];
-            const heightPercent = maxSessions > 0 ? (count / maxSessions) * 100 : 0;
-
-            const bar = document.createElement('div');
-            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
-            bar.style.height = `${heightPercent}%`;
-            bar.title = `${date} - ${count} session${count !== 1 ? 's' : ''}`;
-
-            chartArea.appendChild(bar);
-        });
-
-        // Create x-axis with dates (show up to 7 labels evenly distributed)
-        const xAxis = document.createElement('div');
-        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
-        const stepSize = Math.max(1, Math.floor(days.length / 7));
-        for (let i = 0; i < days.length; i += stepSize) {
-            const date = days[i];
-            const dateObj = new Date(date + 'T00:00:00');
-            const label = document.createElement('span');
-            label.textContent = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
-            label.className = 'text-center';
-            label.style.flex = `0 0 ${100 / Math.ceil(days.length / stepSize)}%`;
-            xAxis.appendChild(label);
-        }
-
-        wrapper.appendChild(chartArea);
-        wrapper.appendChild(xAxis);
-        sessionDayChartEl.appendChild(wrapper);
-    }
-
-    // 4. Page Views Per Day (bar chart with date x-axis)
-    const pageViewDayChartEl = document.getElementById('chart-pageviews-per-day');
-    if (pageViewDayChartEl) {
-        const days = Object.keys(stats.pageViewsByDay).sort();
-        const maxPageViews = Math.max(...Object.values(stats.pageViewsByDay));
-        pageViewDayChartEl.innerHTML = '';
-
-        // Create wrapper for chart + axes
-        const wrapper = document.createElement('div');
-        wrapper.className = 'flex flex-col h-full';
-
-        // Create chart area
-        const chartArea = document.createElement('div');
-        chartArea.className = 'flex-1 flex items-end justify-between gap-0.5';
-
-        days.forEach(date => {
-            const count = stats.pageViewsByDay[date];
-            const heightPercent = maxPageViews > 0 ? (count / maxPageViews) * 100 : 0;
-
-            const bar = document.createElement('div');
-            bar.className = 'flex-1 bg-brand-blue rounded-t transition-all hover:bg-brand-purple cursor-pointer';
-            bar.style.height = `${heightPercent}%`;
-            bar.title = `${date} - ${count} page view${count !== 1 ? 's' : ''}`;
-
-            chartArea.appendChild(bar);
-        });
-
-        // Create x-axis with dates (show up to 7 labels evenly distributed)
-        const xAxis = document.createElement('div');
-        xAxis.className = 'flex justify-between text-xs text-dark-muted mt-2';
-        const stepSize = Math.max(1, Math.floor(days.length / 7));
-        for (let i = 0; i < days.length; i += stepSize) {
-            const date = days[i];
-            const dateObj = new Date(date + 'T00:00:00');
-            const label = document.createElement('span');
-            label.textContent = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
-            label.className = 'text-center';
-            label.style.flex = `0 0 ${100 / Math.ceil(days.length / stepSize)}%`;
-            xAxis.appendChild(label);
-        }
-
-        wrapper.appendChild(chartArea);
-        wrapper.appendChild(xAxis);
-        pageViewDayChartEl.appendChild(wrapper);
-    }
-}
+// Note: calculateSummaryStats and renderSummaryVisuals are now imported from './visitor-logs/summary-charts.js'
 
 // Load snapshot data and show visualizations
 async function loadSnapshotData(snapshotId) {
@@ -1362,13 +1153,8 @@ function loadSavedFieldMapping() {
 // Note: Session rendering functions (renderSessionNavigator, renderEventsTable)
 // hideAllVisualizations(), and showOverview() are now in visitor-logs/session-ui.js
 
-// Escape HTML to prevent XSS - keeping this here as it's used elsewhere
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// Use shared escapeHtml utility
+const escapeHtml = DOMUtils.escapeHtml;
 
 // ============================================================================
 // BLOG POST NAVIGATION
@@ -1432,218 +1218,8 @@ async function autoSyncWordPressData(snapshotId) {
     return await autoSyncWP(snapshotId, recalculateSessionsForSnapshot, loadBlogPosts);
 }
 
-// ============================================================================
-// BLOG DATA VIEW & SCRAPING UI
-// ============================================================================
-
-// Initialize scraping UI (View Posts button, timezone toggles, author mapping buttons)
-function initializeScrapingUI() {
-    console.log('Setting up scraping button event listeners...');
-
-    // View blog data button
-    const viewBlogDataBtn = document.getElementById('view-blog-data-btn');
-    if (viewBlogDataBtn) {
-        viewBlogDataBtn.addEventListener('click', toggleBlogDataView);
-        console.log('View blog data button wired');
-    }
-
-    // Timezone toggle buttons
-    const tzPtBtn = document.getElementById('blog-tz-pt');
-    const tzCtBtn = document.getElementById('blog-tz-ct');
-    if (tzPtBtn && tzCtBtn) {
-        tzPtBtn.addEventListener('click', () => setBlogTimezone('America/Los_Angeles', tzPtBtn, tzCtBtn));
-        tzCtBtn.addEventListener('click', () => setBlogTimezone('America/Chicago', tzCtBtn, tzPtBtn));
-        console.log('Blog timezone toggle buttons wired');
-    }
-
-    // Unmatched authors - use event delegation instead of inline onclick
-    document.addEventListener('click', async (e) => {
-        if (e.target.closest('.map-to-maki-btn')) {
-            const authorName = e.target.closest('.map-to-maki-btn').dataset.author;
-            await window.mapToMaki(authorName);
-        } else if (e.target.closest('.map-to-frank-btn')) {
-            const authorName = e.target.closest('.map-to-frank-btn').dataset.author;
-            await window.mapToFrank(authorName);
-        }
-    });
-}
-
-// Set blog timezone and refresh display
-function setBlogTimezone(timezone, activeBtn, inactiveBtn) {
-    // Update global state
-    globalState.selectedTimezone = timezone;
-
-    // Update button styles
-    activeBtn.classList.add('bg-brand-blue', 'text-white');
-    activeBtn.classList.remove('text-dark-text');
-    inactiveBtn.classList.remove('bg-brand-blue', 'text-white');
-    inactiveBtn.classList.add('text-dark-text');
-
-    // Reload posts with comments if visible
-    const viewDiv = document.getElementById('blog-data-view');
-    if (viewDiv && !viewDiv.classList.contains('hidden')) {
-        loadPostsWithComments();
-    }
-}
-
-// Toggle blog data view
-async function toggleBlogDataView() {
-    const viewDiv = document.getElementById('blog-data-view');
-    const btn = document.getElementById('view-blog-data-btn');
-
-    if (!viewDiv) return;
-
-    if (viewDiv.classList.contains('hidden')) {
-        // Show and load data
-        viewDiv.classList.remove('hidden');
-        btn.querySelector('span').textContent = 'Hide Posts & Comments';
-        await loadPostsWithComments();
-    } else {
-        // Hide
-        viewDiv.classList.add('hidden');
-        btn.querySelector('span').textContent = 'View Posts & Comments';
-    }
-}
-
-// Load posts with comments (accordion view)
-async function loadPostsWithComments() {
-    const container = document.getElementById('posts-with-comments-list');
-    if (!container) return;
-
-    try {
-        // Fetch all blog posts with comment counts
-        const { data: posts, error: postsError } = await state.supabase
-            .from('blog_posts')
-            .select('*')
-            .order('published_at', { ascending: false });
-
-        if (postsError) throw postsError;
-
-        if (!posts || posts.length === 0) {
-            container.innerHTML = '<p class="text-dark-muted text-sm">No blog posts found. Sync blog data first.</p>';
-            return;
-        }
-
-        // Render posts as accordion
-        container.innerHTML = posts.map(post => {
-            const contentDiv = document.createElement('div');
-            contentDiv.innerHTML = post.content || '';
-            const postContentEncoded = btoa(unescape(encodeURIComponent(post.content || '')));
-
-            return `
-            <div class="border border-dark-border rounded-lg overflow-hidden">
-                <button class="post-accordion-btn w-full text-left px-4 py-3 bg-dark-surface hover:bg-dark-elevated transition-colors flex items-center justify-between" data-post-id="${post.post_id}" data-content="${postContentEncoded}">
-                    <div class="flex-1">
-                        <h5 class="text-white font-medium">${escapeHtml(post.title)}</h5>
-                        <p class="text-dark-muted text-xs mt-1">
-                            ${escapeHtml(post.author || 'Unknown')} • ${DateUtils.formatDateWithTimezone(post.published_at, globalState.selectedTimezone)} •
-                            <span class="text-brand-blue">${post.comment_count || 0} comments</span>
-                        </p>
-                    </div>
-                    <svg class="w-5 h-5 text-dark-muted transform transition-transform post-accordion-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
-                </button>
-                <div class="post-content-container hidden px-4 py-3 bg-dark-elevated border-t border-dark-border">
-                    <p class="text-dark-muted text-sm">Loading...</p>
-                </div>
-            </div>
-            `;
-        }).join('');
-
-        // Add click handlers for accordion
-        container.querySelectorAll('.post-accordion-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const postId = btn.dataset.postId;
-                const postContentEncoded = btn.dataset.content;
-                const postContent = decodeURIComponent(escape(atob(postContentEncoded)));
-                const contentContainer = btn.nextElementSibling;
-                const icon = btn.querySelector('.post-accordion-icon');
-
-                if (contentContainer.classList.contains('hidden')) {
-                    // Expand and load post content + comments
-                    contentContainer.classList.remove('hidden');
-                    icon.style.transform = 'rotate(180deg)';
-                    await loadPostContentAndComments(postId, postContent, contentContainer);
-                } else {
-                    // Collapse
-                    contentContainer.classList.add('hidden');
-                    icon.style.transform = 'rotate(0deg)';
-                }
-            });
-        });
-
-    } catch (err) {
-        console.error('Error loading posts with comments:', err);
-        container.innerHTML = '<p class="text-error text-sm">Error loading data</p>';
-    }
-}
-
-// Load post content and comments
-async function loadPostContentAndComments(postId, postContent, container) {
-    try {
-        // Display full post content with HTML formatting
-        let html = '<div class="space-y-4">';
-
-        if (postContent) {
-            html += `
-                <div class="bg-dark-surface p-4 rounded-lg border border-dark-border">
-                    <h4 class="text-white font-medium mb-3">Post Content</h4>
-                    <div class="text-dark-text prose prose-invert max-w-none blog-post-content">${postContent}</div>
-                </div>
-            `;
-        }
-
-        // Load comments
-        const { data: comments, error } = await state.supabase
-            .from('blog_comments')
-            .select('*')
-            .eq('post_id', postId)
-            .order('comment_date', { ascending: true });
-
-        if (error) throw error;
-
-        html += '<div class="bg-dark-surface p-4 rounded-lg border border-dark-border">';
-        html += `<h4 class="text-white font-medium mb-3">Comments (${comments?.length || 0})</h4>`;
-
-        if (!comments || comments.length === 0) {
-            html += '<p class="text-dark-muted text-sm">No comments yet</p>';
-        } else {
-            html += '<div class="space-y-3">' + comments.map(comment => {
-                const badge = comment.is_maki ? '<span class="px-2 py-0.5 bg-brand-purple text-white text-xs rounded">Maki</span>' :
-                             comment.is_frank ? '<span class="px-2 py-0.5 bg-brand-blue text-white text-xs rounded">Frank</span>' :
-                             '<span class="px-2 py-0.5 bg-warning text-black text-xs rounded">Unmatched</span>';
-
-                const parentIndicator = comment.parent_comment_id ? '<span class="text-dark-muted text-xs">↳ Reply</span>' : '';
-
-                return `
-                    <div class="pl-${comment.parent_comment_id ? '6' : '0'} border-l-2 ${comment.parent_comment_id ? 'border-dark-border' : 'border-transparent'}">
-                        <div class="bg-dark-bg p-3 rounded-lg">
-                            <div class="flex items-center justify-between mb-2">
-                                <div class="flex items-center space-x-2">
-                                    ${badge}
-                                    <span class="text-white text-sm font-medium">${escapeHtml(comment.author_name)}</span>
-                                    ${parentIndicator}
-                                </div>
-                                <span class="text-dark-muted text-xs">${DateUtils.formatDateWithTimezone(comment.comment_date, globalState.selectedTimezone)}</span>
-                            </div>
-                            <div class="text-dark-text text-sm prose prose-invert max-w-none blog-comment-content">${comment.comment_text}</div>
-                        </div>
-                    </div>
-            `;
-        }).join('') + '</div>';
-        }
-
-        html += '</div>'; // Close comments container
-        html += '</div>'; // Close main container
-
-        container.innerHTML = html;
-
-    } catch (err) {
-        console.error('Error loading post content and comments:', err);
-        container.innerHTML = '<p class="text-error text-sm">Error loading content</p>';
-    }
-}
+// Note: Blog view functions (initializeScrapingUI, setBlogTimezone, toggleBlogDataView,
+// loadPostsWithComments, loadPostContentAndComments) are now in './visitor-logs/blog-view.js'
 
 // Export functions needed by other modules
 export { recalculateSessionsForSnapshot };

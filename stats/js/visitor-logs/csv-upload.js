@@ -3,6 +3,7 @@
 
 import supabaseConfig from '../../../js/supabase-config.js';
 import { detectSessions, normalizeTimestampWithTimezone } from './session-detection.js';
+import { runSnapshotDeduplication, updateAllDataSourceStatuses } from './upload-shared.js';
 
 // Field patterns for auto-detection
 export const FIELD_PATTERNS = {
@@ -356,15 +357,9 @@ export async function processAndUpload(state, callbacks) {
         const skippedDuringInsert = eventsToInsert.length - added;
 
         // Run automatic deduplication to clean up any existing duplicates
-        const { data: dedupeCount, error: dedupeError } = await supabase
-            .rpc('deduplicate_snapshot_events', { p_snapshot_id: snapshot.id });
-
-        if (dedupeError) {
-            console.error('Error deduplicating events:', dedupeError);
-        }
+        const duplicatesRemoved = await runSnapshotDeduplication(supabase, snapshot.id);
 
         // Total skipped = duplicates ignored during insert + duplicates cleaned up
-        const duplicatesRemoved = dedupeCount || 0;
         const totalSkipped = skippedDuringInsert + duplicatesRemoved;
 
         console.log(`Events processed: ${added} added, ${skippedDuringInsert} skipped during insert, ${duplicatesRemoved} duplicates removed`);
@@ -391,29 +386,12 @@ export async function processAndUpload(state, callbacks) {
         // Reload snapshots
         await loadSnapshots();
 
-        // Update visitor logs data source status
-        const { data: snapshots } = await supabase
-            .from('visitor_log_snapshots')
-            .select('*', { count: 'exact' });
-        await updateDataSourceStatus('visitor_logs', snapshots?.length || 0, 'Uploaded');
-
         // Auto-sync WordPress data and recalculate sessions
         console.log('Starting automatic WordPress sync and session recalculation...');
         await autoSyncWordPressData(snapshot.id);
 
         // Update all data source statuses after sync
-        const { count: postsCount } = await supabase
-            .from('blog_posts').select('*', { count: 'exact', head: true });
-        await updateDataSourceStatus('blog_posts', postsCount || 0, 'Synced');
-
-        const { count: commentsCount } = await supabase
-            .from('blog_comments').select('*', { count: 'exact', head: true });
-        await updateDataSourceStatus('blog_comments', commentsCount || 0, 'Synced');
-
-        const { count: frankCount } = await supabase
-            .from('blog_comments').select('*', { count: 'exact', head: true })
-            .eq('is_frank', true);
-        await updateDataSourceStatus('frank_comments', frankCount || 0, 'Synced');
+        await updateAllDataSourceStatuses(supabase, updateDataSourceStatus);
 
         // Reload snapshots dropdown to refresh session counts
         await loadSnapshots();

@@ -1,30 +1,26 @@
 // Utility Functions for Analytics Dashboard
 // Common helper functions used across modules
 
-import supabaseConfig from '../../js/supabase-config.js';
 import { StorageUtils } from '../../shared/utils.js';
+import {
+    state,
+    getSupabaseClient,
+    getDateFilter as getDateFilterFromState,
+    getDeviceFilter as getDeviceFilterFromState,
+    getFilteredIPs,
+    setFilteredIPs,
+    addFilteredIP as addFilteredIPToState,
+    removeFilteredIP as removeFilteredIPFromState,
+    clearFilteredIPs as clearFilteredIPsFromState
+} from './services/state-manager.js';
 
-// Global state variables
-export const state = {
-    supabase: null,
-    charts: {},
-    refreshInterval: null,
-    currentTimePeriod: '90',
-    selectedTimezone: 'auto',
-    customStartDate: null,
-    customEndDate: null,
-    currentSection: 'overview',
-    maxRows: 50,
-    maxVisitorRows: 50,
-    filteredIPs: [],
-    selectedDeviceLabel: '' // Device filter: '', 'Frank', 'Cat', etc.
-};
+// Re-export state for backwards compatibility
+export { state };
 
 // Initialize Supabase client
 export async function initializeSupabase() {
-    // Use the centralized supabase configuration
-    state.supabase = await supabaseConfig.getClient();
-    return state.supabase;
+    const client = await getSupabaseClient();
+    return client;
 }
 
 // Date and time utilities
@@ -116,38 +112,34 @@ export function processDeviceData(data) {
 export function loadFilteredIPs() {
     let ips = StorageUtils.getItem('filteredIPs', []);
     // Clean out null/undefined/empty values
-    state.filteredIPs = ips.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+    const cleanedIPs = ips.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+    setFilteredIPs(cleanedIPs);
     // Save cleaned version back to prevent future issues
-    if (ips.length !== state.filteredIPs.length) {
+    if (ips.length !== cleanedIPs.length) {
         saveFilteredIPs();
     }
 }
 
 export function getValidFilteredIPs() {
-    return state.filteredIPs.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+    return getFilteredIPs();
 }
 
 export function saveFilteredIPs() {
-    StorageUtils.setItem('filteredIPs', state.filteredIPs);
+    StorageUtils.setItem('filteredIPs', getFilteredIPs());
 }
 
 export function addFilteredIP(ip) {
-    if (!state.filteredIPs.includes(ip)) {
-        state.filteredIPs.push(ip);
-        saveFilteredIPs();
-    }
+    addFilteredIPToState(ip);
+    saveFilteredIPs();
 }
 
 export function removeFilteredIP(ip) {
-    const index = state.filteredIPs.indexOf(ip);
-    if (index > -1) {
-        state.filteredIPs.splice(index, 1);
-        saveFilteredIPs();
-    }
+    removeFilteredIPFromState(ip);
+    saveFilteredIPs();
 }
 
 export function clearFilteredIPs() {
-    state.filteredIPs = [];
+    clearFilteredIPsFromState();
     saveFilteredIPs();
 }
 

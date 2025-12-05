@@ -2,6 +2,16 @@
 // Handles blog posts, comments, author mappings, and content viewing
 
 import supabaseConfig from '../../../js/supabase-config.js';
+import { DOMUtils } from '../../../shared/utils.js';
+import {
+    formatTimezone,
+    parseTimestampWithTZ,
+    getHourInTimezone,
+    getDateInTimezone
+} from '../services/timezone-utils.js';
+
+// Use shared escapeHtml utility
+const escapeHtml = DOMUtils.escapeHtml;
 
 // Module will receive state and dependencies from parent
 let moduleState = {};
@@ -9,12 +19,11 @@ let moduleState = {};
 /**
  * Initialize the module with required dependencies
  * @param {object} state - Visitor logs module state
- * @param {function} escapeHtml - HTML escaping function
  * @param {function} updateDataSourceStatus - Data source status updater
  */
-export function initializeBlogContent(state, escapeHtml, updateDataSourceStatus) {
+export function initializeBlogContent(state, updateDataSourceStatus) {
     moduleState.state = state;
-    moduleState.escapeHtml = escapeHtml;
+    moduleState.escapeHtml = escapeHtml;  // Use imported shared utility
     moduleState.updateDataSourceStatus = updateDataSourceStatus;
 
     // Initialize comment tracking UI
@@ -24,104 +33,11 @@ export function initializeBlogContent(state, escapeHtml, updateDataSourceStatus)
 }
 
 // ============================================================================
-// TIMESTAMP UTILITIES
+// TIMESTAMP UTILITIES - Now imported from services/timezone-utils.js
+// Re-export formatTimezone for backwards compatibility with other modules
 // ============================================================================
 
-/**
- * Parse date and time with timezone
- */
-function parseTimestampWithTZ(dateStr, timeStr, timezone = 'PT') {
-    // Combine date and time
-    const dateTimeStr = `${dateStr} ${timeStr}`;
-
-    // Map timezone abbreviations to IANA timezone names
-    const timezoneMap = {
-        'PT': 'America/Los_Angeles',
-        'CT': 'America/Chicago',
-        'ET': 'America/New_York',
-        'MT': 'America/Denver'
-    };
-
-    const ianaTimezone = timezoneMap[timezone] || timezone;
-
-    // Parse the date/time string
-    const date = new Date(dateTimeStr);
-
-    if (isNaN(date.getTime())) {
-        throw new Error(`Invalid date/time: ${dateTimeStr}`);
-    }
-
-    // Get the timezone offset for this date
-    const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: ianaTimezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-    });
-
-    return date;
-}
-
-/**
- * Format timestamp in specified timezone
- * @param {Date|string} date - Date object or ISO string
- * @param {string} timezone - 'CT' or 'PT'
- * @param {string} format - 'time', 'date', 'datetime', 'full' (default: 'time')
- * @returns {string} Formatted timestamp
- */
-export function formatTimezone(date, timezone = 'CT', format = 'time') {
-    const dateObj = typeof date === 'string' ? new Date(date) : date;
-    const timezoneMap = {
-        'CT': 'America/Chicago',
-        'PT': 'America/Los_Angeles'
-    };
-    const ianaTimezone = timezoneMap[timezone] || 'America/Chicago';
-
-    // Helper to extract time components in target timezone (handles DST correctly)
-    const getTimeComponents = () => {
-        const formatter = new Intl.DateTimeFormat('en-US', {
-            timeZone: ianaTimezone,
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: false
-        });
-        const parts = formatter.formatToParts(dateObj);
-        const hour = parseInt(parts.find(p => p.type === 'hour').value);
-        const minute = parts.find(p => p.type === 'minute').value;
-        return { hour, minute };
-    };
-
-    if (format === 'time') {
-        // Just time: "3:45pm"
-        const { hour, minute } = getTimeComponents();
-        const ampm = hour >= 12 ? 'pm' : 'am';
-        const displayHours = hour % 12 || 12;
-        return `${displayHours}:${minute}${ampm}`;
-    } else if (format === 'date') {
-        // Just date: "10/9/2025"
-        return dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
-    } else if (format === 'datetime') {
-        // Date and time: "10/9/2025, 3:45pm"
-        const dateStr = dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
-        const { hour, minute } = getTimeComponents();
-        const ampm = hour >= 12 ? 'pm' : 'am';
-        const displayHours = hour % 12 || 12;
-        const timeStr = `${displayHours}:${minute}${ampm}`;
-        return `${dateStr}, ${timeStr}`;
-    } else if (format === 'full') {
-        // Full with timezone: "10/9/2025, 3:45pm CT"
-        const dateStr = dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
-        const { hour, minute } = getTimeComponents();
-        const ampm = hour >= 12 ? 'pm' : 'am';
-        const displayHours = hour % 12 || 12;
-        const timeStr = `${displayHours}:${minute}${ampm}`;
-        return `${dateStr}, ${timeStr} ${timezone}`;
-    }
-}
+export { formatTimezone };
 
 /**
  * Format date for CT display (legacy, use formatTimezone instead)

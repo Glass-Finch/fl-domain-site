@@ -3,6 +3,7 @@
 
 import supabaseConfig from '../../../js/supabase-config.js';
 import { detectSessions, normalizeTimestampWithTimezone } from './session-detection.js';
+import { runSnapshotDeduplication } from './upload-shared.js';
 
 /**
  * Parse pasted visit logs text into structured events
@@ -368,15 +369,9 @@ export async function processPastedUpload(state, callbacks) {
         const skippedDuringInsert = allEventsToInsert.length - totalInserted;
 
         // Run automatic deduplication to clean up any existing duplicates
-        const { data: dedupeCount, error: dedupeError } = await supabase
-            .rpc('deduplicate_snapshot_events', { p_snapshot_id: newSnapshot.id });
-
-        if (dedupeError) {
-            console.error('Error deduplicating events:', dedupeError);
-        }
+        const duplicatesRemoved = await runSnapshotDeduplication(supabase, newSnapshot.id);
 
         // Total skipped = duplicates ignored during insert + duplicates cleaned up
-        const duplicatesRemoved = dedupeCount || 0;
         const totalSkipped = skippedDuringInsert + duplicatesRemoved;
         const added = events.length;  // New events added from paste
 
