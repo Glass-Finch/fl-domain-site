@@ -1,0 +1,456 @@
+/* ===========================================
+   Fuck The Seahawks - Blog Styles
+   Dark mode, navy + lime rivalry colors
+   =========================================== */
+
+:root {
+    --bg-page: #0B1220;
+    --bg-card: #111827;
+    --bg-elevated: #1F2937;
+    --text-primary: #F9FAFB;
+    --text-secondary: #9CA3AF;
+    --text-muted: #6B7280;
+    --accent: #B8FF3B;
+    --accent-dim: rgba(184, 255, 59, 0.1);
+    --border: #374151;
+
+    --font-serif: 'Playfair Display', Georgia, serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+    --sidebar-width: 35%;
+    --content-width: 65%;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    font-size: 16px;
+}
+
+body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    line-height: 1.6;
+    min-height: 100vh;
+}
+
+/* ===========================================
+   Layout
+   =========================================== */
+
+.layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* ===========================================
+   Sidebar
+   =========================================== */
+
+.sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    overflow: hidden;
+}
+
+.sidebar-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center top;
+    filter: brightness(0.7);
+}
+
+.sidebar-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to top,
+        rgba(11, 18, 32, 0.95) 0%,
+        rgba(11, 18, 32, 0.8) 30%,
+        rgba(11, 18, 32, 0.4) 60%,
+        rgba(11, 18, 32, 0.2) 100%
+    );
+}
+
+.sidebar-content {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 2rem;
+    padding-bottom: 3rem;
+}
+
+.branding {
+    margin-bottom: 2rem;
+}
+
+.domain {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    margin-bottom: 0.5rem;
+}
+
+.site-title {
+    font-family: var(--font-serif);
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text-primary);
+    margin-bottom: 0.75rem;
+}
+
+.title-underline {
+    width: 100px;
+    height: 3px;
+    background: var(--accent);
+    margin-bottom: 1rem;
+}
+
+.tagline {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    max-width: 220px;
+    line-height: 1.5;
+}
+
+/* Navigation */
+.nav-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.nav-links a {
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+    color: var(--accent);
+}
+
+/* Social Icons */
+.social-icons {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.social-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.social-icon:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 10px var(--accent-dim);
+}
+
+/* ===========================================
+   Main Content
+   =========================================== */
+
+.content {
+    margin-left: var(--sidebar-width);
+    width: var(--content-width);
+    min-height: 100vh;
+    padding: 3rem;
+}
+
+/* Section Titles */
+.section-title {
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 1.5rem;
+    position: relative;
+    display: inline-block;
+}
+
+.section-title::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 40px;
+    height: 2px;
+    background: var(--accent);
+}
+
+/* ===========================================
+   Featured Post
+   =========================================== */
+
+.featured-post {
+    margin-bottom: 4rem;
+}
+
+.featured-post .post-title {
+    font-family: var(--font-serif);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 0.75rem;
+}
+
+.featured-post .post-title a {
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.featured-post .post-title a:hover {
+    color: var(--accent);
+}
+
+.post-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 1.5rem;
+}
+
+.post-meta .separator {
+    color: var(--accent);
+}
+
+.featured-image {
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    background: var(--bg-card);
+}
+
+.post-preview {
+    font-size: 1rem;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 1.5rem;
+}
+
+.read-more-btn {
+    display: inline-block;
+    padding: 0.75rem 1.5rem;
+    background: var(--accent);
+    color: var(--bg-page);
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-decoration: none;
+    border-radius: 50px;
+    transition: all 0.2s;
+}
+
+.read-more-btn:hover {
+    box-shadow: 0 0 20px var(--accent-dim);
+    transform: translateY(-1px);
+}
+
+/* ===========================================
+   Posts List
+   =========================================== */
+
+.more-posts {
+    margin-bottom: 4rem;
+}
+
+.posts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.post-card {
+    display: flex;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    background: var(--bg-card);
+    border-radius: 8px;
+    transition: transform 0.2s;
+}
+
+.post-card:hover {
+    transform: translateX(4px);
+}
+
+.post-card-image {
+    width: 120px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 4px;
+    flex-shrink: 0;
+    background: var(--bg-elevated);
+}
+
+.post-card-content {
+    flex: 1;
+}
+
+.post-card-title {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.post-card-title a {
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.post-card-title a:hover {
+    color: var(--accent);
+}
+
+.post-card .post-meta {
+    margin-bottom: 0;
+}
+
+/* ===========================================
+   Features Section
+   =========================================== */
+
+.features {
+    padding: 2rem;
+    background: var(--bg-card);
+    border-radius: 8px;
+}
+
+.features-list {
+    list-style: none;
+    display: grid;
+    gap: 1rem;
+}
+
+.features-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--text-secondary);
+    font-size: 0.9375rem;
+}
+
+.features-list li::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+/* ===========================================
+   Loading State
+   =========================================== */
+
+.loading-placeholder {
+    padding: 3rem;
+    text-align: center;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border-radius: 8px;
+}
+
+/* ===========================================
+   Responsive Design
+   =========================================== */
+
+@media (max-width: 1024px) {
+    :root {
+        --sidebar-width: 30%;
+        --content-width: 70%;
+    }
+
+    .site-title {
+        font-size: 2rem;
+    }
+
+    .featured-post .post-title {
+        font-size: 1.75rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        min-height: 60vh;
+    }
+
+    .sidebar-content {
+        padding: 1.5rem;
+        padding-top: 40vh;
+    }
+
+    .content {
+        margin-left: 0;
+        width: 100%;
+        padding: 1.5rem;
+    }
+
+    .post-card {
+        flex-direction: column;
+    }
+
+    .post-card-image {
+        width: 100%;
+        height: 150px;
+    }
+
+    .featured-image {
+        height: 200px;
+    }
+}
+
+@media (max-width: 480px) {
+    .site-title {
+        font-size: 1.75rem;
+    }
+
+    .featured-post .post-title {
+        font-size: 1.5rem;
+    }
+
+    .section-title {
+        font-size: 1.25rem;
+    }
+}

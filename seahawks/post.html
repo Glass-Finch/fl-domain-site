@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loading... - Fuck The Seahawks</title>
+    <meta name="description" content="A sharp, stat-driven blog for everyone who loves beating Seattle.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Post-specific styles */
+        .post-content {
+            font-size: 1.0625rem;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+
+        .post-content h2,
+        .post-content h3 {
+            font-family: var(--font-serif);
+            color: var(--text-primary);
+            margin: 2rem 0 1rem;
+        }
+
+        .post-content h2 {
+            font-size: 1.5rem;
+        }
+
+        .post-content h3 {
+            font-size: 1.25rem;
+        }
+
+        .post-content p {
+            margin-bottom: 1.5rem;
+        }
+
+        .post-content a {
+            color: var(--accent);
+            text-decoration: underline;
+        }
+
+        .post-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 1.5rem 0;
+        }
+
+        .post-content blockquote {
+            border-left: 3px solid var(--accent);
+            padding-left: 1rem;
+            margin: 1.5rem 0;
+            font-style: italic;
+            color: var(--text-muted);
+        }
+
+        /* Embedded media */
+        .post-content iframe {
+            max-width: 100%;
+            border-radius: 8px;
+            margin: 1.5rem 0;
+        }
+
+        .post-content .twitter-tweet,
+        .post-content .tiktok-embed {
+            margin: 1.5rem auto !important;
+        }
+
+        /* Share buttons */
+        .share-section {
+            margin: 3rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border-radius: 8px;
+        }
+
+        .share-section h4 {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .share-buttons {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .share-btn {
+            padding: 0.5rem 1rem;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            text-decoration: none;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .share-btn:hover {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+        }
+
+        /* Comment form */
+        .comments-section {
+            margin-top: 3rem;
+            padding: 2rem;
+            background: var(--bg-card);
+            border-radius: 8px;
+        }
+
+        .comments-section h3 {
+            font-family: var(--font-serif);
+            font-size: 1.25rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .comment-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        @media (max-width: 480px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            font-size: 0.9375rem;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .submit-btn {
+            align-self: flex-start;
+            padding: 0.75rem 1.5rem;
+            background: var(--accent);
+            color: var(--bg-page);
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .submit-btn:hover {
+            box-shadow: 0 0 20px var(--accent-dim);
+        }
+
+        /* Back link */
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.875rem;
+            margin-bottom: 2rem;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--accent);
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <!-- Left Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-bg" style="background-image: url('/seahawks.jpg');"></div>
+            <div class="sidebar-overlay"></div>
+            <div class="sidebar-content">
+                <div class="branding">
+                    <span class="domain">FuckTheSeahawks.com</span>
+                    <h1 class="site-title">Fuck The<br>Seahawks</h1>
+                    <div class="title-underline"></div>
+                    <p class="tagline">A sharp, stat-driven blog for everyone who loves beating Seattle.</p>
+                </div>
+                <nav class="nav-links">
+                    <a href="/seahawks/">Latest</a>
+                    <a href="#">Teams</a>
+                    <a href="#">Analysis</a>
+                    <a href="#">About</a>
+                    <a href="#">Contact</a>
+                </nav>
+                <div class="social-icons">
+                    <a href="#" class="social-icon" aria-label="Twitter">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                        </svg>
+                    </a>
+                    <a href="#" class="social-icon" aria-label="Instagram">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                        </svg>
+                    </a>
+                    <a href="#" class="social-icon" aria-label="YouTube">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="content">
+            <a href="/seahawks/" class="back-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to Latest
+            </a>
+
+            <article id="post-container">
+                <div class="loading-placeholder">Loading post...</div>
+            </article>
+
+            <!-- Share Section -->
+            <section class="share-section" id="share-section" style="display: none;">
+                <h4>Share this post</h4>
+                <div class="share-buttons">
+                    <a href="#" class="share-btn" id="share-twitter">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                        </svg>
+                        Twitter
+                    </a>
+                    <a href="#" class="share-btn" id="share-facebook">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                        </svg>
+                        Facebook
+                    </a>
+                    <button class="share-btn" id="share-copy">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                        Copy Link
+                    </button>
+                </div>
+            </section>
+
+            <!-- Comments Section -->
+            <section class="comments-section" id="comments-section" style="display: none;">
+                <h3>Leave a Comment</h3>
+                <form class="comment-form" id="comment-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="comment-name">Name</label>
+                            <input type="text" id="comment-name" name="name" placeholder="Your name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="comment-email">Email</label>
+                            <input type="email" id="comment-email" name="email" placeholder="your@email.com" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="comment-text">Comment</label>
+                        <textarea id="comment-text" name="comment" placeholder="Share your thoughts..." required></textarea>
+                    </div>
+                    <button type="submit" class="submit-btn">Post Comment</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Twitter embed script -->
+    <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
+    <script src="config.js"></script>
+    <script type="module">
+        import { BLOG_CONFIG } from './config.js';
+
+        const supabase = window.supabase.createClient(
+            BLOG_CONFIG.supabase.url,
+            BLOG_CONFIG.supabase.anonKey
+        );
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function estimateReadTime(content) {
+            const wordsPerMinute = 200;
+            const text = content.replace(/<[^>]*>/g, '');
+            const words = text.split(/\s+/).length;
+            const minutes = Math.ceil(words / wordsPerMinute);
+            return `${minutes} min read`;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function loadPost() {
+            const params = new URLSearchParams(window.location.search);
+            const slug = params.get('slug');
+
+            if (!slug) {
+                window.location.href = '/seahawks/';
+                return;
+            }
+
+            try {
+                const { data: post, error } = await supabase
+                    .from('seahawks_posts')
+                    .select('*')
+                    .eq('slug', slug)
+                    .single();
+
+                if (error || !post) {
+                    document.getElementById('post-container').innerHTML = `
+                        <div class="loading-placeholder">
+                            Post not found. <a href="/seahawks/" style="color: var(--accent);">Return to latest posts</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Update page title
+                document.title = `${post.title} - Fuck The Seahawks`;
+
+                // Render post
+                const dateStr = formatDate(post.published_at);
+                const readTime = estimateReadTime(post.content);
+
+                document.getElementById('post-container').innerHTML = `
+                    <header class="featured-post">
+                        <h1 class="post-title">${escapeHtml(post.title)}</h1>
+                        <div class="post-meta">
+                            <span>NFC WEST</span>
+                            <span class="separator">·</span>
+                            <span>${dateStr}</span>
+                            <span class="separator">·</span>
+                            <span>${readTime}</span>
+                        </div>
+                    </header>
+                    <div class="post-content">
+                        ${post.content}
+                    </div>
+                `;
+
+                // Show share and comments sections
+                document.getElementById('share-section').style.display = 'block';
+                document.getElementById('comments-section').style.display = 'block';
+
+                // Set up share buttons
+                const postUrl = window.location.href;
+                const postTitle = post.title;
+
+                document.getElementById('share-twitter').href =
+                    `https://twitter.com/intent/tweet?text=${encodeURIComponent(postTitle)}&url=${encodeURIComponent(postUrl)}`;
+
+                document.getElementById('share-facebook').href =
+                    `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(postUrl)}`;
+
+                document.getElementById('share-copy').addEventListener('click', () => {
+                    navigator.clipboard.writeText(postUrl).then(() => {
+                        const btn = document.getElementById('share-copy');
+                        btn.textContent = 'Copied!';
+                        setTimeout(() => {
+                            btn.innerHTML = `
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                </svg>
+                                Copy Link
+                            `;
+                        }, 2000);
+                    });
+                });
+
+                // Process any Twitter embeds
+                if (window.twttr && window.twttr.widgets) {
+                    window.twttr.widgets.load();
+                }
+
+            } catch (error) {
+                console.error('Error loading post:', error);
+                document.getElementById('post-container').innerHTML = `
+                    <div class="loading-placeholder">
+                        Error loading post. Please try again later.
+                    </div>
+                `;
+            }
+        }
+
+        // Handle comment form submission (placeholder - does nothing yet)
+        document.getElementById('comment-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('.submit-btn');
+            btn.textContent = 'Comment submitted!';
+            btn.disabled = true;
+            e.target.reset();
+            setTimeout(() => {
+                btn.textContent = 'Post Comment';
+                btn.disabled = false;
+            }, 3000);
+        });
+
+        // Load post on page ready
+        document.addEventListener('DOMContentLoaded', loadPost);
+    </script>
+</body>
+</html>
