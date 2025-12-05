@@ -11,15 +11,19 @@ import {
     setFilteredIPs,
     addFilteredIP as addFilteredIPToState,
     removeFilteredIP as removeFilteredIPFromState,
-    clearFilteredIPs as clearFilteredIPsFromState
+    clearFilteredIPs as clearFilteredIPsFromState,
+    loadPersistedSettings,
+    debouncedSaveSettings
 } from './services/state-manager.js';
 
 // Re-export state for backwards compatibility
 export { state };
 
-// Initialize Supabase client
+// Initialize Supabase client and load persisted settings
 export async function initializeSupabase() {
     const client = await getSupabaseClient();
+    // Load persisted settings from Supabase after client is ready
+    await loadPersistedSettings();
     return client;
 }
 
@@ -109,14 +113,23 @@ export function processDeviceData(data) {
 }
 
 // IP filtering utilities
+// NOTE: Filtered IPs are now persisted to Supabase via state-manager.js
+// The loadPersistedSettings() call in initializeSupabase() handles loading
+
 export function loadFilteredIPs() {
-    let ips = StorageUtils.getItem('filteredIPs', []);
-    // Clean out null/undefined/empty values
-    const cleanedIPs = ips.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
-    setFilteredIPs(cleanedIPs);
-    // Save cleaned version back to prevent future issues
-    if (ips.length !== cleanedIPs.length) {
-        saveFilteredIPs();
+    // Migration: Check if there are IPs in localStorage that need to be migrated
+    const localIPs = StorageUtils.getItem('filteredIPs', []);
+    if (localIPs.length > 0) {
+        const currentIPs = getFilteredIPs();
+        // Merge localStorage IPs with any already loaded from Supabase
+        const mergedIPs = [...new Set([...currentIPs, ...localIPs])];
+        const cleanedIPs = mergedIPs.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+        setFilteredIPs(cleanedIPs);
+        // Clear localStorage after migration
+        StorageUtils.removeItem('filteredIPs');
+        // Trigger save to Supabase
+        debouncedSaveSettings();
+        console.log('Migrated filtered IPs from localStorage to Supabase');
     }
 }
 
@@ -125,22 +138,24 @@ export function getValidFilteredIPs() {
 }
 
 export function saveFilteredIPs() {
-    StorageUtils.setItem('filteredIPs', getFilteredIPs());
+    // No longer needed - state-manager.js auto-saves on changes
+    // Kept for backwards compatibility but does nothing
+    debouncedSaveSettings();
 }
 
 export function addFilteredIP(ip) {
     addFilteredIPToState(ip);
-    saveFilteredIPs();
+    // Auto-save is triggered by state-manager.js
 }
 
 export function removeFilteredIP(ip) {
     removeFilteredIPFromState(ip);
-    saveFilteredIPs();
+    // Auto-save is triggered by state-manager.js
 }
 
 export function clearFilteredIPs() {
     clearFilteredIPsFromState();
-    saveFilteredIPs();
+    // Auto-save is triggered by state-manager.js
 }
 
 // Database query utilities
