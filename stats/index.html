@@ -4,6 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FrankLisk.com Analytics Dashboard</title>
+
+    <!-- Redirect all stats pages to franklisk.com/stats for centralized access -->
+    <script>
+        (function() {
+            var canonicalHost = 'franklisk.com';
+            var hostname = window.location.hostname.toLowerCase();
+            if (hostname !== canonicalHost &&
+                hostname !== 'localhost' &&
+                hostname.indexOf('127.0.0.1') === -1) {
+                window.location.href = 'https://' + canonicalHost + '/stats' + window.location.search;
+            }
+        })();
+    </script>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>

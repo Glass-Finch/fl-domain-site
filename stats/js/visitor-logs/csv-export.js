@@ -2,20 +2,10 @@
 // Exports all snapshot data to CSV including visitor logs, sessions, blog posts, and comments
 
 import supabaseConfig from '../../../js/supabase-config.js';
+import { DOMUtils } from '../../../shared/utils.js';
 
-/**
- * Extract comment ID from URL hash
- * (Copied from session-ui.js to avoid circular dependencies)
- * @param {string} url - URL to parse
- * @returns {number|null} Comment ID or null
- */
-function extractCommentIdFromUrl(url) {
-    if (!url) return null;
-    // Match patterns: #comment-62 or #62
-    const match = url.match(/#comment-(\d+)|#(\d+)$/);
-    if (!match) return null;
-    return parseInt(match[1] || match[2]);
-}
+// Use shared utility
+const extractCommentIdFromUrl = DOMUtils.extractCommentIdFromUrl;
 
 /**
  * Escape CSV value (handle quotes, commas, newlines)

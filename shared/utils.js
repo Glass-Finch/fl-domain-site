@@ -170,6 +170,14 @@ export const DOMUtils = {
             return force ? element.classList.add(className) : element.classList.remove(className);
         }
         return element.classList.toggle(className);
+    },
+
+    // Extract comment ID from URL hash (e.g., #comment-123 or #123)
+    extractCommentIdFromUrl: (url) => {
+        if (!url) return null;
+        const match = url.match(/#comment-(\d+)|#(\d+)$/);
+        if (!match) return null;
+        return parseInt(match[1] || match[2]);
     }
 };
 

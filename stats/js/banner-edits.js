@@ -3,12 +3,14 @@
 
 import { state } from './utils.js';
 import { initializeTableResizing, resetTableColumnWidths, TableSorter } from './table-utils.js';
-import { DateUtils } from '../../shared/utils.js';
+import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
 import quotesAPI from '../../js/quotes.js';
 
-// Use shared formatDateWithTimezone
+// Use shared utilities
 const formatDateWithTimezone = DateUtils.formatDateWithTimezone;
+const formatTimeAgo = DateUtils.formatTimeAgo;
+const escapeHtml = DOMUtils.escapeHtml;
 
 // Default column widths for banner edits table
 const BANNER_EDITS_DEFAULT_WIDTHS = ['40%', '15%', '20%', '10%', '10%', '5%'];
@@ -102,7 +104,7 @@ async function loadBannerEditsStats() {
             // Latest edit
             if (edits.length > 0) {
                 const latestEdit = edits[0];
-                const timeAgo = getTimeAgo(latestEdit.created_at);
+                const timeAgo = formatTimeAgo(latestEdit.created_at);
                 document.getElementById('latestEdit').textContent = timeAgo;
             } else {
                 document.getElementById('latestEdit').textContent = 'Never';
@@ -125,7 +127,7 @@ async function loadCurrentActiveBanner() {
             const location = [currentActiveBanner.city, currentActiveBanner.region, currentActiveBanner.country]
                 .filter(Boolean).join(', ') || 'Unknown';
 
-            const timeAgo = getTimeAgo(currentActiveBanner.created_at);
+            const timeAgo = formatTimeAgo(currentActiveBanner.created_at);
 
             container.innerHTML = `
                 <div class="space-y-3">
@@ -242,7 +244,7 @@ function renderBannerEditsTable(data) {
 
     data.forEach((edit, index) => {
         const location = [edit.city, edit.region, edit.country].filter(Boolean).join(', ') || 'Unknown';
-        const timeAgo = getTimeAgo(edit.created_at);
+        const timeAgo = formatTimeAgo(edit.created_at);
         const truncatedText = edit.text.length > 60 ? edit.text.substring(0, 60) + '...' : edit.text;
 
         // Only the most recent edit (index 0) that's within 24 hours is "active"
@@ -363,28 +365,7 @@ function highlightIPRows(ipAddress) {
     });
 }
 
-function getTimeAgo(timestamp) {
-    const now = new Date();
-    const then = new Date(timestamp);
-    const diffMs = now - then;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
-    if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
-    return `${Math.floor(diffDays / 30)}mo ago`;
-}
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// Note: getTimeAgo and escapeHtml are now imported from shared/utils.js
 
 // Reset column widths to defaults
 window.resetBannerEditsColumnWidths = function() {

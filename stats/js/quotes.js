@@ -3,7 +3,10 @@
 
 import { state } from './utils.js';
 import { initializeTableResizing, resetTableColumnWidths, isMobile } from './table-utils.js';
-import { DOMUtils } from '../../shared/utils.js';
+import { DOMUtils, DateUtils } from '../../shared/utils.js';
+
+// Use shared utilities
+const formatTimeAgo = DateUtils.formatTimeAgo;
 
 // Store all quotes for editing
 let allQuotes = [];
@@ -869,7 +872,7 @@ export async function loadRecentBannerEdits() {
         if (result.success && result.data && result.data.length > 0) {
             const edit = result.data[0];
             const location = [edit.city, edit.region].filter(Boolean).join(', ') || edit.country || 'Unknown';
-            const timeAgo = getTimeAgo(edit.created_at);
+            const timeAgo = formatTimeAgo(edit.created_at);
             const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
             const isActive = new Date(edit.created_at) > twentyFourHoursAgo;
 
@@ -891,22 +894,7 @@ export async function loadRecentBannerEdits() {
     }
 }
 
-function getTimeAgo(timestamp) {
-    const now = new Date();
-    const then = new Date(timestamp);
-    const diffMs = now - then;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
-    if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
-    return `${Math.floor(diffDays / 30)}mo ago`;
-}
+// Note: getTimeAgo is now imported as formatTimeAgo from shared/utils.js
 
 // Start countdown timer for next quote rotation
 function startCountdownTimer(lastUpdated) {

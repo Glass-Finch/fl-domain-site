@@ -1,30 +1,30 @@
 // Utility Functions for Analytics Dashboard
 // Common helper functions used across modules
 
-import supabaseConfig from '../../js/supabase-config.js';
 import { StorageUtils } from '../../shared/utils.js';
+import {
+    state,
+    getSupabaseClient,
+    getDateFilter as getDateFilterFromState,
+    getDeviceFilter as getDeviceFilterFromState,
+    getFilteredIPs,
+    setFilteredIPs,
+    addFilteredIP as addFilteredIPToState,
+    removeFilteredIP as removeFilteredIPFromState,
+    clearFilteredIPs as clearFilteredIPsFromState,
+    loadPersistedSettings,
+    debouncedSaveSettings
+} from './services/state-manager.js';
 
-// Global state variables
-export const state = {
-    supabase: null,
-    charts: {},
-    refreshInterval: null,
-    currentTimePeriod: '90',
-    selectedTimezone: 'auto',
-    customStartDate: null,
-    customEndDate: null,
-    currentSection: 'overview',
-    maxRows: 50,
-    maxVisitorRows: 50,
-    filteredIPs: [],
-    selectedDeviceLabel: '' // Device filter: '', 'Frank', 'Cat', etc.
-};
+// Re-export state for backwards compatibility
+export { state };
 
-// Initialize Supabase client
+// Initialize Supabase client and load persisted settings
 export async function initializeSupabase() {
-    // Use the centralized supabase configuration
-    state.supabase = await supabaseConfig.getClient();
-    return state.supabase;
+    const client = await getSupabaseClient();
+    // Load persisted settings from Supabase after client is ready
+    await loadPersistedSettings();
+    return client;
 }
 
 // Date and time utilities
@@ -113,42 +113,49 @@ export function processDeviceData(data) {
 }
 
 // IP filtering utilities
+// NOTE: Filtered IPs are now persisted to Supabase via state-manager.js
+// The loadPersistedSettings() call in initializeSupabase() handles loading
+
 export function loadFilteredIPs() {
-    let ips = StorageUtils.getItem('filteredIPs', []);
-    // Clean out null/undefined/empty values
-    state.filteredIPs = ips.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
-    // Save cleaned version back to prevent future issues
-    if (ips.length !== state.filteredIPs.length) {
-        saveFilteredIPs();
+    // Migration: Check if there are IPs in localStorage that need to be migrated
+    const localIPs = StorageUtils.getItem('filteredIPs', []);
+    if (localIPs.length > 0) {
+        const currentIPs = getFilteredIPs();
+        // Merge localStorage IPs with any already loaded from Supabase
+        const mergedIPs = [...new Set([...currentIPs, ...localIPs])];
+        const cleanedIPs = mergedIPs.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+        setFilteredIPs(cleanedIPs);
+        // Clear localStorage after migration
+        StorageUtils.removeItem('filteredIPs');
+        // Trigger save to Supabase
+        debouncedSaveSettings();
+        console.log('Migrated filtered IPs from localStorage to Supabase');
     }
 }
 
 export function getValidFilteredIPs() {
-    return state.filteredIPs.filter(ip => ip && ip !== 'null' && ip !== 'undefined');
+    return getFilteredIPs();
 }
 
 export function saveFilteredIPs() {
-    StorageUtils.setItem('filteredIPs', state.filteredIPs);
+    // No longer needed - state-manager.js auto-saves on changes
+    // Kept for backwards compatibility but does nothing
+    debouncedSaveSettings();
 }
 
 export function addFilteredIP(ip) {
-    if (!state.filteredIPs.includes(ip)) {
-        state.filteredIPs.push(ip);
-        saveFilteredIPs();
-    }
+    addFilteredIPToState(ip);
+    // Auto-save is triggered by state-manager.js
 }
 
 export function removeFilteredIP(ip) {
-    const index = state.filteredIPs.indexOf(ip);
-    if (index > -1) {
-        state.filteredIPs.splice(index, 1);
-        saveFilteredIPs();
-    }
+    removeFilteredIPFromState(ip);
+    // Auto-save is triggered by state-manager.js
 }
 
 export function clearFilteredIPs() {
-    state.filteredIPs = [];
-    saveFilteredIPs();
+    clearFilteredIPsFromState();
+    // Auto-save is triggered by state-manager.js
 }
 
 // Database query utilities
