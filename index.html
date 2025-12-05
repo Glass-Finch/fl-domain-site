@@ -3,8 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title id="page-title">Loading...</title>
-    
+    <script>
+        // Set title BEFORE the title element - this sets document.title immediately
+        // when the browser first sees it, before any rendering occurs
+        (function() {
+            var hostname = window.location.hostname.toLowerCase();
+            var title = hostname === 'catmoodyisabusive.com'
+                ? 'The Cat Moody Experience'
+                : 'The Not-Frank Lisk Experience';
+            document.title = title;
+            // Store for later use by loadSEOData
+            window.__PAGE_TITLE__ = title;
+        })();
+    </script>
+    <title>The Not-Frank Lisk Experience</title>
+
     <!-- SEO Meta Tags - Dynamically loaded -->
     <meta name="description" id="meta-description" content="">
     <meta name="keywords" id="meta-keywords" content="">
@@ -92,30 +105,15 @@
             loadSEOData();
         });
         
-        // Domain to title case mapping
-        function getDomainTitle(hostname) {
-            const titleMap = {
-                'franklisk.com': 'FrankLisk.com',
-                'franklinlisk.com': 'FranklinLisk.com',
-                'catmoodyisabusive.com': 'CatMoodyIsAbusive.com',
-                'summersavefile.com': 'SummerSaveFile.com',
-                'fucktheseahawks.com': 'FuckTheSeahawks.com',
-                'notfranklisk.com': 'NotFrankLisk.com',
-                'forcemeetsobject.com': 'ForceMeetsObject.com'
-            };
-            return titleMap[hostname] || hostname;
-        }
-
         function loadSEOData() {
             const seo = SEO_CONFIG.seo;
 
-            // Generate dynamic title from current hostname
-            const hostname = window.location.hostname;
-            const domainTitle = getDomainTitle(hostname);
+            // Use the title set by the inline script in <head>
+            const domainTitle = window.__PAGE_TITLE__ || 'The Not-Frank Lisk Experience';
 
-            // Update title and meta tags
-            document.getElementById('page-title').textContent = domainTitle;
-            document.title = domainTitle;  // Set browser tab title directly
+            // Reinforce document.title (in case anything else changed it)
+            document.title = domainTitle;
+
             document.getElementById('meta-description').setAttribute('content', seo.description);
             document.getElementById('meta-keywords').setAttribute('content', seo.keywords.join(', '));
             document.getElementById('meta-author').setAttribute('content', SEO_CONFIG.primaryName);
