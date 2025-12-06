@@ -285,12 +285,12 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
 
         console.log('👤 BRANCH: Frank on current domain → loading iframe normally');
     }
-    // Other visitor redirect logic - Seahawks domain special handling
+    // Seahawks domain now serves the blog directly at root via Vercel rewrite
+    // No redirect needed - the blog is served at fucktheseahawks.com/
     else if (isSeahawksDomain && isHomepage) {
-        console.log(`🏈 Device detected as OTHER on ${SEAHAWKS_DOMAIN}`);
-        // Redirect other visitors to the Seahawks decoy blog
-        console.log('🏈 BRANCH: Other visitor on Seahawks domain → redirecting to decoy blog');
-        window.location.href = '/seahawks/';
+        // This branch won't be reached for fucktheseahawks.com since
+        // Vercel rewrite serves /seahawks/index.html at the root
+        console.log(`🏈 On ${SEAHAWKS_DOMAIN} - blog served at root`);
         return;
     }
     // Other visitor redirect logic - non-Seahawks domains
