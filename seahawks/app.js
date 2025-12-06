@@ -65,111 +65,10 @@ function estimateReadTime(content) {
 }
 
 /**
- * Get featured media URL or placeholder
+ * Check if post has a valid featured image
  */
-function getFeaturedImage(post) {
-    if (post.featured_media?.url) {
-        return post.featured_media.url;
-    }
-    // Return a placeholder gradient
-    return `data:image/svg+xml,${encodeURIComponent(`
-        <svg xmlns="http://www.w3.org/2000/svg" width="800" height="400">
-            <defs>
-                <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" style="stop-color:#111827"/>
-                    <stop offset="100%" style="stop-color:#1F2937"/>
-                </linearGradient>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#g)"/>
-            <text x="50%" y="50%" fill="#374151" font-family="sans-serif" font-size="24" text-anchor="middle" dy=".3em">No Image</text>
-        </svg>
-    `)}`;
-}
-
-/**
- * Render the featured post
- */
-function renderFeaturedPost(post) {
-    const container = document.getElementById('featured-post');
-    if (!post) {
-        container.innerHTML = `
-            <div class="loading-placeholder">
-                No posts yet. Check back soon!
-            </div>
-        `;
-        return;
-    }
-
-    const readTime = estimateReadTime(post.content);
-    const dateStr = formatDate(post.published_at);
-
-    container.innerHTML = `
-        <div id="post-${post.id}" class="post-container">
-            <h2 class="post-title">
-                <span class="post-title-link" onclick="window.togglePost(${post.id})">${escapeHtml(post.title)}</span>
-            </h2>
-            <div class="post-meta">
-                <span>NFC WEST</span>
-                <span class="separator">·</span>
-                <span>${dateStr}</span>
-                <span class="separator">·</span>
-                <span>${readTime}</span>
-            </div>
-            <img
-                class="featured-image"
-                src="${getFeaturedImage(post)}"
-                alt="${escapeHtml(post.title)}"
-                onerror="this.style.display='none'"
-            >
-            <p class="post-preview">${escapeHtml(post.preview)}</p>
-            <button class="read-more-btn" onclick="window.togglePost(${post.id})">Read More</button>
-            <div class="expanded-content" id="expanded-${post.id}"></div>
-        </div>
-    `;
-}
-
-/**
- * Render the posts list
- */
-function renderPostsList(posts) {
-    const container = document.getElementById('posts-list');
-
-    if (!posts || posts.length === 0) {
-        container.innerHTML = `
-            <div class="loading-placeholder">
-                More posts coming soon...
-            </div>
-        `;
-        return;
-    }
-
-    container.innerHTML = posts.map(post => {
-        const dateStr = formatDate(post.published_at);
-        const readTime = estimateReadTime(post.content);
-
-        return `
-            <article class="post-card" id="post-${post.id}">
-                <img
-                    class="post-card-image"
-                    src="${getFeaturedImage(post)}"
-                    alt="${escapeHtml(post.title)}"
-                    onerror="this.style.display='none'"
-                >
-                <div class="post-card-content">
-                    <h3 class="post-card-title">
-                        <span class="post-title-link" onclick="window.togglePost(${post.id})">${escapeHtml(post.title)}</span>
-                    </h3>
-                    <div class="post-meta">
-                        <span>${dateStr}</span>
-                        <span class="separator">·</span>
-                        <span>${readTime}</span>
-                    </div>
-                    <button class="read-more-btn read-more-btn-small" onclick="window.togglePost(${post.id})">Read More</button>
-                </div>
-                <div class="expanded-content" id="expanded-${post.id}"></div>
-            </article>
-        `;
-    }).join('');
+function hasImage(post) {
+    return post.featured_media?.url ? true : false;
 }
 
 /**
@@ -180,6 +79,57 @@ function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+}
+
+/**
+ * Render all posts in a uniform list
+ */
+function renderPostsList(posts) {
+    const container = document.getElementById('posts-list');
+
+    if (!posts || posts.length === 0) {
+        container.innerHTML = `
+            <div class="loading-placeholder">
+                No posts yet. Check back soon!
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = posts.map(post => {
+        const dateStr = formatDate(post.published_at);
+        const readTime = estimateReadTime(post.content);
+        const imageUrl = post.featured_media?.url;
+
+        // Only render image element if we have a valid URL
+        const imageHtml = imageUrl ? `
+            <img
+                class="post-card-image"
+                src="${imageUrl}"
+                alt="${escapeHtml(post.title)}"
+                onerror="this.style.display='none'"
+            >
+        ` : '';
+
+        return `
+            <article class="post-card${imageUrl ? '' : ' no-image'}" id="post-${post.id}">
+                ${imageHtml}
+                <div class="post-card-content">
+                    <h3 class="post-card-title">
+                        <span class="post-title-link" onclick="window.togglePost(${post.id})">${escapeHtml(post.title)}</span>
+                    </h3>
+                    <div class="post-meta">
+                        <span>${dateStr}</span>
+                        <span class="separator">·</span>
+                        <span>${readTime}</span>
+                    </div>
+                    <p class="post-preview">${escapeHtml(post.preview)}</p>
+                    <button class="read-more-btn" onclick="window.togglePost(${post.id})">Read More</button>
+                </div>
+                <div class="expanded-content" id="expanded-${post.id}"></div>
+            </article>
+        `;
+    }).join('');
 }
 
 /**
@@ -202,18 +152,11 @@ async function loadPosts() {
         // Store posts globally for inline expansion
         postsData = posts || [];
 
-        if (posts && posts.length > 0) {
-            // First post is featured
-            renderFeaturedPost(posts[0]);
-            // Rest go in the list
-            renderPostsList(posts.slice(1));
-        } else {
-            renderFeaturedPost(null);
-            renderPostsList([]);
-        }
+        // Render all posts uniformly
+        renderPostsList(postsData);
     } catch (error) {
         console.error('Failed to load posts:', error);
-        document.getElementById('featured-post').innerHTML = `
+        document.getElementById('posts-list').innerHTML = `
             <div class="loading-placeholder">
                 Unable to load posts. Please try again later.
             </div>

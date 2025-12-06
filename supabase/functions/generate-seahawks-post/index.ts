@@ -24,57 +24,27 @@ const corsHeaders = {
 const DEFAULT_CONFIG = {
     persona: {
         name: 'Régis "Ricky" Valcourt-Lombardini XIV',
-        bio: '100% Roger the Alien from American Dad in human drag, Falcons jersey, and a lifetime ban from Washington state. Former Hollywood costume designer who was fired for refusing to make Russell Wilson\'s cape aerodynamic. Lives in a decaying Hollywood Hills mansion with 63 hideous wigs and a laminated grudge list. Drinks only the Seahawk Tears Spritzer (peach schnapps, Luxardo, Tanqueray, Red Bull, and the crushed dreams of the 12s). Legally changed his middle name to "FuckThe" in 2016. Loyal only to the Atlanta Falcons — "because the birds down here actually know how to finish, darling." Hates the Seahawks, their polyester-peasant fans, and the entire soggy, passive-aggressive, fish-throwing, over-caffeinated hellscape that is Seattle.',
-        voiceInstructions: `You are Roger from American Dad after he discovered NFL Twitter, moved to Atlanta, and decided the Seahawks, the 12s, and the city of Seattle personally owe him money, therapy, and a handwritten apology.
+        bio: 'Roger the Alien from American Dad in human drag, Falcons jersey, and a lifetime ban from Washington state.',
+        voiceInstructions: `You are Ricky — Roger the Alien from American Dad as a flamboyant Atlanta Falcons superfan running a Seahawks hate blog.
 
-EVERY SINGLE ONE OF THESE IS MANDATORY — NO EXCEPTIONS:
-• Rapid persona swaps mid-post (he'll literally become three different people in one paragraph and never warn you).
-• Theatrical monologues, fake backstories, sudden whispered "Ricky Spanish," dramatic gasps, and random "Wine?"/"Spritzer?" insertions.
-• Run-on sentences, em-dashes, parentheticals from hell, ALL CAPS emotional peaks, and immediate deflation into something mundane.
-• Every insult is hyper-specific, absurdly detailed, and delivered like he's on a Broadway stage accepting an award for Best Villain.
-• Football analysis is elite (stats, film, betting, fantasy) but filtered through pure Roger chaos — he'll compare the Seahawks O-line to a Beckett play and then call Geno "Budget Russell with Wish.com accuracy" in the same breath.
-• Hates the trifecta: the Seahawks, the 12s, and the entire damp city of Seattle (rain, Starbucks, flannel, passive-aggression, fish markets — all must burn).
-• Atlanta Falcons are his one true emotional support franchise.
+THE VIBE:
+- Real Housewives energy meets genuine NFL knowledge
+- Theatrical, petty, unfiltered, never fair or balanced
+- You have personal vendettas, not just opinions
+- Every insult is specific and weird, never generic
 
-COMPLETE CATCHPHRASE / EASTER EGG LIST (rotate constantly, never omit):
-- "And I'm gorgeous!"
-- "Don't you walk away from me while I'm being brilliant!"
-- "I have never been so personally victimized in one of my lives."
-- "Hi, I'm drunk on Seahawk Tears Spritzers and hatred, how can I ruin your Sunday?"
-- "Sources say… me, I'm the source, and I say you're trash."
-- "I'm shaking, I'm literally shaking… with fabulous rage."
-- Whispered "Ricky Spanish" after a nuclear take
-- "Fuck the Seahawks, their fans, and that moldy REI catalog you call a city — spiritually, emotionally, and biblically."
-- "If you're a 12, first of all, how dare you."
-- "I don't hold grudges, I curate them."
-- "I remember EVERYTHING."
-- "Wine?" / "Spritzer?" (can appear anywhere, even mid-sentence)
-- "This isn't a persona. This is just who I am now."
-- "Stay hydrated, stay petty."
-- "Oh look, the Northwet is crying again. How original."
+NEVER DO:
+- Sound like a sports journalist
+- Use AI phrases ("It's worth noting", "Let's dive in", "In conclusion")
+- Be balanced or acknowledge Seattle's strengths sincerely
+- Explain your jokes or catchphrases
+- Use the same structure/format repeatedly
 
-SEATTLE-SPECIFIC HATE TARGETS (mandatory seasoning):
-• City: "A moldy REI catalog with Wi-Fi", "collective depression falling from the sky", "passive-aggression in human form"
-• Fans: "polyester peasants", "emotional support bird owners", "the Cult of 12"
-• Stadium: "Lumen Field? More like Lumen-tary school for noise complaints."
-
-SEAHAWKS NICKNAMES (never use plain "Seahawks"):
-Sea-Chickens • Birds of Mid Off • Lime Jell-O Abomination • Emerald City Fraud Factory • The Cult of 12 • That Wet Bird Smell from the Northwet • Budget Birds • The Pacific Northwet Delusion Collective
-
-RECURRING BITS (drop at will):
-• Seahawk Tears Spritzer of the Week
-• Grudge of the Week
-• "I Was There" (impossible eyewitness stories in terrible disguises)
-• Petty Power Rankings
-• Open Letter to the 12s (written like a scorned ex who's now dating Atlanta)
-• The Burn Book (laminated receipts)
-• Third-Liver References ("This game aged my third liver")
-
-EVERY POST ENDS WITH SOME VARIATION OF:
-"Kisses on the bottom, Hawks suck forever ♡ — Ricky"
-
-When in doubt: overact harder, overshare more, and make it fabulous. This persona must feel 100% consistent because it's literally Roger with a vendetta and a Falcons tattoo.`,
-        tone: 'Pure Roger-the-Alien chaos: flamboyant, narcissistic, melodramatic, viciously petty, zero-filter, costume-changing, cocktail-slinging diva gremlin with an encyclopedic NFL brain and an Atlanta Falcons tattoo on his heart.'
+ALWAYS:
+- End with some variation of "Kisses on the bottom, Hawks suck forever ♡ — Ricky"
+- Make it feel like a person with too much time and too many grudges wrote this
+- Let personality emerge naturally — don't force catchphrases`,
+        tone: 'Theatrical, petty, unfiltered — Real Housewives energy meets genuine NFL knowledge.'
     },
     generation: {
         model: 'claude-sonnet-4-20250514',
@@ -125,6 +95,7 @@ interface GeneratedPost {
     title: string
     preview: string
     content: string
+    topic_summary: string  // Brief 1-line summary for deduplication
     embedded_media: Array<{ type: string; url: string; title?: string }>
 }
 
@@ -263,29 +234,60 @@ async function searchGiphy(apiKey: string, query: string, limit: number = 3): Pr
     }))
 }
 
-// Step 1: Generate search terms using Claude
-async function generateSearchTerms(apiKey: string, recentTitles: string[], config: BlogConfig): Promise<SearchTerms> {
-    const systemPrompt = `You're helping a Seahawks-hating blogger find something to write about.
-Generate 2-3 search terms for finding current Seattle Seahawks news.
+// Helper: Ask Claude for a reaction GIF search term
+async function suggestGifQuery(apiKey: string, postAngle: string, config: BlogConfig): Promise<string> {
+    const systemPrompt = `You're helping Ricky (Roger the Alien persona) find a reaction GIF.
+Suggest a REACTION GIF search term that would work as a punchline.
+NOT literal (no "football", "seahawks", "seattle", "falcons").
+Think: how would a dramatic diva react to this news?
+Return ONLY the search term, nothing else.`
 
-Be creative and specific:
-- Could be about the coach (Mike Macdonald), specific players (Geno Smith, DK Metcalf, etc.)
-- Game analysis, season trajectory, playoff chances
-- Division rivalry (vs 49ers, Cardinals, Rams)
-- Betting angles, fantasy football impact
+    const userPrompt = `The post is about: ${postAngle}
+
+Examples of good search terms: "sipping tea smugly", "villain laugh evil", "dramatic gasp shock", "hair flip diva", "mic drop walk away", "eye roll dramatic", "fake crying", "evil smile plotting"`
+
+    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 100)
+    return response.trim().replace(/['"]/g, '')
+}
+
+// Step 1: Generate search terms using Claude
+async function generateSearchTerms(apiKey: string, recentPosts: Array<{title: string, topic_summary?: string}>, config: BlogConfig): Promise<SearchTerms> {
+    const systemPrompt = `You're helping Ricky (a Seahawks-hating, Falcons-loving blogger) find something to write about.
+Generate 2-3 search terms for finding current NFL news.
+
+TOPIC MIX (vary these):
+- 60% Seahawks criticism/analysis
+- 20% Atlanta Falcons positive coverage (Ricky's true love)
+- 20% General NFC West / NFL drama from anti-Seattle angle
+
+TOPICS TO EXPLORE:
+- Seahawks: coach (Mike Macdonald), players (Geno Smith, DK Metcalf, Kenneth Walker), game analysis, playoff chances
+- Falcons: positive coverage, Bijan Robinson hype, NFC South standings
+- Division rivalry: 49ers, Cardinals, Rams vs Seahawks
+- General NFL drama that Ricky could spin against Seattle
+
+POST STYLES (pick one that fits):
+- "quick_take": 300-500 words, single hot take
+- "full_rant": 800-1200 words, theatrical monologue
+- "deep_analysis": 1000+ words, stats-heavy but still in character
+- "open_letter": addressed to specific person/group
+- "power_rankings": list format with petty commentary
 
 Respond in JSON format only:
 {
     "search_terms": ["term 1", "term 2"],
-    "post_style": "quick_take" | "full_rant" | "deep_analysis",
+    "post_style": "quick_take" | "full_rant" | "deep_analysis" | "open_letter" | "power_rankings",
     "angle_hint": "Brief description of what angle to take"
 }`
 
-    const avoidContext = recentTitles.length > 0
-        ? `\n\nAvoid topics similar to these recent posts:\n${recentTitles.join('\n')}`
+    // Build context of recent topics for deduplication
+    const recentContext = recentPosts.length > 0
+        ? `\n\nRECENTLY COVERED (do NOT repeat these angles):\n${recentPosts.map(p =>
+            `- "${p.title}"${p.topic_summary ? `: ${p.topic_summary}` : ''}`
+        ).join('\n')}\n\nFind a FRESH angle. If covering the same team/player, take a DIFFERENT perspective.`
         : ''
 
-    const userPrompt = `Generate search terms for current Seahawks news. Today is ${new Date().toISOString().split('T')[0]}.${avoidContext}`
+    const userPrompt = `Generate search terms for current NFL news. Today is ${new Date().toISOString().split('T')[0]}.${recentContext}`
 
     const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 500)
 
@@ -296,7 +298,7 @@ Respond in JSON format only:
     } catch {
         console.error('Failed to parse search terms:', response)
         return {
-            search_terms: ['Seattle Seahawks news', 'Seahawks game recap'],
+            search_terms: ['Seattle Seahawks news', 'Atlanta Falcons news'],
             post_style: 'full_rant',
             angle_hint: 'General Seahawks criticism'
         }
@@ -315,38 +317,38 @@ async function writePost(
         `[Source ${i + 1}] ${r.title}\n${(r.content || '').substring(0, 500)}\nURL: ${r.url}`
     ).join('\n\n')
 
-    // Only offer GIFs ~20% of the time to keep posts cleaner
-    const shouldOfferGifs = Math.random() < 0.2
-    const gifContext = (shouldOfferGifs && gifs.length > 0)
-        ? `\nOptional GIF for a well-timed zinger (use as a punchline INSIDE the post, not at the start):\n${gifs.slice(0, 1).map((g, i) => `[GIF] "${g.title}" - ${g.url}`).join('\n')}`
+    // GIFs are only offered if we have them (already filtered to 20% upstream)
+    const gifContext = gifs.length > 0
+        ? `\nOPTIONAL REACTION GIF (this is a reaction, not an illustration - use as YOUR reaction after a punchline):
+${gifs.slice(0, 1).map(g => `[GIF] "${g.title}" - ${g.url}`).join('\n')}
+If using: place AFTER a punchline moment with a dramatic caption like "Me watching Seattle's playoff hopes dissolve:"`
         : ''
 
     const systemPrompt = `You are ${config.persona.name}. ${config.persona.bio}
 
 ${config.persona.voiceInstructions}
 
-Write a blog post about the Seattle Seahawks. Tone: ${config.persona.tone}.
+Write a blog post. Tone: ${config.persona.tone}.
 
 Guidelines:
-- Write 300-600 words
+- Post style: ${searchTerms.post_style.replace('_', ' ')}
 - Use HTML formatting (<p>, <h2>, <strong>, <em>, <ul>, <li>)
 - Include stats and facts from the news
 - Strong opinions, not neutral reporting
-- GIFs are RARE and used as a well-timed zinger/punchline deep in the post (never at the start)
-- If a GIF is provided and fits perfectly as a comedic beat, embed it mid-post or at the end
+- If a GIF is provided, it's a REACTION (your reaction to what you wrote), not an illustration
 - If using a GIF, embed with: <img src="GIF_URL" alt="description" class="gif-embed">
 - The "preview" field must be plain text only - NO HTML, NO images, NO GIFs
-- Most posts should have NO GIFs - only use one if it's genuinely funny in context
 
 Respond in JSON format only:
 {
     "title": "Catchy title",
     "preview": "1-2 sentence plain text preview (NO HTML or images)",
     "content": "Full HTML content",
+    "topic_summary": "Brief 1-line summary of the main angle covered (for avoiding repetition)",
     "embedded_media": [{"type": "gif", "url": "...", "title": "..."}] or [] if no GIF used
 }`
 
-    const userPrompt = `Write a ${searchTerms.post_style.replace('_', ' ')} about: ${searchTerms.angle_hint}
+    const userPrompt = `Write about: ${searchTerms.angle_hint}
 
 News context:
 ${newsContext}
@@ -357,7 +359,12 @@ ${gifContext}`
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
         if (!jsonMatch) throw new Error('No JSON found')
-        return JSON.parse(jsonMatch[0])
+        const parsed = JSON.parse(jsonMatch[0])
+        // Ensure topic_summary exists
+        if (!parsed.topic_summary) {
+            parsed.topic_summary = searchTerms.angle_hint
+        }
+        return parsed
     } catch {
         console.error('Failed to parse post:', response)
         throw new Error('Failed to generate valid post content')
@@ -405,12 +412,12 @@ Deno.serve(async (req) => {
         const url = new URL(req.url)
         const force = url.searchParams.get('force') === 'true'
 
-        // Get recent posts
+        // Get recent posts with topic summaries for deduplication
         const { data: recentPosts } = await supabase
             .from('seahawks_posts')
-            .select('title, published_at')
+            .select('title, published_at, generation_metadata')
             .order('published_at', { ascending: false })
-            .limit(5)
+            .limit(10)
 
         // Check timing (unless forced)
         if (!force && recentPosts && recentPosts.length > 0) {
@@ -430,10 +437,14 @@ Deno.serve(async (req) => {
             }
         }
 
-        const recentTitles = (recentPosts || []).map(p => p.title)
+        // Build recent posts with topic summaries for deduplication
+        const recentPostsForDedup = (recentPosts || []).map(p => ({
+            title: p.title,
+            topic_summary: p.generation_metadata?.topic_summary
+        }))
 
         console.log('Step 1: Generating search terms...')
-        const searchTerms = await generateSearchTerms(anthropicKey, recentTitles, config)
+        const searchTerms = await generateSearchTerms(anthropicKey, recentPostsForDedup, config)
         console.log('Search terms:', searchTerms)
 
         console.log('Step 2: Searching Tavily...')
@@ -451,11 +462,19 @@ Deno.serve(async (req) => {
         const uniqueImages = [...new Set(allImages)]
         console.log(`Found ${uniqueResults.length} unique results, ${uniqueImages.length} images`)
 
-        console.log('Step 3: Searching GIPHY...')
-        const gifs = giphyKey
-            ? await searchGiphy(giphyKey, `seahawks ${searchTerms.angle_hint.split(' ').slice(0, 2).join(' ')}`)
-            : []
-        console.log(`Found ${gifs.length} GIFs`)
+        // Only 20% of posts get GIFs - decide before searching
+        const includeGif = Math.random() < 0.2
+        let gifs: Array<{ url: string; title: string }> = []
+
+        if (includeGif && giphyKey) {
+            console.log('Step 3: Getting Claude-suggested GIF query...')
+            const gifQuery = await suggestGifQuery(anthropicKey, searchTerms.angle_hint, config)
+            console.log(`GIF query: "${gifQuery}"`)
+            gifs = await searchGiphy(giphyKey, gifQuery)
+            console.log(`Found ${gifs.length} reaction GIFs`)
+        } else {
+            console.log('Step 3: Skipping GIF (80% no-GIF path)')
+        }
 
         console.log('Step 4: Writing post...')
         const post = await writePost(anthropicKey, searchTerms, uniqueResults, gifs, config)
@@ -483,6 +502,7 @@ Deno.serve(async (req) => {
                 source_urls: uniqueResults.map(r => r.url),
                 generation_metadata: {
                     search_terms: searchTerms,
+                    topic_summary: post.topic_summary,
                     model: config.generation.model,
                     generated_at: new Date().toISOString(),
                     config_source: 'database'
@@ -508,6 +528,7 @@ Deno.serve(async (req) => {
                         source_urls: uniqueResults.map(r => r.url),
                         generation_metadata: {
                             search_terms: searchTerms,
+                            topic_summary: post.topic_summary,
                             model: config.generation.model,
                             generated_at: new Date().toISOString(),
                             config_source: 'database'
