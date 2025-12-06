@@ -314,10 +314,21 @@
     <script type="module">
         import { BLOG_CONFIG } from '/seahawks/config.js';
 
-        const supabase = window.supabase.createClient(
-            BLOG_CONFIG.supabase.url,
-            BLOG_CONFIG.supabase.anonKey
-        );
+        // Lazy-initialize Supabase client (avoids race condition with CDN script)
+        let supabase = null;
+
+        function getSupabase() {
+            if (!supabase) {
+                if (!window.supabase) {
+                    throw new Error('Supabase library not loaded');
+                }
+                supabase = window.supabase.createClient(
+                    BLOG_CONFIG.supabase.url,
+                    BLOG_CONFIG.supabase.anonKey
+                );
+            }
+            return supabase;
+        }
 
         function formatDate(dateString) {
             const date = new Date(dateString);
@@ -353,7 +364,8 @@
             }
 
             try {
-                const { data: post, error } = await supabase
+                const client = getSupabase();
+                const { data: post, error } = await client
                     .from('seahawks_posts')
                     .select('*')
                     .eq('slug', slug)

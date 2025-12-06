@@ -1,15 +1,29 @@
 /**
  * Seahawks Blog - Main Application
- * Loads posts from Supabase and renders them
+ * Loads posts from Supabase and renders them inline (single-page)
  */
 
 import { BLOG_CONFIG } from '/seahawks/config.js';
 
-// Initialize Supabase client
-const supabase = window.supabase.createClient(
-    BLOG_CONFIG.supabase.url,
-    BLOG_CONFIG.supabase.anonKey
-);
+// Lazy-initialize Supabase client (avoids race condition with CDN script)
+let supabase = null;
+
+// Store posts data globally for inline expansion
+let postsData = [];
+let expandedPostId = null;
+
+function getSupabase() {
+    if (!supabase) {
+        if (!window.supabase) {
+            throw new Error('Supabase library not loaded');
+        }
+        supabase = window.supabase.createClient(
+            BLOG_CONFIG.supabase.url,
+            BLOG_CONFIG.supabase.anonKey
+        );
+    }
+    return supabase;
+}
 
 /**
  * Format a date for display
@@ -90,24 +104,27 @@ function renderFeaturedPost(post) {
     const dateStr = formatDate(post.published_at);
 
     container.innerHTML = `
-        <h2 class="post-title">
-            <a href="/seahawks/post.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a>
-        </h2>
-        <div class="post-meta">
-            <span>NFC WEST</span>
-            <span class="separator">·</span>
-            <span>${dateStr}</span>
-            <span class="separator">·</span>
-            <span>${readTime}</span>
+        <div id="post-${post.id}" class="post-container">
+            <h2 class="post-title">
+                <span class="post-title-link" onclick="window.togglePost(${post.id})">${escapeHtml(post.title)}</span>
+            </h2>
+            <div class="post-meta">
+                <span>NFC WEST</span>
+                <span class="separator">·</span>
+                <span>${dateStr}</span>
+                <span class="separator">·</span>
+                <span>${readTime}</span>
+            </div>
+            <img
+                class="featured-image"
+                src="${getFeaturedImage(post)}"
+                alt="${escapeHtml(post.title)}"
+                onerror="this.style.display='none'"
+            >
+            <p class="post-preview">${escapeHtml(post.preview)}</p>
+            <button class="read-more-btn" onclick="window.togglePost(${post.id})">Read More</button>
+            <div class="expanded-content" id="expanded-${post.id}"></div>
         </div>
-        <img
-            class="featured-image"
-            src="${getFeaturedImage(post)}"
-            alt="${escapeHtml(post.title)}"
-            onerror="this.style.display='none'"
-        >
-        <p class="post-preview">${escapeHtml(post.preview)}</p>
-        <a href="/seahawks/post.html?slug=${encodeURIComponent(post.slug)}" class="read-more-btn">Read More</a>
     `;
 }
 
@@ -131,7 +148,7 @@ function renderPostsList(posts) {
         const readTime = estimateReadTime(post.content);
 
         return `
-            <article class="post-card">
+            <article class="post-card" id="post-${post.id}">
                 <img
                     class="post-card-image"
                     src="${getFeaturedImage(post)}"
@@ -140,14 +157,16 @@ function renderPostsList(posts) {
                 >
                 <div class="post-card-content">
                     <h3 class="post-card-title">
-                        <a href="/seahawks/post.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a>
+                        <span class="post-title-link" onclick="window.togglePost(${post.id})">${escapeHtml(post.title)}</span>
                     </h3>
                     <div class="post-meta">
                         <span>${dateStr}</span>
                         <span class="separator">·</span>
                         <span>${readTime}</span>
                     </div>
+                    <button class="read-more-btn read-more-btn-small" onclick="window.togglePost(${post.id})">Read More</button>
                 </div>
+                <div class="expanded-content" id="expanded-${post.id}"></div>
             </article>
         `;
     }).join('');
@@ -168,7 +187,8 @@ function escapeHtml(text) {
  */
 async function loadPosts() {
     try {
-        const { data: posts, error } = await supabase
+        const client = getSupabase();
+        const { data: posts, error } = await client
             .from('seahawks_posts')
             .select('*')
             .order('published_at', { ascending: false })
@@ -178,6 +198,9 @@ async function loadPosts() {
             console.error('Error loading posts:', error);
             throw error;
         }
+
+        // Store posts globally for inline expansion
+        postsData = posts || [];
 
         if (posts && posts.length > 0) {
             // First post is featured
@@ -197,6 +220,86 @@ async function loadPosts() {
         `;
     }
 }
+
+/**
+ * Toggle post expansion - one at a time
+ */
+function togglePost(postId) {
+    const post = postsData.find(p => p.id === postId);
+    if (!post) return;
+
+    // If clicking same post, collapse it
+    if (expandedPostId === postId) {
+        collapsePost(postId);
+        expandedPostId = null;
+        return;
+    }
+
+    // Collapse any currently expanded post
+    if (expandedPostId !== null) {
+        collapsePost(expandedPostId);
+    }
+
+    // Expand the new post
+    expandPost(post);
+    expandedPostId = postId;
+}
+
+/**
+ * Expand a post to show full content
+ */
+function expandPost(post) {
+    const container = document.getElementById(`post-${post.id}`);
+    const expandedDiv = document.getElementById(`expanded-${post.id}`);
+    const button = container.querySelector('.read-more-btn');
+
+    if (!expandedDiv) return;
+
+    // Add expanded class to container
+    container.classList.add('is-expanded');
+
+    // Change button text
+    if (button) {
+        button.textContent = 'Collapse';
+    }
+
+    // Render the full content
+    expandedDiv.innerHTML = `
+        <div class="post-full-content">
+            ${post.content}
+        </div>
+    `;
+
+    // Smooth scroll to the post
+    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/**
+ * Collapse a post to hide full content
+ */
+function collapsePost(postId) {
+    const container = document.getElementById(`post-${postId}`);
+    const expandedDiv = document.getElementById(`expanded-${postId}`);
+    const button = container?.querySelector('.read-more-btn');
+
+    if (!container) return;
+
+    // Remove expanded class
+    container.classList.remove('is-expanded');
+
+    // Change button text back
+    if (button) {
+        button.textContent = 'Read More';
+    }
+
+    // Clear the expanded content
+    if (expandedDiv) {
+        expandedDiv.innerHTML = '';
+    }
+}
+
+// Expose togglePost to global scope for onclick handlers
+window.togglePost = togglePost;
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', loadPosts);
