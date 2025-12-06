@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Supabase Edge Function Deployment Script
-# This script helps deploy the rotate-daily-quote Edge Function
+# Deploys all edge functions for the fl-domain-site project
 
 set -e  # Exit on error
 
@@ -52,32 +52,50 @@ fi
 echo "✅ Project linked"
 echo ""
 
-# Deploy the Edge Function
-echo "📦 Deploying Edge Function: rotate-daily-quote"
+# Deploy Edge Functions
+echo "📦 Deploying Edge Functions..."
 echo ""
 
+echo "  → rotate-daily-quote"
 supabase functions deploy rotate-daily-quote
 
+echo "  → sync-wordpress-posts"
+supabase functions deploy sync-wordpress-posts
+
+echo "  → sync-wordpress-comments"
+supabase functions deploy sync-wordpress-comments
+
+echo "  → generate-seahawks-post"
+supabase functions deploy generate-seahawks-post
+
 echo ""
-echo "✅ Edge Function deployed successfully!"
+echo "✅ All Edge Functions deployed successfully!"
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "📋 NEXT STEPS:"
+echo "📋 REQUIRED API KEYS FOR generate-seahawks-post:"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
-echo "1. Create the rotation_history table:"
-echo "   - Go to Supabase Dashboard → SQL Editor"
-echo "   - Run the SQL from setup.sql (lines 95-129)"
+echo "Set these secrets in Supabase Dashboard → Edge Functions → Secrets:"
 echo ""
-echo "2. Set up the hourly cron job:"
-echo "   - Enable pg_cron extension: Database → Extensions"
-echo "   - Run the cron SQL (see supabase/DEPLOYMENT.md)"
+echo "  ANTHROPIC_API_KEY    - Get from: https://console.anthropic.com/"
+echo "  TAVILY_API_KEY       - Get from: https://tavily.com/"
+echo "  GIPHY_API_KEY        - Get from: https://developers.giphy.com/"
 echo ""
-echo "3. Test the function:"
-echo "   supabase functions invoke rotate-daily-quote"
+echo "Or via CLI:"
+echo "  supabase secrets set ANTHROPIC_API_KEY=sk-ant-..."
+echo "  supabase secrets set TAVILY_API_KEY=tvly-..."
+echo "  supabase secrets set GIPHY_API_KEY=..."
 echo ""
-echo "4. View logs:"
-echo "   supabase functions logs rotate-daily-quote --follow"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo "📋 TESTING:"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
-echo "See supabase/DEPLOYMENT.md for detailed instructions!"
+echo "Test Seahawks post generation:"
+echo "  supabase functions invoke generate-seahawks-post"
+echo ""
+echo "Force generate (skip timing check):"
+echo "  curl -X POST 'https://<project>.supabase.co/functions/v1/generate-seahawks-post?force=true'"
+echo ""
+echo "View logs:"
+echo "  supabase functions logs generate-seahawks-post --follow"
 echo ""

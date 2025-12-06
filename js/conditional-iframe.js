@@ -19,6 +19,7 @@ import supabaseConfig from './supabase-config.js';
 // Domain configuration
 const CAT_REDIRECT_DOMAIN = 'catmoodyisabusive.com';
 const FRANK_PRIMARY_DOMAIN = 'franklisk.com';
+const SEAHAWKS_DOMAIN = 'fucktheseahawks.com';
 
 // Default configuration for device-specific URLs
 // These are used as fallback if database is unavailable
@@ -232,6 +233,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     const urlParams = new URLSearchParams(window.location.search);
     const hasSourceParam = urlParams.has('source');
     const isCatDomain = hostname.includes(CAT_REDIRECT_DOMAIN);
+    const isSeahawksDomain = hostname.includes(SEAHAWKS_DOMAIN);
     const isHomepage = pathname === '/';
 
     // DEBUG: Log all decision variables
@@ -244,6 +246,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         pathname,
         hasSourceParam,
         isCatDomain,
+        isSeahawksDomain,
         isHomepage,
         isFrankDevice,
         isCatDevice,
@@ -303,9 +306,22 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
             console.log('👤 No Frank redirect configured - staying on catmoodyisabusive.com');
         }
 
+        // Frank on fucktheseahawks.com gets normal iframe experience
+        if (isSeahawksDomain) {
+            console.log(`🏈 BRANCH: Frank on ${SEAHAWKS_DOMAIN} → loading iframe normally`);
+        }
+
         console.log('👤 BRANCH: Frank on current domain → loading iframe normally');
     }
-    // Other visitor redirect logic
+    // Other visitor redirect logic - Seahawks domain special handling
+    else if (isSeahawksDomain && isHomepage) {
+        console.log(`🏈 Device detected as OTHER on ${SEAHAWKS_DOMAIN}`);
+        // Redirect other visitors to the Seahawks decoy blog
+        console.log('🏈 BRANCH: Other visitor on Seahawks domain → redirecting to decoy blog');
+        window.location.href = '/seahawks/';
+        return;
+    }
+    // Other visitor redirect logic - non-Seahawks domains
     else {
         console.log('👤 Device detected as OTHER (not Frank or Cat)');
 
