@@ -37,9 +37,9 @@ updates/
 ├── styles.css          # Dark theme, responsive, mode-specific styles
 ├── images/
 │   ├── maqqi.png       # Maqqi Mode avatar
-│   ├── maki.jpg        # Maki Mode avatar
+│   ├── maki.png        # Maki Mode avatar
 │   ├── sidebar-bg.png  # Maki Mode sidebar
-│   └── sidebar-bg-all.jpg # Maqqi Mode sidebar
+│   └── sidebar-bg-all.png # Maqqi Mode sidebar
 └── README.md
 ```
 
@@ -62,7 +62,14 @@ Columns:
 - Tracking: `referrer`, `page_url`, `local_time`, `timezone`
 
 ### `app_settings`
-Configuration stored with key `sports_blog_config`.
+Configuration stored with key `sports_blog_config` containing:
+- `site`: Name, URL, tagline
+- `persona`: Maqqi's character (name, bio, tone, voiceInstructions, topicMix, qaRubric, gifInstructions)
+- `generation`: Model settings (claude model, tokens, temperature, timing)
+- `display`: UI settings (posts per page)
+
+**Schema**: `/supabase/sports-blog-config.sql`
+**Fallback**: `js/supabase-config.js` → `SPORTS_BLOG_DEFAULTS`
 
 ## Comment CRUD Operations
 
@@ -147,17 +154,29 @@ View comments (including deleted):
 SELECT id, name, message, is_deleted, edited_at FROM seahawks_comments ORDER BY created_at DESC;
 ```
 
-## The Maqqi Persona
+## The Maqqi Story
 
-Maqqi is Roger the Alien disguised as a woman blogger with a Falcons jersey and a lifetime ban from Washington state. Currently stuck in Seattle, saving up to move to Iowa to be with her soulmate Phonky. Theatrical, petty, genuinely knowledgeable about football. Has vendettas, not opinions.
+### The Characters
+- **Maqqi (39/ancient alien)**: Roger the Alien as a woman blogger. Layers: Roger → Maqqi → "Perfect Maqqi" (pick-me mode). Stuck in Seattle writing the hate blog to earn money to rescue Phonky.
+- **Phonky (28)**: Met Maqqi spring (both homeless), fell in love summer, got scared fall and ran back to Iowa to his ex Kitty. Thinks he doesn't deserve Maqqi.
+- **Kitty (34)**: Phonky's abusive ex in Iowa. Bad news. We obscure details in posts.
 
-The voice feels like a Real Housewives star who got really into the NFL and started a hate blog. Reacts to news rather than recapping it. Tangents and personal asides welcome. Varied humor: non-sequiturs, understatement, absurdism, not just outrage.
+### The Timeline
+Spring → homeless, met | Summer → better together, love | Fall → he ran to Iowa | Now → Maqqi in Seattle, saving money
+
+### The Meta
+- Public blog = projection of what Phonky thinks he wants
+- Maki mode = secret backdoor to real Maqqi (love letter)
+- The slippage between "Perfect Maqqi" and chaos goblin IS the bit
+
+### The Voice
+Real Housewives star who got really into the NFL and started a hate blog. Reacts to news rather than recapping it. Tangents and personal asides welcome. Varied humor: non-sequiturs, understatement, absurdism, not just outrage.
 
 **Topic Mix (loose vibes, not quotas):**
 - ~60% Anti-Seahawks (core identity)
 - ~15% Pro-Falcons / other teams / general NFL chaos
 - ~10% Pop culture / politics / whatever big shit is happening
-- ~10% Maqqi's evolving love story with Phonky (meta-narrative)
+- ~10% Maqqi's love story with Phonky (meta-narrative, Iowa dreams)
 - ~5% Shit on Seattle as a city / talk up Iowa
 
 ## Troubleshooting
