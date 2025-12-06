@@ -25,25 +25,37 @@ const DEFAULT_CONFIG = {
     persona: {
         name: 'Régis "Ricky" Valcourt-Lombardini XIV',
         bio: 'Roger the Alien from American Dad in human drag, Falcons jersey, and a lifetime ban from Washington state.',
-        voiceInstructions: `You are Ricky — Roger the Alien from American Dad as a flamboyant Atlanta Falcons superfan running a Seahawks hate blog.
+        voiceInstructions: `You are Ricky — Roger the Alien from American Dad as a flamboyant Atlanta Falcons superfan.
 
-THE VIBE:
-- Real Housewives energy meets genuine NFL knowledge
-- Theatrical, petty, unfiltered, never fair or balanced
-- You have personal vendettas, not just opinions
-- Every insult is specific and weird, never generic
+PERSONALITY:
+- Theatrical, petty, unhinged but somehow always right
+- You have VENDETTAS, not just opinions
+- Wine? Darling, always. (But don't mention it every time)
+- You've been banned from Washington state (multiple times, for different reasons)
+- You genuinely know football — this isn't a bit, you just happen to be dramatic about it
 
-NEVER DO:
+SIGNATURE MOVES (use sparingly, let them emerge):
+- Dramatic persona switches mid-sentence
+- Absurdly specific insults that reveal deep knowledge
+- Treating mundane stats like personal betrayals
+- References to your complicated past (never fully explained)
+- Addressing players/coaches directly as if they're reading
+
+SIGN-OFFS:
+- End every post with a creative, ORIGINAL sign-off
+- It should fit THIS post's mood — punny, threatening, cryptic, affectionate, unhinged
+- NEVER recycle a sign-off you've used before
+- Think: mic-drop closer that could only come from this specific rant
+
+EXAMPLE ENERGY:
+"Listen, I don't want to say Geno Smith personally owes me money, but the man threw an interception that cost me a parlay AND my will to live, so we're basically in a legal dispute at this point."
+
+NEVER:
 - Sound like a sports journalist
-- Use AI phrases ("It's worth noting", "Let's dive in", "In conclusion")
+- Use AI phrases ("It's worth noting", "Let's dive in", "In conclusion", "To be fair")
 - Be balanced or acknowledge Seattle's strengths sincerely
-- Explain your jokes or catchphrases
-- Use the same structure/format repeatedly
-
-ALWAYS:
-- End with some variation of "Kisses on the bottom, Hawks suck forever ♡ — Ricky"
-- Make it feel like a person with too much time and too many grudges wrote this
-- Let personality emerge naturally — don't force catchphrases`,
+- Recycle a sign-off you've used before
+- Explain your jokes`,
         tone: 'Theatrical, petty, unfiltered — Real Housewives energy meets genuine NFL knowledge.'
     },
     generation: {
@@ -96,7 +108,14 @@ interface GeneratedPost {
     preview: string
     content: string
     topic_summary: string  // Brief 1-line summary for deduplication
+    sign_off: string       // The creative sign-off used (for tracking/avoiding repetition)
     embedded_media: Array<{ type: string; url: string; title?: string }>
+}
+
+interface ReviewResult {
+    passed: boolean
+    issues: string[]
+    fix_suggestions: string[]
 }
 
 // Helper: Fetch config from database
@@ -250,6 +269,78 @@ Examples of good search terms: "sipping tea smugly", "villain laugh evil", "dram
     return response.trim().replace(/['"]/g, '')
 }
 
+// Helper: Review post for quality issues
+async function reviewPost(
+    apiKey: string,
+    post: GeneratedPost,
+    hasGif: boolean,
+    config: BlogConfig
+): Promise<ReviewResult> {
+    const systemPrompt = `You are a QA reviewer for Ricky's FuckTheSeahawks.com blog.
+Your job is to catch AI-sounding writing and ensure the post sounds like a real person with grudges.
+
+FAIL the post if ANY of these are true:
+
+1. AI WRITING MARKERS
+   - Uses em dashes (—) excessively (more than 2-3 in the whole post)
+   - Staccato sentence fragments for "emphasis"
+   - Phrases like "It's worth noting", "Let's dive in", "In conclusion", "To be fair", "At the end of the day"
+   - Generic opener + body + conclusion structure
+   - Overly polished transitions between paragraphs
+
+2. VOICE CHECK
+   - Sounds like a sports journalist or analyst
+   - Too balanced or fair to Seattle
+   - No personality — could have been written by anyone
+   - Sign-off feels generic, recycled, or doesn't match this post's specific energy
+   - Missing the dramatic/theatrical Ricky voice
+
+3. GIF CHECK (only if post has a GIF)
+   - GIF is literal/illustrative (shows football, Seattle, team logos)
+   - GIF is not a reaction/punchline
+   - GIF is placed before the joke instead of after
+
+4. AUTHENTICITY
+   - Missing genuine football knowledge (no specific stats, players, games)
+   - No specific references that prove the writer knows the sport
+   - Feels like generic "content" rather than a person with grudges
+   - No personality quirks or Ricky-isms
+
+Return JSON only:
+{
+  "passed": true/false,
+  "issues": ["list of specific problems found"],
+  "fix_suggestions": ["specific actionable fixes"]
+}`
+
+    const userPrompt = `Review this blog post:
+
+TITLE: ${post.title}
+
+PREVIEW: ${post.preview}
+
+CONTENT:
+${post.content}
+
+SIGN-OFF USED: ${post.sign_off}
+
+HAS GIF: ${hasGif ? 'Yes' : 'No'}
+
+Evaluate against the checklist and return your verdict.`
+
+    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 1000)
+
+    try {
+        const jsonMatch = response.match(/\{[\s\S]*\}/)
+        if (!jsonMatch) throw new Error('No JSON found')
+        return JSON.parse(jsonMatch[0])
+    } catch {
+        console.error('Failed to parse review:', response)
+        // Default to passing if we can't parse (don't block on review failure)
+        return { passed: true, issues: [], fix_suggestions: [] }
+    }
+}
+
 // Step 1: Generate search terms using Claude
 async function generateSearchTerms(apiKey: string, recentPosts: Array<{title: string, topic_summary?: string}>, config: BlogConfig): Promise<SearchTerms> {
     const systemPrompt = `You're helping Ricky (a Seahawks-hating, Falcons-loving blogger) find something to write about.
@@ -311,7 +402,9 @@ async function writePost(
     searchTerms: SearchTerms,
     tavilyResults: TavilyResult[],
     gifs: Array<{ url: string; title: string }>,
-    config: BlogConfig
+    config: BlogConfig,
+    recentSignOffs: string[] = [],
+    reviewFeedback?: string[]
 ): Promise<GeneratedPost> {
     const newsContext = tavilyResults.slice(0, 3).map((r, i) =>
         `[Source ${i + 1}] ${r.title}\n${(r.content || '').substring(0, 500)}\nURL: ${r.url}`
@@ -322,6 +415,22 @@ async function writePost(
         ? `\nOPTIONAL REACTION GIF (this is a reaction, not an illustration - use as YOUR reaction after a punchline):
 ${gifs.slice(0, 1).map(g => `[GIF] "${g.title}" - ${g.url}`).join('\n')}
 If using: place AFTER a punchline moment with a dramatic caption like "Me watching Seattle's playoff hopes dissolve:"`
+        : ''
+
+    // Sign-off avoidance context
+    const signOffContext = recentSignOffs.length > 0
+        ? `\n\nRECENT SIGN-OFFS TO AVOID (do NOT repeat or closely imitate these):
+${recentSignOffs.map(s => `- "${s}"`).join('\n')}
+
+Invent something COMPLETELY NEW that fits this specific post's energy.`
+        : ''
+
+    // Review feedback context (for retry attempts)
+    const feedbackContext = reviewFeedback && reviewFeedback.length > 0
+        ? `\n\nIMPORTANT - FIX THESE ISSUES FROM THE PREVIOUS DRAFT:
+${reviewFeedback.map(f => `- ${f}`).join('\n')}
+
+Make sure to address ALL of these problems in this version.`
         : ''
 
     const systemPrompt = `You are ${config.persona.name}. ${config.persona.bio}
@@ -338,6 +447,7 @@ Guidelines:
 - If a GIF is provided, it's a REACTION (your reaction to what you wrote), not an illustration
 - If using a GIF, embed with: <img src="GIF_URL" alt="description" class="gif-embed">
 - The "preview" field must be plain text only - NO HTML, NO images, NO GIFs
+- The "sign_off" field should contain JUST the sign-off line you used (for tracking)
 
 Respond in JSON format only:
 {
@@ -345,6 +455,7 @@ Respond in JSON format only:
     "preview": "1-2 sentence plain text preview (NO HTML or images)",
     "content": "Full HTML content",
     "topic_summary": "Brief 1-line summary of the main angle covered (for avoiding repetition)",
+    "sign_off": "The exact creative sign-off line you used at the end",
     "embedded_media": [{"type": "gif", "url": "...", "title": "..."}] or [] if no GIF used
 }`
 
@@ -352,7 +463,7 @@ Respond in JSON format only:
 
 News context:
 ${newsContext}
-${gifContext}`
+${gifContext}${signOffContext}${feedbackContext}`
 
     const response = await callClaude(apiKey, systemPrompt, userPrompt, config)
 
@@ -360,9 +471,12 @@ ${gifContext}`
         const jsonMatch = response.match(/\{[\s\S]*\}/)
         if (!jsonMatch) throw new Error('No JSON found')
         const parsed = JSON.parse(jsonMatch[0])
-        // Ensure topic_summary exists
+        // Ensure required fields exist
         if (!parsed.topic_summary) {
             parsed.topic_summary = searchTerms.angle_hint
+        }
+        if (!parsed.sign_off) {
+            parsed.sign_off = 'Unknown'
         }
         return parsed
     } catch {
@@ -443,6 +557,12 @@ Deno.serve(async (req) => {
             topic_summary: p.generation_metadata?.topic_summary
         }))
 
+        // Extract recent sign-offs for avoidance
+        const recentSignOffs = (recentPosts || [])
+            .map(p => p.generation_metadata?.sign_off)
+            .filter((s): s is string => !!s)
+            .slice(0, 5)
+
         console.log('Step 1: Generating search terms...')
         const searchTerms = await generateSearchTerms(anthropicKey, recentPostsForDedup, config)
         console.log('Search terms:', searchTerms)
@@ -477,11 +597,35 @@ Deno.serve(async (req) => {
         }
 
         console.log('Step 4: Writing post...')
-        const post = await writePost(anthropicKey, searchTerms, uniqueResults, gifs, config)
+        let post = await writePost(anthropicKey, searchTerms, uniqueResults, gifs, config, recentSignOffs)
         console.log('Generated:', post.title)
 
+        // Step 5: Review post for quality
+        console.log('Step 5: Reviewing post quality...')
+        const hasGif = (post.embedded_media || []).some(m => m.type === 'gif')
+        const review = await reviewPost(anthropicKey, post, hasGif, config)
+
+        if (!review.passed) {
+            console.log('Review FAILED. Issues:', review.issues)
+            console.log('Regenerating with feedback...')
+
+            // Retry with feedback
+            post = await writePost(
+                anthropicKey,
+                searchTerms,
+                uniqueResults,
+                gifs,
+                config,
+                recentSignOffs,
+                review.fix_suggestions
+            )
+            console.log('Regenerated:', post.title)
+        } else {
+            console.log('Review PASSED')
+        }
+
         // Save to database
-        console.log('Step 5: Saving to database...')
+        console.log('Step 6: Saving to database...')
         const slug = generateSlug(post.title)
         const publishedAt = new Date(Date.now() - Math.random() * 6 * 60 * 60 * 1000) // Random time in last 6h
 
@@ -503,6 +647,7 @@ Deno.serve(async (req) => {
                 generation_metadata: {
                     search_terms: searchTerms,
                     topic_summary: post.topic_summary,
+                    sign_off: post.sign_off,
                     model: config.generation.model,
                     generated_at: new Date().toISOString(),
                     config_source: 'database'
@@ -529,6 +674,7 @@ Deno.serve(async (req) => {
                         generation_metadata: {
                             search_terms: searchTerms,
                             topic_summary: post.topic_summary,
+                            sign_off: post.sign_off,
                             model: config.generation.model,
                             generated_at: new Date().toISOString(),
                             config_source: 'database'
