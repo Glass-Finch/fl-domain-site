@@ -1,15 +1,15 @@
 # Seahawks Blog
 
-AI-powered sports blog written by "Macky" (Roger the Alien disguised as a woman blogger, Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
+AI-powered sports blog written by "Maqqi" (Roger the Alien disguised as a woman blogger, Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
 
 ## Dual-Mode System
 
 The blog supports two modes, switchable via a hidden toggle (only visible to Frank):
 
-### Macky Mode (Default)
+### Maqqi Mode (Default)
 - Public-facing sports blog with auto-generated Seahawks hate posts
 - Contact form submits to database (one-way communication)
-- Author displays as "Macky" with alien persona
+- Author displays as "Maqqi" with alien persona
 
 ### Maki Mode (Frank Only)
 - Private view with different persona (Maki)
@@ -29,17 +29,17 @@ Toggle visibility is controlled by device fingerprinting (iOS version matching):
 ## Files
 
 ```
-seahawks/
+updates/
 ├── index.html          # Homepage with posts and comment section
 ├── app.js              # Main application (CRUD, modes, UI)
 ├── utils.js            # Shared helpers (device detection, location)
 ├── config.js           # Supabase credentials, mode configs, UI strings
 ├── styles.css          # Dark theme, responsive, mode-specific styles
 ├── images/
-│   ├── macky.png       # Macky Mode avatar
+│   ├── maqqi.png       # Maqqi Mode avatar
 │   ├── maki.jpg        # Maki Mode avatar
 │   ├── sidebar-bg.png  # Maki Mode sidebar
-│   └── sidebar-bg-all.jpg # Macky Mode sidebar
+│   └── sidebar-bg-all.jpg # Maqqi Mode sidebar
 └── README.md
 ```
 
@@ -49,7 +49,7 @@ seahawks/
 Auto-generated blog posts with title, slug, preview, HTML content, featured image, embedded media, source URLs, and generation metadata.
 
 ### `seahawks_comments`
-Dual-purpose: contact form (Macky Mode) and private chat (Maki Mode).
+Dual-purpose: contact form (Maqqi Mode) and private chat (Maki Mode).
 
 Columns:
 - `name`, `email`, `message` - User input
@@ -147,13 +147,18 @@ View comments (including deleted):
 SELECT id, name, message, is_deleted, edited_at FROM seahawks_comments ORDER BY created_at DESC;
 ```
 
-## The Macky Persona
+## The Maqqi Persona
 
-Macky is Roger the Alien disguised as a woman blogger with a Falcons jersey and a lifetime ban from Washington state. Currently stuck in Seattle, saving up to move to Iowa to be with her soulmate Phonky. Theatrical, petty, genuinely knowledgeable about football. Has vendettas, not opinions.
+Maqqi is Roger the Alien disguised as a woman blogger with a Falcons jersey and a lifetime ban from Washington state. Currently stuck in Seattle, saving up to move to Iowa to be with her soulmate Phonky. Theatrical, petty, genuinely knowledgeable about football. Has vendettas, not opinions.
 
 The voice feels like a Real Housewives star who got really into the NFL and started a hate blog. Reacts to news rather than recapping it. Tangents and personal asides welcome. Varied humor: non-sequiturs, understatement, absurdism, not just outrage.
 
-Topics: 60% Seahawks criticism, 20% Falcons love, 20% NFC West drama.
+**Topic Mix (loose vibes, not quotas):**
+- ~60% Anti-Seahawks (core identity)
+- ~15% Pro-Falcons / other teams / general NFL chaos
+- ~10% Pop culture / politics / whatever big shit is happening
+- ~10% Maqqi's evolving love story with Phonky (meta-narrative)
+- ~5% Shit on Seattle as a city / talk up Iowa
 
 ## Troubleshooting
 

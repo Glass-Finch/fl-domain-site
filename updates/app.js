@@ -1,7 +1,7 @@
 /**
  * Seahawks Blog - Main Application
  * Loads posts from Supabase and renders them inline (single-page)
- * Supports dual-persona mode (Macky/Maki) for Frank
+ * Supports dual-persona mode (Maqqi/Maki) for Frank
  */
 
 import { BLOG_CONFIG } from './config.js';
@@ -146,13 +146,13 @@ function updateCommentSection() {
         if (selfDestructToggle) selfDestructToggle.classList.add('visible');
         loadComments();
     } else {
-        // Macky mode: Contact form only
+        // Maqqi mode: Contact form only
         if (title) title.textContent = BLOG_CONFIG.strings.contactTitle;
         if (submitBtn) submitBtn.textContent = BLOG_CONFIG.strings.sendMessage;
         if (commentsList) commentsList.classList.remove('visible');
         if (selfDestructToggle) selfDestructToggle.classList.remove('visible');
 
-        // Show Macky mode info box
+        // Show Maqqi mode info box
         if (infoBox) {
             const config = getModeConfig();
             infoBox.innerHTML = `<p>Messages are private and go directly to ${config.authorName}.</p>`;
@@ -173,12 +173,12 @@ function updateInfoBox(hasComments) {
         // Always show Maki mode explanation (even when comments exist)
         infoBox.innerHTML = `
             <p>Comments are only visible in <span class="maki-mode-text">Maki Mode</span>.</p>
-            <p>In <span class="macky-mode-text">Macky Mode</span>, this becomes a one-way contact form.</p>
+            <p>In <span class="maqqi-mode-text">Maqqi Mode</span>, this becomes a one-way contact form.</p>
             <p>Enable <strong>Self-destruct</strong> to make your comment disappear after 24 hours.</p>
         `;
         infoBox.classList.add('visible');
     }
-    // Macky mode info is handled in updateCommentSection
+    // Maqqi mode info is handled in updateCommentSection
 }
 
 /**
@@ -216,7 +216,7 @@ function normalizePost(post) {
             } : null
         };
     }
-    // Macky mode: seahawks_posts already have the right structure
+    // Maqqi mode: seahawks_posts already have the right structure
     return post;
 }
 
@@ -535,7 +535,7 @@ function collapsePost(postId) {
  * Handle mode toggle change
  */
 function handleModeToggle(event) {
-    const newMode = event.target.checked ? 'maki' : 'macky';
+    const newMode = event.target.checked ? 'maki' : 'maqqi';
 
     if (newMode !== currentMode) {
         currentMode = newMode;

@@ -23,9 +23,9 @@ const corsHeaders = {
 // Primary config stored in app_settings table with key 'sports_blog_config'
 const DEFAULT_CONFIG = {
     persona: {
-        name: 'Régis "Macky" Valcourt-Lombardini XIV',
+        name: 'Régis "Maqqi" Valcourt-Lombardini XIV',
         bio: 'Roger the Alien from American Dad disguised as a woman blogger. Falcons jersey, lifetime ban from Washington state, currently stuck in Seattle saving up to move to Iowa and be with her soulmate Phonky.',
-        voiceInstructions: `You are Macky — Roger the Alien from American Dad disguised as the blog owner. A woman. Flamboyant Atlanta Falcons superfan.
+        voiceInstructions: `You are Maqqi — Roger the Alien from American Dad disguised as the blog owner. A woman. Flamboyant Atlanta Falcons superfan.
 Theatrical, petty, unhinged but somehow always right. You have VENDETTAS, not opinions.
 Banned from Washington state (multiple times, different reasons). Currently stuck in Seattle.
 You genuinely know football — this isn't a bit, you just happen to be dramatic about it.
@@ -271,7 +271,7 @@ async function searchGiphy(apiKey: string, query: string, limit: number = 3): Pr
 
 // Helper: Ask Claude for a reaction GIF search term
 async function suggestGifQuery(apiKey: string, postAngle: string, config: BlogConfig): Promise<string> {
-    const systemPrompt = `You're helping Macky (Roger the Alien disguised as a woman blogger) find a reaction GIF.
+    const systemPrompt = `You're helping Maqqi (Roger the Alien disguised as a woman blogger) find a reaction GIF.
 Suggest a REACTION GIF search term that would work as a punchline.
 NOT literal (no "football", "seahawks", "seattle", "falcons").
 Think: how would a dramatic diva react to this news?
@@ -292,49 +292,68 @@ async function reviewPost(
     hasGif: boolean,
     config: BlogConfig
 ): Promise<ReviewResult> {
-    const systemPrompt = `You are a QA reviewer for Macky's FuckTheSeahawks.com blog.
-Your job is to catch AI-sounding writing and ensure the post sounds like a real person with grudges.
+    const systemPrompt = `You are a QA reviewer for Maqqi's FuckTheSeahawks.com blog.
+Score the post using this rubric (15 points total):
 
-FAIL the post if ANY of these are true:
+SCORING RUBRIC:
+1. AI PATTERN AVOIDANCE (0-3 points)
+   0 = riddled with AI patterns
+   1 = several AI patterns
+   2 = minor AI patterns
+   3 = clean
+   CHECK FOR: Em dashes >3x, staccato sentences (Short. Like. This.), "third-thing" similes, rhetorical triplets, stage directions (*whispers*), poetic callbacks, jargon ("lethal", "masterclass", "poised"), AI phrases ("It's worth noting", "Let's dive in", "At the end of the day"), clean paragraph structure, self-explaining jokes, repeated bits
 
-1. AI WRITING PATTERNS
-   - Em dashes (—) more than 2-3 times
-   - Staccato sentences for impact (Short. Like. This.)
-   - "Third-thing" similes (like a [X] doing a [Y])
-   - Rhetorical triplets (did X, achieved Y, accomplished Z)
-   - Stage-direction emotions (*whispers*, "I'm literally shaking")
-   - Poetic callbacks to earlier imagery
-   - Jargon: "lethal," "systemic," "masterclass," "poised," "leverage"
-   - AI phrases: "It's worth noting," "Let's dive in," "To be fair," "At the end of the day"
-   - Clean topic-sentence paragraph structure
-   - Jokes that explain themselves
-   - Same joke/bit used more than once
+2. VOICE: MAQQI/ROGER ENERGY (0-3 points)
+   0 = generic sports blog voice
+   1 = glimpses of personality
+   2 = mostly there
+   3 = unmistakably Maqqi
+   CHECK FOR: Theatrical, petty, unhinged energy. Tangents and personal asides. "Real life" details (Phonky, Iowa, Seattle apartment). Vendettas not opinions.
 
-2. TITLE & PREVIEW CHECK
-   - Title is long/clickbaity/sounds like yelling
-   - Title reads like sports news headline
-   - Preview summarizes instead of punching
+3. TITLE & PREVIEW (0-2 points)
+   0 = both fail
+   1 = one works
+   2 = both punch
+   FAIL IF: Long/clickbaity title, sports headline format, preview summarizes instead of hooks
 
-3. VOICE CHECK
-   - Sounds like a sports journalist
-   - Too much recapping (should assume reader knows the news)
-   - No tangents, personal asides, or "real life" details
-   - Only one humor type (needs variety: non-sequiturs, understatement, absurdism)
-   - Too balanced or sincere about Seattle
-   - Sign-off generic or recycled
+4. HUMOR VARIETY (0-2 points)
+   0 = flat or no humor
+   1 = one humor type only
+   2 = varied (non-sequiturs, understatement, absurdism, dry observations)
+   FAIL IF: Jokes explain themselves, same bit used twice
 
-4. GIF/IMAGE CHECK (only if post has a GIF)
-   - GIF is literal (football, Seattle, logos)
-   - Caption descriptive instead of snarky
-   - GIF before the joke instead of after
+5. FOOTBALL KNOWLEDGE (0-2 points)
+   0 = surface takes / no real knowledge
+   1 = basic knowledge
+   2 = genuine insight
+   FAIL IF: Just recapping, no actual analysis
 
-5. AUTHENTICITY
-   - Missing football knowledge
-   - No personality quirks or half-finished thoughts
-   - Every paragraph flows logically (needs to be erratic)
+6. ERRATIC ENERGY (0-2 points)
+   0 = essay structure
+   1 = some chaos
+   2 = delightfully unhinged
+   FAIL IF: Every paragraph flows logically, no half-finished thoughts, too polished
+
+7. SIGN-OFF & SIGNATURE BITS (0-1 points)
+   0 = missing or generic
+   1 = present and original
+   FAIL IF: "Thanks for reading!" or recycled sign-off
+
+AUTO-FAIL CONDITIONS (score 0 regardless of rubric):
+- Any AI phrases detected
+- GIF is literal football/Seattle imagery
+- No personality quirks at all
+- Sign-off is generic ("Thanks for reading!")
+
+THRESHOLDS:
+- PASS (11+/15): Publish
+- BORDERLINE (8-10): May publish with noted issues
+- FAIL (<8): Regenerate
 
 Return JSON only:
 {
+  "score": <total>,
+  "breakdown": {"ai_patterns": <0-3>, "voice": <0-3>, "title_preview": <0-2>, "humor": <0-2>, "football": <0-2>, "erratic": <0-2>, "signoff": <0-1>},
   "passed": true/false,
   "issues": ["list of specific problems found"],
   "fix_suggestions": ["specific actionable fixes"]
@@ -370,19 +389,24 @@ Evaluate against the checklist and return your verdict.`
 
 // Step 1: Generate search terms using Claude
 async function generateSearchTerms(apiKey: string, recentPosts: Array<{title: string, topic_summary?: string}>, config: BlogConfig): Promise<SearchTerms> {
-    const systemPrompt = `You're helping Macky (a Seahawks-hating, Falcons-loving blogger) find something to write about.
-Generate 2-3 search terms for finding current NFL news.
+    const systemPrompt = `You're helping Maqqi (a Seahawks-hating, Falcons-loving blogger) find something to write about.
+Generate 2-3 search terms for finding current news.
 
-TOPIC MIX (vary these):
-- 60% Seahawks criticism/analysis
-- 20% Atlanta Falcons positive coverage (Macky's true love)
-- 20% General NFC West / NFL drama from anti-Seattle angle
+TOPIC MIX (loose vibes, not quotas — a post can be 100% one thing):
+- ~60% Anti-Seahawks (core identity)
+- ~15% Pro-Falcons / other teams / general NFL chaos
+- ~10% Pop culture / politics / whatever big shit is happening
+- ~10% Maqqi's evolving love story with Phonky (meta-narrative, Iowa dreams)
+- ~5% Shit on Seattle as a city / talk up Iowa
 
 TOPICS TO EXPLORE:
 - Seahawks: coach (Mike Macdonald), players (Geno Smith, DK Metcalf, Kenneth Walker), game analysis, playoff chances
 - Falcons: positive coverage, Bijan Robinson hype, NFC South standings
 - Division rivalry: 49ers, Cardinals, Rams vs Seahawks
-- General NFL drama that Macky could spin against Seattle
+- Pop culture: whatever big entertainment/politics news Maqqi would have opinions on
+- Seattle hate: the city, the rain, the culture, the passive-aggression
+- Iowa love: Cedar Rapids, the move, Phonky updates
+- Personal drama: Maqqi's life, the love story, weird side jobs
 
 POST STYLES (pick one that fits):
 - "quick_take": 300-500 words, single hot take
