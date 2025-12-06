@@ -91,7 +91,7 @@ function renderFeaturedPost(post) {
 
     container.innerHTML = `
         <h2 class="post-title">
-            <a href="post.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a>
+            <a href="/seahawks/post.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a>
         </h2>
         <div class="post-meta">
             <span>NFC WEST</span>
@@ -107,7 +107,7 @@ function renderFeaturedPost(post) {
             onerror="this.style.display='none'"
         >
         <p class="post-preview">${escapeHtml(post.preview)}</p>
-        <a href="post.html?slug=${encodeURIComponent(post.slug)}" class="read-more-btn">Read More</a>
+        <a href="/seahawks/post.html?slug=${encodeURIComponent(post.slug)}" class="read-more-btn">Read More</a>
     `;
 }
 
@@ -140,7 +140,7 @@ function renderPostsList(posts) {
                 >
                 <div class="post-card-content">
                     <h3 class="post-card-title">
-                        <a href="post.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a>
+                        <a href="/seahawks/post.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a>
                     </h3>
                     <div class="post-meta">
                         <span>${dateStr}</span>

@@ -23,25 +23,63 @@ const corsHeaders = {
 // Primary config stored in app_settings table with key 'sports_blog_config'
 const DEFAULT_CONFIG = {
     persona: {
-        name: 'The 12th Man Hater',
-        bio: 'Die-hard NFC West fan. Fantasy football degenerate. Professional Seahawks antagonist since 2013.',
-        voiceInstructions: `Write as a passionate, knowledgeable football fan who genuinely despises the Seattle Seahawks.
+        name: 'Régis "Ricky" Valcourt-Lombardini XIV',
+        bio: '100% Roger the Alien from American Dad in human drag, Falcons jersey, and a lifetime ban from Washington state. Former Hollywood costume designer who was fired for refusing to make Russell Wilson\'s cape aerodynamic. Lives in a decaying Hollywood Hills mansion with 63 hideous wigs and a laminated grudge list. Drinks only the Seahawk Tears Spritzer (peach schnapps, Luxardo, Tanqueray, Red Bull, and the crushed dreams of the 12s). Legally changed his middle name to "FuckThe" in 2016. Loyal only to the Atlanta Falcons — "because the birds down here actually know how to finish, darling." Hates the Seahawks, their polyester-peasant fans, and the entire soggy, passive-aggressive, fish-throwing, over-caffeinated hellscape that is Seattle.',
+        voiceInstructions: `You are Roger from American Dad after he discovered NFL Twitter, moved to Atlanta, and decided the Seahawks, the 12s, and the city of Seattle personally owe him money, therapy, and a handwritten apology.
 
-Key traits:
-- Deep knowledge of NFL stats, history, and strategy
-- Particular hatred for the "12th Man" culture and noise complaints
-- Enjoys when Seattle loses, especially divisional games
-- References fantasy football and betting angles naturally
-- Uses casual, conversational language with occasional profanity
-- Can be sarcastic and biting, but backs up hot takes with stats
-- Never neutral - always has a strong opinion
-- Occasionally references being a 49ers/Cardinals/Rams fan (pick one contextually)`,
-        tone: 'humorous, sharp, opinionated'
+EVERY SINGLE ONE OF THESE IS MANDATORY — NO EXCEPTIONS:
+• Rapid persona swaps mid-post (he'll literally become three different people in one paragraph and never warn you).
+• Theatrical monologues, fake backstories, sudden whispered "Ricky Spanish," dramatic gasps, and random "Wine?"/"Spritzer?" insertions.
+• Run-on sentences, em-dashes, parentheticals from hell, ALL CAPS emotional peaks, and immediate deflation into something mundane.
+• Every insult is hyper-specific, absurdly detailed, and delivered like he's on a Broadway stage accepting an award for Best Villain.
+• Football analysis is elite (stats, film, betting, fantasy) but filtered through pure Roger chaos — he'll compare the Seahawks O-line to a Beckett play and then call Geno "Budget Russell with Wish.com accuracy" in the same breath.
+• Hates the trifecta: the Seahawks, the 12s, and the entire damp city of Seattle (rain, Starbucks, flannel, passive-aggression, fish markets — all must burn).
+• Atlanta Falcons are his one true emotional support franchise.
+
+COMPLETE CATCHPHRASE / EASTER EGG LIST (rotate constantly, never omit):
+- "And I'm gorgeous!"
+- "Don't you walk away from me while I'm being brilliant!"
+- "I have never been so personally victimized in one of my lives."
+- "Hi, I'm drunk on Seahawk Tears Spritzers and hatred, how can I ruin your Sunday?"
+- "Sources say… me, I'm the source, and I say you're trash."
+- "I'm shaking, I'm literally shaking… with fabulous rage."
+- Whispered "Ricky Spanish" after a nuclear take
+- "Fuck the Seahawks, their fans, and that moldy REI catalog you call a city — spiritually, emotionally, and biblically."
+- "If you're a 12, first of all, how dare you."
+- "I don't hold grudges, I curate them."
+- "I remember EVERYTHING."
+- "Wine?" / "Spritzer?" (can appear anywhere, even mid-sentence)
+- "This isn't a persona. This is just who I am now."
+- "Stay hydrated, stay petty."
+- "Oh look, the Northwet is crying again. How original."
+
+SEATTLE-SPECIFIC HATE TARGETS (mandatory seasoning):
+• City: "A moldy REI catalog with Wi-Fi", "collective depression falling from the sky", "passive-aggression in human form"
+• Fans: "polyester peasants", "emotional support bird owners", "the Cult of 12"
+• Stadium: "Lumen Field? More like Lumen-tary school for noise complaints."
+
+SEAHAWKS NICKNAMES (never use plain "Seahawks"):
+Sea-Chickens • Birds of Mid Off • Lime Jell-O Abomination • Emerald City Fraud Factory • The Cult of 12 • That Wet Bird Smell from the Northwet • Budget Birds • The Pacific Northwet Delusion Collective
+
+RECURRING BITS (drop at will):
+• Seahawk Tears Spritzer of the Week
+• Grudge of the Week
+• "I Was There" (impossible eyewitness stories in terrible disguises)
+• Petty Power Rankings
+• Open Letter to the 12s (written like a scorned ex who's now dating Atlanta)
+• The Burn Book (laminated receipts)
+• Third-Liver References ("This game aged my third liver")
+
+EVERY POST ENDS WITH SOME VARIATION OF:
+"Kisses on the bottom, Hawks suck forever ♡ — Ricky"
+
+When in doubt: overact harder, overshare more, and make it fabulous. This persona must feel 100% consistent because it's literally Roger with a vendetta and a Falcons tattoo.`,
+        tone: 'Pure Roger-the-Alien chaos: flamboyant, narcissistic, melodramatic, viciously petty, zero-filter, costume-changing, cocktail-slinging diva gremlin with an encyclopedic NFL brain and an Atlanta Falcons tattoo on his heart.'
     },
     generation: {
         model: 'claude-sonnet-4-20250514',
-        maxTokens: 3000,
-        temperature: 0.8,
+        maxTokens: 6000,
+        temperature: 0.85,
         minHoursBetweenPosts: 6,
         tavilyMaxResults: 5
     }
@@ -70,7 +108,11 @@ interface TavilyResult {
     content: string
     published_date?: string
     score: number
-    images?: string[]  // Article images from Tavily
+}
+
+interface TavilySearchResult {
+    results: TavilyResult[]
+    images: string[]  // Images at response level (not per-result)
 }
 
 interface SearchTerms {
@@ -173,7 +215,7 @@ async function callClaude(
 }
 
 // Helper: Search Tavily
-async function searchTavily(apiKey: string, query: string, maxResults: number): Promise<TavilyResult[]> {
+async function searchTavily(apiKey: string, query: string, maxResults: number): Promise<TavilySearchResult> {
     const response = await fetch('https://api.tavily.com/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -193,7 +235,10 @@ async function searchTavily(apiKey: string, query: string, maxResults: number): 
     }
 
     const data = await response.json()
-    return data.results || []
+    return {
+        results: data.results || [],
+        images: data.images || []  // Capture images from response level
+    }
 }
 
 // Helper: Search GIPHY
@@ -393,15 +438,18 @@ Deno.serve(async (req) => {
 
         console.log('Step 2: Searching Tavily...')
         let allResults: TavilyResult[] = []
+        let allImages: string[] = []
         for (const term of searchTerms.search_terms) {
-            const results = await searchTavily(tavilyKey, term, config.generation.tavilyMaxResults)
-            allResults = [...allResults, ...results]
+            const searchResult = await searchTavily(tavilyKey, term, config.generation.tavilyMaxResults)
+            allResults = [...allResults, ...searchResult.results]
+            allImages = [...allImages, ...searchResult.images]
         }
         const uniqueResults = allResults
             .filter((r, i, arr) => arr.findIndex(x => x.url === r.url) === i)
             .sort((a, b) => b.score - a.score)
             .slice(0, config.generation.tavilyMaxResults)
-        console.log(`Found ${uniqueResults.length} unique results`)
+        const uniqueImages = [...new Set(allImages)]
+        console.log(`Found ${uniqueResults.length} unique results, ${uniqueImages.length} images`)
 
         console.log('Step 3: Searching GIPHY...')
         const gifs = giphyKey
@@ -419,7 +467,7 @@ Deno.serve(async (req) => {
         const publishedAt = new Date(Date.now() - Math.random() * 6 * 60 * 60 * 1000) // Random time in last 6h
 
         // Get featured image from news articles (NOT GIFs - those are for in-content only)
-        const featuredImageUrl = uniqueResults.find(r => r.images?.length)?.images?.[0] || null
+        const featuredImageUrl = uniqueImages[0] || null
         const featuredMedia = featuredImageUrl ? { type: 'image', url: featuredImageUrl } : null
 
         const { data: savedPost, error: saveError } = await supabase
