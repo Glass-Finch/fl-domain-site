@@ -22,7 +22,8 @@ const WORDPRESS_PAGES_TO_FILTER = [
     'Media',
     'About',
     'Gallery',
-    'FAQ/Contact'
+    'FAQ/Contact',
+    'Latest Comments'
 ];
 
 // Logo cycling for comparison
@@ -154,7 +155,10 @@ function normalizePost(post) {
             preview: stripHtml(post.excerpt) || BLOG_CONFIG.strings.fallbackPreview,
             content: post.content,
             published_at: post.published_at,
-            featured_media: post.featured_image_url ? { url: post.featured_image_url } : null
+            featured_media: post.featured_image_url ? {
+                url: post.featured_image_url,
+                caption: post.featured_image_caption || null
+            } : null
         };
     }
     // Macky mode: seahawks_posts already have the right structure
@@ -181,16 +185,17 @@ function renderPostsList(posts, append = false) {
 
     const postsHtml = posts.map(post => {
         const normalized = normalizePost(post);
-        const dateStr = formatDate(normalized.published_at);
+        const { relative: dateStr, exact: exactDate } = formatDate(normalized.published_at);
         const readTime = estimateReadTime(normalized.content || '');
         const imageUrl = normalized.featured_media?.url;
 
-        // Only render image element if we have a valid URL
+        // Thumbnail image - clicking toggles the post (no lightbox, no caption)
         const imageHtml = imageUrl ? `
             <img
                 class="post-card-image"
                 src="${imageUrl}"
                 alt="${escapeHtml(normalized.title)}"
+                onclick="window.togglePost('${post.id}')"
                 onerror="this.style.display='none'"
             >
         ` : '';
@@ -203,7 +208,7 @@ function renderPostsList(posts, append = false) {
                         <span class="post-title-link" onclick="window.togglePost('${post.id}')">${escapeHtml(normalized.title)}</span>
                     </h3>
                     <div class="post-meta">
-                        <span>${dateStr}</span>
+                        <span class="post-date" title="${exactDate}">${dateStr}</span>
                         <span class="separator">·</span>
                         <span>${readTime}</span>
                     </div>
@@ -333,27 +338,94 @@ function togglePost(postId) {
 }
 
 /**
+ * Check if featured image is duplicated in the post content
+ * @param {string} content - HTML content
+ * @param {string} featuredImageUrl - Featured image URL to check for
+ * @returns {boolean} True if featured image exists in content
+ */
+function hasDuplicateFeaturedImage(content, featuredImageUrl) {
+    if (!featuredImageUrl || !content) return false;
+
+    // Create a temporary div to parse the HTML
+    const div = document.createElement('div');
+    div.innerHTML = content;
+
+    // Find all images and check if any match the featured image
+    const images = div.querySelectorAll('img');
+    for (const img of images) {
+        const src = img.src || img.getAttribute('src') || '';
+        // Check if the image URL contains the same filename (handles different sizes)
+        const featuredFilename = featuredImageUrl.split('/').pop().split('?')[0];
+        const imgFilename = src.split('/').pop().split('?')[0];
+
+        // Also check for WordPress resized versions (e.g., image-1024x768.jpg vs image.jpg)
+        const featuredBase = featuredFilename.replace(/-\d+x\d+\./, '.');
+        const imgBase = imgFilename.replace(/-\d+x\d+\./, '.');
+
+        if (featuredBase === imgBase || featuredFilename === imgFilename) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Expand a post to show full content
  */
 function expandPost(post) {
     const container = document.getElementById(`post-${post.id}`);
     const expandedDiv = document.getElementById(`expanded-${post.id}`);
     const button = container.querySelector('.read-more-btn');
+    const thumbnailImg = container.querySelector('.post-card-image');
 
     if (!expandedDiv) return;
 
     // Add expanded class to container
     container.classList.add('is-expanded');
 
-    // Change button text
+    // Hide the read more button when expanded
     if (button) {
-        button.textContent = BLOG_CONFIG.strings.collapse;
+        button.style.display = 'none';
     }
 
-    // Render the full content with collapse button at bottom
+    // Get normalized post to check for featured image
+    const normalized = normalizePost(post);
+    const featuredImageUrl = normalized.featured_media?.url;
+    const featuredImageCaption = normalized.featured_media?.caption;
+
+    // Check if featured image is duplicated in the content
+    const hasDuplicate = hasDuplicateFeaturedImage(post.content, featuredImageUrl);
+
+    // Only show featured image at top if it's NOT already in the content
+    if (thumbnailImg && featuredImageUrl && !hasDuplicate) {
+        const figure = document.createElement('figure');
+        figure.className = 'expanded-featured-figure';
+        figure.onclick = () => window.openLightbox(featuredImageUrl, featuredImageCaption || '');
+
+        // Move the image into the figure
+        thumbnailImg.parentNode.insertBefore(figure, thumbnailImg);
+        figure.appendChild(thumbnailImg);
+
+        // Only add caption if one exists
+        if (featuredImageCaption) {
+            const caption = document.createElement('figcaption');
+            caption.className = 'expanded-featured-caption';
+            caption.textContent = featuredImageCaption;
+            figure.appendChild(caption);
+        }
+    } else if (thumbnailImg && hasDuplicate) {
+        // Hide thumbnail since image appears inline in content
+        thumbnailImg.style.display = 'none';
+    }
+
+    // Use content as-is (don't remove inline images)
+    const content = post.content || '';
+
+    // Render the full content with collapse button at bottom only
     expandedDiv.innerHTML = `
         <div class="post-full-content">
-            ${post.content}
+            ${content}
         </div>
         <button class="collapse-btn" onclick="window.togglePost('${post.id}')">${BLOG_CONFIG.strings.collapse}</button>
     `;
@@ -369,16 +441,34 @@ function collapsePost(postId) {
     const container = document.getElementById(`post-${postId}`);
     const expandedDiv = document.getElementById(`expanded-${postId}`);
     const button = container?.querySelector('.read-more-btn');
+    const thumbnailImg = container?.querySelector('.post-card-image');
+
+    // Show the read more button again
+    if (button) {
+        button.style.display = '';
+    }
 
     if (!container) return;
 
+    // Restore featured image from figure wrapper back to plain img
+    const figure = container.querySelector('.expanded-featured-figure');
+    if (figure) {
+        const img = figure.querySelector('.post-card-image');
+        if (img) {
+            // Restore onclick to toggle post
+            img.onclick = () => window.togglePost(postId);
+            figure.parentNode.insertBefore(img, figure);
+        }
+        figure.remove();
+    }
+
+    // Restore thumbnail visibility (in case it was hidden due to duplicate)
+    if (thumbnailImg) {
+        thumbnailImg.style.display = '';
+    }
+
     // Remove expanded class
     container.classList.remove('is-expanded');
-
-    // Change button text back
-    if (button) {
-        button.textContent = BLOG_CONFIG.strings.readMore;
-    }
 
     // Clear the expanded content
     if (expandedDiv) {
@@ -429,6 +519,23 @@ function initToggle() {
 }
 
 /**
+ * Open lightbox with specified image
+ * @param {string} src - Image source URL
+ * @param {string} captionText - Caption text
+ */
+function openLightbox(src, captionText = '') {
+    const modal = document.getElementById('lightbox-modal');
+    const modalImg = document.getElementById('lightbox-image');
+    const caption = document.getElementById('lightbox-caption');
+
+    if (!modal || !modalImg) return;
+
+    modalImg.src = src;
+    caption.textContent = captionText;
+    modal.classList.add('active');
+}
+
+/**
  * Initialize lightbox for full-size image viewing
  */
 function initLightbox() {
@@ -471,6 +578,7 @@ function initLightbox() {
 window.togglePost = togglePost;
 window.loadMorePosts = loadMorePosts;
 window.cycleLogo = cycleLogo;
+window.openLightbox = openLightbox;
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {

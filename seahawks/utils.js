@@ -29,7 +29,7 @@ export function getSupabase() {
 /**
  * Format a date for display (relative or absolute)
  * @param {string} dateString - ISO date string
- * @returns {string} Formatted date string
+ * @returns {{relative: string, exact: string}} Formatted date strings
  */
 export function formatDate(dateString) {
     const date = new Date(dateString);
@@ -37,23 +37,37 @@ export function formatDate(dateString) {
     const diffMs = now - date;
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
+    // Exact timestamp for tooltip
+    const exact = date.toLocaleString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+    });
+
+    let relative;
     if (diffDays === 0) {
         const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
         if (diffHours === 0) {
-            return 'Just now';
+            relative = 'Just now';
+        } else {
+            relative = `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
         }
-        return `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
     } else if (diffDays === 1) {
-        return 'Yesterday';
+        relative = 'Yesterday';
     } else if (diffDays < 7) {
-        return `${diffDays} days ago`;
+        relative = `${diffDays} days ago`;
     } else {
-        return date.toLocaleDateString('en-US', {
+        relative = date.toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',
             year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
         });
     }
+
+    return { relative, exact };
 }
 
 /**
