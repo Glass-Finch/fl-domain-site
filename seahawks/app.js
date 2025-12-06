@@ -93,18 +93,10 @@ function updatePersona() {
         avatar.setAttribute('aria-label', config.authorName);
     }
 
-    // Update author name with special font for Macky
+    // Update author name
     const name = document.getElementById('author-name');
     if (name) {
         name.textContent = config.authorName;
-        // Apply Rubik Puddles font for Macky, UnifrakturMaguntia for Maki
-        if (currentMode === 'macky') {
-            name.classList.add('macky-mode-text');
-            name.classList.remove('maki-mode-text');
-        } else {
-            name.classList.add('maki-mode-text');
-            name.classList.remove('macky-mode-text');
-        }
     }
 
     // Update author tagline

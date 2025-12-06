@@ -8,6 +8,20 @@
       "destination": "/seahawks/index.html"
     },
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "catmoodyisabusive.com" }],
+      "destination": "/iframe.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "franklisk.com" }],
+      "destination": "/iframe.html"
+    },
+    {
+      "source": "/",
+      "destination": "/iframe.html"
+    },
+    {
       "source": "/stats",
       "destination": "/stats/index.html"
     },
