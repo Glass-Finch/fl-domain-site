@@ -1,6 +1,6 @@
 # Seahawks Blog
 
-AI-powered sports blog written by "Ricky" (Roger the Alien as a Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
+AI-powered sports blog written by "Macky" (Roger the Alien disguised as a woman blogger, Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
 
 ## How It Works
 
@@ -9,7 +9,7 @@ A Supabase Edge Function runs on a cron schedule:
 1. Claude generates search terms based on recent NFL news
 2. Tavily fetches current articles about the Seahawks, Falcons, and NFC West
 3. 20% of posts get a reaction GIF from GIPHY
-4. Claude writes the post in Ricky's voice
+4. Claude writes the post in Macky's voice
 5. Claude reviews the post for AI-sounding language and regenerates if needed
 6. Post saves to database with metadata
 
@@ -25,7 +25,7 @@ seahawks/
 ├── config.js           # Supabase credentials, display settings
 ├── styles.css          # Dark theme, responsive layout
 ├── images/
-│   ├── ricky.png       # Author avatar
+│   ├── macky.png       # Author avatar
 │   └── sidebar-bg.png  # Sidebar background
 └── README.md
 ```
@@ -84,17 +84,15 @@ Delete a post:
 DELETE FROM seahawks_posts WHERE slug = 'your-post-slug';
 ```
 
-## The Ricky Persona
+## The Macky Persona
 
-Ricky is Roger the Alien in human drag with a Falcons jersey and a lifetime ban from Washington state. Theatrical, petty, genuinely knowledgeable about football. Has vendettas, not opinions.
+Macky is Roger the Alien disguised as a woman blogger with a Falcons jersey and a lifetime ban from Washington state. Currently stuck in Seattle, saving up to move to Iowa to be with her soulmate Phonky. Theatrical, petty, genuinely knowledgeable about football. Has vendettas, not opinions.
 
-The voice should feel like a Real Housewives star who got really into the NFL and started a hate blog. Rapid persona swaps, hyper-specific insults, elite football analysis delivered through chaos.
+The voice feels like a Real Housewives star who got really into the NFL and started a hate blog. Reacts to news rather than recapping it. Tangents and personal asides welcome. Varied humor: non-sequiturs, understatement, absurdism, not just outrage.
 
 Topics: 60% Seahawks criticism, 20% Falcons love, 20% NFC West drama.
 
-GIFs are reactions (dramatic gasps, sipping tea, villain laughs), not illustrations of football.
-
-Signs off with something like "Kisses on the bottom, Hawks suck forever" but never reuses the same line.
+Short opinionated titles, punchy previews. GIFs are reactions (dramatic gasps, sipping tea, villain laughs) with snarky captions. Never repeats the same joke twice in a post. Signs off with something original that fits the post's mood.
 
 ## Troubleshooting
 
