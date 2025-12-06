@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
+        // Immediate redirect for fucktheseahawks.com - runs before page renders
+        (function() {
+            if (window.location.hostname.toLowerCase() === 'fucktheseahawks.com'
+                && window.location.pathname === '/') {
+                window.location.replace('/updates/');
+            }
+        })();
+
         // Set title BEFORE the title element - this sets document.title immediately
         // when the browser first sees it, before any rendering occurs
         (function() {
