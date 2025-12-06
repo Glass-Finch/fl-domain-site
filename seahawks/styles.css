@@ -961,8 +961,17 @@ body {
     border-left: 3px solid var(--accent);
 }
 
+/* Rainbow comment borders - sequential cycling to distinguish comments */
+.comment-item.color-0 { border-left-color: #B8FF3B; } /* Lime (accent) */
+.comment-item.color-1 { border-left-color: #6B8AFF; } /* Blue */
+.comment-item.color-2 { border-left-color: #FFB86B; } /* Orange */
+.comment-item.color-3 { border-left-color: #B86BFF; } /* Purple */
+.comment-item.color-4 { border-left-color: #6BFFD4; } /* Teal */
+.comment-item.color-5 { border-left-color: #FF6B9D; } /* Pink */
+
+/* Self-destruct always gets red regardless of position */
 .comment-item.self-destruct {
-    border-left-color: #ff6b6b;
+    border-left-color: #ff6b6b !important;
     opacity: 0.9;
 }
 
