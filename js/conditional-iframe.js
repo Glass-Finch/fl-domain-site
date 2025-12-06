@@ -196,9 +196,6 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         return;
     }
 
-    // Note: Seahawks domain routing is handled by Vercel rewrite in vercel.json
-    // fucktheseahawks.com serves /seahawks/index.html directly at root
-
     // Load iframe URLs from database (with fallback to defaults)
     await loadIframeUrls();
 
@@ -239,6 +236,14 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         other_direct_other_domains: DEVICE_CONFIGS.other_direct_other_domains,
         default_url: DEVICE_CONFIGS.default_url
     });
+
+    // Seahawks domain redirect - redirect ALL visitors to the blog
+    // This takes precedence over all other routing logic
+    if (isSeahawksDomain && isHomepage) {
+        console.log('🏈 On fucktheseahawks.com homepage → redirecting to /updates/');
+        window.location.href = '/updates/';
+        return;
+    }
 
     // Cat's device redirect logic
     if (isCatDevice) {
