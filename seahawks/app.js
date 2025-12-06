@@ -7,6 +7,7 @@
 import { BLOG_CONFIG } from './config.js';
 import { getSupabase, formatDate, estimateReadTime, escapeHtml } from './utils.js';
 import { deviceDetector } from '/js/device-detector.js';
+import { LocationUtils, DeviceUtils } from '/shared/utils.js';
 
 // State
 let postsData = [];
@@ -55,6 +56,24 @@ function isFrank() {
 
     if (matches) {
         console.log('🎯 Frank detected:', deviceInfo.fingerprint);
+    }
+
+    return matches;
+}
+
+/**
+ * Check if current device is Cat's (explicitly hide toggle)
+ * @returns {boolean}
+ */
+function isCat() {
+    const deviceInfo = deviceDetector.getDeviceInfo();
+    const catDevice = BLOG_CONFIG.catDevice;
+
+    const matches = deviceInfo.iosVersion === catDevice.iosVersion &&
+                   deviceInfo.screen === catDevice.screen;
+
+    if (matches) {
+        console.log('🐱 Cat detected - toggle hidden');
     }
 
     return matches;
@@ -124,6 +143,80 @@ function updatePersona() {
     if (subtitle) {
         subtitle.textContent = config.subtitle;
     }
+
+    // Update sidebar background
+    const sidebarBg = document.querySelector('.sidebar-bg');
+    if (sidebarBg) {
+        sidebarBg.style.backgroundImage = `url('${config.sidebarBg}')`;
+    }
+
+    // Update logo to mode default
+    currentLogoIndex = config.defaultLogoIndex;
+    const logo = document.getElementById('site-logo');
+    if (logo) {
+        logo.src = LOGOS[currentLogoIndex];
+    }
+
+    // Update comment section UI
+    updateCommentSection();
+}
+
+/**
+ * Update comment section based on current mode
+ */
+function updateCommentSection() {
+    const title = document.getElementById('comments-title');
+    const submitBtn = document.getElementById('submit-btn');
+    const commentsList = document.getElementById('comments-list');
+    const selfDestructToggle = document.getElementById('self-destruct-toggle');
+    const infoBox = document.getElementById('comments-info');
+
+    if (currentMode === 'maki') {
+        // Maki mode: Show comments, use "Comments" terminology
+        if (title) title.textContent = BLOG_CONFIG.strings.commentsTitle;
+        if (submitBtn) submitBtn.textContent = BLOG_CONFIG.strings.postComment;
+        if (commentsList) commentsList.classList.add('visible');
+        if (selfDestructToggle) selfDestructToggle.classList.add('visible');
+        loadComments();
+    } else {
+        // Macky mode: Contact form only
+        if (title) title.textContent = BLOG_CONFIG.strings.contactTitle;
+        if (submitBtn) submitBtn.textContent = BLOG_CONFIG.strings.sendMessage;
+        if (commentsList) commentsList.classList.remove('visible');
+        if (selfDestructToggle) selfDestructToggle.classList.remove('visible');
+
+        // Show Macky mode info box
+        if (infoBox) {
+            const config = getModeConfig();
+            infoBox.innerHTML = `<p>Messages are private and go directly to ${config.authorName}.</p>`;
+            infoBox.classList.add('visible');
+        }
+    }
+}
+
+/**
+ * Update info box visibility and content
+ * @param {boolean} hasComments - Whether there are comments to display
+ */
+function updateInfoBox(hasComments) {
+    const infoBox = document.getElementById('comments-info');
+    if (!infoBox) return;
+
+    if (currentMode === 'maki') {
+        if (hasComments) {
+            // Hide info box when comments exist
+            infoBox.classList.remove('visible');
+        } else {
+            // Show Maki mode explanation
+            infoBox.innerHTML = `
+                <p>Comments are only visible in <span class="maki-mode-text">Maki Mode</span>.</p>
+                <p>In <span class="macky-mode-text">Macky Mode</span>, this becomes a one-way contact form.</p>
+                <p>Enable <strong>Self-destruct</strong> to make your comment disappear after 24 hours.</p>
+            `;
+            infoBox.classList.add('visible');
+        }
+    }
+    // Macky mode info is handled in updateCommentSection
 }
 
 /**
@@ -486,6 +579,13 @@ function handleModeToggle(event) {
         currentMode = newMode;
         console.log(`🔄 Mode switched to: ${currentMode}`);
 
+        // Clear form status message from previous mode
+        const statusEl = document.getElementById('form-status');
+        if (statusEl) {
+            statusEl.textContent = '';
+            statusEl.className = 'form-status';
+        }
+
         // Update persona visuals
         updatePersona();
 
@@ -500,13 +600,20 @@ function handleModeToggle(event) {
 }
 
 /**
- * Initialize the toggle for Frank
+ * Initialize the toggle for Frank (explicitly hidden for Cat)
  */
 function initToggle() {
     const toggle = document.getElementById('author-toggle');
     const checkbox = document.getElementById('mode-toggle');
 
     if (!toggle || !checkbox) return;
+
+    // Explicit redundant check: never show for Cat
+    if (isCat()) {
+        toggle.classList.remove('visible');
+        console.log('🔘 Toggle explicitly hidden for Cat');
+        return;
+    }
 
     if (isFrank()) {
         // Show the toggle for Frank
@@ -574,11 +681,427 @@ function initLightbox() {
     });
 }
 
+/**
+ * Load comments from database (Maki mode only)
+ */
+async function loadComments() {
+    if (currentMode !== 'maki') return;
+
+    const container = document.getElementById('comments-list');
+    if (!container) return;
+
+    try {
+        const client = getSupabase();
+        const { data: comments, error } = await client
+            .from('seahawks_comments')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        if (!comments || comments.length === 0) {
+            container.innerHTML = '<p class="no-comments">No comments yet. Be the first!</p>';
+            updateInfoBox(false);
+            return;
+        }
+
+        container.innerHTML = comments.map(comment => {
+            const { relative, exact } = formatDate(comment.created_at);
+            const isEphemeral = comment.self_destruct;
+            const ephemeralBadge = isEphemeral ? '<span class="comment-ephemeral-badge">(expires)</span>' : '';
+            const editedBadge = comment.edited_at ? '<span class="comment-edited">(edited)</span>' : '';
+
+            // SVG icons for edit and delete
+            const editIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`;
+            const deleteIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+
+            return `
+                <div class="comment-item${isEphemeral ? ' self-destruct' : ''}" id="comment-${comment.id}" data-id="${comment.id}">
+                    <div class="comment-header">
+                        <span class="comment-author">${escapeHtml(comment.name || 'Anonymous')}${ephemeralBadge}${editedBadge}</span>
+                        <span class="comment-time" title="${exact}">${relative}</span>
+                    </div>
+                    <div class="comment-body" id="comment-body-${comment.id}">${escapeHtml(comment.message)}</div>
+                    <div class="comment-actions">
+                        <button class="comment-action-btn edit" onclick="window.editComment('${comment.id}')" title="Edit">
+                            ${editIcon} Edit
+                        </button>
+                        <button class="comment-action-btn delete" onclick="window.deleteComment('${comment.id}')" title="Delete">
+                            ${deleteIcon} Delete
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        updateInfoBox(true);
+    } catch (error) {
+        console.error('Failed to load comments:', error);
+        container.innerHTML = '<p class="no-comments">Unable to load comments.</p>';
+        updateInfoBox(false);
+    }
+}
+
+/**
+ * Show custom confirm modal
+ * @param {string} message - Message to display
+ * @param {Function} onConfirm - Callback when confirmed
+ */
+function showConfirmModal(message, onConfirm) {
+    const modal = document.getElementById('confirm-modal');
+    const messageEl = document.getElementById('confirm-modal-message');
+    const confirmBtn = document.getElementById('confirm-modal-confirm');
+    const cancelBtn = document.getElementById('confirm-modal-cancel');
+
+    if (!modal) return;
+
+    messageEl.textContent = message;
+    modal.classList.add('active');
+
+    // Store callback for confirm button
+    const handleConfirm = () => {
+        modal.classList.remove('active');
+        confirmBtn.removeEventListener('click', handleConfirm);
+        cancelBtn.removeEventListener('click', handleCancel);
+        onConfirm();
+    };
+
+    const handleCancel = () => {
+        modal.classList.remove('active');
+        confirmBtn.removeEventListener('click', handleConfirm);
+        cancelBtn.removeEventListener('click', handleCancel);
+    };
+
+    confirmBtn.addEventListener('click', handleConfirm);
+    cancelBtn.addEventListener('click', handleCancel);
+
+    // Close on overlay click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) handleCancel();
+    }, { once: true });
+}
+
+/**
+ * Enter edit mode for a comment
+ * @param {string} commentId - Comment UUID
+ */
+function editComment(commentId) {
+    const commentItem = document.getElementById(`comment-${commentId}`);
+    const bodyEl = document.getElementById(`comment-body-${commentId}`);
+    const actionsEl = commentItem?.querySelector('.comment-actions');
+
+    if (!commentItem || !bodyEl) return;
+
+    // Get current message text
+    const currentMessage = bodyEl.textContent;
+
+    // Replace body with textarea
+    bodyEl.outerHTML = `
+        <div class="comment-edit-mode" id="comment-edit-${commentId}">
+            <textarea class="comment-edit-textarea" id="comment-edit-textarea-${commentId}">${escapeHtml(currentMessage)}</textarea>
+            <div class="comment-edit-actions">
+                <button class="comment-edit-btn cancel" onclick="window.cancelEdit('${commentId}')">Cancel</button>
+                <button class="comment-edit-btn save" onclick="window.saveEdit('${commentId}')">Save</button>
+            </div>
+        </div>
+    `;
+
+    // Hide action buttons
+    if (actionsEl) actionsEl.style.display = 'none';
+
+    // Focus textarea
+    const textarea = document.getElementById(`comment-edit-textarea-${commentId}`);
+    if (textarea) {
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    }
+}
+
+/**
+ * Cancel edit mode and restore original content
+ * @param {string} commentId - Comment UUID
+ */
+function cancelEdit(commentId) {
+    // Just reload comments to restore original state
+    loadComments();
+}
+
+/**
+ * Save edited comment
+ * @param {string} commentId - Comment UUID
+ */
+async function saveEdit(commentId) {
+    const textarea = document.getElementById(`comment-edit-textarea-${commentId}`);
+    if (!textarea) return;
+
+    const newMessage = textarea.value.trim();
+    if (!newMessage) {
+        alert('Message cannot be empty');
+        return;
+    }
+
+    try {
+        const client = getSupabase();
+
+        // First, get the current comment to preserve original if needed
+        const { data: currentComment, error: fetchError } = await client
+            .from('seahawks_comments')
+            .select('message, original_message')
+            .eq('id', commentId)
+            .single();
+
+        if (fetchError) throw fetchError;
+
+        // Prepare update data
+        const updateData = {
+            message: newMessage,
+            edited_at: new Date().toISOString()
+        };
+
+        // If this is the first edit, preserve the original message
+        if (!currentComment.original_message) {
+            updateData.original_message = currentComment.message;
+        }
+
+        // Update the comment
+        const { error: updateError } = await client
+            .from('seahawks_comments')
+            .update(updateData)
+            .eq('id', commentId);
+
+        if (updateError) throw updateError;
+
+        // Reload comments to show updated state
+        loadComments();
+    } catch (error) {
+        console.error('Failed to save edit:', error);
+        alert('Failed to save changes. Please try again.');
+    }
+}
+
+/**
+ * Delete a comment (soft delete)
+ * @param {string} commentId - Comment UUID
+ */
+function deleteComment(commentId) {
+    showConfirmModal('Are you sure you want to delete this comment?', async () => {
+        try {
+            const client = getSupabase();
+
+            const { error } = await client
+                .from('seahawks_comments')
+                .update({ is_deleted: true })
+                .eq('id', commentId);
+
+            if (error) throw error;
+
+            // Reload comments
+            loadComments();
+        } catch (error) {
+            console.error('Failed to delete comment:', error);
+            alert('Failed to delete. Please try again.');
+        }
+    });
+}
+
+/**
+ * Get device and browser info using shared DeviceUtils
+ */
+function getDeviceInfo() {
+    return DeviceUtils.getDeviceInfo();
+}
+
+/**
+ * Get IP and geo info using shared LocationUtils
+ * Uses robust IPv4 lookup with fallbacks
+ */
+async function getIpInfo() {
+    return await LocationUtils.getIPv4Location();
+}
+
+/**
+ * Submit comment/contact form
+ */
+async function submitComment(event) {
+    event.preventDefault();
+
+    const form = document.getElementById('comment-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const statusEl = document.getElementById('form-status');
+    const nameInput = document.getElementById('comment-name');
+    const emailInput = document.getElementById('comment-email');
+    const messageInput = document.getElementById('comment-message');
+    const selfDestructCheckbox = document.getElementById('self-destruct-checkbox');
+
+    if (!form || !messageInput) return;
+
+    // Disable form during submission
+    submitBtn.disabled = true;
+    statusEl.textContent = '';
+    statusEl.className = 'form-status';
+
+    try {
+        const client = getSupabase();
+        const isFrankMode = currentMode === 'maki';
+
+        // Collect device info
+        const deviceInfo = getDeviceInfo();
+
+        // Get IP/geo info (don't block on this)
+        const ipInfo = await getIpInfo();
+
+        // Local time info
+        const now = new Date();
+        const localTime = now.toLocaleString();
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+        const { error } = await client
+            .from('seahawks_comments')
+            .insert({
+                // User input
+                name: nameInput.value.trim() || 'Anonymous',
+                email: emailInput.value.trim() || null,
+                message: messageInput.value.trim(),
+
+                // Mode flags
+                is_frank: isFrankMode,
+                self_destruct: isFrankMode && selfDestructCheckbox.checked,
+
+                // Timestamps
+                local_time: localTime,
+                timezone: timezone,
+
+                // Device info
+                ...deviceInfo,
+
+                // IP/Geo info
+                ...ipInfo,
+
+                // Tracking
+                referrer: document.referrer || null,
+                page_url: window.location.href
+            });
+
+        if (error) throw error;
+
+        // Success
+        statusEl.textContent = isFrankMode
+            ? BLOG_CONFIG.strings.commentPosted
+            : BLOG_CONFIG.strings.messageSent;
+        statusEl.classList.add('success');
+
+        // Save name/email to localStorage before clearing form
+        saveCommentFormValues(nameInput.value.trim(), emailInput.value.trim());
+
+        // Clear form
+        form.reset();
+
+        // Restore name/email from localStorage after reset
+        const savedName = localStorage.getItem('seahawks_comment_name');
+        const savedEmail = localStorage.getItem('seahawks_comment_email');
+        if (savedName && nameInput) nameInput.value = savedName;
+        if (savedEmail && emailInput) emailInput.value = savedEmail;
+
+        // Reload comments if in Maki mode
+        if (isFrankMode) {
+            loadComments();
+        }
+    } catch (error) {
+        console.error('Failed to submit:', error);
+        statusEl.textContent = BLOG_CONFIG.strings.sendError;
+        statusEl.classList.add('error');
+    } finally {
+        submitBtn.disabled = false;
+    }
+}
+
+/**
+ * Initialize comment form with localStorage persistence
+ */
+function initCommentForm() {
+    const form = document.getElementById('comment-form');
+    const nameInput = document.getElementById('comment-name');
+    const emailInput = document.getElementById('comment-email');
+
+    if (!form) return;
+
+    // Load saved values from localStorage
+    const savedName = localStorage.getItem('seahawks_comment_name');
+    const savedEmail = localStorage.getItem('seahawks_comment_email');
+
+    if (savedName && nameInput) {
+        nameInput.value = savedName;
+    }
+    if (savedEmail && emailInput) {
+        emailInput.value = savedEmail;
+    }
+
+    // Add submit handler
+    form.addEventListener('submit', submitComment);
+}
+
+/**
+ * Save comment form values to localStorage
+ */
+function saveCommentFormValues(name, email) {
+    if (name) {
+        localStorage.setItem('seahawks_comment_name', name);
+    }
+    if (email) {
+        localStorage.setItem('seahawks_comment_email', email);
+    }
+}
+
+/**
+ * Initialize author avatar click → lightbox
+ */
+function initAvatarLightbox() {
+    const avatar = document.getElementById('author-avatar');
+    if (avatar) {
+        avatar.addEventListener('click', () => {
+            const config = getModeConfig();
+            openLightbox(config.authorPhoto, config.authorName);
+        });
+    }
+}
+
 // Expose functions to global scope for onclick handlers
 window.togglePost = togglePost;
 window.loadMorePosts = loadMorePosts;
 window.cycleLogo = cycleLogo;
 window.openLightbox = openLightbox;
+window.editComment = editComment;
+window.saveEdit = saveEdit;
+window.cancelEdit = cancelEdit;
+window.deleteComment = deleteComment;
+
+/**
+ * Initialize scroll-to-top button
+ * Shows after scrolling 300px, smooth scrolls to top on click
+ */
+function initScrollToTop() {
+    const btn = document.getElementById('scroll-to-top');
+    if (!btn) return;
+
+    const scrollThreshold = 300;
+
+    // Show/hide based on scroll position
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > scrollThreshold) {
+            btn.classList.add('visible');
+        } else {
+            btn.classList.remove('visible');
+        }
+    }, { passive: true });
+
+    // Scroll to top on click
+    btn.addEventListener('click', () => {
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+    });
+}
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
@@ -587,6 +1110,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize lightbox
     initLightbox();
+
+    // Initialize avatar lightbox
+    initAvatarLightbox();
+
+    // Initialize comment form
+    initCommentForm();
+
+    // Initialize scroll-to-top button
+    initScrollToTop();
 
     // Load initial posts (always starts in default mode)
     loadPosts();

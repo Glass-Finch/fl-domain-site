@@ -24,6 +24,9 @@ export const BLOG_CONFIG = {
     // Frank's device fingerprint for toggle visibility
     frankDevice: { iosVersion: '18_3_2', screen: '375x667' },
 
+    // Cat's device fingerprint - explicitly hide toggle from her
+    catDevice: { iosVersion: '18_3_2', screen: '390x844' },
+
     // Default mode (always start here for safety)
     defaultMode: 'macky',
 
@@ -35,7 +38,15 @@ export const BLOG_CONFIG = {
         fallbackPreview: 'Read more...',
         readMore: 'Read More',
         collapse: 'Collapse',
-        loadMore: 'Load More'
+        loadMore: 'Load More',
+        // Comment section strings
+        contactTitle: 'Contact',
+        commentsTitle: 'Comments',
+        sendMessage: 'Send Message',
+        postComment: 'Post Comment',
+        messageSent: 'Message sent!',
+        commentPosted: 'Comment posted!',
+        sendError: 'Failed to send. Please try again.'
     },
 
     // Mode-specific configurations
@@ -47,7 +58,9 @@ export const BLOG_CONFIG = {
             authorTagline: 'Not an alien. Just asking questions.',
             subtitle: 'A sharp, stat-driven blog for everyone who loves beating Seattle.',
             avatarZoom: '165%',
-            avatarPosition: 'center 18%'
+            avatarPosition: 'center 18%',
+            sidebarBg: '/seahawks/images/sidebar-bg-all.jpg',
+            defaultLogoIndex: 0  // FuckTheSeahawks-1.png
         },
         maki: {
             table: 'blog_posts',
@@ -56,7 +69,9 @@ export const BLOG_CONFIG = {
             authorTagline: 'Definitely not secretly writing this blog.',
             subtitle: 'Personal musings from someone stuck on an island, literally.',
             avatarZoom: '120%',
-            avatarPosition: 'center 25%'
+            avatarPosition: 'center 25%',
+            sidebarBg: '/seahawks/images/sidebar-bg.png',
+            defaultLogoIndex: 1  // FuckTheSeahawks-2.png
         }
     }
 };
