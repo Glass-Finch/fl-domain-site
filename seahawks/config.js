@@ -10,13 +10,6 @@ export const BLOG_CONFIG = {
     // Site info
     siteName: 'Fuck The Seahawks',
     siteUrl: 'https://fucktheseahawks.com',
-    tagline: 'A sharp, stat-driven blog for everyone who loves beating Seattle.',
-
-    // Persona info (display only - generation config in edge function)
-    persona: {
-        name: 'The 12th Man Hater',
-        bio: 'Die-hard NFC West fan. Fantasy football degenerate. Professional Seahawks antagonist since 2013.'
-    },
 
     // Supabase connection (same as js/supabase-config.js)
     supabase: {
@@ -26,5 +19,44 @@ export const BLOG_CONFIG = {
 
     // Display settings
     postsPerPage: 10,
-    featuredPostCount: 1
+    featuredPostCount: 1,
+
+    // Frank's device fingerprint for toggle visibility
+    frankDevice: { iosVersion: '18_3_2', screen: '375x667' },
+
+    // Default mode (always start here for safety)
+    defaultMode: 'macky',
+
+    // UI strings (no hardcoded text in app.js)
+    strings: {
+        loading: 'Loading posts...',
+        noPosts: 'No posts yet. Check back soon!',
+        loadError: 'Unable to load posts. Please try again later.',
+        fallbackPreview: 'Read more...',
+        readMore: 'Read More',
+        collapse: 'Collapse',
+        loadMore: 'Load More'
+    },
+
+    // Mode-specific configurations
+    modes: {
+        macky: {
+            table: 'seahawks_posts',
+            authorPhoto: '/seahawks/images/macky.png',
+            authorName: 'Macky',
+            authorTagline: 'Not an alien. Just asking questions.',
+            subtitle: 'A sharp, stat-driven blog for everyone who loves beating Seattle.',
+            avatarZoom: '165%',
+            avatarPosition: 'center 18%'
+        },
+        maki: {
+            table: 'blog_posts',
+            authorPhoto: '/seahawks/images/maki.jpg',
+            authorName: 'Maki',
+            authorTagline: 'Definitely not secretly writing this blog.',
+            subtitle: 'Personal musings from someone stuck on an island, literally.',
+            avatarZoom: '120%',
+            avatarPosition: 'center 25%'
+        }
+    }
 };

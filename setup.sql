@@ -218,6 +218,7 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   excerpt TEXT,
   categories TEXT[],
   comment_count INTEGER DEFAULT 0,
+  featured_image_url TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

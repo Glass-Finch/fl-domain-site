@@ -105,6 +105,36 @@ body {
     margin-bottom: 0.75rem;
 }
 
+.site-logo {
+    max-width: 280px;
+    width: 100%;
+    height: auto;
+    cursor: pointer;
+    margin-bottom: 0.75rem;
+    margin-left: -16px; /* Align with underline, compensate for image padding */
+}
+
+@media (max-width: 1024px) {
+    .site-logo {
+        max-width: 240px;
+        margin-left: -12px;
+    }
+}
+
+@media (max-width: 768px) {
+    .site-logo {
+        max-width: 250px;
+        margin-left: -14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .site-logo {
+        max-width: 220px;
+        margin-left: -10px;
+    }
+}
+
 .title-underline {
     width: 100px;
     height: 3px;
@@ -117,6 +147,9 @@ body {
     color: var(--text-secondary);
     max-width: 220px;
     line-height: 1.5;
+    height: 42px; /* Fixed height for 2 lines - prevents layout jump */
+    overflow: hidden;
+    display: block;
 }
 
 /* Author Card */
@@ -134,8 +167,7 @@ body {
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    background-size: 165%;
-    background-position: center 18%;
+    /* background-size and background-position set via JS per mode */
     background-repeat: no-repeat;
     flex-shrink: 0;
 }
@@ -179,6 +211,157 @@ body {
 .author-social:hover {
     color: var(--accent);
     background: var(--accent-dim);
+}
+
+/* ===========================================
+   Author Toggle (hidden by default, replaces Instagram icon)
+   =========================================== */
+
+.author-toggle {
+    display: none;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.author-toggle.visible {
+    display: flex;
+}
+
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bg-elevated);
+    transition: 0.3s;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+}
+
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background-color: var(--text-secondary);
+    transition: 0.3s;
+    border-radius: 50%;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+    background-color: var(--accent-dim);
+    border-color: var(--accent);
+}
+
+.toggle-switch input:checked + .toggle-slider:before {
+    transform: translateX(20px);
+    background-color: var(--accent);
+}
+
+/* ===========================================
+   Lightbox Modal (for full-size images)
+   =========================================== */
+
+.lightbox-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    padding: 2rem;
+}
+
+.lightbox-modal.active {
+    display: flex;
+}
+
+.lightbox-close {
+    position: absolute;
+    top: 1rem;
+    right: 1.5rem;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 2.5rem;
+    cursor: pointer;
+    line-height: 1;
+    transition: color 0.2s;
+}
+
+.lightbox-close:hover {
+    color: var(--text-primary);
+}
+
+.lightbox-image {
+    max-width: 90vw;
+    max-height: 80vh;
+    object-fit: contain;
+    border-radius: 4px;
+}
+
+.lightbox-caption {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    margin-top: 1rem;
+    text-align: center;
+    max-width: 600px;
+}
+
+/* ===========================================
+   Load More Button
+   =========================================== */
+
+.load-more-container {
+    display: flex;
+    justify-content: center;
+    padding: 2rem 0;
+}
+
+.load-more-btn {
+    padding: 0.75rem 2rem;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.load-more-btn:hover:not(:disabled) {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.load-more-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* ===========================================
@@ -234,11 +417,12 @@ body {
     padding: 1.5rem;
     background: var(--bg-card);
     border-radius: 8px;
-    transition: transform 0.2s;
+    border-left: 3px solid transparent;
+    transition: border-color 0.2s;
 }
 
-.post-card:hover {
-    transform: translateX(4px);
+.post-card.is-expanded {
+    border-left-color: var(--accent);
 }
 
 /* No image variant - just content */
@@ -271,12 +455,7 @@ body {
 
 .post-title-link {
     cursor: pointer;
-    transition: color 0.2s;
     color: var(--text-primary);
-}
-
-.post-title-link:hover {
-    color: var(--accent);
 }
 
 .post-meta {
@@ -318,9 +497,24 @@ body {
     align-self: flex-start;
 }
 
-.read-more-btn:hover {
-    box-shadow: 0 0 20px var(--accent-dim);
-    transform: translateY(-1px);
+.collapse-btn {
+    display: block;
+    margin: 2rem auto 0;
+    padding: 0.6rem 1.5rem;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    text-decoration: none;
+    border-radius: 50px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: border-color 0.2s, color 0.2s;
+}
+
+.collapse-btn:hover {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
 }
 
 /* ===========================================
@@ -466,6 +660,110 @@ body {
 
 .post-full-content em {
     color: var(--accent);
+}
+
+/* WordPress Gallery Blocks */
+.post-full-content .wp-block-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+    margin: 1.5rem 0;
+}
+
+.post-full-content .wp-block-gallery .wp-block-image {
+    margin: 0;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+}
+
+/* Last image spans full width when odd number of images */
+.post-full-content .wp-block-gallery .wp-block-image:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+.post-full-content .wp-block-gallery .wp-block-image img {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* WordPress Figure Captions - Overlay style with vignette */
+.post-full-content figure {
+    position: relative;
+    margin: 1.5rem 0;
+}
+
+.post-full-content figure img {
+    margin: 0;
+    display: block;
+}
+
+.post-full-content figcaption,
+.post-full-content .wp-element-caption {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 2rem 1rem 0.75rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.9);
+    text-align: center;
+    font-style: italic;
+    border-radius: 0 0 8px 8px;
+}
+
+/* Gallery images with captions */
+.post-full-content .wp-block-gallery figure {
+    position: relative;
+}
+
+.post-full-content .wp-block-gallery figcaption,
+.post-full-content .wp-block-gallery .wp-element-caption {
+    border-radius: 0 0 6px 6px;
+}
+
+/* WordPress Video/Embed Blocks */
+.post-full-content .wp-block-video,
+.post-full-content .wp-block-embed {
+    position: relative;
+    margin: 1.5rem 0;
+}
+
+.post-full-content .wp-block-video video,
+.post-full-content .wp-block-video iframe,
+.post-full-content .wp-block-embed iframe {
+    max-width: 100%;
+    width: 100%;
+    aspect-ratio: 9/16;
+    border-radius: 8px;
+    display: block;
+}
+
+/* Video captions - same overlay style as images */
+.post-full-content .wp-block-video figcaption,
+.post-full-content .wp-block-embed figcaption {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 2rem 1rem 0.75rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.9);
+    text-align: center;
+    font-style: italic;
+    border-radius: 0 0 8px 8px;
+}
+
+/* WordPress Separator */
+.post-full-content .wp-block-separator {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2rem 0;
 }
 
 /* ===========================================
