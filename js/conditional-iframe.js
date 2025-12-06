@@ -339,6 +339,10 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         url: url
     });
 
+    // Hide loading overlay now that routing is complete
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) overlay.classList.add('hidden');
+
     // Track the redirect in analytics
     trackIframeRedirect(url, deviceInfo);
 }
