@@ -1,15 +1,65 @@
-# Seahawks Blog - Admin Guide
+# Seahawks Blog
 
-A sharp, stat-driven blog for everyone who loves beating Seattle.
+AI-powered sports blog written by "Ricky" (Roger the Alien as a Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
 
-## Quick Commands
+## How It Works
 
-All SQL commands run in **Supabase SQL Editor**:
-https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/sql/new
+A Supabase Edge Function runs on a cron schedule:
 
----
+1. Claude generates search terms based on recent NFL news
+2. Tavily fetches current articles about the Seahawks, Falcons, and NFC West
+3. 20% of posts get a reaction GIF from GIPHY
+4. Claude writes the post in Ricky's voice
+5. Claude reviews the post for AI-sounding language and regenerates if needed
+6. Post saves to database with metadata
 
-### Generate a New Post
+The frontend fetches posts from Supabase and displays them with inline expansion (click to read, click again to collapse).
+
+## Files
+
+```
+seahawks/
+├── index.html          # Homepage with inline post expansion
+├── app.js              # Fetches and renders posts
+├── utils.js            # Shared helpers
+├── config.js           # Supabase credentials, display settings
+├── styles.css          # Dark theme, responsive layout
+├── images/
+│   ├── ricky.png       # Author avatar
+│   └── sidebar-bg.png  # Sidebar background
+└── README.md
+```
+
+## Database
+
+Posts live in `seahawks_posts` with title, slug, preview, HTML content, featured image, embedded media, source URLs, and generation metadata. Configuration is stored in `app_settings` with key `sports_blog_config`.
+
+## Running Locally
+
+```bash
+cd /path/to/fl-domain-site
+python3 -m http.server 8000
+open http://localhost:8000/seahawks/
+```
+
+## Deployment
+
+Deploy the edge function:
+
+```bash
+supabase functions deploy generate-seahawks-post
+```
+
+Required secrets (set via `supabase secrets set`):
+- `ANTHROPIC_API_KEY`
+- `TAVILY_API_KEY`
+- `GIPHY_API_KEY` (optional)
+
+The cron job is configured in `supabase/seahawks-cron.sql`.
+
+## Admin Commands
+
+Generate a post manually (bypasses timing check):
 
 ```sql
 SELECT net.http_post(
@@ -22,152 +72,34 @@ SELECT net.http_post(
 );
 ```
 
-**Note:** The `?force=true` bypasses the minimum hours between posts check.
-
----
-
-### Delete All Posts
+View recent posts:
 
 ```sql
-DELETE FROM seahawks_posts;
+SELECT id, title, slug, published_at FROM seahawks_posts ORDER BY published_at DESC LIMIT 10;
 ```
 
----
-
-### Delete a Specific Post
+Delete a post:
 
 ```sql
 DELETE FROM seahawks_posts WHERE slug = 'your-post-slug';
 ```
 
----
+## The Ricky Persona
 
-### View Recent Posts
+Ricky is Roger the Alien in human drag with a Falcons jersey and a lifetime ban from Washington state. Theatrical, petty, genuinely knowledgeable about football. Has vendettas, not opinions.
 
-```sql
-SELECT id, title, slug, published_at
-FROM seahawks_posts
-ORDER BY published_at DESC
-LIMIT 10;
-```
+The voice should feel like a Real Housewives star who got really into the NFL and started a hate blog. Rapid persona swaps, hyper-specific insults, elite football analysis delivered through chaos.
 
----
+Topics: 60% Seahawks criticism, 20% Falcons love, 20% NFC West drama.
 
-### View Full Post Content
+GIFs are reactions (dramatic gasps, sipping tea, villain laughs), not illustrations of football.
 
-```sql
-SELECT title, preview, content, featured_media
-FROM seahawks_posts
-WHERE slug = 'your-post-slug';
-```
-
----
-
-### Update Blog Config (Persona/Generation Settings)
-
-View current config:
-```sql
-SELECT setting_value FROM app_settings WHERE setting_key = 'sports_blog_config';
-```
-
-To update, run the full INSERT statement from `/supabase/sports-blog-config.sql`.
-
----
-
-### Deploy Edge Function
-
-After modifying `/supabase/functions/generate-seahawks-post/index.ts`:
-
-```bash
-supabase functions deploy generate-seahawks-post
-```
-
----
-
-## File Locations
-
-| File | Purpose |
-|------|---------|
-| `/seahawks/index.html` | Blog homepage |
-| `/seahawks/post.html` | Individual post page |
-| `/seahawks/app.js` | Frontend application logic |
-| `/seahawks/config.js` | Frontend config (Supabase creds, display settings) |
-| `/seahawks/styles.css` | Blog styling |
-| `/supabase/functions/generate-seahawks-post/index.ts` | Post generation edge function |
-| `/supabase/sports-blog-config.sql` | SQL to update persona/generation config |
-| `/js/supabase-config.js` | Master config with `SPORTS_BLOG_DEFAULTS` |
-
----
-
-## Generation Settings
-
-Current settings (in `app_settings` table):
-
-| Setting | Value | Description |
-|---------|-------|-------------|
-| `model` | claude-sonnet-4-20250514 | Claude model for generation |
-| `maxTokens` | 6000 | Max output length |
-| `temperature` | 0.85 | Creativity (0-1, higher = more varied) |
-| `minHoursBetweenPosts` | 6 | Cooldown between auto-generated posts |
-| `tavilyMaxResults` | 5 | News articles to fetch per search |
-
----
+Signs off with something like "Kisses on the bottom, Hawks suck forever" but never reuses the same line.
 
 ## Troubleshooting
 
-### Posts not showing on frontend
-1. Check browser console for errors
-2. Verify Supabase anon key in `/seahawks/config.js`
-3. Test API directly: `SELECT * FROM seahawks_posts LIMIT 1;`
+**Posts not loading**: Check browser console, verify Supabase anon key in `config.js`.
 
-### Post generation failing
-1. Check edge function logs in Supabase dashboard
-2. Verify API keys are set: `ANTHROPIC_API_KEY`, `TAVILY_API_KEY`, `GIPHY_API_KEY`
-3. Try with `?force=true` to bypass timing checks
+**Generation failing**: Check edge function logs with `supabase functions logs generate-seahawks-post --follow`.
 
-### Config changes not taking effect
-1. Run the SQL from `/supabase/sports-blog-config.sql`
-2. Redeploy edge function: `supabase functions deploy generate-seahawks-post`
-3. Hard refresh frontend (Cmd+Shift+R)
-
----
-
-## Persona: Ricky
-
-The blog is written by **Régis "Ricky" Valcourt-Lombardini XIV** — basically Roger the Alien from American Dad as an Atlanta Falcons superfan with a vendetta against Seattle.
-
-Full persona instructions are in the `voiceInstructions` field in `app_settings`.
-
----
-
-## Style Guide - The Ricky Vibe
-
-### The Energy
-Ricky is Roger the Alien doing a flamboyant sports pundit. He's theatrical, petty, and genuinely knowledgeable about football. He has OPINIONS and he's not here to be fair.
-
-Think: if a Real Housewives star got really into the NFL and started a hate blog.
-
-### This Sounds Wrong
-- Professional sports journalism ("The Seahawks face challenges...")
-- Balanced analysis ("To be fair, Seattle has some strengths...")
-- Generic takes anyone could write
-- Explaining your own jokes
-- AI filler phrases ("It's worth noting", "Let's dive in", "In conclusion")
-- Literal GIFs that illustrate the topic
-
-### This Sounds Right
-- Personal vendettas with specific players/coaches
-- Absurd tangents that somehow connect back to football
-- Hyper-specific insults (not just "bad" - describe WHY and make it weird)
-- Theatrical reactions to mundane news
-- The occasional unhinged aside that makes you wonder if this is satire
-
-### GIFs (20% of posts)
-GIFs are Ricky's reaction, not an illustration. Think meme energy.
-- Good: dramatic gasps, sipping tea, villain laughs, hair flips
-- Bad: football highlights, Seattle skyline, team logos
-
-### Topic Mix
-- 60% Seahawks criticism/analysis
-- 20% Atlanta Falcons love (Ricky's true team)
-- 20% General NFC West / NFL drama from an anti-Seattle angle
+**Config not updating**: Run the SQL from `supabase/sports-blog-config.sql`, redeploy the function.

@@ -3,83 +3,12 @@
  * Loads posts from Supabase and renders them inline (single-page)
  */
 
-import { BLOG_CONFIG } from '/seahawks/config.js';
-
-// Lazy-initialize Supabase client (avoids race condition with CDN script)
-let supabase = null;
+import { BLOG_CONFIG } from './config.js';
+import { getSupabase, formatDate, estimateReadTime, escapeHtml } from './utils.js';
 
 // Store posts data globally for inline expansion
 let postsData = [];
 let expandedPostId = null;
-
-function getSupabase() {
-    if (!supabase) {
-        if (!window.supabase) {
-            throw new Error('Supabase library not loaded');
-        }
-        supabase = window.supabase.createClient(
-            BLOG_CONFIG.supabase.url,
-            BLOG_CONFIG.supabase.anonKey
-        );
-    }
-    return supabase;
-}
-
-/**
- * Format a date for display
- */
-function formatDate(dateString) {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) {
-        const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-        if (diffHours === 0) {
-            return 'Just now';
-        }
-        return `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
-    } else if (diffDays === 1) {
-        return 'Yesterday';
-    } else if (diffDays < 7) {
-        return `${diffDays} days ago`;
-    } else {
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
-        });
-    }
-}
-
-/**
- * Estimate read time from content
- */
-function estimateReadTime(content) {
-    const wordsPerMinute = 200;
-    const text = content.replace(/<[^>]*>/g, ''); // Strip HTML
-    const words = text.split(/\s+/).length;
-    const minutes = Math.ceil(words / wordsPerMinute);
-    return `${minutes} min read`;
-}
-
-/**
- * Check if post has a valid featured image
- */
-function hasImage(post) {
-    return post.featured_media?.url ? true : false;
-}
-
-/**
- * Escape HTML to prevent XSS
- */
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
 
 /**
  * Render all posts in a uniform list

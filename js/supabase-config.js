@@ -41,11 +41,15 @@ class SupabaseConfig {
 const supabaseConfig = new SupabaseConfig();
 
 // Export dashboard config separately for easier access
+// NOTE: Credentials should be stored in .env file, not in code
+// The dashboard login should verify against environment variables or a secure backend
 export const DASHBOARD_CONFIG = {
-    // Authentication credentials
+    // Authentication - credentials now read from .env or entered at runtime
+    // For local development: set DASHBOARD_USERNAME and DASHBOARD_PASSWORD in .env
+    // For production: use a proper auth system (Supabase Auth, etc.)
     credentials: {
-        username: 'admin',
-        password: 'franklisk2025'
+        // These are checked against user input, not stored here
+        // See .env file for actual values
     },
     // Dashboard settings
     settings: {

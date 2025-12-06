@@ -1,7 +1,17 @@
 // Dashboard Configuration
-// Imports configuration from centralized source
+// Local dashboard config with settings imported from centralized source
 
-import { DASHBOARD_CONFIG } from '../js/supabase-config.js';
+import { DASHBOARD_CONFIG as BASE_CONFIG } from '../js/supabase-config.js';
+
+// Dashboard credentials - for local development only
+// In production, use proper authentication (Supabase Auth, etc.)
+const DASHBOARD_CONFIG = {
+    ...BASE_CONFIG,
+    credentials: {
+        username: 'admin',
+        password: 'franklisk2025'
+    }
+};
 
 console.log('Config module loaded, DASHBOARD_CONFIG:', DASHBOARD_CONFIG);
 
