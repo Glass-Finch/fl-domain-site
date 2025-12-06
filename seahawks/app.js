@@ -93,10 +93,18 @@ function updatePersona() {
         avatar.setAttribute('aria-label', config.authorName);
     }
 
-    // Update author name
+    // Update author name with special font for Macky
     const name = document.getElementById('author-name');
     if (name) {
         name.textContent = config.authorName;
+        // Apply Rubik Puddles font for Macky, UnifrakturMaguntia for Maki
+        if (currentMode === 'macky') {
+            name.classList.add('macky-mode-text');
+            name.classList.remove('maki-mode-text');
+        } else {
+            name.classList.add('maki-mode-text');
+            name.classList.remove('macky-mode-text');
+        }
     }
 
     // Update author tagline
@@ -170,18 +178,13 @@ function updateInfoBox(hasComments) {
     if (!infoBox) return;
 
     if (currentMode === 'maki') {
-        if (hasComments) {
-            // Hide info box when comments exist
-            infoBox.classList.remove('visible');
-        } else {
-            // Show Maki mode explanation
-            infoBox.innerHTML = `
-                <p>Comments are only visible in <span class="maki-mode-text">Maki Mode</span>.</p>
-                <p>In <span class="macky-mode-text">Macky Mode</span>, this becomes a one-way contact form.</p>
-                <p>Enable <strong>Self-destruct</strong> to make your comment disappear after 24 hours.</p>
-            `;
-            infoBox.classList.add('visible');
-        }
+        // Always show Maki mode explanation (even when comments exist)
+        infoBox.innerHTML = `
+            <p>Comments are only visible in <span class="maki-mode-text">Maki Mode</span>.</p>
+            <p>In <span class="macky-mode-text">Macky Mode</span>, this becomes a one-way contact form.</p>
+            <p>Enable <strong>Self-destruct</strong> to make your comment disappear after 24 hours.</p>
+        `;
+        infoBox.classList.add('visible');
     }
     // Macky mode info is handled in updateCommentSection
 }
@@ -673,18 +676,22 @@ async function loadComments() {
             return;
         }
 
-        container.innerHTML = comments.map(comment => {
+        // Rainbow color count for cycling borders
+        const colorCount = 6;
+
+        container.innerHTML = comments.map((comment, index) => {
             const { relative, exact } = formatDate(comment.created_at);
             const isEphemeral = comment.self_destruct;
             const ephemeralBadge = isEphemeral ? '<span class="comment-ephemeral-badge">(expires)</span>' : '';
             const editedBadge = comment.edited_at ? '<span class="comment-edited">(edited)</span>' : '';
+            const colorClass = `color-${index % colorCount}`;
 
             // SVG icons for edit and delete
             const editIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`;
             const deleteIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
             return `
-                <div class="comment-item${isEphemeral ? ' self-destruct' : ''}" id="comment-${comment.id}" data-id="${comment.id}">
+                <div class="comment-item ${colorClass}${isEphemeral ? ' self-destruct' : ''}" id="comment-${comment.id}" data-id="${comment.id}">
                     <div class="comment-header">
                         <span class="comment-author">${escapeHtml(comment.name || 'Anonymous')}${ephemeralBadge}${editedBadge}</span>
                         <span class="comment-time" title="${exact}">${relative}</span>

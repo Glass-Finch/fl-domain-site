@@ -196,6 +196,16 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         return;
     }
 
+    // EARLY EXIT: Seahawks domain serves blog directly at /seahawks/
+    // This must be checked BEFORE device detection to ensure ALL visitors
+    // (including Frank and Cat) see the blog on this domain
+    // Frank is still recognized via isFrank() which the blog imports
+    if (window.location.hostname.includes(SEAHAWKS_DOMAIN)) {
+        console.log('🏈 Seahawks domain detected - redirecting to blog');
+        window.location.href = '/seahawks/';
+        return;
+    }
+
     // Load iframe URLs from database (with fallback to defaults)
     await loadIframeUrls();
 
@@ -285,14 +295,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
 
         console.log('👤 BRANCH: Frank on current domain → loading iframe normally');
     }
-    // Seahawks domain now serves the blog directly at root via Vercel rewrite
-    // No redirect needed - the blog is served at fucktheseahawks.com/
-    else if (isSeahawksDomain && isHomepage) {
-        // This branch won't be reached for fucktheseahawks.com since
-        // Vercel rewrite serves /seahawks/index.html at the root
-        console.log(`🏈 On ${SEAHAWKS_DOMAIN} - blog served at root`);
-        return;
-    }
+    // Note: Seahawks domain handling moved to early exit at top of function
     // Other visitor redirect logic - non-Seahawks domains
     else {
         console.log('👤 Device detected as OTHER (not Frank or Cat)');
