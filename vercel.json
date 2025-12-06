@@ -1,25 +1,22 @@
 {
   "trailingSlash": false,
   "cleanUrls": true,
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [{ "type": "host", "value": "fucktheseahawks.com" }],
+      "destination": "/updates/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/updates/:path*",
+      "destination": "/seahawks/:path*"
+    },
+    {
+      "source": "/updates",
       "destination": "/seahawks/index.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "host", "value": "catmoodyisabusive.com" }],
-      "destination": "/iframe.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "host", "value": "franklisk.com" }],
-      "destination": "/iframe.html"
-    },
-    {
-      "source": "/",
-      "destination": "/iframe.html"
     },
     {
       "source": "/stats",
