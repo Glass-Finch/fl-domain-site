@@ -97,7 +97,7 @@ serve(async (req) => {
     }
 
     // Format the email (mobile-friendly HTML)
-    const source = comment.is_frank ? 'Maki Mode (Private)' : 'Macky Mode (Contact)'
+    const source = comment.is_frank ? 'Maki Mode (Private)' : 'Maqqi Mode (Contact)'
     const ephemeralBadge = comment.self_destruct ? '<span style="background:#ff6b6b;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">SELF-DESTRUCT 24H</span>' : ''
     const replyInfo = comment.email ? comment.email : 'No email'
 

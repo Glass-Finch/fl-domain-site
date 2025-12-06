@@ -8,7 +8,7 @@
 
 export const BLOG_CONFIG = {
     // Site info
-    siteName: 'Fuck The Seahawks',
+    siteName: 'Fuck The Shithawks',
     siteUrl: 'https://fucktheseahawks.com',
 
     // Supabase connection (same as js/supabase-config.js)
@@ -24,7 +24,7 @@ export const BLOG_CONFIG = {
     // and loaded from Supabase app_settings table (key: 'iframe_urls')
 
     // Default mode (always start here for safety)
-    defaultMode: 'macky',
+    defaultMode: 'maqqi',
 
     // UI strings (no hardcoded text in app.js)
     strings: {
@@ -47,20 +47,20 @@ export const BLOG_CONFIG = {
 
     // Mode-specific configurations
     modes: {
-        macky: {
+        maqqi: {
             table: 'seahawks_posts',
-            authorPhoto: '/updates/images/macky.png',
-            authorName: 'Macky',
+            authorPhoto: '/updates/images/maqqi.png',
+            authorName: 'Maqqi',
             authorTagline: 'Not an alien. Just asking questions.',
             subtitle: 'A sharp, stat-driven blog for everyone who loves beating Seattle.',
             avatarZoom: '165%',
             avatarPosition: 'center 18%',
-            sidebarBg: '/updates/images/sidebar-bg-all.jpg',
+            sidebarBg: '/updates/images/sidebar-bg-all.png',
             defaultLogoIndex: 0  // FuckTheSeahawks-1.png
         },
         maki: {
             table: 'blog_posts',
-            authorPhoto: '/updates/images/maki.jpg',
+            authorPhoto: '/updates/images/maki.png',
             authorName: 'Maki',
             authorTagline: 'Definitely not secretly writing this blog.',
             subtitle: 'Personal musings from someone stuck on an island, literally.',
