@@ -2,37 +2,85 @@
 
 AI-powered sports blog written by "Macky" (Roger the Alien disguised as a woman blogger, Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
 
-## How It Works
+## Dual-Mode System
 
-A Supabase Edge Function runs on a cron schedule:
+The blog supports two modes, switchable via a hidden toggle (only visible to Frank):
 
-1. Claude generates search terms based on recent NFL news
-2. Tavily fetches current articles about the Seahawks, Falcons, and NFC West
-3. 20% of posts get a reaction GIF from GIPHY
-4. Claude writes the post in Macky's voice
-5. Claude reviews the post for AI-sounding language and regenerates if needed
-6. Post saves to database with metadata
+### Macky Mode (Default)
+- Public-facing sports blog with auto-generated Seahawks hate posts
+- Contact form submits to database (one-way communication)
+- Author displays as "Macky" with alien persona
 
-The frontend fetches posts from Supabase and displays them with inline expansion (click to read, click again to collapse).
+### Maki Mode (Frank Only)
+- Private view with different persona (Maki)
+- Shows private comments/chat between Frank and Maki
+- Comments can be created, edited, and deleted
+- Self-destruct option for ephemeral messages (auto-expire in 24h)
+- Different author photo, tagline, and sidebar background
+
+## Device Detection
+
+Toggle visibility is controlled by device fingerprinting:
+- **Frank's device**: Toggle visible (iPhone SE, iOS 18.3.2, 375x667)
+- **Cat's device**: Toggle explicitly hidden (iPhone 14, iOS 18.3.2, 390x844)
+- **All others**: Toggle hidden (Macky Mode only)
 
 ## Files
 
 ```
 seahawks/
-├── index.html          # Homepage with inline post expansion
-├── app.js              # Fetches and renders posts
-├── utils.js            # Shared helpers
-├── config.js           # Supabase credentials, display settings
-├── styles.css          # Dark theme, responsive layout
+├── index.html          # Homepage with posts and comment section
+├── app.js              # Main application (CRUD, modes, UI)
+├── utils.js            # Shared helpers (device detection, location)
+├── config.js           # Supabase credentials, mode configs, UI strings
+├── styles.css          # Dark theme, responsive, mode-specific styles
 ├── images/
-│   ├── macky.png       # Author avatar
-│   └── sidebar-bg.png  # Sidebar background
+│   ├── macky.png       # Macky Mode avatar
+│   ├── maki.jpg        # Maki Mode avatar
+│   ├── sidebar-bg.png  # Maki Mode sidebar
+│   └── sidebar-bg-all.jpg # Macky Mode sidebar
 └── README.md
 ```
 
-## Database
+## Database Tables
 
-Posts live in `seahawks_posts` with title, slug, preview, HTML content, featured image, embedded media, source URLs, and generation metadata. Configuration is stored in `app_settings` with key `sports_blog_config`.
+### `seahawks_posts`
+Auto-generated blog posts with title, slug, preview, HTML content, featured image, embedded media, source URLs, and generation metadata.
+
+### `seahawks_comments`
+Dual-purpose: contact form (Macky Mode) and private chat (Maki Mode).
+
+Columns:
+- `name`, `email`, `message` - User input
+- `is_frank` - True if submitted from Maki Mode
+- `self_destruct` / `self_destructed` / `visible_until` - Ephemeral message tracking
+- `original_message` / `edited_at` - Edit history preservation
+- `is_deleted` - Soft delete flag (data retained)
+- Device info: `user_agent`, `browser`, `os`, `device_type`, `screen_resolution`, `language`
+- Location: `ip_address`, `country`, `region`, `city`
+- Tracking: `referrer`, `page_url`, `local_time`, `timezone`
+
+### `app_settings`
+Configuration stored with key `sports_blog_config`.
+
+## Comment CRUD Operations
+
+| Operation | Function | Details |
+|-----------|----------|---------|
+| **Create** | `submitComment()` | Insert via form, triggers email notification |
+| **Read** | `loadComments()` | Fetch visible (non-deleted) comments for Maki Mode |
+| **Update** | `saveEdit()` | Preserves original in `original_message`, sets `edited_at` |
+| **Delete** | `deleteComment()` | Soft delete (`is_deleted = true`), data retained |
+
+All operations require `is_frank = true` for UPDATE (RLS policy enforced).
+
+## Email Notifications
+
+Edge function `notify-comment` sends mobile-friendly HTML emails on:
+- **INSERT**: New comment/contact form submission
+- **UPDATE**: Comment edited (shows old vs new message)
+
+Skips notification for soft deletes and non-message field updates.
 
 ## Running Locally
 
@@ -44,22 +92,36 @@ open http://localhost:8000/seahawks/
 
 ## Deployment
 
-Deploy the edge function:
+### Deploy edge functions:
 
 ```bash
 supabase functions deploy generate-seahawks-post
+supabase functions deploy notify-comment
 ```
 
-Required secrets (set via `supabase secrets set`):
-- `ANTHROPIC_API_KEY`
-- `TAVILY_API_KEY`
-- `GIPHY_API_KEY` (optional)
+### Required secrets (`supabase secrets set`):
 
-The cron job is configured in `supabase/seahawks-cron.sql`.
+| Secret | Purpose |
+|--------|---------|
+| `ANTHROPIC_API_KEY` | Claude API for post generation |
+| `TAVILY_API_KEY` | News search for post topics |
+| `GIPHY_API_KEY` | Reaction GIFs (optional) |
+| `RESEND_API_KEY` | Email notifications |
+| `NOTIFICATION_EMAIL` | Email recipient (default: makijurowski@gmail.com) |
+
+### Set up database webhook:
+
+1. Supabase Dashboard > Database > Webhooks
+2. Create webhook:
+   - Name: `notify-comment`
+   - Table: `seahawks_comments`
+   - Events: `INSERT`, `UPDATE`
+   - Type: Supabase Edge Function
+   - Function: `notify-comment`
 
 ## Admin Commands
 
-Generate a post manually (bypasses timing check):
+Generate a post manually:
 
 ```sql
 SELECT net.http_post(
@@ -78,10 +140,10 @@ View recent posts:
 SELECT id, title, slug, published_at FROM seahawks_posts ORDER BY published_at DESC LIMIT 10;
 ```
 
-Delete a post:
+View comments (including deleted):
 
 ```sql
-DELETE FROM seahawks_posts WHERE slug = 'your-post-slug';
+SELECT id, name, message, is_deleted, edited_at FROM seahawks_comments ORDER BY created_at DESC;
 ```
 
 ## The Macky Persona
@@ -92,12 +154,14 @@ The voice feels like a Real Housewives star who got really into the NFL and star
 
 Topics: 60% Seahawks criticism, 20% Falcons love, 20% NFC West drama.
 
-Short opinionated titles, punchy previews. GIFs are reactions (dramatic gasps, sipping tea, villain laughs) with snarky captions. Never repeats the same joke twice in a post. Signs off with something original that fits the post's mood.
-
 ## Troubleshooting
 
 **Posts not loading**: Check browser console, verify Supabase anon key in `config.js`.
 
+**Comments not loading**: Ensure RLS policies are set up (see `seahawks-comments-schema.sql`).
+
 **Generation failing**: Check edge function logs with `supabase functions logs generate-seahawks-post --follow`.
 
-**Config not updating**: Run the SQL from `supabase/sports-blog-config.sql`, redeploy the function.
+**Notification emails not sending**: Check `supabase functions logs notify-comment --follow`, verify RESEND_API_KEY.
+
+**Toggle not showing for Frank**: Device fingerprint may have changed. Update `frankDevice` in `config.js`.

@@ -43,6 +43,19 @@ interface CommentPayload {
   old_record?: CommentRecord
 }
 
+/**
+ * Escape HTML to prevent XSS in email clients
+ */
+function escapeHtml(text: string | null): string {
+  if (!text) return ''
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+}
+
 serve(async (req) => {
   try {
     // Handle CORS preflight
@@ -83,79 +96,86 @@ serve(async (req) => {
       })
     }
 
-    // Format the email
-    const source = comment.is_frank ? '💬 Frank Mode (Private Chat)' : '📧 Public Contact Form'
-    const ephemeralNote = comment.self_destruct ? '⏱️ SELF-DESTRUCT: This message expires in 24 hours\n\n' : ''
-    const replyInfo = comment.email ? `Reply to: ${comment.email}` : 'No email provided'
+    // Format the email (mobile-friendly HTML)
+    const source = comment.is_frank ? 'Maki Mode (Private)' : 'Macky Mode (Contact)'
+    const ephemeralBadge = comment.self_destruct ? '<span style="background:#ff6b6b;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">SELF-DESTRUCT 24H</span>' : ''
+    const replyInfo = comment.email ? comment.email : 'No email'
 
     // Location string
     const location = [comment.city, comment.region, comment.country].filter(Boolean).join(', ') || 'Unknown'
 
-    // Build the message section differently for edits
-    let messageSection: string
+    // Build the message section differently for edits (escape all user input)
+    let messageHtml: string
     if (isUpdate && oldComment) {
-      messageSection = `
-═══════════════════════════════════════
-✏️ EDITED MESSAGE
-═══════════════════════════════════════
-
-NEW:
-${comment.message}
-
-───────────────────────────────────────
-ORIGINAL:
-${comment.original_message || oldComment.message}
-`
+      messageHtml = `
+        <div style="background:#fff3cd;padding:12px;border-radius:8px;margin-bottom:16px;">
+          <strong>Edited Message:</strong>
+          <p style="margin:8px 0 0 0;white-space:pre-wrap;">${escapeHtml(comment.message)}</p>
+        </div>
+        <div style="background:#f8f9fa;padding:12px;border-radius:8px;opacity:0.8;">
+          <strong>Original:</strong>
+          <p style="margin:8px 0 0 0;white-space:pre-wrap;text-decoration:line-through;">${escapeHtml(comment.original_message || oldComment.message)}</p>
+        </div>`
     } else {
-      messageSection = `
-═══════════════════════════════════════
-MESSAGE
-═══════════════════════════════════════
-
-${comment.message}
-`
+      messageHtml = `
+        <div style="background:#f8f9fa;padding:12px;border-radius:8px;">
+          <p style="margin:0;white-space:pre-wrap;font-size:16px;">${escapeHtml(comment.message)}</p>
+        </div>`
     }
 
-    const emailBody = `
-${ephemeralNote}${messageSection}
-═══════════════════════════════════════
-SENDER INFO
-═══════════════════════════════════════
+    const emailHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
+    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .header { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #eee; }
+    .row:last-child { border-bottom: none; }
+    .label { color: #666; font-size: 13px; }
+    .value { color: #333; font-size: 13px; text-align: right; }
+    a { color: #4CAF50; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <strong style="font-size:18px;">${escapeHtml(comment.name)}</strong>
+      ${ephemeralBadge}
+    </div>
+    ${messageHtml}
+  </div>
 
-From: ${comment.name}
-Email: ${replyInfo}
-Source: ${source}
+  <div class="card">
+    <div class="header">Sender</div>
+    <div class="row"><span class="label">Email</span><span class="value">${escapeHtml(replyInfo)}</span></div>
+    <div class="row"><span class="label">Source</span><span class="value">${source}</span></div>
+  </div>
 
-═══════════════════════════════════════
-DEVICE & LOCATION
-═══════════════════════════════════════
+  <div class="card">
+    <div class="header">Device & Location</div>
+    <div class="row"><span class="label">IP</span><span class="value">${comment.ip_address || '?'}</span></div>
+    <div class="row"><span class="label">Location</span><span class="value">${escapeHtml(location)}</span></div>
+    <div class="row"><span class="label">Device</span><span class="value">${comment.device_type || '?'}</span></div>
+    <div class="row"><span class="label">Screen</span><span class="value">${comment.screen_resolution || '?'}</span></div>
+    <div class="row"><span class="label">Browser</span><span class="value">${comment.browser || '?'}</span></div>
+    <div class="row"><span class="label">OS</span><span class="value">${comment.os || '?'}</span></div>
+  </div>
 
-IP Address: ${comment.ip_address || 'Unknown'}
-Location: ${location}
-Device: ${comment.device_type || 'Unknown'} (${comment.screen_resolution || '?'})
-Browser: ${comment.browser || 'Unknown'}
-OS: ${comment.os || 'Unknown'}
-Language: ${comment.language || 'Unknown'}
+  <div class="card">
+    <div class="header">Time</div>
+    <div class="row"><span class="label">Local</span><span class="value">${comment.local_time || '?'}</span></div>
+    <div class="row"><span class="label">Timezone</span><span class="value">${comment.timezone || '?'}</span></div>
+    ${isUpdate ? `<div class="row"><span class="label">Edited</span><span class="value">${comment.edited_at || '?'}</span></div>` : ''}
+  </div>
 
-═══════════════════════════════════════
-TIMESTAMPS
-═══════════════════════════════════════
-
-Server (UTC): ${new Date(comment.created_at).toISOString()}
-Local Time: ${comment.local_time || 'Unknown'}
-Timezone: ${comment.timezone || 'Unknown'}
-${isUpdate ? `Edited At: ${comment.edited_at || 'Unknown'}` : ''}
-
-═══════════════════════════════════════
-TRACKING
-═══════════════════════════════════════
-
-Page: ${comment.page_url || 'Unknown'}
-Referrer: ${comment.referrer || 'Direct'}
-
-───────────────────────────────────────
-View in Supabase: https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/editor
-`.trim()
+  <div style="text-align:center;padding:16px;">
+    <a href="https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/editor" style="font-size:13px;">View in Supabase</a>
+  </div>
+</body>
+</html>`.trim()
 
     // Subject line differs for edits
     const subjectPrefix = isUpdate ? '✏️' : (comment.is_frank ? '💬' : '📧')
@@ -172,7 +192,7 @@ View in Supabase: https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/ed
         from: 'FuckTheSeahawks <onboarding@resend.dev>',
         to: NOTIFICATION_EMAIL,
         subject: `${subjectPrefix} ${comment.name} (${subjectAction}): "${comment.message.substring(0, 50)}${comment.message.length > 50 ? '...' : ''}"`,
-        text: emailBody,
+        html: emailHtml,
       }),
     })
 

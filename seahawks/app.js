@@ -695,6 +695,7 @@ async function loadComments() {
         const { data: comments, error } = await client
             .from('seahawks_comments')
             .select('*')
+            .eq('is_deleted', false)  // Exclude soft-deleted comments
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -989,6 +990,12 @@ async function submitComment(event) {
             ? BLOG_CONFIG.strings.commentPosted
             : BLOG_CONFIG.strings.messageSent;
         statusEl.classList.add('success');
+
+        // Auto-clear success message after 3 seconds
+        setTimeout(() => {
+            statusEl.textContent = '';
+            statusEl.className = 'form-status';
+        }, 3000);
 
         // Save name/email to localStorage before clearing form
         saveCommentFormValues(nameInput.value.trim(), emailInput.value.trim());

@@ -127,7 +127,7 @@ $$;
 -- 2. Create new webhook:
 --    - Name: notify-comment
 --    - Table: seahawks_comments
---    - Events: INSERT
+--    - Events: INSERT, UPDATE
 --    - Type: Supabase Edge Function
 --    - Function: notify-comment
 --

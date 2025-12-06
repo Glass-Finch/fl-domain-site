@@ -34,8 +34,11 @@ INSERT INTO app_settings (setting_key, setting_value) VALUES
       "tavilyMaxResults": 5
     },
     "display": {
-      "postsPerPage": 10,
-      "featuredPostCount": 1
+      "postsPerPage": 10
+    },
+    "devices": {
+      "frank": { "iosVersion": "18_3_2", "screen": "375x667" },
+      "cat": { "iosVersion": "18_3_2", "screen": "390x844" }
     }
   }
 }'::jsonb)
