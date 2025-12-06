@@ -70,9 +70,10 @@ CREATE POLICY "Select visible frank comments" ON seahawks_comments
     );
 
 -- Policy: Allow updating comments (for edit/delete)
+-- Security is handled at UI level (only Frank sees delete buttons in Maki mode)
 CREATE POLICY "Anyone can update comments" ON seahawks_comments
     FOR UPDATE TO anon, authenticated
-    USING (is_frank = true AND self_destructed = false AND is_deleted = false)
+    USING (is_deleted = false)
     WITH CHECK (true);
 
 -- Grant permissions

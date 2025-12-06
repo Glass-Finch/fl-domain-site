@@ -3,6 +3,11 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "fucktheseahawks.com" }],
+      "destination": "/seahawks/index.html"
+    },
+    {
       "source": "/stats",
       "destination": "/stats/index.html"
     },
