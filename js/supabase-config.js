@@ -56,7 +56,47 @@ export const DASHBOARD_CONFIG = {
     }
 };
 
+// Sports blog default configuration (fallback if database fetch fails)
+// Primary config stored in app_settings table with key 'sports_blog_config'
+export const SPORTS_BLOG_DEFAULTS = {
+    seahawks: {
+        site: {
+            name: 'Fuck The Seahawks',
+            url: 'https://fucktheseahawks.com',
+            tagline: 'A sharp, stat-driven blog for everyone who loves beating Seattle.'
+        },
+        persona: {
+            name: 'The 12th Man Hater',
+            bio: 'Die-hard NFC West fan. Fantasy football degenerate. Professional Seahawks antagonist since 2013.',
+            voiceInstructions: `Write as a passionate, knowledgeable football fan who genuinely despises the Seattle Seahawks.
+
+Key traits:
+- Deep knowledge of NFL stats, history, and strategy
+- Particular hatred for the "12th Man" culture and noise complaints
+- Enjoys when Seattle loses, especially divisional games
+- References fantasy football and betting angles naturally
+- Uses casual, conversational language with occasional profanity
+- Can be sarcastic and biting, but backs up hot takes with stats
+- Never neutral - always has a strong opinion
+- Occasionally references being a 49ers/Cardinals/Rams fan (pick one contextually)`,
+            tone: 'humorous, sharp, opinionated'
+        },
+        generation: {
+            model: 'claude-sonnet-4-20250514',
+            maxTokens: 3000,
+            temperature: 0.8,
+            minHoursBetweenPosts: 6,
+            tavilyMaxResults: 5
+        },
+        display: {
+            postsPerPage: 10,
+            featuredPostCount: 1
+        }
+    }
+};
+
 // Also attach to the instance for consistency
 supabaseConfig.dashboard = DASHBOARD_CONFIG;
+supabaseConfig.sportsBlogDefaults = SPORTS_BLOG_DEFAULTS;
 
 export default supabaseConfig;

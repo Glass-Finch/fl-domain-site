@@ -3,7 +3,7 @@
  * Loads posts from Supabase and renders them
  */
 
-import { BLOG_CONFIG } from './config.js';
+import { BLOG_CONFIG } from '/seahawks/config.js';
 
 // Initialize Supabase client
 const supabase = window.supabase.createClient(

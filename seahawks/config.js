@@ -2,9 +2,8 @@
  * Seahawks Blog Configuration
  * Frontend-specific settings for the decoy blog
  *
- * NOTE: Persona configuration for AI generation is in:
- * supabase/functions/_shared/config.ts (SEAHAWKS_CONFIG)
- * Keep both in sync if making persona changes.
+ * Master config stored in: js/supabase-config.js (SPORTS_BLOG_DEFAULTS)
+ * Database config stored in: app_settings table with key 'sports_blog_config'
  */
 
 export const BLOG_CONFIG = {
@@ -19,8 +18,7 @@ export const BLOG_CONFIG = {
         bio: 'Die-hard NFC West fan. Fantasy football degenerate. Professional Seahawks antagonist since 2013.'
     },
 
-    // Supabase connection - same project as main site
-    // Credentials from js/supabase-config.js
+    // Supabase connection (same as js/supabase-config.js)
     supabase: {
         url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
         anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
