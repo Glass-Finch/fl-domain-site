@@ -23,8 +23,20 @@ interface WPPost {
   excerpt: { rendered: string }
   author: number
   categories: number[]
+  featured_media?: number
   _embedded?: {
     author?: Array<{ name: string }>
+    'wp:featuredmedia'?: Array<{
+      source_url: string
+      alt_text?: string
+      media_details?: {
+        sizes?: {
+          medium?: { source_url: string }
+          large?: { source_url: string }
+          full?: { source_url: string }
+        }
+      }
+    }>
   }
 }
 
@@ -133,6 +145,24 @@ serve(async (req) => {
           author = post._embedded.author[0].name
         }
 
+        // Get featured image URL and caption from embedded data
+        let featuredImageUrl: string | null = null
+        let featuredImageCaption: string | null = null
+        if (post._embedded?.['wp:featuredmedia']?.[0]) {
+          const media = post._embedded['wp:featuredmedia'][0]
+          // Prefer large size, fall back to full, then source_url
+          featuredImageUrl = media.media_details?.sizes?.large?.source_url
+            || media.media_details?.sizes?.full?.source_url
+            || media.source_url
+          // Get caption - WordPress stores it as rendered HTML, strip tags
+          if (media.caption?.rendered) {
+            featuredImageCaption = media.caption.rendered
+              .replace(/<[^>]*>/g, '')  // Strip HTML tags
+              .trim()
+            if (!featuredImageCaption) featuredImageCaption = null
+          }
+        }
+
         // Categories will need to be fetched separately or from _embedded
         // For now, just use empty array (can enhance later)
         const categories: string[] = []
@@ -151,7 +181,7 @@ serve(async (req) => {
         // Check if post exists
         const { data: existingPost } = await supabase
           .from('blog_posts')
-          .select('id, comment_count, content')
+          .select('id, comment_count, content, featured_image_url, featured_image_caption')
           .eq('post_id', postId)
           .single()
 
@@ -162,10 +192,12 @@ serve(async (req) => {
           .eq('post_id', postId)
 
         if (existingPost) {
-          // Update post - only update if content changed or comment count changed
+          // Update post - only update if content changed, comment count changed, or featured image changed
           const needsUpdate =
             existingPost.comment_count !== commentCount ||
-            existingPost.content !== content
+            existingPost.content !== content ||
+            existingPost.featured_image_url !== featuredImageUrl ||
+            existingPost.featured_image_caption !== featuredImageCaption
 
           if (needsUpdate) {
             await supabase
@@ -175,6 +207,8 @@ serve(async (req) => {
                 content: content,
                 excerpt: excerpt,
                 categories: categories,
+                featured_image_url: featuredImageUrl,
+                featured_image_caption: featuredImageCaption,
               })
               .eq('id', existingPost.id)
           }
@@ -192,6 +226,8 @@ serve(async (req) => {
               excerpt: excerpt,
               categories: categories,
               comment_count: commentCount || 0,
+              featured_image_url: featuredImageUrl,
+              featured_image_caption: featuredImageCaption,
             })
 
           if (error) {
