@@ -20,10 +20,11 @@ The blog supports two modes, switchable via a hidden toggle (only visible to Fra
 
 ## Device Detection
 
-Toggle visibility is controlled by device fingerprinting:
-- **Frank's device**: Toggle visible (iPhone SE, iOS 18.3.2, 375x667)
-- **Cat's device**: Toggle explicitly hidden (iPhone 14, iOS 18.3.2, 390x844)
-- **All others**: Toggle hidden (Macky Mode only)
+Toggle visibility is controlled by device fingerprinting (iOS version matching):
+- **Configs stored in**: Supabase `app_settings` table (key: `iframe_urls`)
+- **Fallback defaults**: `js/supabase-config.js` → `DEVICE_DEFAULTS`
+- **Matching logic**: iOS version only (screen optional for stricter matching)
+- Uses shared `isFrank()` / `isCat()` functions from `js/conditional-iframe.js`
 
 ## Files
 
@@ -164,4 +165,4 @@ Topics: 60% Seahawks criticism, 20% Falcons love, 20% NFC West drama.
 
 **Notification emails not sending**: Check `supabase functions logs notify-comment --follow`, verify RESEND_API_KEY.
 
-**Toggle not showing for Frank**: Device fingerprint may have changed. Update `frankDevice` in `config.js`.
+**Toggle not showing for Frank**: iOS version may have changed. Update `frank_devices` in Supabase `app_settings` (key: `iframe_urls`) or fallback in `js/supabase-config.js` → `DEVICE_DEFAULTS`.

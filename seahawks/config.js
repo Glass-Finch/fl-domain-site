@@ -19,13 +19,9 @@ export const BLOG_CONFIG = {
 
     // Display settings
     postsPerPage: 10,
-    featuredPostCount: 1,
 
-    // Frank's device fingerprint for toggle visibility
-    frankDevice: { iosVersion: '18_3_2', screen: '375x667' },
-
-    // Cat's device fingerprint - explicitly hide toggle from her
-    catDevice: { iosVersion: '18_3_2', screen: '390x844' },
+    // Device detection managed centrally in js/supabase-config.js (DEVICE_DEFAULTS)
+    // and loaded from Supabase app_settings table (key: 'iframe_urls')
 
     // Default mode (always start here for safety)
     defaultMode: 'macky',

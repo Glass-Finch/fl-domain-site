@@ -6,7 +6,7 @@
 
 import { BLOG_CONFIG } from './config.js';
 import { getSupabase, formatDate, estimateReadTime, escapeHtml } from './utils.js';
-import { deviceDetector } from '/js/device-detector.js';
+import { isFrank, isCat } from '/js/conditional-iframe.js';
 import { LocationUtils, DeviceUtils } from '/shared/utils.js';
 
 // State
@@ -43,41 +43,8 @@ function cycleLogo() {
     document.getElementById('site-logo').src = LOGOS[currentLogoIndex];
 }
 
-/**
- * Check if current device is Frank's
- * @returns {boolean}
- */
-function isFrank() {
-    const deviceInfo = deviceDetector.getDeviceInfo();
-    const frankDevice = BLOG_CONFIG.frankDevice;
-
-    const matches = deviceInfo.iosVersion === frankDevice.iosVersion &&
-                   deviceInfo.screen === frankDevice.screen;
-
-    if (matches) {
-        console.log('🎯 Frank detected:', deviceInfo.fingerprint);
-    }
-
-    return matches;
-}
-
-/**
- * Check if current device is Cat's (explicitly hide toggle)
- * @returns {boolean}
- */
-function isCat() {
-    const deviceInfo = deviceDetector.getDeviceInfo();
-    const catDevice = BLOG_CONFIG.catDevice;
-
-    const matches = deviceInfo.iosVersion === catDevice.iosVersion &&
-                   deviceInfo.screen === catDevice.screen;
-
-    if (matches) {
-        console.log('🐱 Cat detected - toggle hidden');
-    }
-
-    return matches;
-}
+// isFrank() and isCat() imported from /js/conditional-iframe.js
+// Device configs stored centrally in Supabase app_settings
 
 /**
  * Strip HTML tags from a string

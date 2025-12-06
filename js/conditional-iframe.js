@@ -14,43 +14,15 @@
  */
 
 import { deviceDetector } from './device-detector.js';
-import supabaseConfig from './supabase-config.js';
+import supabaseConfig, { DEVICE_DEFAULTS } from './supabase-config.js';
 
 // Domain configuration
 const CAT_REDIRECT_DOMAIN = 'catmoodyisabusive.com';
 const FRANK_PRIMARY_DOMAIN = 'franklisk.com';
 const SEAHAWKS_DOMAIN = 'fucktheseahawks.com';
 
-// Default configuration for device-specific URLs
-// These are used as fallback if database is unavailable
-const DEFAULT_DEVICE_CONFIGS = {
-    // Device arrays - each person can have multiple devices (for testing)
-    // Devices with 'expires' field are temporary test devices
-    frank_devices: [
-        { iosVersion: '18_3_2', screen: '375x667' }  // Frank's iPhone SE/8/7
-    ],
-    cat_devices: [
-        { iosVersion: '18_7_1', screen: '414x896' }  // Cat's iPhone XR/11
-    ],
-    // URLs
-    frank_url: 'https://franklisk.shubadub.com',
-    cat_urls: [
-        'https://respectphoneline.org.uk/resources/resources-for-perpetrators/self-help-guide-for-heterosexual-women-using-abusive-behaviours-in-intimate-relationships/',
-        'https://ecr.umbc.edu/wp-content/uploads/sites/609/2021/06/Gender-Neutral-Power-and-Control-Wheel.pdf',
-        'https://safety.utk.edu/police/wp-content/uploads/sites/2/2013/01/Signs-to-Look-for-in-an-Abusive-Personality.pdf',
-        'https://transformharm.org/ca_resource/9-ways-to-be-accountable-when-youve-been-abusive/',
-        'https://www.ananiasfoundation.org/reconciliation-after-domestic-violence/',
-        'https://mankind.org.uk/wp-content/uploads/2021/07/Male-Victims-of-Coercive-Control-2021-Summary.pdf',
-        'https://www.bexleydomesticabuseservices.org.uk/am-i-an-abuser/',
-        'https://www.waypointservices.org/what-we-do/domestic-violence-victim-services/10-red-flags-domestic-or-dating-violence-1',
-        'https://youtu.be/CTFiP6jBVvo?si=zQ-QglWnu4tm4XHW',
-        'https://www.gottman.com/blog/the-four-horsemen-recognizing-criticism-contempt-defensiveness-and-stonewalling/'
-    ],
-    default_url: 'https://franklisk.shubadub.com'
-};
-
-// Active configuration (loaded from database or defaults)
-let DEVICE_CONFIGS = { ...DEFAULT_DEVICE_CONFIGS };
+// Active configuration (loaded from database or DEVICE_DEFAULTS from supabase-config.js)
+let DEVICE_CONFIGS = { ...DEVICE_DEFAULTS };
 
 /**
  * Load iframe URLs and device configs from database
@@ -147,9 +119,9 @@ function matchesAnyDevice(deviceArray) {
                 return false;
             }
         }
-        // Check if iOS version and screen match
+        // Check if iOS version matches (screen is optional for stricter matching)
         const matches = device.iosVersion === deviceInfo.iosVersion &&
-               device.screen === deviceInfo.screen;
+               (!device.screen || device.screen === deviceInfo.screen);
         console.log('🔎 matchesAnyDevice - Comparing:', {
             deviceInArray: device,
             currentDevice: { iosVersion: deviceInfo.iosVersion, screen: deviceInfo.screen },
