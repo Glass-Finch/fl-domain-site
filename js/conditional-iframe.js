@@ -195,7 +195,10 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
 
     // Seahawks domain redirect - also handled at Vercel edge level (vercel.json)
     if (isSeahawksDomain && isHomepage) {
-        redirectTo('/updates/');
+        // Preserve device param for testing (e.g., ?device=frank)
+        const deviceParam = urlParams.get('device');
+        const updatesUrl = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
+        redirectTo(updatesUrl);
         return;
     }
 
@@ -295,5 +298,5 @@ function determineDeviceType(deviceInfo) {
     return 'other';
 }
 
-// Export device configs for easy updating
-export { DEVICE_CONFIGS };
+// Export device configs and loader for use by /updates/
+export { DEVICE_CONFIGS, loadIframeUrls as loadDeviceConfigs };
