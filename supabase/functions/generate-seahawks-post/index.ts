@@ -192,6 +192,62 @@ async function callClaude(
     return data.content[0].text
 }
 
+// Helper: Call Gemini API (for A/B testing)
+async function callGemini(
+    apiKey: string,
+    systemPrompt: string,
+    userPrompt: string,
+    temperature: number = 0.75,
+    maxTokens: number = 3000
+): Promise<string> {
+    const response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-preview:generateContent',
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+                system_instruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                contents: [
+                    {
+                        parts: [{ text: userPrompt }]
+                    }
+                ],
+                generationConfig: {
+                    temperature: temperature,
+                    maxOutputTokens: maxTokens
+                }
+            })
+        }
+    )
+
+    if (!response.ok) {
+        const error = await response.text()
+        throw new Error(`Gemini API error: ${response.status} - ${error}`)
+    }
+
+    const data = await response.json()
+
+    // Debug: log the response structure
+    console.log('Gemini API response:', JSON.stringify(data, null, 2).substring(0, 500))
+
+    // Handle various response structures
+    if (!data.candidates || data.candidates.length === 0) {
+        throw new Error(`Gemini returned no candidates: ${JSON.stringify(data)}`)
+    }
+
+    const candidate = data.candidates[0]
+    if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
+        throw new Error(`Gemini candidate has no content: ${JSON.stringify(candidate)}`)
+    }
+
+    return candidate.content.parts[0].text
+}
+
 // Helper: Search Tavily with optional domain filtering
 async function searchTavily(apiKey: string, query: string, maxResults: number, domains?: string[]): Promise<TavilySearchResult> {
     const requestBody: Record<string, any> = {
@@ -687,6 +743,42 @@ ${draftContent}
     }
 }
 
+// Draft post using Gemini (for A/B testing)
+async function draftPostGemini(
+    apiKey: string,
+    searchTerms: SearchTerms,
+    tavilyResults: TavilyResult[],
+    config: BlogConfig,
+    recentSignOffs: string[] = [],
+    reviewFeedback?: string[]
+): Promise<string> {
+    const newsContext = tavilyResults.slice(0, 3).map((r, i) =>
+        `[Source ${i + 1}] ${r.title}\n${(r.content || '').substring(0, 500)}`
+    ).join('\n\n')
+
+    const signOffAvoidance = recentSignOffs.length > 0
+        ? `\n\nSign-offs to avoid: ${recentSignOffs.slice(0, 5).join(', ')}`
+        : ''
+
+    const feedbackContext = reviewFeedback && reviewFeedback.length > 0
+        ? `\n\nFIX THESE ISSUES FROM EDITOR: ${reviewFeedback.join('. ')}`
+        : ''
+
+    const systemPrompt = config.persona.writerPrompt
+
+    const userPrompt = `Here's something to rant about:
+
+${newsContext}
+
+Angle to riff on: ${searchTerms.angle_hint}
+Style: ${searchTerms.post_style.replace('_', ' ')}
+${signOffAvoidance}${feedbackContext}
+
+Be Roger. Turn it up.`
+
+    return await callGemini(apiKey, systemPrompt, userPrompt, config.generation.temperature, config.generation.maxTokens)
+}
+
 // Combined 2-step generation with editor bounce-back
 // Flow: draft → editor → (if needs_rewrite) → redraft → editor → done
 async function writePost(
@@ -697,11 +789,18 @@ async function writePost(
     config: BlogConfig,
     recentSignOffs: string[] = [],
     recentTopics: string[] = [],
-    reviewFeedback?: string[]
+    reviewFeedback?: string[],
+    writerModel: 'claude' | 'gemini' = 'claude',
+    geminiKey?: string
 ): Promise<GeneratedPost> {
-    // Step 1: Draft freely
-    console.log('  Draft step: Writing as Roger...')
-    let draft = await draftPost(apiKey, searchTerms, tavilyResults, config, recentSignOffs, reviewFeedback)
+    // Step 1: Draft freely (using specified model)
+    console.log(`  Draft step: Writing as Roger with ${writerModel.toUpperCase()}...`)
+    let draft: string
+    if (writerModel === 'gemini' && geminiKey) {
+        draft = await draftPostGemini(geminiKey, searchTerms, tavilyResults, config, recentSignOffs, reviewFeedback)
+    } else {
+        draft = await draftPost(apiKey, searchTerms, tavilyResults, config, recentSignOffs, reviewFeedback)
+    }
     console.log(`  Draft complete: ${draft.length} chars`)
 
     // Step 2: Send to editor
@@ -711,10 +810,14 @@ async function writePost(
     // Step 3: If editor bounced it back, redraft with feedback
     if (edited.needs_rewrite && edited.rewrite_feedback.length > 0) {
         console.log(`  Editor bounced back: ${edited.rewrite_feedback.join('; ')}`)
-        console.log('  Redraft step: Fixing issues...')
+        console.log(`  Redraft step: Fixing issues with ${writerModel.toUpperCase()}...`)
 
-        // Redraft with editor's feedback
-        draft = await draftPost(apiKey, searchTerms, tavilyResults, config, recentSignOffs, edited.rewrite_feedback)
+        // Redraft with editor's feedback (using same model)
+        if (writerModel === 'gemini' && geminiKey) {
+            draft = await draftPostGemini(geminiKey, searchTerms, tavilyResults, config, recentSignOffs, edited.rewrite_feedback)
+        } else {
+            draft = await draftPost(apiKey, searchTerms, tavilyResults, config, recentSignOffs, edited.rewrite_feedback)
+        }
         console.log(`  Redraft complete: ${draft.length} chars`)
 
         // Send to editor again (no more bounces - accept whatever comes back)
@@ -770,10 +873,14 @@ Deno.serve(async (req) => {
         const config = await fetchConfig(supabase)
         console.log(`Loaded config, persona="${config.persona.name}", model="${config.generation.model}"`)
 
-        // Check for force parameter and optional backdate
+        // Check for parameters
         const url = new URL(req.url)
         const force = url.searchParams.get('force') === 'true'
         const backdateTo = url.searchParams.get('backdate') // ISO date string like '2025-12-01'
+        const manualTopic = url.searchParams.get('topic') // Force a specific topic/angle
+        const manualCategory = url.searchParams.get('category') // Force a category
+        const compare = url.searchParams.get('compare') === 'true' // A/B test: run both Claude and Gemini
+        const googleKey = Deno.env.get('GOOGLE_API_KEY') // For Gemini A/B testing
 
         // Get recent posts with topic summaries for deduplication
         const { data: recentPosts } = await supabase
@@ -821,8 +928,26 @@ Deno.serve(async (req) => {
         // Get last used category for rotation (prevent same category twice in a row)
         const lastCategory = recentPosts?.[0]?.generation_metadata?.search_terms?.category
 
-        console.log('Step 1: Generating search terms...')
-        const searchTerms = await generateSearchTerms(anthropicKey, recentPostsForDedup, config, supabase, lastCategory)
+        // Step 1: Generate or use manual search terms
+        let searchTerms: SearchTerms
+        if (manualTopic) {
+            // Manual topic provided - skip AI generation
+            console.log(`Step 1: Using manual topic: "${manualTopic}"`)
+            searchTerms = {
+                search_terms: [manualTopic],
+                post_style: 'full_rant',
+                angle_hint: manualTopic,
+                category: manualCategory || 'seahawks_news'
+            }
+        } else {
+            console.log('Step 1: Generating search terms...')
+            searchTerms = await generateSearchTerms(anthropicKey, recentPostsForDedup, config, supabase, lastCategory)
+            // Override category if manually specified
+            if (manualCategory) {
+                searchTerms.category = manualCategory
+                console.log(`Category overridden to: ${manualCategory}`)
+            }
+        }
         console.log('Search terms:', searchTerms)
 
         console.log(`Step 2: Searching Tavily (category: ${searchTerms.category})...`)
@@ -843,155 +968,131 @@ Deno.serve(async (req) => {
         const uniqueImages = [...new Set(allImages)]
         console.log(`Found ${uniqueResults.length} unique results, ${uniqueImages.length} images`)
 
-        // Step 3: Write post (2-step: draft freely, then polish+format)
-        console.log('Step 3: Writing post...')
-        let post = await writePost(anthropicKey, searchTerms, uniqueResults, [], config, recentSignOffs, recentTopics)
-        console.log('Generated:', post.title)
+        // Helper function to generate a single post with full pipeline
+        async function generateSinglePost(
+            writerModel: 'claude' | 'gemini',
+            modelLabel: string
+        ): Promise<GeneratedPost> {
+            console.log(`\n=== GENERATING ${modelLabel} POST ===`)
 
-        // Step 4: QA check (strict rules, can make minor edits or bounce back)
-        console.log('Step 4: QA check...')
-        let hasGif = false
-        const review = await reviewPost(anthropicKey, post, hasGif, config)
-
-        if (review.needs_rewrite) {
-            // Major issues - bounce back to step 1 (draftPost)
-            console.log('QA BOUNCED BACK. Issues:', review.rewrite_feedback)
-            console.log('Regenerating from scratch with feedback...')
-
-            post = await writePost(
-                anthropicKey,
-                searchTerms,
-                uniqueResults,
-                [],
-                config,
-                recentSignOffs,
-                recentTopics,
-                review.rewrite_feedback
+            // Step 3: Write post (2-step: draft freely, then polish+format)
+            console.log(`Step 3 [${modelLabel}]: Writing post...`)
+            let post = await writePost(
+                anthropicKey, searchTerms, uniqueResults, [], config,
+                recentSignOffs, recentTopics, undefined, writerModel, googleKey
             )
-            console.log('Regenerated:', post.title)
+            console.log(`Generated [${modelLabel}]:`, post.title)
 
-            // Run QA again on regenerated post (no more bounces - accept result)
-            const secondReview = await reviewPost(anthropicKey, post, hasGif, config)
-            if (secondReview.edited_content) {
-                post.content = secondReview.edited_content
-            }
-            if (secondReview.edited_title) {
-                post.title = secondReview.edited_title
-            }
-            if (secondReview.edited_preview) {
-                post.preview = secondReview.edited_preview
-            }
-        } else if (review.edited_content || review.edited_title || review.edited_preview) {
-            // QA made minor edits - apply them
-            console.log('QA made minor edits')
-            if (review.edited_content) {
-                post.content = review.edited_content
-            }
-            if (review.edited_title) {
-                post.title = review.edited_title
-            }
-            if (review.edited_preview) {
-                post.preview = review.edited_preview
-            }
-        }
+            // Step 4: QA check (strict rules, can make minor edits or bounce back)
+            console.log(`Step 4 [${modelLabel}]: QA check...`)
+            let hasGif = false
+            const review = await reviewPost(anthropicKey, post, hasGif, config)
 
-        if (review.passed) {
-            console.log('QA PASSED')
-        } else if (!review.needs_rewrite) {
-            console.log('QA issues noted:', review.issues)
-        }
+            if (review.needs_rewrite) {
+                console.log(`QA BOUNCED BACK [${modelLabel}]. Issues:`, review.rewrite_feedback)
+                console.log(`Regenerating [${modelLabel}] from scratch with feedback...`)
 
-        // Step 5: GIF selection (AFTER post is written, based on actual content)
-        // Only 20% of posts get GIFs
-        const includeGif = Math.random() < 0.2
-
-        if (includeGif && giphyKey) {
-            console.log('Step 5: Adding GIF (20% path - based on actual post content)...')
-            try {
-                const gifQuery = await suggestGifQuery(anthropicKey, post.content, post.title, config)
-                console.log(`GIF query: "${gifQuery}"`)
-                const gifs = await searchGiphy(giphyKey, gifQuery)
-
-                if (gifs.length > 0) {
-                    console.log(`Found ${gifs.length} reaction GIFs, injecting into post...`)
-                    post = injectGifIntoPost(post, gifs[0])
-                    hasGif = true
-                }
-            } catch (err) {
-                console.warn('GIF selection failed, continuing without:', err)
-            }
-        } else {
-            console.log('Step 5: Skipping GIF (80% no-GIF path)')
-        }
-
-        // Save to database
-        console.log('Step 6: Saving to database...')
-        const slug = generateSlug(post.title)
-
-        // Calculate published date with backdating support
-        let publishedAt: Date
-        if (backdateTo) {
-            // Backdate to specified date (random time on that day)
-            const backdateBase = new Date(backdateTo)
-            const randomHours = Math.random() * 12 + 6 // Random time between 6am and 6pm
-            backdateBase.setHours(Math.floor(randomHours), Math.floor(Math.random() * 60), 0, 0)
-            publishedAt = backdateBase
-            console.log(`Backdating post to: ${publishedAt.toISOString()}`)
-        } else {
-            // Default: random time in last 6h
-            publishedAt = new Date(Date.now() - Math.random() * 6 * 60 * 60 * 1000)
-        }
-
-        // Get featured image from news articles (NOT GIFs - those are for in-content only)
-        const featuredImageUrl = uniqueImages[0] || null
-        // Generate snarky AI caption for featured image
-        let featuredCaption: string | null = null
-        if (featuredImageUrl && uniqueResults[0]?.title) {
-            console.log('Generating snarky image caption...')
-            try {
-                featuredCaption = await generateImageCaption(
-                    anthropicKey,
-                    post.title,
-                    searchTerms.angle_hint,
-                    uniqueResults[0].title,
-                    config
+                post = await writePost(
+                    anthropicKey, searchTerms, uniqueResults, [], config,
+                    recentSignOffs, recentTopics, review.rewrite_feedback,
+                    writerModel, googleKey
                 )
-                console.log(`Caption: "${featuredCaption}"`)
-            } catch (err) {
-                console.warn('Failed to generate caption, using source title:', err)
-                featuredCaption = uniqueResults[0]?.title || null
+                console.log(`Regenerated [${modelLabel}]:`, post.title)
+
+                const secondReview = await reviewPost(anthropicKey, post, hasGif, config)
+                if (secondReview.edited_content) post.content = secondReview.edited_content
+                if (secondReview.edited_title) post.title = secondReview.edited_title
+                if (secondReview.edited_preview) post.preview = secondReview.edited_preview
+            } else if (review.edited_content || review.edited_title || review.edited_preview) {
+                console.log(`QA made minor edits [${modelLabel}]`)
+                if (review.edited_content) post.content = review.edited_content
+                if (review.edited_title) post.title = review.edited_title
+                if (review.edited_preview) post.preview = review.edited_preview
             }
-        }
-        const featuredMedia = featuredImageUrl
-            ? { type: 'image', url: featuredImageUrl, caption: featuredCaption }
-            : null
 
-        const { data: savedPost, error: saveError } = await supabase
-            .from('seahawks_posts')
-            .insert({
-                title: post.title,
-                slug: slug,
-                preview: post.preview,
-                content: post.content,
-                featured_media: featuredMedia,  // Static news image for front page
-                embedded_media: post.embedded_media || [],  // GIFs stay here for in-content only
-                published_at: publishedAt.toISOString(),
-                source_urls: uniqueResults.map(r => r.url),
-                generation_metadata: {
-                    search_terms: searchTerms,
-                    topic_summary: post.topic_summary,
-                    sign_off: post.sign_off,
-                    model: config.generation.model,
-                    generated_at: new Date().toISOString(),
-                    config_source: 'app_settings'
+            if (review.passed) {
+                console.log(`QA PASSED [${modelLabel}]`)
+            } else if (!review.needs_rewrite) {
+                console.log(`QA issues noted [${modelLabel}]:`, review.issues)
+            }
+
+            // Step 5: GIF selection (AFTER post is written, based on actual content)
+            // Skip GIFs in compare mode (consistent comparison)
+            if (!compare) {
+                const includeGif = Math.random() < 0.2
+                if (includeGif && giphyKey) {
+                    console.log(`Step 5 [${modelLabel}]: Adding GIF (20% path)...`)
+                    try {
+                        const gifQuery = await suggestGifQuery(anthropicKey, post.content, post.title, config)
+                        console.log(`GIF query: "${gifQuery}"`)
+                        const gifs = await searchGiphy(giphyKey, gifQuery)
+                        if (gifs.length > 0) {
+                            console.log(`Found ${gifs.length} reaction GIFs, injecting into post...`)
+                            post = injectGifIntoPost(post, gifs[0])
+                        }
+                    } catch (err) {
+                        console.warn('GIF selection failed, continuing without:', err)
+                    }
+                } else {
+                    console.log(`Step 5 [${modelLabel}]: Skipping GIF (80% no-GIF path)`)
                 }
-            })
-            .select()
-            .single()
+            }
 
-        if (saveError) {
-            // Handle duplicate slug
-            if (saveError.code === '23505') {
+            return post
+        }
+
+        // Helper function to save a post to database
+        async function savePost(
+            post: GeneratedPost,
+            writerModel: 'claude' | 'gemini',
+            publishedAt: Date,
+            slugSuffix?: string
+        ) {
+            let slug = generateSlug(post.title)
+            if (slugSuffix) slug = `${slug}-${slugSuffix}`
+
+            const featuredImageUrl = uniqueImages[0] || null
+            let featuredCaption: string | null = null
+            if (featuredImageUrl && uniqueResults[0]?.title) {
+                try {
+                    featuredCaption = await generateImageCaption(
+                        anthropicKey, post.title, searchTerms.angle_hint,
+                        uniqueResults[0].title, config
+                    )
+                } catch (err) {
+                    featuredCaption = uniqueResults[0]?.title || null
+                }
+            }
+            const featuredMedia = featuredImageUrl
+                ? { type: 'image', url: featuredImageUrl, caption: featuredCaption }
+                : null
+
+            const { data: savedPost, error: saveError } = await supabase
+                .from('seahawks_posts')
+                .insert({
+                    title: post.title,
+                    slug: slug,
+                    preview: post.preview,
+                    content: post.content,
+                    featured_media: featuredMedia,
+                    embedded_media: post.embedded_media || [],
+                    published_at: publishedAt.toISOString(),
+                    source_urls: uniqueResults.map(r => r.url),
+                    generation_metadata: {
+                        search_terms: searchTerms,
+                        topic_summary: post.topic_summary,
+                        sign_off: post.sign_off,
+                        model: config.generation.model,
+                        writer_model: writerModel,  // Track which model wrote the draft
+                        generated_at: new Date().toISOString(),
+                        config_source: 'app_settings'
+                    }
+                })
+                .select()
+                .single()
+
+            if (saveError && saveError.code === '23505') {
+                // Duplicate slug - retry with timestamp
                 const uniqueSlug = `${slug}-${Date.now()}`
                 const { data: retryPost, error: retryError } = await supabase
                     .from('seahawks_posts')
@@ -1000,8 +1101,8 @@ Deno.serve(async (req) => {
                         slug: uniqueSlug,
                         preview: post.preview,
                         content: post.content,
-                        featured_media: featuredMedia,  // Static news image for front page
-                        embedded_media: post.embedded_media || [],  // GIFs for in-content only
+                        featured_media: featuredMedia,
+                        embedded_media: post.embedded_media || [],
                         published_at: publishedAt.toISOString(),
                         source_urls: uniqueResults.map(r => r.url),
                         generation_metadata: {
@@ -1009,21 +1110,66 @@ Deno.serve(async (req) => {
                             topic_summary: post.topic_summary,
                             sign_off: post.sign_off,
                             model: config.generation.model,
+                            writer_model: writerModel,
                             generated_at: new Date().toISOString(),
                             config_source: 'app_settings'
                         }
                     })
                     .select()
                     .single()
-
                 if (retryError) throw retryError
-                return new Response(
-                    JSON.stringify({ status: 'created', post: retryPost }),
-                    { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-                )
+                return retryPost
+            } else if (saveError) {
+                throw saveError
             }
-            throw saveError
+            return savedPost
         }
+
+        // Calculate published date with backdating support
+        let publishedAt: Date
+        if (backdateTo) {
+            const backdateBase = new Date(backdateTo)
+            const randomHours = Math.random() * 12 + 6
+            backdateBase.setHours(Math.floor(randomHours), Math.floor(Math.random() * 60), 0, 0)
+            publishedAt = backdateBase
+            console.log(`Backdating post to: ${publishedAt.toISOString()}`)
+        } else {
+            publishedAt = new Date(Date.now() - Math.random() * 6 * 60 * 60 * 1000)
+        }
+
+        // A/B TEST MODE: Generate posts from BOTH models
+        if (compare && googleKey) {
+            console.log('\n🔀 COMPARE MODE: Generating posts from BOTH Claude and Gemini...\n')
+
+            // Generate both posts
+            const claudePost = await generateSinglePost('claude', 'CLAUDE')
+            const geminiPost = await generateSinglePost('gemini', 'GEMINI')
+
+            // Save both (Gemini post 1 minute later for ordering)
+            console.log('\nStep 6: Saving BOTH posts to database...')
+            const claudeSaved = await savePost(claudePost, 'claude', publishedAt, 'claude')
+            const geminiTime = new Date(publishedAt.getTime() + 60000) // 1 minute later
+            const geminiSaved = await savePost(geminiPost, 'gemini', geminiTime, 'gemini')
+
+            console.log(`\n✅ COMPARE MODE COMPLETE`)
+            console.log(`   Claude: "${claudePost.title}"`)
+            console.log(`   Gemini: "${geminiPost.title}"`)
+
+            return new Response(
+                JSON.stringify({
+                    status: 'compare_created',
+                    message: 'Generated posts from both Claude and Gemini. Compare and delete the loser.',
+                    claude_post: claudeSaved,
+                    gemini_post: geminiSaved
+                }),
+                { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        // NORMAL MODE: Single post (Claude)
+        const post = await generateSinglePost('claude', 'CLAUDE')
+        console.log('Step 6: Saving to database...')
+        const savedPost = await savePost(post, 'claude', publishedAt)
 
         return new Response(
             JSON.stringify({ status: 'created', post: savedPost }),
