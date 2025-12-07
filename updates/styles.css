@@ -108,15 +108,18 @@ body {
 .site-logo {
     max-width: 320px;
     width: 100%;
-    height: auto;
+    height: 190px;
+    object-fit: contain;
+    object-position: left bottom;
     cursor: pointer;
     margin-bottom: 0.75rem;
-    margin-left: -24px; /* Align with underline, compensate for image padding */
+    margin-left: -24px;
 }
 
 @media (max-width: 1024px) {
     .site-logo {
         max-width: 270px;
+        height: 160px;
         margin-left: -18px;
     }
 }
@@ -124,6 +127,7 @@ body {
 @media (max-width: 768px) {
     .site-logo {
         max-width: 280px;
+        height: 166px;
         margin-left: -20px;
     }
 }
@@ -131,6 +135,7 @@ body {
 @media (max-width: 480px) {
     .site-logo {
         max-width: 250px;
+        height: 148px;
         margin-left: -16px;
     }
 }
@@ -161,11 +166,12 @@ body {
     background: rgba(17, 24, 39, 0.6);
     border-radius: 8px;
     border: 1px solid var(--border);
+    min-height: 56px; /* Fixed height - prevents layout shift on mode toggle */
 }
 
 .author-avatar {
-    width: 56px;
-    height: 56px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     /* background-size and background-position set via JS per mode */
     background-repeat: no-repeat;
@@ -192,7 +198,7 @@ body {
 
 .author-name {
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     color: var(--text-primary);
 }
 
@@ -214,7 +220,7 @@ body {
 
 .author-tagline {
     display: block;
-    font-size: 0.7rem;
+    font-size: 0.625rem;
     color: var(--text-muted);
     font-style: italic;
     white-space: nowrap;
