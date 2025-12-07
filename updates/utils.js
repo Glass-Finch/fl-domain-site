@@ -5,58 +5,46 @@
 
 import { BLOG_CONFIG } from './config.js';
 
-// Lazy-initialize Supabase client (avoids race condition with CDN script)
+// Lazy-initialize Supabase client
 let supabaseClient = null;
-let supabaseLoadAttempted = false;
 
 /**
- * Wait for Supabase library to load (max 10 seconds)
- * @returns {Promise<boolean>} True if loaded, false if timeout
+ * Ensure Supabase library is loaded
+ * Uses dynamic script injection with onload event (same pattern as supabaseConfig.js)
+ * Works reliably on slow mobile connections - no arbitrary timeout
+ * @returns {Promise<boolean>} True when loaded
  */
-async function waitForSupabase() {
+async function ensureSupabaseLoaded() {
+    // Already loaded via HTML script tag
     if (window.supabase) return true;
 
-    const maxWait = 10000; // 10 seconds
-    const checkInterval = 100; // Check every 100ms
-    let waited = 0;
-
-    return new Promise((resolve) => {
-        const check = () => {
-            if (window.supabase) {
-                resolve(true);
-                return;
-            }
-            waited += checkInterval;
-            if (waited >= maxWait) {
-                resolve(false);
-                return;
-            }
-            setTimeout(check, checkInterval);
-        };
-        check();
+    // Dynamically inject and wait for onload (guaranteed to fire when ready)
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+        script.onload = () => resolve(true);
+        script.onerror = () => reject(new Error('Failed to load Supabase library from CDN'));
+        document.head.appendChild(script);
     });
 }
 
 /**
  * Get or create the Supabase client
- * Waits for library to load on first call (handles slow mobile connections)
+ * Dynamically loads library if needed (handles slow mobile connections)
  * @returns {Promise<Object|null>} Supabase client instance or null if not available
  */
 export async function getSupabase() {
     if (supabaseClient) return supabaseClient;
 
-    // Wait for library to load if not already attempted
-    if (!supabaseLoadAttempted) {
-        supabaseLoadAttempted = true;
-        const loaded = await waitForSupabase();
-        if (!loaded) {
-            console.error('Supabase library failed to load after 10s');
-            return null;
-        }
+    try {
+        await ensureSupabaseLoaded();
+    } catch (e) {
+        console.error('Supabase load failed:', e);
+        return null;
     }
 
     if (!window.supabase) {
-        console.error('Supabase library not loaded - window.supabase is undefined');
+        console.error('Supabase library not available after load');
         return null;
     }
 
