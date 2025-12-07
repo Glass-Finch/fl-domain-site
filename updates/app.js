@@ -440,6 +440,14 @@ function expandPost(post) {
     // Add expanded class to container
     container.classList.add('is-expanded');
 
+    // Track post expansion for analytics
+    window.trackCustomEvent?.('blog_post_expand', {
+        post_id: post.id,
+        post_title: post.title
+    });
+    // Store expand time for duration tracking
+    container.dataset.expandTime = Date.now();
+
     // Hide the read more button when expanded
     if (button) {
         button.style.display = 'none';
@@ -499,6 +507,16 @@ function collapsePost(postId) {
     const button = container?.querySelector('.read-more-btn');
     const thumbnailImg = container?.querySelector('.post-card-image');
 
+    // Track post collapse with reading duration
+    if (container?.dataset.expandTime) {
+        const readingTime = Math.floor((Date.now() - parseInt(container.dataset.expandTime)) / 1000);
+        window.trackCustomEvent?.('blog_post_collapse', {
+            post_id: postId,
+            reading_seconds: readingTime
+        });
+        delete container.dataset.expandTime;
+    }
+
     // Show the read more button again
     if (button) {
         button.style.display = '';
@@ -539,8 +557,14 @@ function handleModeToggle(event) {
     const newMode = event.target.checked ? 'maki' : 'maqqi';
 
     if (newMode !== currentMode) {
+        const previousMode = currentMode;
         currentMode = newMode;
-        console.log(`🔄 Mode switched to: ${currentMode}`);
+
+        // Track mode toggle for analytics
+        window.trackCustomEvent?.('blog_mode_toggle', {
+            from_mode: previousMode,
+            to_mode: newMode
+        });
 
         // Clear form status message from previous mode
         const statusEl = document.getElementById('form-status');

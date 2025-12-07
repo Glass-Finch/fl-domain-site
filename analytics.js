@@ -3,6 +3,7 @@
 
 import supabaseConfig from './js/supabase-config.js';
 import { StorageUtils, LocationUtils } from './shared/utils.js';
+import { isFrank, isCat } from './js/conditional-iframe.js';
 
 class AnalyticsTracker {
     constructor() {
@@ -81,12 +82,15 @@ class AnalyticsTracker {
         const deviceType = /Mobi|Android/i.test(ua) ? 'mobile' : 
                           /Tablet|iPad/i.test(ua) ? 'tablet' : 'desktop';
         
-        // Detect browser
+        // Detect browser - order matters for iOS browsers
         let browser = 'Unknown';
-        if (ua.includes('Chrome')) browser = 'Chrome';
+        if (ua.includes('CriOS')) browser = 'Chrome';        // Chrome on iOS
+        else if (ua.includes('FxiOS')) browser = 'Firefox';  // Firefox on iOS
+        else if (ua.includes('EdgiOS')) browser = 'Edge';    // Edge on iOS
+        else if (ua.includes('Edg')) browser = 'Edge';       // Edge desktop
+        else if (ua.includes('Chrome')) browser = 'Chrome';  // Chrome desktop
         else if (ua.includes('Firefox')) browser = 'Firefox';
         else if (ua.includes('Safari')) browser = 'Safari';
-        else if (ua.includes('Edge')) browser = 'Edge';
         
         // Detect OS (check mobile OS first before desktop OS)
         let os = 'Unknown';
@@ -116,7 +120,10 @@ class AnalyticsTracker {
         if (window.location.pathname.includes('/stats')) {
             return;
         }
-        
+
+        // Determine device label (Frank/Cat) at session creation
+        const deviceLabel = isFrank() ? 'Frank' : isCat() ? 'Cat' : null;
+
         const sessionData = {
             session_id: this.sessionId,
             ...deviceInfo,
@@ -124,7 +131,8 @@ class AnalyticsTracker {
             referrer: document.referrer || null,
             landing_page: window.location.href,
             is_returning_visitor: this.isReturningVisitor,
-            session_start: new Date().toISOString()
+            session_start: new Date().toISOString(),
+            device_label: deviceLabel
         };
 
         try {

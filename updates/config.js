@@ -8,7 +8,8 @@
 
 export const BLOG_CONFIG = {
     // Site info
-    siteName: 'Fuck The Shithawks',
+    siteName: 'Fuck The Seahawks',
+    siteTitle: 'FuckTheSeahawks.com | Daily NFL Updates',
     siteUrl: 'https://fucktheseahawks.com',
 
     // Supabase connection (same as js/supabase-config.js)
@@ -56,7 +57,7 @@ export const BLOG_CONFIG = {
             avatarZoom: '165%',
             avatarPosition: 'center 18%',
             sidebarBg: '/updates/images/sidebar-bg-all.png',
-            sidebarBgPosition: '48% top',  // Adjusted to align football player with Maki mode
+            sidebarBgPosition: 'center top',
             defaultLogoIndex: 0  // FuckTheSeahawks-1.png
         },
         maki: {
@@ -68,7 +69,7 @@ export const BLOG_CONFIG = {
             avatarZoom: '120%',
             avatarPosition: 'center 25%',
             sidebarBg: '/updates/images/sidebar-bg.png',
-            sidebarBgPosition: 'center top',  // Default position
+            sidebarBgPosition: 'center top',
             defaultLogoIndex: 1  // FuckTheSeahawks-2.png
         }
     }
