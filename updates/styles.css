@@ -27,6 +27,11 @@
     box-sizing: border-box;
 }
 
+@keyframes subtlePulse {
+    0%, 100% { box-shadow: 0 0 4px 0px rgba(102, 217, 239, 0.3); }
+    50% { box-shadow: 0 0 7px 1px rgba(102, 217, 239, 0.45); }
+}
+
 html {
     font-size: 16px;
 }
@@ -166,7 +171,7 @@ body {
     background: rgba(17, 24, 39, 0.6);
     border-radius: 8px;
     border: 1px solid var(--border);
-    min-height: 56px; /* Fixed height - prevents layout shift on mode toggle */
+    min-height: 62px; /* Fixed height - prevents layout shift on mode toggle */
 }
 
 .author-avatar {
@@ -288,8 +293,9 @@ body {
     background-color: var(--bg-elevated);
     transition: 0.3s;
     border-radius: 20px;
-    border: 1px solid var(--border);
-    box-shadow: 0 0 6px 1px rgba(102, 217, 239, 0.25);
+    border: 1px solid rgba(102, 217, 239, 0.4);
+    box-shadow: 0 0 5px 0px rgba(102, 217, 239, 0.35);
+    animation: subtlePulse 3s ease-in-out infinite;
 }
 
 .toggle-slider:before {
