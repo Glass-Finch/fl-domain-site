@@ -1,63 +1,136 @@
-# Quote Rotation System
+# Supabase Edge Functions
 
-Automated daily quote rotation using Supabase Edge Functions.
+## Overview
 
-## What It Does
+This directory contains Supabase Edge Functions and database schema files for automated content generation.
 
-- Checks every hour if 24 hours have passed since last rotation
-- Selects new quote using weighted distribution (avoids last 7 quotes)
-- Logs all rotations to `quote_rotation_history` table
-- Client-side backup ensures rotation happens even if cron fails
+## Edge Functions
 
-## Deployed Components
+### generate-seahawks-post
 
-✅ Edge Function: `rotate-daily-quote`
-✅ Database table: `quote_rotation_history`
-✅ Hourly cron job: Triggers function at :00 of each hour
-✅ Client-side checks: Dashboard and main page
+AI-powered blog post generation pipeline.
 
-## Test Function
+**Pipeline stages:**
+1. Topic selection (Claude) - generates search terms based on category
+2. News search (Tavily) - fetches relevant articles
+3. Draft (Gemini) - writes initial post
+4. Editor (Claude) - polishes and formats
+5. QA (Gemini) - validates against rules, extracts memory items
+6. GIF selection (20% of posts)
+7. Image caption generation
+
+**Invoke:**
+```bash
+curl -X POST https://[project-ref].supabase.co/functions/v1/generate-seahawks-post?force=true \
+  -H "Authorization: Bearer [service-role-key]" \
+  -H "Content-Type: application/json"
+```
+
+**Parameters:**
+- `?force=true` - bypass time-between-posts check
+- `?backdate=2025-12-01` - set published_at date
+- `?topic=some+topic` - force specific topic
+- `?category=betting_odds` - force category
+
+### batch-qa-posts
+
+Runs QA on existing posts and optionally auto-revises failures.
+
+**Invoke:**
+```bash
+curl -X POST https://[project-ref].supabase.co/functions/v1/batch-qa-posts \
+  -H "Authorization: Bearer [service-role-key]" \
+  -H "Content-Type: application/json" \
+  -d '{"dry_run": true, "limit": 10}'
+```
+
+**Parameters:**
+- `dry_run: boolean` - preview changes without saving (default: true)
+- `post_ids: number[]` - specific posts to check
+- `before_date: string` - check posts before this date
+- `limit: number` - max posts to process (default: 10)
+
+### rotate-daily-quote
+
+Automated daily quote rotation for the main site.
+
+## Database Schema
+
+### Tables
+
+**seahawks_posts** - Blog posts
+```sql
+id, title, slug, preview, content, featured_media, embedded_media[],
+published_at, created_at, source_urls[], generation_metadata
+```
+
+**seahawks_memory** - Tracks jokes/metaphors/sign-offs to avoid repetition
+```sql
+id, type ('joke'|'metaphor'|'signoff'), content, post_id, created_at
+```
+
+**app_settings** - Configuration storage
+```sql
+setting_key, setting_value (JSONB)
+```
+
+### Schema Files
+
+- `seahawks-schema.sql` - Posts and memory tables
+- `sports-blog-config.sql` - Blog configuration (models, prompts)
+- `seahawks-category-tracking.sql` - Category rotation logic
+
+## Configuration
+
+Model configuration is stored in `app_settings` under key `sports_blog_config`:
+
+```json
+{
+  "seahawks": {
+    "generation": {
+      "models": {
+        "topicSelection": "claude-sonnet-4-5-20250929",
+        "draft": "gemini-2.5-pro",
+        "editor": "claude-sonnet-4-5-20250929",
+        "qa": "gemini-2.5-pro",
+        "gifQuery": "claude-sonnet-4-5-20250929",
+        "imageCaption": "gemini-2.5-pro"
+      }
+    }
+  }
+}
+```
+
+## Required Secrets
+
+Set via `supabase secrets set`:
+
+```
+ANTHROPIC_API_KEY
+GOOGLE_API_KEY
+TAVILY_API_KEY
+GIPHY_API_KEY
+```
+
+## Deployment
 
 ```bash
-./supabase/test_function.sh
+# Deploy functions
+supabase functions deploy generate-seahawks-post --no-verify-jwt
+supabase functions deploy batch-qa-posts --no-verify-jwt
+
+# Run SQL (via dashboard or psql)
+# 1. seahawks-schema.sql (creates tables)
+# 2. sports-blog-config.sql (sets config)
 ```
 
-Expected: `"status": "skipped"` (until 24 hours pass) or `"status": "rotated"`
+## Local Development
 
-## Monitoring
-
-**View logs:**
-Dashboard → Edge Functions → rotate-daily-quote → Logs
-
-**View rotation history:**
-```sql
-SELECT rotated_at, rotated_by, q.text
-FROM quote_rotation_history rh
-LEFT JOIN quotes q ON rh.quote_id = q.id
-ORDER BY rotated_at DESC LIMIT 10;
-```
-
-**Check cron status:**
-```sql
-SELECT * FROM cron.job WHERE jobname = 'rotate-daily-quote-hourly';
-```
-
-## Troubleshooting
-
-**Function not rotating?**
-- Run `./supabase/test_function.sh` to test manually
-- Check function logs in dashboard
-- Verify 24 hours have passed: `SELECT last_updated FROM quote_settings;`
-
-**Redeploy function:**
 ```bash
-supabase functions deploy rotate-daily-quote
+# Serve locally (requires Docker)
+supabase start
+supabase functions serve
+
+# View logs
+supabase functions logs generate-seahawks-post
 ```
-
-## Files
-
-- `functions/rotate-daily-quote/index.ts` - Edge Function code
-- `deploy.sh` - Deployment script
-- `test_function.sh` - Testing script
-
-Note: Database table is in `/setup.sql` (lines 95-129)
