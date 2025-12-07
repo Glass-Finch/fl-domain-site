@@ -7,23 +7,69 @@ import { BLOG_CONFIG } from './config.js';
 
 // Lazy-initialize Supabase client (avoids race condition with CDN script)
 let supabaseClient = null;
+let supabaseLoadAttempted = false;
+
+/**
+ * Wait for Supabase library to load (max 10 seconds)
+ * @returns {Promise<boolean>} True if loaded, false if timeout
+ */
+async function waitForSupabase() {
+    if (window.supabase) return true;
+
+    const maxWait = 10000; // 10 seconds
+    const checkInterval = 100; // Check every 100ms
+    let waited = 0;
+
+    return new Promise((resolve) => {
+        const check = () => {
+            if (window.supabase) {
+                resolve(true);
+                return;
+            }
+            waited += checkInterval;
+            if (waited >= maxWait) {
+                resolve(false);
+                return;
+            }
+            setTimeout(check, checkInterval);
+        };
+        check();
+    });
+}
 
 /**
  * Get or create the Supabase client
- * @returns {Object} Supabase client instance
- * @throws {Error} If Supabase library is not loaded
+ * Waits for library to load on first call (handles slow mobile connections)
+ * @returns {Promise<Object|null>} Supabase client instance or null if not available
  */
-export function getSupabase() {
-    if (!supabaseClient) {
-        if (!window.supabase) {
-            throw new Error('Supabase library not loaded');
+export async function getSupabase() {
+    if (supabaseClient) return supabaseClient;
+
+    // Wait for library to load if not already attempted
+    if (!supabaseLoadAttempted) {
+        supabaseLoadAttempted = true;
+        const loaded = await waitForSupabase();
+        if (!loaded) {
+            console.error('Supabase library failed to load after 10s');
+            return null;
         }
+    }
+
+    if (!window.supabase) {
+        console.error('Supabase library not loaded - window.supabase is undefined');
+        return null;
+    }
+
+    try {
         supabaseClient = window.supabase.createClient(
             BLOG_CONFIG.supabase.url,
             BLOG_CONFIG.supabase.anonKey
         );
+        return supabaseClient;
+    } catch (e) {
+        console.error('Failed to create Supabase client:', e);
+        return null;
     }
-    return supabaseClient;
 }
 
 /**

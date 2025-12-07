@@ -307,12 +307,47 @@ function renderPostsList(posts, append = false) {
 }
 
 /**
+ * Promise with timeout wrapper
+ * @param {Promise} promise - Promise to wrap
+ * @param {number} ms - Timeout in milliseconds
+ * @param {string} operation - Operation name for error message
+ */
+function withTimeout(promise, ms, operation = 'Operation') {
+    const timeout = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error(`${operation} timed out after ${ms/1000}s`)), ms);
+    });
+    return Promise.race([promise, timeout]);
+}
+
+/**
  * Load posts from Supabase based on current mode
  * @param {boolean} append - If true, append to existing posts
  */
 async function loadPosts(append = false) {
+    const container = document.getElementById('posts-list');
+
+    const showError = (msg) => {
+        if (container && !append) {
+            container.innerHTML = `<div class="loading-placeholder">${msg}</div>`;
+        }
+    };
+
+    const showLoading = (msg) => {
+        if (container && !append) {
+            container.innerHTML = `<div class="loading-placeholder">${msg}</div>`;
+        }
+    };
+
     try {
-        const client = getSupabase();
+        // Show connecting message
+        showLoading('Connecting to database...');
+
+        const client = await getSupabase();
+        if (!client) {
+            showError('Database unavailable. Please refresh the page.');
+            return;
+        }
+
         const config = getModeConfig();
         const limit = BLOG_CONFIG.postsPerPage;
 
@@ -321,15 +356,24 @@ async function loadPosts(append = false) {
             hasMorePosts = true;
         }
 
-        const { data: posts, error } = await client
-            .from(config.table)
-            .select('*')
-            .order('published_at', { ascending: false })
-            .range(currentOffset, currentOffset + limit - 1);
+        // Show fetching message
+        showLoading('Fetching posts...');
+
+        // Wrap query with 15 second timeout
+        const { data: posts, error } = await withTimeout(
+            client
+                .from(config.table)
+                .select('*')
+                .order('published_at', { ascending: false })
+                .range(currentOffset, currentOffset + limit - 1),
+            15000,
+            'Database query'
+        );
 
         if (error) {
             console.error('Error loading posts:', error);
-            throw error;
+            showError('Failed to fetch posts. Please try again.');
+            return;
         }
 
         let filteredPosts = posts || [];
@@ -358,13 +402,7 @@ async function loadPosts(append = false) {
         renderPostsList(filteredPosts, append);
     } catch (error) {
         console.error('Failed to load posts:', error);
-        if (!append) {
-            document.getElementById('posts-list').innerHTML = `
-                <div class="loading-placeholder">
-                    ${BLOG_CONFIG.strings.loadError}
-                </div>
-            `;
-        }
+        showError(`Error: ${error.message || 'Unknown error loading posts'}`);
     }
 }
 
@@ -689,12 +727,25 @@ async function loadComments() {
     if (!container) return;
 
     try {
-        const client = getSupabase();
-        const { data: comments, error } = await client
-            .from('seahawks_comments')
-            .select('*')
-            .eq('is_deleted', false)  // Exclude soft-deleted comments
-            .order('created_at', { ascending: false });
+        // Show loading state first
+        container.innerHTML = '<p class="no-comments">Loading comments...</p>';
+
+        const client = await getSupabase();
+        if (!client) {
+            container.innerHTML = '<p class="no-comments">Database unavailable. Please refresh.</p>';
+            return;
+        }
+
+        // Wrap query with 15 second timeout
+        const { data: comments, error } = await withTimeout(
+            client
+                .from('seahawks_comments')
+                .select('*')
+                .eq('is_deleted', false)
+                .order('created_at', { ascending: false }),
+            15000,
+            'Comments query'
+        );
 
         if (error) throw error;
 
@@ -844,7 +895,11 @@ async function saveEdit(commentId) {
     }
 
     try {
-        const client = getSupabase();
+        const client = await getSupabase();
+        if (!client) {
+            console.error('Database unavailable for edit');
+            return;
+        }
 
         // First, get the current comment to preserve original if needed
         const { data: currentComment, error: fetchError } = await client
@@ -889,7 +944,11 @@ async function saveEdit(commentId) {
 function deleteComment(commentId) {
     showConfirmModal('Are you sure you want to delete this comment?', async () => {
         try {
-            const client = getSupabase();
+            const client = await getSupabase();
+            if (!client) {
+                alert('Database unavailable. Please try again.');
+                return;
+            }
 
             const { error } = await client
                 .from('seahawks_comments')
@@ -944,7 +1003,13 @@ async function submitComment(event) {
     statusEl.className = 'form-status';
 
     try {
-        const client = getSupabase();
+        const client = await getSupabase();
+        if (!client) {
+            statusEl.textContent = 'Database unavailable. Please try again.';
+            statusEl.classList.add('error');
+            submitBtn.disabled = false;
+            return;
+        }
         const isFrankMode = currentMode === 'maki';
 
         // Collect device info
@@ -1034,15 +1099,20 @@ function initCommentForm() {
 
     if (!form) return;
 
-    // Load saved values from localStorage
-    const savedName = localStorage.getItem('seahawks_comment_name');
-    const savedEmail = localStorage.getItem('seahawks_comment_email');
+    // Load saved values from localStorage (wrapped in try-catch for mobile browsers)
+    try {
+        const savedName = localStorage.getItem('seahawks_comment_name');
+        const savedEmail = localStorage.getItem('seahawks_comment_email');
 
-    if (savedName && nameInput) {
-        nameInput.value = savedName;
-    }
-    if (savedEmail && emailInput) {
-        emailInput.value = savedEmail;
+        if (savedName && nameInput) {
+            nameInput.value = savedName;
+        }
+        if (savedEmail && emailInput) {
+            emailInput.value = savedEmail;
+        }
+    } catch (e) {
+        // localStorage unavailable (private browsing, etc.) - silently continue
+        console.warn('localStorage unavailable:', e.message);
     }
 
     // Add submit handler
@@ -1053,11 +1123,15 @@ function initCommentForm() {
  * Save comment form values to localStorage
  */
 function saveCommentFormValues(name, email) {
-    if (name) {
-        localStorage.setItem('seahawks_comment_name', name);
-    }
-    if (email) {
-        localStorage.setItem('seahawks_comment_email', email);
+    try {
+        if (name) {
+            localStorage.setItem('seahawks_comment_name', name);
+        }
+        if (email) {
+            localStorage.setItem('seahawks_comment_email', email);
+        }
+    } catch (e) {
+        // localStorage unavailable - silently continue
     }
 }
 
