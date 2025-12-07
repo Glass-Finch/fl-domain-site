@@ -7,6 +7,9 @@
  */
 
 export const BLOG_CONFIG = {
+    // Debug mode - set to true to show error messages on screen
+    debug: true,  // TODO: Set to false before production deploy
+
     // Site info
     siteName: 'Fuck The Seahawks',
     siteTitle: 'FuckTheSeahawks.com | Daily NFL Updates',
