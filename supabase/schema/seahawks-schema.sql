@@ -60,5 +60,54 @@ VALUES (
 )
 ON CONFLICT (slug) DO NOTHING;
 
--- Verify the table exists
+-- ============================================================================
+-- Memory Table for Jokes/Metaphors/Sign-offs (to avoid repetition)
+-- ============================================================================
+
+-- Create seahawks_memory table
+CREATE TABLE IF NOT EXISTS seahawks_memory (
+    id SERIAL PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('joke', 'metaphor', 'signoff')),
+    content TEXT NOT NULL,
+    post_id INTEGER REFERENCES seahawks_posts(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Create indexes for efficient lookups
+CREATE INDEX IF NOT EXISTS idx_seahawks_memory_type ON seahawks_memory(type);
+CREATE INDEX IF NOT EXISTS idx_seahawks_memory_created_at ON seahawks_memory(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_seahawks_memory_post_id ON seahawks_memory(post_id);
+
+-- Enable Row Level Security
+ALTER TABLE seahawks_memory ENABLE ROW LEVEL SECURITY;
+
+-- Allow public read access
+DROP POLICY IF EXISTS "Allow public read" ON seahawks_memory;
+CREATE POLICY "Allow public read" ON seahawks_memory
+    FOR SELECT
+    USING (true);
+
+-- Allow service role insert
+DROP POLICY IF EXISTS "Allow service insert" ON seahawks_memory;
+CREATE POLICY "Allow service insert" ON seahawks_memory
+    FOR INSERT
+    WITH CHECK (true);
+
+-- Allow service role update/delete (for cleanup)
+DROP POLICY IF EXISTS "Allow service update" ON seahawks_memory;
+CREATE POLICY "Allow service update" ON seahawks_memory
+    FOR UPDATE
+    USING (true);
+
+DROP POLICY IF EXISTS "Allow service delete" ON seahawks_memory;
+CREATE POLICY "Allow service delete" ON seahawks_memory
+    FOR DELETE
+    USING (true);
+
+-- ============================================================================
+-- Verification
+-- ============================================================================
+
+-- Verify the tables exist
 SELECT 'seahawks_posts table created successfully!' as status, COUNT(*) as post_count FROM seahawks_posts;
+SELECT 'seahawks_memory table created successfully!' as status, COUNT(*) as memory_count FROM seahawks_memory;

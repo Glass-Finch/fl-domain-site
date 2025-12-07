@@ -25,7 +25,14 @@ INSERT INTO app_settings (setting_key, setting_value) VALUES
       }
     },
     "generation": {
-      "model": "claude-sonnet-4-5-20250929",
+      "models": {
+        "topicSelection": "claude-sonnet-4-5-20250929",
+        "draft": "gemini-2.5-pro",
+        "editor": "claude-sonnet-4-5-20250929",
+        "qa": "gemini-2.5-pro",
+        "gifQuery": "claude-sonnet-4-5-20250929",
+        "imageCaption": "gemini-2.5-pro"
+      },
       "maxTokens": 3000,
       "temperature": 0.75,
       "minHoursBetweenPosts": 6,
