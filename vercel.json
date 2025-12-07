@@ -12,6 +12,17 @@
         }
       ],
       "permanent": false
+    },
+    {
+      "source": "/",
+      "destination": "/updates/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.fucktheseahawks.com"
+        }
+      ],
+      "permanent": false
     }
   ],
   "rewrites": [

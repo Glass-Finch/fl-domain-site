@@ -237,9 +237,13 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         default_url: DEVICE_CONFIGS.default_url
     });
 
-    // Seahawks domain redirect - handled at Vercel edge level (vercel.json)
-    // No JavaScript redirect needed here - edge redirects are faster and prevent flash
-    // See vercel.json "redirects" config for fucktheseahawks.com → /updates/
+    // Seahawks domain redirect - also handled at Vercel edge level (vercel.json)
+    // Keep JS fallback for safety until edge redirect is confirmed working
+    if (isSeahawksDomain && isHomepage) {
+        console.log('🏈 On fucktheseahawks.com homepage → redirecting to /updates/');
+        window.location.href = '/updates/';
+        return;
+    }
 
     // Cat's device redirect logic
     if (isCatDevice) {
