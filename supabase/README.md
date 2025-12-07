@@ -16,7 +16,7 @@ AI-powered blog post generation pipeline.
 3. Draft (Gemini) - writes initial post
 4. Editor (Claude) - polishes and formats
 5. QA (Gemini) - validates against rules, extracts memory items
-6. GIF selection (20% of posts)
+6. GIF selection (35% of posts)
 7. Image caption generation
 
 **Invoke:**
@@ -74,11 +74,20 @@ id, type ('joke'|'metaphor'|'signoff'), content, post_id, created_at
 setting_key, setting_value (JSONB)
 ```
 
-### Schema Files
+### SQL Files
 
-- `seahawks-schema.sql` - Posts and memory tables
-- `sports-blog-config.sql` - Blog configuration (models, prompts)
-- `seahawks-category-tracking.sql` - Category rotation logic
+```
+supabase/
+├── schema/
+│   ├── seahawks-schema.sql         # Posts and memory tables
+│   ├── seahawks-comments-schema.sql # Comments table
+│   └── seahawks-category-tracking.sql # Category rotation logic
+├── config/
+│   └── sports-blog-config.sql       # Blog configuration (models, prompts)
+└── cron/
+    ├── seahawks-cron.sql            # Post generation scheduling
+    └── wordpress-sync-cron.sql      # WordPress sync scheduling
+```
 
 ## Configuration
 
@@ -119,9 +128,12 @@ GIPHY_API_KEY
 supabase functions deploy generate-seahawks-post --no-verify-jwt
 supabase functions deploy batch-qa-posts --no-verify-jwt
 
-# Run SQL (via dashboard or psql)
-# 1. seahawks-schema.sql (creates tables)
-# 2. sports-blog-config.sql (sets config)
+# Run SQL (via dashboard or psql) in order:
+# 1. schema/seahawks-schema.sql (creates tables)
+# 2. schema/seahawks-comments-schema.sql
+# 3. schema/seahawks-category-tracking.sql
+# 4. config/sports-blog-config.sql (sets config)
+# 5. cron/seahawks-cron.sql (optional - for scheduling)
 ```
 
 ## Local Development

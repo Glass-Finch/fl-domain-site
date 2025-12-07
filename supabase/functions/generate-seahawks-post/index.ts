@@ -1125,9 +1125,9 @@ Deno.serve(async (req) => {
             }
 
             // Step 5: GIF selection (AFTER post is written, based on actual content)
-            const includeGif = Math.random() < 0.2
+            const includeGif = Math.random() < 0.35
             if (includeGif && giphyKey) {
-                console.log(`Step 5: Adding GIF (20% path)...`)
+                console.log(`Step 5: Adding GIF (35% path)...`)
                 try {
                     const gifQuery = await suggestGifQuery(anthropicKey, post.content, post.title, config)
                     console.log(`GIF query: "${gifQuery}"`)
@@ -1141,7 +1141,7 @@ Deno.serve(async (req) => {
                     console.warn('GIF selection failed, continuing without:', err)
                 }
             } else {
-                console.log(`Step 5: Skipping GIF (80% no-GIF path)`)
+                console.log(`Step 5: Skipping GIF (65% no-GIF path)`)
             }
 
             return { post, finalReview: review }

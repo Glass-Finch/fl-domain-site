@@ -37,20 +37,15 @@ async function loadIframeUrls() {
             .eq('setting_key', 'iframe_urls')
             .single();
 
-        console.log('📦 loadIframeUrls - Database response:', { data, error });
-
         if (!error && data?.setting_value) {
             const settings = data.setting_value;
-            console.log('📦 loadIframeUrls - Settings from DB:', settings);
 
             // Load device arrays (for test device support)
             if (settings.frank_devices && Array.isArray(settings.frank_devices)) {
                 DEVICE_CONFIGS.frank_devices = settings.frank_devices;
-                console.log('📦 Loaded frank_devices:', settings.frank_devices);
             }
             if (settings.cat_devices && Array.isArray(settings.cat_devices)) {
                 DEVICE_CONFIGS.cat_devices = settings.cat_devices;
-                console.log('📦 Loaded cat_devices:', settings.cat_devices);
             }
 
             // Load URLs
@@ -66,26 +61,18 @@ async function loadIframeUrls() {
             // Load redirect URL for other visitors on catmoodyisabusive.com
             if (settings.other_direct_cat_domain) {
                 DEVICE_CONFIGS.other_direct_cat_domain = settings.other_direct_cat_domain;
-                console.log('📦 Loaded other_direct_cat_domain:', settings.other_direct_cat_domain);
             }
             // Load redirect URL for other visitors on other domains
             if (settings.other_direct_other_domains) {
                 DEVICE_CONFIGS.other_direct_other_domains = settings.other_direct_other_domains;
-                console.log('📦 Loaded other_direct_other_domains:', settings.other_direct_other_domains);
             }
             // Load Frank's redirect from catmoodyisabusive.com
             if (settings.frank_redirect_from_cat_domain) {
                 DEVICE_CONFIGS.frank_redirect_from_cat_domain = settings.frank_redirect_from_cat_domain;
-                console.log('📦 Loaded frank_redirect_from_cat_domain:', settings.frank_redirect_from_cat_domain);
             }
-
-            console.log('✅ Loaded iframe URLs and device configs from database');
-        } else {
-            console.log('⚠️ No iframe_urls settings found in database, using defaults');
         }
     } catch (error) {
-        console.log('❌ Error loading iframe URLs from database:', error);
-        console.log('Using default iframe URLs (database unavailable)');
+        // Database unavailable - using defaults
     }
 }
 
@@ -97,41 +84,24 @@ async function loadIframeUrls() {
  */
 function matchesAnyDevice(deviceArray) {
     if (!deviceArray || !Array.isArray(deviceArray)) {
-        console.log('🔎 matchesAnyDevice: No valid device array provided');
         return false;
     }
 
     const deviceInfo = deviceDetector.getDeviceInfo();
     const now = new Date();
 
-    console.log('🔎 matchesAnyDevice - Checking current device:', {
-        iosVersion: deviceInfo.iosVersion,
-        screen: deviceInfo.screen
-    });
-    console.log('🔎 matchesAnyDevice - Against array:', deviceArray);
-
-    const result = deviceArray.some(device => {
+    return deviceArray.some(device => {
         // Skip expired test devices
         if (device.expires) {
             const expiresDate = new Date(device.expires);
             if (expiresDate < now) {
-                console.log('🔎 matchesAnyDevice - Skipping expired device:', device);
                 return false;
             }
         }
         // Check if iOS version matches (screen is optional for stricter matching)
-        const matches = device.iosVersion === deviceInfo.iosVersion &&
+        return device.iosVersion === deviceInfo.iosVersion &&
                (!device.screen || device.screen === deviceInfo.screen);
-        console.log('🔎 matchesAnyDevice - Comparing:', {
-            deviceInArray: device,
-            currentDevice: { iosVersion: deviceInfo.iosVersion, screen: deviceInfo.screen },
-            matches
-        });
-        return matches;
     });
-
-    console.log('🔎 matchesAnyDevice - Final result:', result);
-    return result;
 }
 
 /**
@@ -164,24 +134,17 @@ function getRandomUrl(urls) {
  * @returns {string} URL to load in iframe
  */
 export function getConditionalIframeUrl() {
-    const device = deviceDetector.getDeviceInfo();
-
     // Check if this is Frank's device
     if (isFrank()) {
-        console.log('Detected Frank\'s device - loading blog');
         return DEVICE_CONFIGS.frank_url;
     }
 
     // Check if this is Cat's device
     if (isCat()) {
-        const randomUrl = getRandomUrl(DEVICE_CONFIGS.cat_urls);
-        console.log('Detected Cat\'s device - loading random URL:', randomUrl);
-        return randomUrl;
+        return getRandomUrl(DEVICE_CONFIGS.cat_urls);
     }
 
     // Default for other devices
-    console.log('Unknown device - loading default URL');
-    console.log('Device info:', device);
     return DEVICE_CONFIGS.default_url;
 }
 
@@ -196,6 +159,14 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         return;
     }
 
+    // Failsafe: Hide loading overlay after 5 seconds regardless of load state
+    setTimeout(() => {
+        const overlay = document.getElementById('loading-overlay');
+        if (overlay && !overlay.classList.contains('hidden')) {
+            overlay.classList.add('hidden');
+        }
+    }, 5000);
+
     // Load iframe URLs from database (with fallback to defaults)
     await loadIframeUrls();
 
@@ -208,74 +179,35 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     const isSeahawksDomain = hostname.includes(SEAHAWKS_DOMAIN);
     const isHomepage = pathname === '/';
 
-    // DEBUG: Log all decision variables
     const deviceInfo = deviceDetector.getDeviceInfo();
     const isFrankDevice = isFrank();
     const isCatDevice = isCat();
 
-    console.log('🔍 REDIRECT DEBUG - Decision Variables:', {
-        hostname,
-        pathname,
-        hasSourceParam,
-        isCatDomain,
-        isSeahawksDomain,
-        isHomepage,
-        isFrankDevice,
-        isCatDevice,
-        deviceInfo: {
-            iosVersion: deviceInfo.iosVersion,
-            screen: deviceInfo.screen
-        }
-    });
-
-    console.log('🔍 REDIRECT DEBUG - Loaded configs:', {
-        frank_devices: DEVICE_CONFIGS.frank_devices,
-        cat_devices: DEVICE_CONFIGS.cat_devices,
-        frank_redirect_from_cat_domain: DEVICE_CONFIGS.frank_redirect_from_cat_domain,
-        other_direct_cat_domain: DEVICE_CONFIGS.other_direct_cat_domain,
-        other_direct_other_domains: DEVICE_CONFIGS.other_direct_other_domains,
-        default_url: DEVICE_CONFIGS.default_url
-    });
-
     // Seahawks domain redirect - also handled at Vercel edge level (vercel.json)
-    // Keep JS fallback for safety until edge redirect is confirmed working
     if (isSeahawksDomain && isHomepage) {
-        console.log('🏈 On fucktheseahawks.com homepage → redirecting to /updates/');
         window.location.href = '/updates/';
         return;
     }
 
     // Cat's device redirect logic
     if (isCatDevice) {
-        console.log('🐱 Device detected as CAT');
-
         // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
         if (!isCatDomain) {
-            console.log(`🐱 BRANCH: Cat on non-${CAT_REDIRECT_DOMAIN} domain → redirecting`);
-            // Preserve device override param for cross-origin testing
             const deviceParam = urlParams.get('device');
             const redirectUrl = deviceParam
                 ? `https://${CAT_REDIRECT_DOMAIN}?source=frank&device=${deviceParam}`
                 : `https://${CAT_REDIRECT_DOMAIN}?source=frank`;
-            console.log('🐱 Redirect URL:', redirectUrl);
             window.location.href = redirectUrl;
             return;
         }
-
-        // Cat on catmoodyisabusive.com always gets the iframe experience
-        // (rotating URLs + banner, regardless of entry point)
-        console.log(`🐱 Cat on ${CAT_REDIRECT_DOMAIN} → loading iframe with rotating URLs`);
+        // Cat on catmoodyisabusive.com gets the iframe experience
     }
     // Frank's device redirect logic
     else if (isFrankDevice) {
-        console.log('👤 Device detected as FRANK');
-
         // If Frank is on catmoodyisabusive.com, redirect to configured URL (if set)
         if (isCatDomain) {
             const frankRedirectUrl = DEVICE_CONFIGS.frank_redirect_from_cat_domain;
             if (frankRedirectUrl) {
-                console.log(`👤 BRANCH: Frank on ${CAT_REDIRECT_DOMAIN} → redirecting to ${frankRedirectUrl}`);
-                // Preserve device override param for cross-origin testing
                 const deviceParam = urlParams.get('device');
                 const redirectUrl = deviceParam
                     ? `${frankRedirectUrl}${frankRedirectUrl.includes('?') ? '&' : '?'}device=${deviceParam}`
@@ -283,61 +215,33 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
                 window.location.href = redirectUrl;
                 return;
             }
-            console.log('👤 No Frank redirect configured - staying on catmoodyisabusive.com');
         }
-
-        // Frank on fucktheseahawks.com gets normal iframe experience
-        if (isSeahawksDomain) {
-            console.log(`🏈 BRANCH: Frank on ${SEAHAWKS_DOMAIN} → loading iframe normally`);
-        }
-
-        console.log('👤 BRANCH: Frank on current domain → loading iframe normally');
+        // Frank on other domains gets normal iframe experience
     }
-    // Note: Seahawks domain handling moved to early exit at top of function
-    // Other visitor redirect logic - non-Seahawks domains
+    // Other visitor redirect logic
     else {
-        console.log('👤 Device detected as OTHER (not Frank or Cat)');
-
-        // On homepage, optionally redirect based on which domain they're on
         if (isHomepage) {
-            // Choose the correct redirect URL based on current domain
             const otherDirectUrl = isCatDomain
                 ? DEVICE_CONFIGS.other_direct_cat_domain
                 : DEVICE_CONFIGS.other_direct_other_domains;
-
-            console.log('👤 Checking redirect for domain:', hostname);
-            console.log('👤 isCatDomain:', isCatDomain);
-            console.log('👤 Applicable redirect URL:', otherDirectUrl || 'none set');
 
             if (otherDirectUrl) {
                 try {
                     const targetHostname = new URL(otherDirectUrl).hostname;
                     if (targetHostname !== hostname) {
-                        console.log('👤 BRANCH: Other visitor → redirecting');
-                        console.log('👤 Redirect URL:', otherDirectUrl);
                         window.location.href = otherDirectUrl;
                         return;
                     }
-                    console.log('👤 Redirect URL is same domain - staying on page');
                 } catch (e) {
-                    console.log('👤 Invalid redirect URL - staying on page');
+                    // Invalid redirect URL - stay on page
                 }
-            } else {
-                console.log('👤 No redirect URL configured for this domain - staying on page');
             }
         }
-
-        console.log('👤 BRANCH: Other visitor → loading iframe normally');
     }
 
     // No redirect needed - load iframe normally
     const url = getConditionalIframeUrl();
     iframe.src = url;
-
-    console.log('✅ Conditional iframe initialized:', {
-        device: deviceInfo,
-        url: url
-    });
 
     // Hide loading overlay now that routing is complete
     const overlay = document.getElementById('loading-overlay');
@@ -353,7 +257,6 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
  * @param {Object} deviceInfo - Device information
  */
 function trackIframeRedirect(url, deviceInfo) {
-    // Use the global analytics tracker if available
     if (window.trackCustomEvent) {
         window.trackCustomEvent('conditional_iframe_redirect', {
             redirected_url: url,
@@ -363,8 +266,6 @@ function trackIframeRedirect(url, deviceInfo) {
             is_override: deviceInfo.isOverridden || false,
             device_type: determineDeviceType(deviceInfo)
         });
-
-        console.log('📊 Tracked iframe redirect:', { url, device: deviceInfo.fingerprint });
     }
 }
 
