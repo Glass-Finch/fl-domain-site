@@ -339,15 +339,30 @@ async function loadPosts(append = false) {
     };
 
     // CHECK PRELOADED DATA FIRST (for initial load in maqqi mode)
-    if (!append && currentMode === 'maqqi' && window.PRELOADED?.posts) {
-        postsData = window.PRELOADED.posts;
-        hasMorePosts = postsData.length === BLOG_CONFIG.postsPerPage;
-        currentOffset = BLOG_CONFIG.postsPerPage;
-        expandedPostId = null;
-        renderPostsList(postsData, false);
-        // Clear preloaded data so subsequent loads/mode switches fetch fresh
-        window.PRELOADED.posts = null;
-        return;
+    if (!append && currentMode === 'maqqi' && window.PRELOADED) {
+        // WAIT for preload to complete (Chrome fix - modules may run before IIFE finishes)
+        if (window.PRELOADED.loading) {
+            showLoading('Loading...');
+            await new Promise(resolve => {
+                const check = () => {
+                    if (!window.PRELOADED.loading) resolve();
+                    else setTimeout(check, 50);
+                };
+                check();
+            });
+        }
+
+        // Use preloaded data if available
+        if (window.PRELOADED.posts) {
+            postsData = window.PRELOADED.posts;
+            hasMorePosts = postsData.length === BLOG_CONFIG.postsPerPage;
+            currentOffset = BLOG_CONFIG.postsPerPage;
+            expandedPostId = null;
+            renderPostsList(postsData, false);
+            // Clear preloaded data so subsequent loads/mode switches fetch fresh
+            window.PRELOADED.posts = null;
+            return;
+        }
     }
 
     try {
@@ -787,11 +802,26 @@ async function loadComments() {
     if (!container) return;
 
     // CHECK PRELOADED DATA FIRST
-    if (window.PRELOADED?.comments) {
-        renderComments(window.PRELOADED.comments, container);
-        // Clear preloaded data so subsequent loads fetch fresh
-        window.PRELOADED.comments = null;
-        return;
+    if (window.PRELOADED) {
+        // WAIT for preload to complete (Chrome fix - modules may run before IIFE finishes)
+        if (window.PRELOADED.loading) {
+            container.innerHTML = '<p class="no-comments">Loading...</p>';
+            await new Promise(resolve => {
+                const check = () => {
+                    if (!window.PRELOADED.loading) resolve();
+                    else setTimeout(check, 50);
+                };
+                check();
+            });
+        }
+
+        // Use preloaded data if available
+        if (window.PRELOADED.comments) {
+            renderComments(window.PRELOADED.comments, container);
+            // Clear preloaded data so subsequent loads fetch fresh
+            window.PRELOADED.comments = null;
+            return;
+        }
     }
 
     try {
