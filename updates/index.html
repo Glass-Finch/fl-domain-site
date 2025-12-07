@@ -11,6 +11,22 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=UnifrakturMaguntia&family=Rubik+Puddles&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/updates/styles.css">
 
+    <!-- Loading overlay - black screen until content ready -->
+    <style>
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 9999;
+        }
+        #loading-overlay.hidden {
+            display: none;
+        }
+    </style>
+
     <!-- PRELOAD: Fetch data immediately while page loads -->
     <script>
     window.PRELOADED = { posts: null, comments: null, error: null, loading: true };
@@ -58,6 +74,9 @@
     </script>
 </head>
 <body>
+    <!-- Loading overlay - visible until posts render -->
+    <div id="loading-overlay"></div>
+
     <div class="layout">
         <!-- Left Sidebar -->
         <aside class="sidebar">

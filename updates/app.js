@@ -304,6 +304,10 @@ function renderPostsList(posts, append = false) {
             </div>
         `);
     }
+
+    // Hide loading overlay after posts render
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) overlay.classList.add('hidden');
 }
 
 /**
