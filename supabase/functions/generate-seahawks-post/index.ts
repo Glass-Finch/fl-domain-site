@@ -32,14 +32,27 @@ async function getNextCategory(supabase: any, lastCategory?: string): Promise<st
     return data
 }
 
-// Generation defaults - only used for numeric fields if DB config is incomplete
+// Generation defaults - only used if DB config is incomplete
 // All prompts and text config must come from database (app_settings table, key 'sports_blog_config')
 const GENERATION_DEFAULTS = {
-    model: 'claude-sonnet-4-20250514',
+    models: {
+        topicSelection: 'claude-sonnet-4-5-20250929',
+        draft: 'gemini-2.5-pro',
+        editor: 'claude-sonnet-4-5-20250929',
+        qa: 'gemini-2.5-pro',
+        gifQuery: 'claude-sonnet-4-5-20250929',
+        imageCaption: 'gemini-2.5-pro'
+    },
     maxTokens: 3000,
     temperature: 0.75,
     minHoursBetweenPosts: 6,
     tavilyMaxResults: 3
+}
+
+// Helper: Get the model for a specific stage
+type PipelineStage = 'topicSelection' | 'draft' | 'editor' | 'qa' | 'gifQuery' | 'imageCaption'
+function getModelForStage(config: BlogConfig, stage: PipelineStage): string {
+    return config.generation.models?.[stage] || GENERATION_DEFAULTS.models[stage]
 }
 
 // Types
@@ -59,7 +72,14 @@ interface BlogConfig {
         }
     }
     generation: {
-        model: string
+        models: {
+            topicSelection: string
+            draft: string
+            editor: string
+            qa: string
+            gifQuery: string
+            imageCaption: string
+        }
         maxTokens: number
         temperature: number
         minHoursBetweenPosts: number
@@ -139,7 +159,7 @@ async function fetchConfig(supabase: any): Promise<BlogConfig> {
             avoidance: config.persona.avoidance || undefined
         },
         generation: {
-            model: config.generation?.model || GENERATION_DEFAULTS.model,
+            models: config.generation?.models || GENERATION_DEFAULTS.models,
             maxTokens: config.generation?.maxTokens || GENERATION_DEFAULTS.maxTokens,
             temperature: config.generation?.temperature || GENERATION_DEFAULTS.temperature,
             minHoursBetweenPosts: config.generation?.minHoursBetweenPosts || GENERATION_DEFAULTS.minHoursBetweenPosts,
@@ -165,8 +185,10 @@ async function callClaude(
     systemPrompt: string,
     userPrompt: string,
     config: BlogConfig,
-    maxTokens?: number
+    maxTokens?: number,
+    modelOverride?: string
 ): Promise<string> {
+    const model = modelOverride || GENERATION_DEFAULTS.models.editor
     const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -175,7 +197,7 @@ async function callClaude(
             'anthropic-version': '2023-06-01'
         },
         body: JSON.stringify({
-            model: config.generation.model,
+            model: model,
             max_tokens: maxTokens || config.generation.maxTokens,
             temperature: config.generation.temperature,
             system: systemPrompt,
@@ -192,16 +214,17 @@ async function callClaude(
     return data.content[0].text
 }
 
-// Helper: Call Gemini API (for A/B testing)
+// Helper: Call Gemini API
 async function callGemini(
     apiKey: string,
     systemPrompt: string,
     userPrompt: string,
+    model: string = 'gemini-3-pro-preview',
     temperature: number = 0.75,
     maxTokens: number = 3000
 ): Promise<string> {
     const response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-preview:generateContent',
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         {
             method: 'POST',
             headers: {
@@ -342,7 +365,9 @@ Post content excerpt:
 
 What GIF captures Roger's reaction to writing this?`
 
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 100)
+    // Use configured gifQuery model (defaults to Sonnet 3.5)
+    const gifModel = getModelForStage(config, 'gifQuery')
+    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 100, gifModel)
     return response.trim().replace(/['"]/g, '')
 }
 
@@ -422,8 +447,9 @@ function injectGifIntoPost(
 }
 
 // Helper: Generate a snarky image caption
+// Uses Gemini 2.5 Pro for image captions
 async function generateImageCaption(
-    apiKey: string,
+    googleApiKey: string,
     postTitle: string,
     postAngle: string,
     sourceTitle: string,
@@ -457,7 +483,9 @@ Examples:
 Angle: ${postAngle}
 Image from: ${sourceTitle}`
 
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 50)
+    // Use configured imageCaption model (defaults to Gemini 2.5 Pro)
+    const captionModel = getModelForStage(config, 'imageCaption')
+    const response = await callGemini(googleApiKey, systemPrompt, userPrompt, captionModel, config.generation.temperature, 50)
     return response.trim().replace(/['"]/g, '')
 }
 
@@ -468,12 +496,17 @@ interface QAResponse extends ReviewResult {
     edited_content?: string  // If QA made minor fixes (≤10%)
     edited_title?: string
     edited_preview?: string
+    // Memory extraction fields
+    extracted_jokes?: string[]      // Memorable jokes from this post
+    extracted_metaphors?: string[]  // Memorable metaphors
+    extracted_signoff?: string      // The sign-off used
 }
 
 // STEP 3: QA - strict ruleset, can make minor edits (≤10%) or bounce back
 // Least creative step - enforces rules, catches problems
+// Uses Gemini 2.5 Pro for QA
 async function reviewPost(
-    apiKey: string,
+    googleApiKey: string,
     post: GeneratedPost,
     hasGif: boolean,
     config: BlogConfig
@@ -492,6 +525,7 @@ ${config.persona.qaRubric}
 - If you find MINOR issues (≤10% of content needs fixing): fix them yourself, set passed: true
 - If you find MAJOR issues (>10% needs changing): set needs_rewrite: true with specific feedback
 - Be strict about the rules but don't nitpick the voice (editor handles that)
+- ALSO: Extract memorable jokes, metaphors, and the sign-off for our memory system
 
 Return JSON only:
 {
@@ -502,7 +536,10 @@ Return JSON only:
     "fix_suggestions": ["specific fixes if not auto-fixing"],
     "edited_content": "...(only if you made minor fixes)...",
     "edited_title": "...(only if title needed fixing)...",
-    "edited_preview": "...(only if preview needed fixing)..."
+    "edited_preview": "...(only if preview needed fixing)...",
+    "extracted_jokes": ["1-3 memorable jokes or funny lines worth tracking"],
+    "extracted_metaphors": ["1-3 memorable metaphors or creative comparisons"],
+    "extracted_signoff": "exact sign-off line used"
 }`
 
     const userPrompt = `QA check this post:
@@ -520,7 +557,9 @@ HAS GIF: ${hasGif ? 'Yes' : 'No'}
 
 Check against the strict ruleset. Fix minor issues yourself, or bounce back if major problems.`
 
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 3000)
+    // Use configured QA model (defaults to Gemini 2.5 Pro)
+    const qaModel = getModelForStage(config, 'qa')
+    const response = await callGemini(googleApiKey, systemPrompt, userPrompt, qaModel, config.generation.temperature, 3000)
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
@@ -539,6 +578,87 @@ Check against the strict ruleset. Fix minor issues yourself, or bounce back if m
         // Default to passing if we can't parse
         return { passed: true, needs_rewrite: false, rewrite_feedback: [], issues: [], fix_suggestions: [] }
     }
+}
+
+// Helper: Save extracted memory items to database
+async function saveMemoryItems(
+    supabase: any,
+    qaResponse: QAResponse,
+    postId?: number
+): Promise<void> {
+    const items: Array<{ type: string; content: string; post_id: number | null }> = []
+
+    // Add extracted jokes
+    if (qaResponse.extracted_jokes && qaResponse.extracted_jokes.length > 0) {
+        for (const joke of qaResponse.extracted_jokes) {
+            if (joke && joke.trim()) {
+                items.push({ type: 'joke', content: joke.trim(), post_id: postId || null })
+            }
+        }
+    }
+
+    // Add extracted metaphors
+    if (qaResponse.extracted_metaphors && qaResponse.extracted_metaphors.length > 0) {
+        for (const metaphor of qaResponse.extracted_metaphors) {
+            if (metaphor && metaphor.trim()) {
+                items.push({ type: 'metaphor', content: metaphor.trim(), post_id: postId || null })
+            }
+        }
+    }
+
+    // Add sign-off
+    if (qaResponse.extracted_signoff && qaResponse.extracted_signoff.trim()) {
+        items.push({ type: 'signoff', content: qaResponse.extracted_signoff.trim(), post_id: postId || null })
+    }
+
+    if (items.length > 0) {
+        const { error } = await supabase.from('seahawks_memory').insert(items)
+        if (error) {
+            console.warn('Failed to save memory items:', error.message)
+        } else {
+            console.log(`Saved ${items.length} memory items (jokes/metaphors/sign-offs)`)
+        }
+    }
+}
+
+// Helper: Fetch recent memory items for editor context
+async function fetchRecentMemory(
+    supabase: any,
+    daysBack: number = 30
+): Promise<{ jokes: string[]; metaphors: string[]; signoffs: string[] }> {
+    const cutoffDate = new Date()
+    cutoffDate.setDate(cutoffDate.getDate() - daysBack)
+
+    const { data, error } = await supabase
+        .from('seahawks_memory')
+        .select('type, content')
+        .gte('created_at', cutoffDate.toISOString())
+        .order('created_at', { ascending: false })
+
+    if (error || !data) {
+        console.warn('Failed to fetch memory:', error?.message)
+        return { jokes: [], metaphors: [], signoffs: [] }
+    }
+
+    const jokes: string[] = []
+    const metaphors: string[] = []
+    const signoffs: string[] = []
+
+    for (const item of data) {
+        switch (item.type) {
+            case 'joke':
+                if (jokes.length < 20) jokes.push(item.content)
+                break
+            case 'metaphor':
+                if (metaphors.length < 20) metaphors.push(item.content)
+                break
+            case 'signoff':
+                if (signoffs.length < 10) signoffs.push(item.content)
+                break
+        }
+    }
+
+    return { jokes, metaphors, signoffs }
 }
 
 // Step 1: Generate search terms using Claude with category diversification
@@ -592,7 +712,9 @@ Respond in JSON format only:
 
     const userPrompt = `Generate search terms for the ${category.replace('_', ' ')} category. Today is ${new Date().toISOString().split('T')[0]}.${recentContext}`
 
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 500)
+    // Use configured topicSelection model (defaults to Sonnet 3.5)
+    const topicModel = getModelForStage(config, 'topicSelection')
+    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 500, topicModel)
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
@@ -619,7 +741,7 @@ Respond in JSON format only:
 // STEP 1: Draft post freely - SIMPLE INVOCATION, not character bible
 // Key insight: "You ARE Roger from American Dad" works better than explaining Roger
 async function draftPost(
-    apiKey: string,
+    googleApiKey: string,
     searchTerms: SearchTerms,
     tavilyResults: TavilyResult[],
     config: BlogConfig,
@@ -654,7 +776,9 @@ ${signOffAvoidance}${feedbackContext}
 
 Be Roger. Turn it up.`
 
-    return await callClaude(apiKey, systemPrompt, userPrompt, config, config.generation.maxTokens)
+    // Use configured draft model (defaults to Gemini 3 Pro)
+    const draftModel = getModelForStage(config, 'draft')
+    return await callGemini(googleApiKey, systemPrompt, userPrompt, draftModel, config.generation.temperature, config.generation.maxTokens)
 }
 
 // Extended type for editor response (includes bounce-back capability)
@@ -665,13 +789,14 @@ interface EditorResponse extends GeneratedPost {
 
 // STEP 2: EDITOR - knows the mythos, has the gestalt POV, does creative polish
 // Has writing samples to compare against. Can make light edits, bounces back if major issues.
-// Also checks: topic mix, category alignment, old jokes
+// Also checks: topic mix, category alignment, old jokes/metaphors/sign-offs
 async function formatPost(
     apiKey: string,
     draftContent: string,
     searchTerms: SearchTerms,
     config: BlogConfig,
-    recentTopics: string[] = []
+    recentTopics: string[] = [],
+    memory: { jokes: string[]; metaphors: string[]; signoffs: string[] } = { jokes: [], metaphors: [], signoffs: [] }
 ): Promise<EditorResponse> {
     const avoidance = config.persona.avoidance || {}
     const stageDirections = avoidance.stageDirections || ['*whispers*', '*adjusts*', '*shake*', '*sips*', '(sighs)', '(laughs)']
@@ -680,6 +805,22 @@ async function formatPost(
     const recentTopicsContext = recentTopics.length > 0
         ? `\nRECENT TOPICS (avoid similar angles):\n${recentTopics.slice(0, 5).map(t => `- "${t}"`).join('\n')}`
         : ''
+
+    // Build memory context for avoiding repetition
+    let memoryContext = ''
+    if (memory.jokes.length > 0 || memory.metaphors.length > 0 || memory.signoffs.length > 0) {
+        memoryContext = '\n=== DO NOT REUSE THESE (recently used) ===\n'
+        if (memory.jokes.length > 0) {
+            memoryContext += `\nRECENT JOKES:\n${memory.jokes.slice(0, 10).map(j => `- "${j}"`).join('\n')}`
+        }
+        if (memory.metaphors.length > 0) {
+            memoryContext += `\nRECENT METAPHORS:\n${memory.metaphors.slice(0, 10).map(m => `- "${m}"`).join('\n')}`
+        }
+        if (memory.signoffs.length > 0) {
+            memoryContext += `\nRECENT SIGN-OFFS:\n${memory.signoffs.slice(0, 5).map(s => `- "${s}"`).join('\n')}`
+        }
+        memoryContext += '\n'
+    }
 
     // Base prompt from database config + dynamic additions
     const systemPrompt = `${config.persona.editorPrompt}
@@ -698,11 +839,12 @@ Verify the post:
    - Roger persona leak
 3. Doesn't repeat recent jokes/angles (see below)
 ${recentTopicsContext}
-
+${memoryContext}
 === LIGHT EDITS ONLY ===
 - Remove stage directions: ${stageDirections.join(', ')}
 - Remove AI phrases: ${aiPhrases.join(', ')}
 - Tighten sentences, punch up flat lines
+- If you spot a joke/metaphor/sign-off that's too similar to recent ones, swap it for something fresh
 
 Return JSON only:
 {
@@ -722,7 +864,9 @@ Return JSON only:
 ${draftContent}
 ---`
 
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 2500)
+    // Use configured editor model (defaults to Sonnet 4.5)
+    const editorModel = getModelForStage(config, 'editor')
+    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 2500, editorModel)
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
@@ -743,86 +887,41 @@ ${draftContent}
     }
 }
 
-// Draft post using Gemini (for A/B testing)
-async function draftPostGemini(
-    apiKey: string,
-    searchTerms: SearchTerms,
-    tavilyResults: TavilyResult[],
-    config: BlogConfig,
-    recentSignOffs: string[] = [],
-    reviewFeedback?: string[]
-): Promise<string> {
-    const newsContext = tavilyResults.slice(0, 3).map((r, i) =>
-        `[Source ${i + 1}] ${r.title}\n${(r.content || '').substring(0, 500)}`
-    ).join('\n\n')
-
-    const signOffAvoidance = recentSignOffs.length > 0
-        ? `\n\nSign-offs to avoid: ${recentSignOffs.slice(0, 5).join(', ')}`
-        : ''
-
-    const feedbackContext = reviewFeedback && reviewFeedback.length > 0
-        ? `\n\nFIX THESE ISSUES FROM EDITOR: ${reviewFeedback.join('. ')}`
-        : ''
-
-    const systemPrompt = config.persona.writerPrompt
-
-    const userPrompt = `Here's something to rant about:
-
-${newsContext}
-
-Angle to riff on: ${searchTerms.angle_hint}
-Style: ${searchTerms.post_style.replace('_', ' ')}
-${signOffAvoidance}${feedbackContext}
-
-Be Roger. Turn it up.`
-
-    return await callGemini(apiKey, systemPrompt, userPrompt, config.generation.temperature, config.generation.maxTokens)
-}
-
 // Combined 2-step generation with editor bounce-back
-// Flow: draft → editor → (if needs_rewrite) → redraft → editor → done
+// Flow: draft (Gemini) → editor (Claude) → (if needs_rewrite) → redraft → editor → done
 async function writePost(
-    apiKey: string,
+    anthropicKey: string,
+    googleKey: string,
     searchTerms: SearchTerms,
     tavilyResults: TavilyResult[],
-    _gifs: Array<{ url: string; title: string }>,  // Deprecated - GIFs now added after post
     config: BlogConfig,
     recentSignOffs: string[] = [],
     recentTopics: string[] = [],
-    reviewFeedback?: string[],
-    writerModel: 'claude' | 'gemini' = 'claude',
-    geminiKey?: string
+    memory: { jokes: string[]; metaphors: string[]; signoffs: string[] } = { jokes: [], metaphors: [], signoffs: [] }
 ): Promise<GeneratedPost> {
-    // Step 1: Draft freely (using specified model)
-    console.log(`  Draft step: Writing as Roger with ${writerModel.toUpperCase()}...`)
-    let draft: string
-    if (writerModel === 'gemini' && geminiKey) {
-        draft = await draftPostGemini(geminiKey, searchTerms, tavilyResults, config, recentSignOffs, reviewFeedback)
-    } else {
-        draft = await draftPost(apiKey, searchTerms, tavilyResults, config, recentSignOffs, reviewFeedback)
-    }
+    const draftModel = getModelForStage(config, 'draft')
+
+    // Step 1: Draft freely with Gemini
+    console.log(`  Draft step: Writing as Roger with ${draftModel}...`)
+    let draft = await draftPost(googleKey, searchTerms, tavilyResults, config, recentSignOffs)
     console.log(`  Draft complete: ${draft.length} chars`)
 
-    // Step 2: Send to editor
+    // Step 2: Send to editor (Claude Sonnet 4.5) with memory context
     console.log('  Editor step: Light polish...')
-    let edited = await formatPost(apiKey, draft, searchTerms, config, recentTopics)
+    let edited = await formatPost(anthropicKey, draft, searchTerms, config, recentTopics, memory)
 
     // Step 3: If editor bounced it back, redraft with feedback
     if (edited.needs_rewrite && edited.rewrite_feedback.length > 0) {
         console.log(`  Editor bounced back: ${edited.rewrite_feedback.join('; ')}`)
-        console.log(`  Redraft step: Fixing issues with ${writerModel.toUpperCase()}...`)
+        console.log(`  Redraft step: Fixing issues with ${draftModel}...`)
 
-        // Redraft with editor's feedback (using same model)
-        if (writerModel === 'gemini' && geminiKey) {
-            draft = await draftPostGemini(geminiKey, searchTerms, tavilyResults, config, recentSignOffs, edited.rewrite_feedback)
-        } else {
-            draft = await draftPost(apiKey, searchTerms, tavilyResults, config, recentSignOffs, edited.rewrite_feedback)
-        }
+        // Redraft with editor's feedback
+        draft = await draftPost(googleKey, searchTerms, tavilyResults, config, recentSignOffs, edited.rewrite_feedback)
         console.log(`  Redraft complete: ${draft.length} chars`)
 
         // Send to editor again (no more bounces - accept whatever comes back)
         console.log('  Editor step 2: Final polish...')
-        edited = await formatPost(apiKey, draft, searchTerms, config, recentTopics)
+        edited = await formatPost(anthropicKey, draft, searchTerms, config, recentTopics, memory)
     }
 
     // Return as GeneratedPost (strip the editor-specific fields)
@@ -848,14 +947,16 @@ Deno.serve(async (req) => {
         const anthropicKey = Deno.env.get('ANTHROPIC_API_KEY')
         const tavilyKey = Deno.env.get('TAVILY_API_KEY')
         const giphyKey = Deno.env.get('GIPHY_API_KEY')
+        const googleKey = Deno.env.get('GOOGLE_API_KEY')
 
-        if (!anthropicKey || !tavilyKey) {
+        if (!anthropicKey || !tavilyKey || !googleKey) {
             return new Response(
                 JSON.stringify({
                     error: 'Missing required API keys',
                     missing: [
                         !anthropicKey && 'ANTHROPIC_API_KEY',
                         !tavilyKey && 'TAVILY_API_KEY',
+                        !googleKey && 'GOOGLE_API_KEY',
                         !giphyKey && 'GIPHY_API_KEY (optional)'
                     ].filter(Boolean)
                 }),
@@ -871,7 +972,8 @@ Deno.serve(async (req) => {
         // Load config from database
         console.log('Loading config from database...')
         const config = await fetchConfig(supabase)
-        console.log(`Loaded config, persona="${config.persona.name}", model="${config.generation.model}"`)
+        console.log(`Loaded config, persona="${config.persona.name}"`)
+        console.log(`Models: draft=${config.generation.models?.draft}, editor=${config.generation.models?.editor}, qa=${config.generation.models?.qa}`)
 
         // Check for parameters
         const url = new URL(req.url)
@@ -879,8 +981,6 @@ Deno.serve(async (req) => {
         const backdateTo = url.searchParams.get('backdate') // ISO date string like '2025-12-01'
         const manualTopic = url.searchParams.get('topic') // Force a specific topic/angle
         const manualCategory = url.searchParams.get('category') // Force a category
-        const compare = url.searchParams.get('compare') === 'true' // A/B test: run both Claude and Gemini
-        const googleKey = Deno.env.get('GOOGLE_API_KEY') // For Gemini A/B testing
 
         // Get recent posts with topic summaries for deduplication
         const { data: recentPosts } = await supabase
@@ -968,83 +1068,88 @@ Deno.serve(async (req) => {
         const uniqueImages = [...new Set(allImages)]
         console.log(`Found ${uniqueResults.length} unique results, ${uniqueImages.length} images`)
 
-        // Helper function to generate a single post with full pipeline
-        async function generateSinglePost(
-            writerModel: 'claude' | 'gemini',
-            modelLabel: string
-        ): Promise<GeneratedPost> {
-            console.log(`\n=== GENERATING ${modelLabel} POST ===`)
+        // Fetch memory for Editor context
+        console.log('Fetching memory (recent jokes/metaphors/sign-offs)...')
+        const memory = await fetchRecentMemory(supabase, 30)
+        console.log(`Memory loaded: ${memory.jokes.length} jokes, ${memory.metaphors.length} metaphors, ${memory.signoffs.length} sign-offs`)
 
-            // Step 3: Write post (2-step: draft freely, then polish+format)
-            console.log(`Step 3 [${modelLabel}]: Writing post...`)
+        // Helper function to generate a single post with full pipeline
+        async function generateSinglePost(): Promise<{ post: GeneratedPost; finalReview: QAResponse }> {
+            const draftModel = getModelForStage(config, 'draft')
+            console.log(`\n=== GENERATING POST ===`)
+            console.log(`Draft model: ${draftModel}`)
+
+            // Step 3: Write post (2-step: draft freely with Gemini, then polish+format with Claude)
+            console.log(`Step 3: Writing post...`)
             let post = await writePost(
-                anthropicKey, searchTerms, uniqueResults, [], config,
-                recentSignOffs, recentTopics, undefined, writerModel, googleKey
+                anthropicKey, googleKey, searchTerms, uniqueResults, config,
+                recentSignOffs, recentTopics, memory
             )
-            console.log(`Generated [${modelLabel}]:`, post.title)
+            console.log(`Generated:`, post.title)
 
             // Step 4: QA check (strict rules, can make minor edits or bounce back)
-            console.log(`Step 4 [${modelLabel}]: QA check...`)
+            console.log(`Step 4: QA check...`)
             let hasGif = false
-            const review = await reviewPost(anthropicKey, post, hasGif, config)
+            const qaModel = getModelForStage(config, 'qa')
+            console.log(`QA model: ${qaModel}`)
+            let review = await reviewPost(googleKey, post, hasGif, config)
 
             if (review.needs_rewrite) {
-                console.log(`QA BOUNCED BACK [${modelLabel}]. Issues:`, review.rewrite_feedback)
-                console.log(`Regenerating [${modelLabel}] from scratch with feedback...`)
+                console.log(`QA BOUNCED BACK. Issues:`, review.rewrite_feedback)
+                console.log(`Regenerating from scratch (QA issues are structural, fresh attempt works better)...`)
 
+                // QA bounce = structural issues (rule violations, length, format)
+                // Fresh regeneration is intentional - randomness often produces compliant content
+                // Editor bounce (inside writePost) DOES pass feedback for voice/style fixes
                 post = await writePost(
-                    anthropicKey, searchTerms, uniqueResults, [], config,
-                    recentSignOffs, recentTopics, review.rewrite_feedback,
-                    writerModel, googleKey
+                    anthropicKey, googleKey, searchTerms, uniqueResults, config,
+                    recentSignOffs, recentTopics, memory
                 )
-                console.log(`Regenerated [${modelLabel}]:`, post.title)
+                console.log(`Regenerated:`, post.title)
 
-                const secondReview = await reviewPost(anthropicKey, post, hasGif, config)
-                if (secondReview.edited_content) post.content = secondReview.edited_content
-                if (secondReview.edited_title) post.title = secondReview.edited_title
-                if (secondReview.edited_preview) post.preview = secondReview.edited_preview
+                review = await reviewPost(googleKey, post, hasGif, config)
+                if (review.edited_content) post.content = review.edited_content
+                if (review.edited_title) post.title = review.edited_title
+                if (review.edited_preview) post.preview = review.edited_preview
             } else if (review.edited_content || review.edited_title || review.edited_preview) {
-                console.log(`QA made minor edits [${modelLabel}]`)
+                console.log(`QA made minor edits`)
                 if (review.edited_content) post.content = review.edited_content
                 if (review.edited_title) post.title = review.edited_title
                 if (review.edited_preview) post.preview = review.edited_preview
             }
 
             if (review.passed) {
-                console.log(`QA PASSED [${modelLabel}]`)
+                console.log(`QA PASSED`)
             } else if (!review.needs_rewrite) {
-                console.log(`QA issues noted [${modelLabel}]:`, review.issues)
+                console.log(`QA issues noted:`, review.issues)
             }
 
             // Step 5: GIF selection (AFTER post is written, based on actual content)
-            // Skip GIFs in compare mode (consistent comparison)
-            if (!compare) {
-                const includeGif = Math.random() < 0.2
-                if (includeGif && giphyKey) {
-                    console.log(`Step 5 [${modelLabel}]: Adding GIF (20% path)...`)
-                    try {
-                        const gifQuery = await suggestGifQuery(anthropicKey, post.content, post.title, config)
-                        console.log(`GIF query: "${gifQuery}"`)
-                        const gifs = await searchGiphy(giphyKey, gifQuery)
-                        if (gifs.length > 0) {
-                            console.log(`Found ${gifs.length} reaction GIFs, injecting into post...`)
-                            post = injectGifIntoPost(post, gifs[0])
-                        }
-                    } catch (err) {
-                        console.warn('GIF selection failed, continuing without:', err)
+            const includeGif = Math.random() < 0.2
+            if (includeGif && giphyKey) {
+                console.log(`Step 5: Adding GIF (20% path)...`)
+                try {
+                    const gifQuery = await suggestGifQuery(anthropicKey, post.content, post.title, config)
+                    console.log(`GIF query: "${gifQuery}"`)
+                    const gifs = await searchGiphy(giphyKey, gifQuery)
+                    if (gifs.length > 0) {
+                        console.log(`Found ${gifs.length} reaction GIFs, injecting into post...`)
+                        post = injectGifIntoPost(post, gifs[0])
+                        hasGif = true
                     }
-                } else {
-                    console.log(`Step 5 [${modelLabel}]: Skipping GIF (80% no-GIF path)`)
+                } catch (err) {
+                    console.warn('GIF selection failed, continuing without:', err)
                 }
+            } else {
+                console.log(`Step 5: Skipping GIF (80% no-GIF path)`)
             }
 
-            return post
+            return { post, finalReview: review }
         }
 
         // Helper function to save a post to database
         async function savePost(
             post: GeneratedPost,
-            writerModel: 'claude' | 'gemini',
             publishedAt: Date,
             slugSuffix?: string
         ) {
@@ -1056,7 +1161,7 @@ Deno.serve(async (req) => {
             if (featuredImageUrl && uniqueResults[0]?.title) {
                 try {
                     featuredCaption = await generateImageCaption(
-                        anthropicKey, post.title, searchTerms.angle_hint,
+                        googleKey, post.title, searchTerms.angle_hint,
                         uniqueResults[0].title, config
                     )
                 } catch (err) {
@@ -1082,8 +1187,7 @@ Deno.serve(async (req) => {
                         search_terms: searchTerms,
                         topic_summary: post.topic_summary,
                         sign_off: post.sign_off,
-                        model: config.generation.model,
-                        writer_model: writerModel,  // Track which model wrote the draft
+                        models: config.generation.models,  // Track all models used
                         generated_at: new Date().toISOString(),
                         config_source: 'app_settings'
                     }
@@ -1109,8 +1213,7 @@ Deno.serve(async (req) => {
                             search_terms: searchTerms,
                             topic_summary: post.topic_summary,
                             sign_off: post.sign_off,
-                            model: config.generation.model,
-                            writer_model: writerModel,
+                            models: config.generation.models,
                             generated_at: new Date().toISOString(),
                             config_source: 'app_settings'
                         }
@@ -1137,39 +1240,16 @@ Deno.serve(async (req) => {
             publishedAt = new Date(Date.now() - Math.random() * 6 * 60 * 60 * 1000)
         }
 
-        // A/B TEST MODE: Generate posts from BOTH models
-        if (compare && googleKey) {
-            console.log('\n🔀 COMPARE MODE: Generating posts from BOTH Claude and Gemini...\n')
-
-            // Generate both posts
-            const claudePost = await generateSinglePost('claude', 'CLAUDE')
-            const geminiPost = await generateSinglePost('gemini', 'GEMINI')
-
-            // Save both (Gemini post 1 minute later for ordering)
-            console.log('\nStep 6: Saving BOTH posts to database...')
-            const claudeSaved = await savePost(claudePost, 'claude', publishedAt, 'claude')
-            const geminiTime = new Date(publishedAt.getTime() + 60000) // 1 minute later
-            const geminiSaved = await savePost(geminiPost, 'gemini', geminiTime, 'gemini')
-
-            console.log(`\n✅ COMPARE MODE COMPLETE`)
-            console.log(`   Claude: "${claudePost.title}"`)
-            console.log(`   Gemini: "${geminiPost.title}"`)
-
-            return new Response(
-                JSON.stringify({
-                    status: 'compare_created',
-                    message: 'Generated posts from both Claude and Gemini. Compare and delete the loser.',
-                    claude_post: claudeSaved,
-                    gemini_post: geminiSaved
-                }),
-                { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-            )
-        }
-
-        // NORMAL MODE: Single post (Claude)
-        const post = await generateSinglePost('claude', 'CLAUDE')
+        // Generate post with configured models
+        const { post, finalReview } = await generateSinglePost()
         console.log('Step 6: Saving to database...')
-        const savedPost = await savePost(post, 'claude', publishedAt)
+        const savedPost = await savePost(post, publishedAt)
+
+        // Step 7: Save memory items (jokes/metaphors/sign-offs) for future reference
+        if (savedPost?.id) {
+            console.log('Step 7: Saving memory items...')
+            await saveMemoryItems(supabase, finalReview, savedPost.id)
+        }
 
         return new Response(
             JSON.stringify({ status: 'created', post: savedPost }),
