@@ -10,12 +10,13 @@
 
 export class DeviceOverride {
     constructor() {
-        this.storageKey = 'device_override';
+        this.currentOverride = null; // Memory only - no persistence
         this.loadFromURL();
     }
 
     /**
      * Load device override from URL parameters
+     * Only active for current page view - does NOT persist
      */
     loadFromURL() {
         const params = new URLSearchParams(window.location.search);
@@ -51,32 +52,31 @@ export class DeviceOverride {
     }
 
     /**
-     * Set device override
+     * Set device override (memory only - current page view)
      */
     setOverride(characteristics) {
-        sessionStorage.setItem(this.storageKey, JSON.stringify(characteristics));
+        this.currentOverride = characteristics;
     }
 
     /**
      * Get device override
      */
     getOverride() {
-        const override = sessionStorage.getItem(this.storageKey);
-        return override ? JSON.parse(override) : null;
+        return this.currentOverride;
     }
 
     /**
      * Clear device override
      */
     clearOverride() {
-        sessionStorage.removeItem(this.storageKey);
+        this.currentOverride = null;
     }
 
     /**
      * Check if override is active
      */
     isActive() {
-        return !!this.getOverride();
+        return !!this.currentOverride;
     }
 }
 

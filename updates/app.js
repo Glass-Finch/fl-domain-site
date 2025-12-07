@@ -145,6 +145,17 @@ function updateCommentSection() {
         if (submitBtn) submitBtn.textContent = BLOG_CONFIG.strings.postComment;
         if (commentsList) commentsList.classList.add('visible');
         if (selfDestructToggle) selfDestructToggle.classList.add('visible');
+
+        // Set info box immediately (don't wait for loadComments)
+        if (infoBox) {
+            infoBox.innerHTML = `
+                <p>Comments are only visible in <span class="maki-mode-text">Maki Mode</span>.</p>
+                <p>In <span class="maqqi-mode-text">Maqqi Mode</span>, this becomes a one-way contact form.</p>
+                <p>Enable <strong>Self-destruct</strong> to make your comment disappear after 24 hours.</p>
+            `;
+            infoBox.classList.add('visible');
+        }
+
         loadComments();
     } else {
         // Maqqi mode: Contact form only
@@ -1101,8 +1112,10 @@ function initScrollToTop() {
     });
 }
 
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', () => {
+/**
+ * Initialize the application
+ */
+function init() {
     // Initialize toggle first (needs to be visible before posts load)
     initToggle();
 
@@ -1123,4 +1136,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Load initial posts (always starts in default mode)
     loadPosts();
-});
+}
+
+// Initialize - handle case where DOM already loaded (fixes mobile race condition)
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+}
