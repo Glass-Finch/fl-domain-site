@@ -464,7 +464,7 @@ HAS GIF: ${hasGif ? 'Yes' : 'No'}
 
 Check against the strict ruleset. Fix minor issues yourself, or bounce back if major problems.`
 
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, _config, 3000)
+    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 3000)
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)

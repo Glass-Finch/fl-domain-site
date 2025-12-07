@@ -56,6 +56,7 @@ export const BLOG_CONFIG = {
             avatarZoom: '165%',
             avatarPosition: 'center 18%',
             sidebarBg: '/updates/images/sidebar-bg-all.png',
+            sidebarBgPosition: '48% top',  // Adjusted to align football player with Maki mode
             defaultLogoIndex: 0  // FuckTheSeahawks-1.png
         },
         maki: {
@@ -67,6 +68,7 @@ export const BLOG_CONFIG = {
             avatarZoom: '120%',
             avatarPosition: 'center 25%',
             sidebarBg: '/updates/images/sidebar-bg.png',
+            sidebarBgPosition: 'center top',  // Default position
             defaultLogoIndex: 1  // FuckTheSeahawks-2.png
         }
     }

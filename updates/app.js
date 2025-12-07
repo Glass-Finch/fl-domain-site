@@ -111,10 +111,11 @@ function updatePersona() {
         subtitle.textContent = config.subtitle;
     }
 
-    // Update sidebar background
+    // Update sidebar background (image and position for alignment)
     const sidebarBg = document.querySelector('.sidebar-bg');
     if (sidebarBg) {
         sidebarBg.style.backgroundImage = `url('${config.sidebarBg}')`;
+        sidebarBg.style.backgroundPosition = config.sidebarBgPosition || 'center top';
     }
 
     // Update logo to mode default
@@ -1080,6 +1081,9 @@ function initScrollToTop() {
 document.addEventListener('DOMContentLoaded', () => {
     // Initialize toggle first (needs to be visible before posts load)
     initToggle();
+
+    // Initialize persona (sets sidebar, info boxes, comment section for default mode)
+    updatePersona();
 
     // Initialize lightbox
     initLightbox();
