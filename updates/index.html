@@ -10,6 +10,52 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=UnifrakturMaguntia&family=Rubik+Puddles&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/updates/styles.css">
+
+    <!-- PRELOAD: Fetch data immediately while page loads -->
+    <script>
+    window.PRELOADED = { posts: null, comments: null, error: null, loading: true };
+
+    (async function preload() {
+        try {
+            // Load Supabase CDN if not already loaded
+            if (!window.supabase) {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+            }
+
+            const client = window.supabase.createClient(
+                'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
+                'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
+            );
+
+            // Fetch BOTH tables in parallel (default mode is maqqi = seahawks_posts)
+            const [postsRes, commentsRes] = await Promise.all([
+                client.from('seahawks_posts')
+                    .select('id,title,preview,content,published_at,featured_media')
+                    .order('published_at', { ascending: false })
+                    .range(0, 9),
+                client.from('seahawks_comments')
+                    .select('id,name,message,created_at,self_destruct,edited_at,is_deleted')
+                    .eq('is_deleted', false)
+                    .order('created_at', { ascending: false })
+            ]);
+
+            window.PRELOADED.posts = postsRes.data;
+            window.PRELOADED.comments = commentsRes.data;
+            window.PRELOADED.error = postsRes.error || commentsRes.error;
+        } catch (e) {
+            window.PRELOADED.error = e.message;
+            console.warn('Preload failed:', e.message);
+        } finally {
+            window.PRELOADED.loading = false;
+        }
+    })();
+    </script>
 </head>
 <body>
     <div class="layout">

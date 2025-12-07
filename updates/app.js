@@ -338,6 +338,18 @@ async function loadPosts(append = false) {
         }
     };
 
+    // CHECK PRELOADED DATA FIRST (for initial load in maqqi mode)
+    if (!append && currentMode === 'maqqi' && window.PRELOADED?.posts) {
+        postsData = window.PRELOADED.posts;
+        hasMorePosts = postsData.length === BLOG_CONFIG.postsPerPage;
+        currentOffset = BLOG_CONFIG.postsPerPage;
+        expandedPostId = null;
+        renderPostsList(postsData, false);
+        // Clear preloaded data so subsequent loads/mode switches fetch fresh
+        window.PRELOADED.posts = null;
+        return;
+    }
+
     try {
         // Show connecting message
         showLoading('Connecting to database...');
@@ -718,6 +730,54 @@ function initLightbox() {
 }
 
 /**
+ * Render comments to the container
+ * @param {Array} comments - Array of comment objects
+ * @param {HTMLElement} container - Container element
+ */
+function renderComments(comments, container) {
+    if (!comments || comments.length === 0) {
+        container.innerHTML = '<p class="no-comments">No comments yet. Be the first!</p>';
+        updateInfoBox(false);
+        return;
+    }
+
+    // Rainbow color count for cycling borders
+    const colorCount = 6;
+
+    // SVG icons for edit and delete
+    const editIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`;
+    const deleteIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+
+    container.innerHTML = comments.map((comment, index) => {
+        const { relative, exact } = formatDate(comment.created_at);
+        const isEphemeral = comment.self_destruct;
+        const ephemeralBadge = isEphemeral ? '<span class="comment-ephemeral-badge">(expires)</span>' : '';
+        const editedBadge = comment.edited_at ? '<span class="comment-edited">(edited)</span>' : '';
+        const colorClass = `color-${index % colorCount}`;
+
+        return `
+            <div class="comment-item ${colorClass}${isEphemeral ? ' self-destruct' : ''}" id="comment-${comment.id}" data-id="${comment.id}">
+                <div class="comment-header">
+                    <span class="comment-author">${escapeHtml(comment.name || 'Anonymous')}${ephemeralBadge}${editedBadge}</span>
+                    <span class="comment-time" title="${exact}">${relative}</span>
+                </div>
+                <div class="comment-body" id="comment-body-${comment.id}">${escapeHtml(comment.message)}</div>
+                <div class="comment-actions">
+                    <button class="comment-action-btn edit" onclick="window.editComment('${comment.id}')" title="Edit">
+                        ${editIcon} Edit
+                    </button>
+                    <button class="comment-action-btn delete" onclick="window.deleteComment('${comment.id}')" title="Delete">
+                        ${deleteIcon} Delete
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    updateInfoBox(true);
+}
+
+/**
  * Load comments from database (Maki mode only)
  */
 async function loadComments() {
@@ -725,6 +785,14 @@ async function loadComments() {
 
     const container = document.getElementById('comments-list');
     if (!container) return;
+
+    // CHECK PRELOADED DATA FIRST
+    if (window.PRELOADED?.comments) {
+        renderComments(window.PRELOADED.comments, container);
+        // Clear preloaded data so subsequent loads fetch fresh
+        window.PRELOADED.comments = null;
+        return;
+    }
 
     try {
         // Show loading state first
@@ -749,46 +817,7 @@ async function loadComments() {
 
         if (error) throw error;
 
-        if (!comments || comments.length === 0) {
-            container.innerHTML = '<p class="no-comments">No comments yet. Be the first!</p>';
-            updateInfoBox(false);
-            return;
-        }
-
-        // Rainbow color count for cycling borders
-        const colorCount = 6;
-
-        container.innerHTML = comments.map((comment, index) => {
-            const { relative, exact } = formatDate(comment.created_at);
-            const isEphemeral = comment.self_destruct;
-            const ephemeralBadge = isEphemeral ? '<span class="comment-ephemeral-badge">(expires)</span>' : '';
-            const editedBadge = comment.edited_at ? '<span class="comment-edited">(edited)</span>' : '';
-            const colorClass = `color-${index % colorCount}`;
-
-            // SVG icons for edit and delete
-            const editIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`;
-            const deleteIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
-
-            return `
-                <div class="comment-item ${colorClass}${isEphemeral ? ' self-destruct' : ''}" id="comment-${comment.id}" data-id="${comment.id}">
-                    <div class="comment-header">
-                        <span class="comment-author">${escapeHtml(comment.name || 'Anonymous')}${ephemeralBadge}${editedBadge}</span>
-                        <span class="comment-time" title="${exact}">${relative}</span>
-                    </div>
-                    <div class="comment-body" id="comment-body-${comment.id}">${escapeHtml(comment.message)}</div>
-                    <div class="comment-actions">
-                        <button class="comment-action-btn edit" onclick="window.editComment('${comment.id}')" title="Edit">
-                            ${editIcon} Edit
-                        </button>
-                        <button class="comment-action-btn delete" onclick="window.deleteComment('${comment.id}')" title="Delete">
-                            ${deleteIcon} Delete
-                        </button>
-                    </div>
-                </div>
-            `;
-        }).join('');
-
-        updateInfoBox(true);
+        renderComments(comments, container);
     } catch (error) {
         console.error('Failed to load comments:', error);
         container.innerHTML = '<p class="no-comments">Unable to load comments.</p>';
