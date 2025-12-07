@@ -159,13 +159,23 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         return;
     }
 
-    // Failsafe: Hide loading overlay after 5 seconds regardless of load state
+    // Track if we're redirecting - overlay should stay visible during redirects
+    let isRedirecting = false;
+
+    // Failsafe: Hide loading overlay after 5 seconds ONLY if not redirecting
     setTimeout(() => {
+        if (isRedirecting) return; // Don't hide during redirect
         const overlay = document.getElementById('loading-overlay');
         if (overlay && !overlay.classList.contains('hidden')) {
             overlay.classList.add('hidden');
         }
     }, 5000);
+
+    // Helper to redirect while keeping overlay visible
+    function redirectTo(url) {
+        isRedirecting = true;
+        window.location.href = url;
+    }
 
     // Load iframe URLs from database (with fallback to defaults)
     await loadIframeUrls();
@@ -185,7 +195,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
 
     // Seahawks domain redirect - also handled at Vercel edge level (vercel.json)
     if (isSeahawksDomain && isHomepage) {
-        window.location.href = '/updates/';
+        redirectTo('/updates/');
         return;
     }
 
@@ -194,10 +204,10 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
         if (!isCatDomain) {
             const deviceParam = urlParams.get('device');
-            const redirectUrl = deviceParam
+            const catRedirectUrl = deviceParam
                 ? `https://${CAT_REDIRECT_DOMAIN}?source=frank&device=${deviceParam}`
                 : `https://${CAT_REDIRECT_DOMAIN}?source=frank`;
-            window.location.href = redirectUrl;
+            redirectTo(catRedirectUrl);
             return;
         }
         // Cat on catmoodyisabusive.com gets the iframe experience
@@ -209,10 +219,10 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
             const frankRedirectUrl = DEVICE_CONFIGS.frank_redirect_from_cat_domain;
             if (frankRedirectUrl) {
                 const deviceParam = urlParams.get('device');
-                const redirectUrl = deviceParam
+                const frankFinalUrl = deviceParam
                     ? `${frankRedirectUrl}${frankRedirectUrl.includes('?') ? '&' : '?'}device=${deviceParam}`
                     : frankRedirectUrl;
-                window.location.href = redirectUrl;
+                redirectTo(frankFinalUrl);
                 return;
             }
         }
@@ -229,7 +239,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
                 try {
                     const targetHostname = new URL(otherDirectUrl).hostname;
                     if (targetHostname !== hostname) {
-                        window.location.href = otherDirectUrl;
+                        redirectTo(otherDirectUrl);
                         return;
                     }
                 } catch (e) {
