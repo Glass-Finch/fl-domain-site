@@ -6,7 +6,7 @@
 
 import { BLOG_CONFIG } from './config.js';
 import { getSupabase, formatDate, estimateReadTime, escapeHtml } from './utils.js';
-import { isFrank, isCat } from '/js/conditional-iframe.js';
+import { isFrank, isCat, loadDeviceConfigs } from '/js/conditional-iframe.js';
 import { LocationUtils, DeviceUtils } from '/shared/utils.js';
 
 // State
@@ -320,6 +320,18 @@ function withTimeout(promise, ms, operation = 'Operation') {
 }
 
 /**
+ * Wait for preload to complete (with max wait time)
+ * Fixes Safari incognito race condition where app.js runs before preload finishes
+ * @param {number} maxWaitMs - Maximum time to wait
+ */
+async function waitForPreload(maxWaitMs = 25000) {
+    const startTime = Date.now();
+    while (window.PRELOADED?.loading && Date.now() - startTime < maxWaitMs) {
+        await new Promise(r => setTimeout(r, 100)); // Check every 100ms
+    }
+}
+
+/**
  * Load posts from Supabase based on current mode
  * @param {boolean} append - If true, append to existing posts
  */
@@ -342,6 +354,12 @@ async function loadPosts(append = false) {
     if (BLOG_CONFIG.debug && window.PRELOADED?.error) {
         showError(`DEBUG: Preload error - ${window.PRELOADED.error}`);
         // Don't return - let it fall through to try fetching fresh
+    }
+
+    // WAIT for preload to complete before checking data (fixes Safari incognito race)
+    if (!append && currentMode === 'maqqi' && window.PRELOADED?.loading) {
+        showLoading('Loading posts...');
+        await waitForPreload(25000);
     }
 
     // CHECK PRELOADED DATA FIRST (for initial load in maqqi mode)
@@ -1229,8 +1247,12 @@ function initScrollToTop() {
 /**
  * Initialize the application
  */
-function init() {
-    // Initialize toggle first (needs to be visible before posts load)
+async function init() {
+    // Load device configs from database FIRST (needed for isFrank/isCat)
+    // This ensures toggle visibility works even if DB has different devices than defaults
+    await loadDeviceConfigs();
+
+    // Initialize toggle (needs device configs loaded first)
     initToggle();
 
     // Initialize persona (sets sidebar, info boxes, comment section for default mode)
