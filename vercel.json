@@ -1,19 +1,6 @@
 {
   "trailingSlash": false,
   "cleanUrls": true,
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "/updates/",
-      "has": [
-        {
-          "type": "host",
-          "value": "fucktheseahawks.com"
-        }
-      ],
-      "permanent": false
-    }
-  ],
   "rewrites": [
     {
       "source": "/stats",
