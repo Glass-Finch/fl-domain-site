@@ -50,7 +50,7 @@ export const BLOG_CONFIG = {
         maqqi: {
             table: 'seahawks_posts',
             authorPhoto: '/updates/images/maqqi.png',
-            authorName: 'Maqqi',
+            authorName: 'May "Maqqi" Q. Lück',
             authorTagline: 'Not an alien. Just asking questions.',
             subtitle: 'A sharp, stat-driven blog for everyone who loves beating Seattle.',
             avatarZoom: '165%',
