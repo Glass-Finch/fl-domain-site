@@ -304,10 +304,6 @@ function renderPostsList(posts, append = false) {
             </div>
         `);
     }
-
-    // Hide loading overlay after posts render
-    const overlay = document.getElementById('loading-overlay');
-    if (overlay) overlay.classList.add('hidden');
 }
 
 /**
@@ -342,31 +338,27 @@ async function loadPosts(append = false) {
         }
     };
 
-    // CHECK PRELOADED DATA FIRST (for initial load in maqqi mode)
-    if (!append && currentMode === 'maqqi' && window.PRELOADED) {
-        // WAIT for preload to complete (Chrome fix - modules may run before IIFE finishes)
-        if (window.PRELOADED.loading) {
-            showLoading('Loading...');
-            await new Promise(resolve => {
-                const check = () => {
-                    if (!window.PRELOADED.loading) resolve();
-                    else setTimeout(check, 50);
-                };
-                check();
-            });
-        }
+    // DEBUG: Show preload errors visually if debug mode enabled
+    if (BLOG_CONFIG.debug && window.PRELOADED?.error) {
+        showError(`DEBUG: Preload error - ${window.PRELOADED.error}`);
+        // Don't return - let it fall through to try fetching fresh
+    }
 
-        // Use preloaded data if available
-        if (window.PRELOADED.posts) {
-            postsData = window.PRELOADED.posts;
-            hasMorePosts = postsData.length === BLOG_CONFIG.postsPerPage;
-            currentOffset = BLOG_CONFIG.postsPerPage;
-            expandedPostId = null;
-            renderPostsList(postsData, false);
-            // Clear preloaded data so subsequent loads/mode switches fetch fresh
-            window.PRELOADED.posts = null;
-            return;
-        }
+    // CHECK PRELOADED DATA FIRST (for initial load in maqqi mode)
+    if (!append && currentMode === 'maqqi' && window.PRELOADED?.posts) {
+        postsData = window.PRELOADED.posts;
+        hasMorePosts = postsData.length === BLOG_CONFIG.postsPerPage;
+        currentOffset = BLOG_CONFIG.postsPerPage;
+        expandedPostId = null;
+        renderPostsList(postsData, false);
+        // Clear preloaded data so subsequent loads/mode switches fetch fresh
+        window.PRELOADED.posts = null;
+        return;
+    }
+
+    // DEBUG: Show if preload is still loading
+    if (BLOG_CONFIG.debug && window.PRELOADED?.loading) {
+        showLoading('DEBUG: Preload still in progress...');
     }
 
     try {
@@ -806,26 +798,11 @@ async function loadComments() {
     if (!container) return;
 
     // CHECK PRELOADED DATA FIRST
-    if (window.PRELOADED) {
-        // WAIT for preload to complete (Chrome fix - modules may run before IIFE finishes)
-        if (window.PRELOADED.loading) {
-            container.innerHTML = '<p class="no-comments">Loading...</p>';
-            await new Promise(resolve => {
-                const check = () => {
-                    if (!window.PRELOADED.loading) resolve();
-                    else setTimeout(check, 50);
-                };
-                check();
-            });
-        }
-
-        // Use preloaded data if available
-        if (window.PRELOADED.comments) {
-            renderComments(window.PRELOADED.comments, container);
-            // Clear preloaded data so subsequent loads fetch fresh
-            window.PRELOADED.comments = null;
-            return;
-        }
+    if (window.PRELOADED?.comments) {
+        renderComments(window.PRELOADED.comments, container);
+        // Clear preloaded data so subsequent loads fetch fresh
+        window.PRELOADED.comments = null;
+        return;
     }
 
     try {
