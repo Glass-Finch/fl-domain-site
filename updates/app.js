@@ -555,7 +555,14 @@ function expandPost(post) {
     if (thumbnailImg && featuredImageUrl && !hasDuplicate) {
         const figure = document.createElement('figure');
         figure.className = 'expanded-featured-figure';
-        figure.onclick = () => window.openLightbox(featuredImageUrl, featuredImageCaption || '');
+        figure.onclick = (e) => {
+            e.stopPropagation();
+            window.openLightbox(featuredImageUrl, featuredImageCaption || '');
+        };
+
+        // Remove the image's togglePost onclick (will be restored on collapse)
+        thumbnailImg.onclick = null;
+        thumbnailImg.removeAttribute('onclick');
 
         // Move the image into the figure
         thumbnailImg.parentNode.insertBefore(figure, thumbnailImg);
