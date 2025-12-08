@@ -907,6 +907,20 @@ body {
     .author-tagline {
         white-space: normal;
     }
+
+    /* Slightly smaller text on mobile */
+    .post-full-content p {
+        font-size: 0.85rem;
+        line-height: 1.7;
+    }
+
+    .post-full-content li {
+        font-size: 0.85rem;
+    }
+
+    .post-full-content blockquote {
+        font-size: 0.85rem;
+    }
 }
 
 @media (max-width: 480px) {
