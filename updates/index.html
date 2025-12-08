@@ -158,11 +158,17 @@
     </div>
 
     <!-- Lightbox Modal for full-size images -->
+    <!-- Lightbox with gesture support -->
     <div class="lightbox-modal" id="lightbox-modal">
         <button class="lightbox-close" aria-label="Close">&times;</button>
-        <img class="lightbox-image" id="lightbox-image" src="" alt="">
+        <div class="lightbox-container" id="lightbox-container">
+            <img class="lightbox-image" id="lightbox-image" src="" alt="">
+        </div>
         <div class="lightbox-caption" id="lightbox-caption"></div>
+        <div class="lightbox-hint" id="lightbox-hint">Double-tap to zoom</div>
     </div>
+    <!-- Hammer.js for touch gestures -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
 
     <!-- Custom Confirm Modal -->
     <div class="confirm-modal-overlay" id="confirm-modal">

@@ -298,5 +298,18 @@ function determineDeviceType(deviceInfo) {
     return 'other';
 }
 
+// Domain detection helpers (exported for testing)
+export function isSeahawksDomain(hostname) {
+    return hostname.includes(SEAHAWKS_DOMAIN);
+}
+
+export function isCatRedirectDomain(hostname) {
+    return hostname.includes(CAT_REDIRECT_DOMAIN);
+}
+
+export function isFrankPrimaryDomain(hostname) {
+    return hostname.includes(FRANK_PRIMARY_DOMAIN);
+}
+
 // Export device configs and loader for use by /updates/
 export { DEVICE_CONFIGS, loadIframeUrls as loadDeviceConfigs };
