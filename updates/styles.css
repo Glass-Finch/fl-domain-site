@@ -910,16 +910,16 @@ body {
 
     /* Slightly smaller text on mobile */
     .post-full-content p {
-        font-size: 0.85rem;
-        line-height: 1.7;
+        font-size: 0.875rem;
+        line-height: 1.75;
     }
 
     .post-full-content li {
-        font-size: 0.85rem;
+        font-size: 0.875rem;
     }
 
     .post-full-content blockquote {
-        font-size: 0.85rem;
+        font-size: 0.875rem;
     }
 }
 
