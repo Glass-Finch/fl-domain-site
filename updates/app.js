@@ -712,6 +712,7 @@ function initToggle() {
 /**
  * Lightbox Module
  * Handles full-size image viewing with gesture support (zoom, pan, swipe-to-dismiss)
+ * Supports gallery navigation for WordPress gallery blocks
  */
 const Lightbox = (() => {
     // Cached DOM elements (populated on init)
@@ -720,13 +721,15 @@ const Lightbox = (() => {
     let hammerInstance = null;
     let isInitialized = false;
 
-    // Zoom/pan state
+    // Zoom/pan/gallery state
     let state = {
         scale: 1,
-        baseScale: 1, // For pinch gestures
+        baseScale: 1,
         translateX: 0,
         translateY: 0,
-        isZoomed: false
+        isZoomed: false,
+        gallery: null,      // Array of {src, caption} or null for single image
+        galleryIndex: 0
     };
 
     /**
@@ -738,16 +741,32 @@ const Lightbox = (() => {
             image: document.getElementById('lightbox-image'),
             caption: document.getElementById('lightbox-caption'),
             hint: document.getElementById('lightbox-hint'),
-            container: document.getElementById('lightbox-container')
+            container: document.getElementById('lightbox-container'),
+            prevBtn: document.getElementById('lightbox-prev'),
+            nextBtn: document.getElementById('lightbox-next'),
+            counter: document.getElementById('lightbox-counter')
         };
         return elements.modal && elements.image && elements.container;
     }
 
     /**
-     * Reset state to defaults
+     * Reset zoom/pan state (not gallery)
+     */
+    function resetZoomState() {
+        state.scale = 1;
+        state.baseScale = 1;
+        state.translateX = 0;
+        state.translateY = 0;
+        state.isZoomed = false;
+    }
+
+    /**
+     * Reset all state including gallery
      */
     function resetState() {
-        state = { scale: 1, baseScale: 1, translateX: 0, translateY: 0, isZoomed: false };
+        resetZoomState();
+        state.gallery = null;
+        state.galleryIndex = 0;
     }
 
     /**
@@ -760,37 +779,105 @@ const Lightbox = (() => {
     }
 
     /**
-     * Open lightbox with specified image
+     * Show image in lightbox (DRY helper for open/navigate)
      */
-    function open(src, captionText = '') {
-        if (!elements && !cacheElements()) return;
+    function showImage(src, caption) {
+        elements.image.src = src;
+        elements.caption.textContent = caption;
+        elements.caption.classList.remove('hidden');
+        elements.image.classList.remove('zoomed', 'panning');
+        elements.image.style.transform = '';
+        resetZoomState();
+    }
 
-        // Clear any pending hint timeout
+    /**
+     * Update gallery navigation UI (arrows + counter)
+     */
+    function updateNavUI() {
+        const hasGallery = state.gallery && state.gallery.length > 1;
+
+        // Show/hide prev button
+        elements.prevBtn?.classList.toggle('visible', hasGallery && state.galleryIndex > 0);
+
+        // Show/hide next button
+        elements.nextBtn?.classList.toggle('visible', hasGallery && state.galleryIndex < state.gallery.length - 1);
+
+        // Update counter
+        if (elements.counter) {
+            if (hasGallery) {
+                elements.counter.textContent = `${state.galleryIndex + 1} / ${state.gallery.length}`;
+                elements.counter.classList.add('visible');
+            } else {
+                elements.counter.classList.remove('visible');
+            }
+        }
+    }
+
+    /**
+     * Navigate gallery by direction (-1 = prev, 1 = next)
+     */
+    function navigateGallery(direction) {
+        if (!state.gallery || state.gallery.length <= 1) return;
+
+        const newIndex = state.galleryIndex + direction;
+        if (newIndex < 0 || newIndex >= state.gallery.length) return;
+
+        state.galleryIndex = newIndex;
+        const item = state.gallery[state.galleryIndex];
+        showImage(item.src, item.caption);
+        updateNavUI();
+    }
+
+    /**
+     * Prepare lightbox modal (shared by open and openGallery)
+     */
+    function prepareModal() {
         if (hintTimeout) {
             clearTimeout(hintTimeout);
             hintTimeout = null;
         }
 
-        // Set image and caption
-        elements.image.src = src;
-        elements.caption.textContent = captionText;
-
-        // Reset visual state
-        elements.image.classList.remove('zoomed', 'panning');
-        elements.image.style.transform = '';
-        elements.caption.classList.remove('hidden');
         elements.container.style.transform = '';
         elements.container.style.opacity = '';
         elements.container.classList.remove('swiping', 'dismissing');
 
-        // Show hint briefly on mobile (touch devices)
+        // Show hint briefly on mobile
         if (elements.hint && 'ontouchstart' in window) {
             elements.hint.classList.remove('hidden');
             hintTimeout = setTimeout(() => elements.hint.classList.add('hidden'), 2500);
         }
 
         elements.modal.classList.add('active');
-        resetState();
+    }
+
+    /**
+     * Open lightbox with single image (no gallery)
+     */
+    function open(src, captionText = '') {
+        if (!elements && !cacheElements()) return;
+
+        state.gallery = null;
+        state.galleryIndex = 0;
+
+        prepareModal();
+        showImage(src, captionText);
+        updateNavUI();
+    }
+
+    /**
+     * Open lightbox with gallery of images
+     */
+    function openGallery(images, startIndex = 0) {
+        if (!elements && !cacheElements()) return;
+        if (!images || images.length === 0) return;
+
+        state.gallery = images;
+        state.galleryIndex = Math.min(startIndex, images.length - 1);
+
+        prepareModal();
+        const item = state.gallery[state.galleryIndex];
+        showImage(item.src, item.caption);
+        updateNavUI();
     }
 
     /**
@@ -811,6 +898,12 @@ const Lightbox = (() => {
         elements.container.style.opacity = '';
         elements.container.classList.remove('swiping', 'dismissing');
         elements.modal.classList.remove('active');
+
+        // Hide gallery nav elements
+        elements.prevBtn?.classList.remove('visible');
+        elements.nextBtn?.classList.remove('visible');
+        elements.counter?.classList.remove('visible');
+
         resetState();
     }
 
@@ -819,8 +912,8 @@ const Lightbox = (() => {
      */
     function handleDoubleTap(e) {
         if (state.isZoomed) {
-            // Zoom out
-            resetState();
+            // Zoom out (keep gallery state)
+            resetZoomState();
             elements.image.classList.remove('zoomed');
         } else {
             // Zoom in 2.5x centered on tap point
@@ -894,7 +987,16 @@ const Lightbox = (() => {
             elements.container.classList.remove('swiping');
 
             if (!state.isZoomed) {
-                // Dismiss if swiped far/fast enough
+                // Gallery navigation: horizontal swipe (when gallery active)
+                if (state.gallery && state.gallery.length > 1 && Math.abs(e.deltaX) > 80 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                    if (e.deltaX < -80) navigateGallery(1);   // swipe left = next
+                    if (e.deltaX > 80) navigateGallery(-1);   // swipe right = prev
+                    elements.container.style.transform = '';
+                    elements.container.style.opacity = '';
+                    return;
+                }
+
+                // Dismiss if swiped far/fast enough (vertical)
                 if (e.deltaY > 100 || (e.velocityY > 0.5 && e.deltaY > 30)) {
                     elements.container.classList.add('dismissing');
                     elements.container.style.transform = 'translateY(100vh)';
@@ -937,6 +1039,19 @@ const Lightbox = (() => {
     }
 
     /**
+     * Collect gallery images from a wp-block-gallery container
+     */
+    function collectGalleryImages(gallery, clickedImg) {
+        const images = Array.from(gallery.querySelectorAll('img'));
+        const galleryData = images.map(img => ({
+            src: img.src,
+            caption: img.closest('figure')?.querySelector('figcaption, .wp-element-caption')?.textContent || ''
+        }));
+        const index = images.indexOf(clickedImg);
+        return { galleryData, index };
+    }
+
+    /**
      * Initialize lightbox (call once on page load)
      */
     function init() {
@@ -952,7 +1067,18 @@ const Lightbox = (() => {
         document.addEventListener('click', (e) => {
             // Images in post content
             if (e.target.matches('.post-full-content img')) {
-                const figcaption = e.target.closest('figure')?.querySelector('figcaption');
+                // Check if image is part of a WordPress gallery
+                const gallery = e.target.closest('.wp-block-gallery');
+                if (gallery) {
+                    const { galleryData, index } = collectGalleryImages(gallery, e.target);
+                    if (galleryData.length > 1) {
+                        openGallery(galleryData, index);
+                        e.preventDefault();
+                        return;
+                    }
+                }
+                // Single image (not in gallery or gallery has only 1 image)
+                const figcaption = e.target.closest('figure')?.querySelector('figcaption, .wp-element-caption');
                 open(e.target.src, figcaption?.textContent || '');
                 e.preventDefault();
                 return;
@@ -964,6 +1090,17 @@ const Lightbox = (() => {
                 const figure = figcaption.closest('figure, .expanded-featured-figure');
                 const img = figure?.querySelector('img');
                 if (img) {
+                    // Check if this caption's image is part of a gallery
+                    const gallery = img.closest('.wp-block-gallery');
+                    if (gallery) {
+                        const { galleryData, index } = collectGalleryImages(gallery, img);
+                        if (galleryData.length > 1) {
+                            openGallery(galleryData, index);
+                            e.preventDefault();
+                            e.stopPropagation();
+                            return;
+                        }
+                    }
                     open(img.src, figcaption.textContent || '');
                     e.preventDefault();
                     e.stopPropagation();
@@ -971,27 +1108,44 @@ const Lightbox = (() => {
             }
         });
 
-        // Close handlers
+        // Close and nav button handlers
         elements.modal.addEventListener('click', (e) => {
+            // Close button or click on backdrop
             if (e.target.matches('.lightbox-close') || e.target === elements.modal) {
                 close();
+                return;
             }
-            // Desktop fallback: click image to close when not using touch
-            if (e.target === elements.image && !state.isZoomed && !('ontouchstart' in window)) {
+            // Nav buttons
+            if (e.target.closest('.lightbox-prev')) {
+                navigateGallery(-1);
+                return;
+            }
+            if (e.target.closest('.lightbox-next')) {
+                navigateGallery(1);
+                return;
+            }
+            // Desktop fallback: click image to close when not using touch and not in gallery
+            if (e.target === elements.image && !state.isZoomed && !('ontouchstart' in window) && !state.gallery) {
                 close();
             }
         });
 
-        // Escape key
+        // Keyboard navigation
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && elements.modal.classList.contains('active')) {
+            if (!elements.modal.classList.contains('active')) return;
+
+            if (e.key === 'Escape') {
                 close();
+            } else if (e.key === 'ArrowLeft') {
+                navigateGallery(-1);
+            } else if (e.key === 'ArrowRight') {
+                navigateGallery(1);
             }
         });
     }
 
     // Public API
-    return { init, open, close };
+    return { init, open, openGallery, close, navigate: navigateGallery };
 })();
 
 // Legacy function wrappers for backward compatibility
