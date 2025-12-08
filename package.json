@@ -4,11 +4,14 @@
     "luxon": "^3.7.2"
   },
   "devDependencies": {
-    "vitest": "^2.0.0",
-    "jsdom": "^24.0.0"
+    "dotenv": "^16.6.1",
+    "jsdom": "^24.0.0",
+    "vitest": "^2.0.0"
   },
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run --exclude 'tests/integration/**'",
+    "test:watch": "vitest --exclude 'tests/integration/**'",
+    "test:integration": "vitest run tests/integration/",
+    "test:all": "vitest run"
   }
 }

@@ -710,76 +710,301 @@ function initToggle() {
 }
 
 /**
- * Open lightbox with specified image
- * @param {string} src - Image source URL
- * @param {string} captionText - Caption text
+ * Lightbox Module
+ * Handles full-size image viewing with gesture support (zoom, pan, swipe-to-dismiss)
  */
+const Lightbox = (() => {
+    // Cached DOM elements (populated on init)
+    let elements = null;
+    let hintTimeout = null;
+    let hammerInstance = null;
+    let isInitialized = false;
+
+    // Zoom/pan state
+    let state = {
+        scale: 1,
+        baseScale: 1, // For pinch gestures
+        translateX: 0,
+        translateY: 0,
+        isZoomed: false
+    };
+
+    /**
+     * Cache DOM elements once
+     */
+    function cacheElements() {
+        elements = {
+            modal: document.getElementById('lightbox-modal'),
+            image: document.getElementById('lightbox-image'),
+            caption: document.getElementById('lightbox-caption'),
+            hint: document.getElementById('lightbox-hint'),
+            container: document.getElementById('lightbox-container')
+        };
+        return elements.modal && elements.image && elements.container;
+    }
+
+    /**
+     * Reset state to defaults
+     */
+    function resetState() {
+        state = { scale: 1, baseScale: 1, translateX: 0, translateY: 0, isZoomed: false };
+    }
+
+    /**
+     * Apply current transform to image
+     */
+    function applyTransform() {
+        if (elements?.image) {
+            elements.image.style.transform = `translate(${state.translateX}px, ${state.translateY}px) scale(${state.scale})`;
+        }
+    }
+
+    /**
+     * Open lightbox with specified image
+     */
+    function open(src, captionText = '') {
+        if (!elements && !cacheElements()) return;
+
+        // Clear any pending hint timeout
+        if (hintTimeout) {
+            clearTimeout(hintTimeout);
+            hintTimeout = null;
+        }
+
+        // Set image and caption
+        elements.image.src = src;
+        elements.caption.textContent = captionText;
+
+        // Reset visual state
+        elements.image.classList.remove('zoomed', 'panning');
+        elements.image.style.transform = '';
+        elements.caption.classList.remove('hidden');
+        elements.container.style.transform = '';
+        elements.container.style.opacity = '';
+        elements.container.classList.remove('swiping', 'dismissing');
+
+        // Show hint briefly on mobile (touch devices)
+        if (elements.hint && 'ontouchstart' in window) {
+            elements.hint.classList.remove('hidden');
+            hintTimeout = setTimeout(() => elements.hint.classList.add('hidden'), 2500);
+        }
+
+        elements.modal.classList.add('active');
+        resetState();
+    }
+
+    /**
+     * Close lightbox and reset state
+     */
+    function close() {
+        if (!elements) return;
+
+        // Clear hint timeout
+        if (hintTimeout) {
+            clearTimeout(hintTimeout);
+            hintTimeout = null;
+        }
+
+        elements.image.classList.remove('zoomed', 'panning');
+        elements.image.style.transform = '';
+        elements.container.style.transform = '';
+        elements.container.style.opacity = '';
+        elements.container.classList.remove('swiping', 'dismissing');
+        elements.modal.classList.remove('active');
+        resetState();
+    }
+
+    /**
+     * Toggle zoom on double-tap
+     */
+    function handleDoubleTap(e) {
+        if (state.isZoomed) {
+            // Zoom out
+            resetState();
+            elements.image.classList.remove('zoomed');
+        } else {
+            // Zoom in 2.5x centered on tap point
+            const rect = elements.image.getBoundingClientRect();
+            const tapX = e.center.x - rect.left;
+            const tapY = e.center.y - rect.top;
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+
+            state.scale = 2.5;
+            state.baseScale = 2.5;
+            state.translateX = (centerX - tapX) * 1.5;
+            state.translateY = (centerY - tapY) * 1.5;
+            state.isZoomed = true;
+            elements.image.classList.add('zoomed');
+        }
+        applyTransform();
+    }
+
+    /**
+     * Initialize Hammer.js gestures
+     */
+    function initGestures() {
+        if (typeof Hammer === 'undefined' || !elements?.container) return;
+
+        hammerInstance = new Hammer(elements.container);
+        hammerInstance.get('pinch').set({ enable: true });
+        hammerInstance.get('pan').set({ direction: Hammer.DIRECTION_ALL });
+
+        // Double-tap to zoom
+        hammerInstance.on('doubletap', handleDoubleTap);
+
+        // Single tap to toggle caption (only when not zoomed)
+        hammerInstance.on('tap', () => {
+            if (!state.isZoomed) {
+                elements.caption.classList.toggle('hidden');
+            }
+        });
+
+        // Pan handling
+        let lastDeltaX = 0, lastDeltaY = 0;
+
+        hammerInstance.on('panstart', () => {
+            if (state.isZoomed) {
+                elements.image.classList.add('panning');
+                lastDeltaX = 0;
+                lastDeltaY = 0;
+            } else {
+                elements.container.classList.add('swiping');
+            }
+        });
+
+        hammerInstance.on('panmove', (e) => {
+            if (state.isZoomed) {
+                // Pan the zoomed image
+                state.translateX += e.deltaX - lastDeltaX;
+                state.translateY += e.deltaY - lastDeltaY;
+                lastDeltaX = e.deltaX;
+                lastDeltaY = e.deltaY;
+                applyTransform();
+            } else if (e.deltaY > 0) {
+                // Swipe down to dismiss
+                const opacity = Math.max(0, 1 - e.deltaY / 300);
+                elements.container.style.transform = `translateY(${e.deltaY}px)`;
+                elements.container.style.opacity = opacity;
+            }
+        });
+
+        hammerInstance.on('panend', (e) => {
+            elements.image.classList.remove('panning');
+            elements.container.classList.remove('swiping');
+
+            if (!state.isZoomed) {
+                // Dismiss if swiped far/fast enough
+                if (e.deltaY > 100 || (e.velocityY > 0.5 && e.deltaY > 30)) {
+                    elements.container.classList.add('dismissing');
+                    elements.container.style.transform = 'translateY(100vh)';
+                    setTimeout(close, 200);
+                } else {
+                    // Snap back
+                    elements.container.style.transform = '';
+                    elements.container.style.opacity = '';
+                }
+            }
+        });
+
+        // Pinch to zoom
+        hammerInstance.on('pinchstart', () => {
+            state.baseScale = state.scale;
+            elements.image.classList.add('panning');
+        });
+
+        hammerInstance.on('pinchmove', (e) => {
+            // e.scale is cumulative during gesture, so multiply by baseScale
+            const newScale = Math.min(Math.max(state.baseScale * e.scale, 0.5), 5);
+            elements.image.style.transform = `translate(${state.translateX}px, ${state.translateY}px) scale(${newScale})`;
+        });
+
+        hammerInstance.on('pinchend', (e) => {
+            state.scale = Math.min(Math.max(state.baseScale * e.scale, 1), 5);
+            state.baseScale = state.scale;
+
+            if (state.scale <= 1) {
+                resetState();
+                elements.image.classList.remove('zoomed');
+            } else {
+                state.isZoomed = true;
+                elements.image.classList.add('zoomed');
+            }
+
+            elements.image.classList.remove('panning');
+            applyTransform();
+        });
+    }
+
+    /**
+     * Initialize lightbox (call once on page load)
+     */
+    function init() {
+        if (isInitialized) return;
+        if (!cacheElements()) return;
+
+        isInitialized = true;
+
+        // Initialize touch gestures if Hammer.js available
+        initGestures();
+
+        // Click handlers for opening lightbox (delegated to document)
+        document.addEventListener('click', (e) => {
+            // Images in post content
+            if (e.target.matches('.post-full-content img')) {
+                const figcaption = e.target.closest('figure')?.querySelector('figcaption');
+                open(e.target.src, figcaption?.textContent || '');
+                e.preventDefault();
+                return;
+            }
+
+            // Captions (mobile accessibility)
+            const figcaption = e.target.closest('.post-full-content figcaption, .post-full-content .wp-element-caption, .expanded-featured-caption');
+            if (figcaption) {
+                const figure = figcaption.closest('figure, .expanded-featured-figure');
+                const img = figure?.querySelector('img');
+                if (img) {
+                    open(img.src, figcaption.textContent || '');
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+        });
+
+        // Close handlers
+        elements.modal.addEventListener('click', (e) => {
+            if (e.target.matches('.lightbox-close') || e.target === elements.modal) {
+                close();
+            }
+            // Desktop fallback: click image to close when not using touch
+            if (e.target === elements.image && !state.isZoomed && !('ontouchstart' in window)) {
+                close();
+            }
+        });
+
+        // Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && elements.modal.classList.contains('active')) {
+                close();
+            }
+        });
+    }
+
+    // Public API
+    return { init, open, close };
+})();
+
+// Legacy function wrappers for backward compatibility
 function openLightbox(src, captionText = '') {
-    const modal = document.getElementById('lightbox-modal');
-    const modalImg = document.getElementById('lightbox-image');
-    const caption = document.getElementById('lightbox-caption');
-
-    if (!modal || !modalImg) return;
-
-    modalImg.src = src;
-    caption.textContent = captionText;
-    modal.classList.add('active');
+    Lightbox.open(src, captionText);
 }
 
-/**
- * Initialize lightbox for full-size image viewing
- */
+function closeLightbox() {
+    Lightbox.close();
+}
+
 function initLightbox() {
-    const modal = document.getElementById('lightbox-modal');
-    const modalImg = document.getElementById('lightbox-image');
-    const caption = document.getElementById('lightbox-caption');
-
-    if (!modal || !modalImg) return;
-
-    // Delegate click handler for images in post content
-    document.addEventListener('click', (e) => {
-        if (e.target.matches('.post-full-content img')) {
-            const img = e.target;
-            // Use the largest available source
-            modalImg.src = img.src;
-            // Try to get caption from figcaption
-            const figcaption = img.closest('figure')?.querySelector('figcaption');
-            caption.textContent = figcaption?.textContent || '';
-            modal.classList.add('active');
-            e.preventDefault();
-        }
-    });
-
-    // Delegate click handler for captions to open lightbox (mobile accessibility)
-    document.addEventListener('click', (e) => {
-        const figcaption = e.target.closest('.post-full-content figcaption, .post-full-content .wp-element-caption, .expanded-featured-caption');
-        if (figcaption) {
-            // Find the associated image
-            const figure = figcaption.closest('figure, .expanded-featured-figure');
-            const img = figure?.querySelector('img');
-            if (img) {
-                modalImg.src = img.src;
-                caption.textContent = figcaption.textContent || '';
-                modal.classList.add('active');
-                e.preventDefault();
-                e.stopPropagation();
-            }
-        }
-    });
-
-    // Close on click outside image, on image itself, or X button (mobile accessibility)
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal || e.target.matches('.lightbox-close') || e.target === modalImg) {
-            modal.classList.remove('active');
-        }
-    });
-
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('active')) {
-            modal.classList.remove('active');
-        }
-    });
+    Lightbox.init();
 }
 
 /**
@@ -1235,6 +1460,7 @@ window.togglePost = togglePost;
 window.loadMorePosts = loadMorePosts;
 window.cycleLogo = cycleLogo;
 window.openLightbox = openLightbox;
+window.closeLightbox = closeLightbox;
 window.editComment = editComment;
 window.saveEdit = saveEdit;
 window.cancelEdit = cancelEdit;
