@@ -364,6 +364,7 @@ body {
     max-height: 80vh;
     object-fit: contain;
     border-radius: 4px;
+    cursor: pointer;
 }
 
 .lightbox-caption {
@@ -644,6 +645,7 @@ body {
     color: rgba(255, 255, 255, 0.95);
     text-align: center;
     font-style: italic;
+    cursor: pointer;
 }
 
 /* Hide preview and reduce spacing when expanded */
@@ -782,6 +784,19 @@ body {
     text-align: center;
     font-style: italic;
     border-radius: 0 0 8px 8px;
+    cursor: pointer;
+}
+
+/* Truncate captions on mobile to prevent overflow */
+@media (max-width: 768px) {
+    .post-full-content figcaption,
+    .post-full-content .wp-element-caption,
+    .expanded-featured-caption {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 1.5rem 0.75rem 0.5rem;
+    }
 }
 
 /* Gallery images with captions */
