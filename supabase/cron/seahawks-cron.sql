@@ -67,12 +67,12 @@ SELECT cron.unschedule('generate-seahawks-post') WHERE EXISTS (
     SELECT 1 FROM cron.job WHERE jobname = 'generate-seahawks-post'
 );
 
--- Schedule: Run every 20 minutes at :10, :30, :50
--- (offset from WordPress sync which runs at :00, :20, :40)
--- The edge function has timing logic to skip if posted too recently
+-- Schedule: Run every 6 hours (to match minHoursBetweenPosts and prevent race conditions)
+-- Times: 2am, 8am, 2pm, 8pm PST (offset by 10 minutes from hour)
+-- The edge function has timing logic as backup, but this prevents race conditions
 SELECT cron.schedule(
     'generate-seahawks-post',
-    '10,30,50 * * * *',
+    '10 2,8,14,20 * * *',
     $$SELECT invoke_seahawks_post_generation()$$
 );
 

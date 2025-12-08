@@ -49,6 +49,7 @@
                 Promise.all([
                     client.from('seahawks_posts')
                         .select('id,title,preview,content,published_at,featured_media')
+                        .eq('visible', true)  // Only show visible posts
                         .order('published_at', { ascending: false })
                         .range(0, 9),
                     client.from('seahawks_comments')

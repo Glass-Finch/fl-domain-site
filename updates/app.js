@@ -400,13 +400,23 @@ async function loadPosts(append = false) {
         // Show fetching message
         showLoading('Fetching posts...');
 
+        // Build query - add visibility filter for seahawks_posts (Maqqi mode)
+        let query = client
+            .from(config.table)
+            .select('*');
+
+        // Only show visible posts in Maqqi mode (seahawks_posts has visibility column)
+        if (currentMode === 'maqqi') {
+            query = query.eq('visible', true);
+        }
+
+        query = query
+            .order('published_at', { ascending: false })
+            .range(currentOffset, currentOffset + limit - 1);
+
         // Wrap query with 15 second timeout
         const { data: posts, error } = await withTimeout(
-            client
-                .from(config.table)
-                .select('*')
-                .order('published_at', { ascending: false })
-                .range(currentOffset, currentOffset + limit - 1),
+            query,
             15000,
             'Database query'
         );
