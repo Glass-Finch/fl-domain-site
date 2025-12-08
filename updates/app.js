@@ -743,9 +743,26 @@ function initLightbox() {
         }
     });
 
-    // Close on click outside image or X button
+    // Delegate click handler for captions to open lightbox (mobile accessibility)
+    document.addEventListener('click', (e) => {
+        const figcaption = e.target.closest('.post-full-content figcaption, .post-full-content .wp-element-caption, .expanded-featured-caption');
+        if (figcaption) {
+            // Find the associated image
+            const figure = figcaption.closest('figure, .expanded-featured-figure');
+            const img = figure?.querySelector('img');
+            if (img) {
+                modalImg.src = img.src;
+                caption.textContent = figcaption.textContent || '';
+                modal.classList.add('active');
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }
+    });
+
+    // Close on click outside image, on image itself, or X button (mobile accessibility)
     modal.addEventListener('click', (e) => {
-        if (e.target === modal || e.target.matches('.lightbox-close')) {
+        if (e.target === modal || e.target.matches('.lightbox-close') || e.target === modalImg) {
             modal.classList.remove('active');
         }
     });
