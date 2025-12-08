@@ -826,20 +826,16 @@ body {
     display: block;
 }
 
-/* Video captions - same overlay style as images */
+/* Video captions - positioned below (not overlay) to avoid covering controls */
 .post-full-content .wp-block-video figcaption,
 .post-full-content .wp-block-embed figcaption {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 2rem 1rem 0.75rem;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
+    position: relative;
+    padding: 0.75rem 0.5rem;
+    background: transparent;
     font-size: 0.85rem;
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--text-secondary);
     text-align: center;
     font-style: italic;
-    border-radius: 0 0 8px 8px;
 }
 
 /* WordPress Separator */
