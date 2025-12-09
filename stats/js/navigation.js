@@ -58,6 +58,7 @@ export function switchSection(section) {
         devices: 'Device & Browser Analysis',
         interactions: 'User Interactions',
         quotes: 'Daily Quotes',
+        'football-blog': 'Football Blog',
         'banner-edits': 'Banner Edits',
         'visitor-logs': 'Visitor Logs',
         settings: 'Dashboard Settings'
@@ -85,6 +86,13 @@ export function switchSection(section) {
     if (section === 'settings') {
         import('./iframe-settings.js').then(module => {
             module.loadIframeSettings();
+        });
+    }
+
+    // Load football blog data when switching to football blog section
+    if (section === 'football-blog') {
+        import('./football-blog.js').then(module => {
+            module.loadFootballBlogData();
         });
     }
 
