@@ -22,6 +22,33 @@ const formatDate = (dateString) => {
     return DateUtils.formatDateWithTimezone(dateString).replace(/, \d{1,2}:\d{2}\s?(AM|PM)?/, '');
 };
 
+// Constants for truncation
+const MAX_TITLE_LENGTH = 40;
+const MAX_PREVIEW_LENGTH_DESKTOP = 60;
+const MAX_PREVIEW_LENGTH_MOBILE = 100;
+
+/**
+ * Create a status badge HTML for post visibility
+ * @param {boolean} visible - Whether the post is published
+ * @returns {string} HTML string for the badge
+ */
+function createStatusBadge(visible) {
+    return visible
+        ? '<span class="px-2 py-1 text-xs bg-brand-green bg-opacity-20 text-brand-green rounded-full">Published</span>'
+        : '<span class="px-2 py-1 text-xs bg-brand-orange bg-opacity-20 text-brand-orange rounded-full">Pending</span>';
+}
+
+/**
+ * Truncate text to a maximum length with ellipsis
+ * @param {string} text - Text to truncate
+ * @param {number} maxLength - Maximum length
+ * @returns {string} Truncated text
+ */
+function truncateText(text, maxLength) {
+    if (!text) return '';
+    return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+}
+
 export async function loadFootballBlogData() {
     if (isLoading) return;
     isLoading = true;
@@ -126,14 +153,8 @@ function displayPostsTable(posts) {
             const card = document.createElement('div');
             card.className = 'bg-dark-elevated border border-dark-border rounded-lg p-4 space-y-3';
 
-            const statusBadge = post.visible
-                ? '<span class="px-2 py-1 text-xs bg-brand-green bg-opacity-20 text-brand-green rounded-full">Published</span>'
-                : '<span class="px-2 py-1 text-xs bg-brand-orange bg-opacity-20 text-brand-orange rounded-full">Pending</span>';
-
-            const truncatedPreview = post.preview?.length > 100
-                ? post.preview.substring(0, 100) + '...'
-                : post.preview || '';
-
+            const statusBadge = createStatusBadge(post.visible);
+            const truncatedPreview = truncateText(post.preview, MAX_PREVIEW_LENGTH_MOBILE);
             const dateStr = formatDate(post.created_at);
 
             card.innerHTML = `
@@ -164,18 +185,9 @@ function displayPostsTable(posts) {
             const row = document.createElement('tr');
             row.className = 'hover:bg-dark-elevated transition-colors';
 
-            const statusBadge = post.visible
-                ? '<span class="px-2 py-1 text-xs bg-brand-green bg-opacity-20 text-brand-green rounded-full">Published</span>'
-                : '<span class="px-2 py-1 text-xs bg-brand-orange bg-opacity-20 text-brand-orange rounded-full">Pending</span>';
-
-            const truncatedTitle = post.title?.length > 40
-                ? post.title.substring(0, 40) + '...'
-                : post.title || '';
-
-            const truncatedPreview = post.preview?.length > 60
-                ? post.preview.substring(0, 60) + '...'
-                : post.preview || '';
-
+            const statusBadge = createStatusBadge(post.visible);
+            const truncatedTitle = truncateText(post.title, MAX_TITLE_LENGTH);
+            const truncatedPreview = truncateText(post.preview, MAX_PREVIEW_LENGTH_DESKTOP);
             const dateStr = formatDate(post.created_at);
 
             row.innerHTML = `

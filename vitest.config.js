@@ -5,6 +5,12 @@ export default defineConfig({
         environment: 'jsdom',
         include: ['tests/**/*.test.js'],
         globals: true,
-        setupFiles: ['./tests/setup.js']
+        setupFiles: ['./tests/setup.js'],
+        coverage: {
+            provider: 'v8',
+            reporter: ['text', 'html'],
+            include: ['js/**/*.js', 'stats/js/**/*.js', 'shared/**/*.js'],
+            exclude: ['node_modules/**', 'tests/**', '**/*.config.js']
+        }
     }
 });

@@ -256,3 +256,141 @@ describe('Domain Detection', () => {
         expect(conditionalIframe.isFrankPrimaryDomain('fucktheseahawks.com')).toBe(false);
     });
 });
+
+describe('Test Device Expiration', () => {
+    let deviceDetector;
+    let conditionalIframe;
+
+    beforeEach(async () => {
+        vi.resetModules();
+        const detectorModule = await import('../js/device-detector.js');
+        deviceDetector = detectorModule.deviceDetector;
+        conditionalIframe = await import('../js/conditional-iframe.js');
+    });
+
+    it('expired test device is not recognized as Frank', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '16_0_0', // A test device iOS version
+            screen: '375x667',
+            fingerprint: '16_0_0_375x667',
+            isIOS: true
+        });
+
+        // Even with matching iosVersion, the default config only has 18_3_2
+        expect(conditionalIframe.isFrank()).toBe(false);
+    });
+
+    it('expired test device is not recognized as Cat', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '15_0_0', // An old test device
+            screen: '414x896',
+            fingerprint: '15_0_0_414x896',
+            isIOS: true
+        });
+
+        expect(conditionalIframe.isCat()).toBe(false);
+    });
+
+    it('non-array device config returns false for isFrank', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            screen: '375x667',
+            fingerprint: '18_3_2_375x667',
+            isIOS: true
+        });
+
+        // Temporarily corrupt the config
+        const originalFrankDevices = conditionalIframe.DEVICE_CONFIGS.frank_devices;
+        conditionalIframe.DEVICE_CONFIGS.frank_devices = null;
+
+        expect(conditionalIframe.isFrank()).toBe(false);
+
+        // Restore
+        conditionalIframe.DEVICE_CONFIGS.frank_devices = originalFrankDevices;
+    });
+});
+
+describe('Screen Resolution Matching', () => {
+    let deviceDetector;
+    let conditionalIframe;
+
+    beforeEach(async () => {
+        vi.resetModules();
+        const detectorModule = await import('../js/device-detector.js');
+        deviceDetector = detectorModule.deviceDetector;
+        conditionalIframe = await import('../js/conditional-iframe.js');
+    });
+
+    it('device with matching iOS but no screen requirement matches', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            screen: '999x999', // Different screen
+            fingerprint: '18_3_2_999x999',
+            isIOS: true
+        });
+
+        // Default config only checks iosVersion, not screen
+        expect(conditionalIframe.isFrank()).toBe(true);
+    });
+
+    it('device with both iOS and screen configured requires both to match', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            screen: '375x667',
+            fingerprint: '18_3_2_375x667',
+            isIOS: true
+        });
+
+        // Add screen requirement to config
+        const originalConfig = [...conditionalIframe.DEVICE_CONFIGS.frank_devices];
+        conditionalIframe.DEVICE_CONFIGS.frank_devices = [
+            { iosVersion: '18_3_2', screen: '375x667' }
+        ];
+
+        expect(conditionalIframe.isFrank()).toBe(true);
+
+        // Now test with mismatched screen
+        conditionalIframe.DEVICE_CONFIGS.frank_devices = [
+            { iosVersion: '18_3_2', screen: '414x896' }
+        ];
+
+        expect(conditionalIframe.isFrank()).toBe(false);
+
+        // Restore
+        conditionalIframe.DEVICE_CONFIGS.frank_devices = originalConfig;
+    });
+});
+
+describe('Default URL Behavior', () => {
+    let deviceDetector;
+    let conditionalIframe;
+
+    beforeEach(async () => {
+        vi.resetModules();
+        const detectorModule = await import('../js/device-detector.js');
+        deviceDetector = detectorModule.deviceDetector;
+        conditionalIframe = await import('../js/conditional-iframe.js');
+    });
+
+    it('returns default URL when no device matches', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '12_0_0', // Old unknown iOS
+            screen: '100x100',
+            fingerprint: '12_0_0_100x100',
+            isIOS: true
+        });
+
+        expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
+    });
+
+    it('frank_url is used when Frank device detected', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            screen: '375x667',
+            fingerprint: '18_3_2_375x667',
+            isIOS: true
+        });
+
+        expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
+    });
+});
