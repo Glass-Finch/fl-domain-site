@@ -106,15 +106,23 @@ npm run test:watch        # Watch mode
 ## Architecture
 
 ```
+/                       # Root HTML pages
+  cat-terms.html        # Static page (served at /cat-terms)
+  flying-monkey.html    # Static page (served at /flying-monkey)
 /js/                    # Core modules (device detection, routing, quotes)
 /updates/               # Blog system (Maqqi/Maki)
+  /posts/               # Individual post pages
 /stats/                 # Analytics dashboard
-  /js/visitor-logs/     # Session analysis, click events
-  /js/football-blog.js  # Blog post management
-/shared/                # Shared utilities
+  /js/                  # Dashboard modules
+    /visitor-logs/      # Session analysis, click events
+    utils.js            # Shared state, helpers (applyIPFilter, buildVisitorQuery, exportCSV)
+    football-blog.js    # Blog post management
+/shared/                # Shared utilities (DateUtils, DOMUtils, StorageUtils, etc.)
 /supabase/functions/    # Edge functions
 /tests/                 # Unit tests
-/tests/integration/     # Integration tests (real Supabase calls)
+  /integration/         # Integration tests (real Supabase calls)
+  /stats/               # Stats module tests
+  /updates/             # Updates module tests
 ```
 
 ## Testing Rules

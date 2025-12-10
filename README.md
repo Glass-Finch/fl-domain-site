@@ -16,17 +16,20 @@ Dashboard at `/stats` (credentials in `.env` file).
 ```
 fl-domain-site/
 ├── index.html                  # Main page
+├── cat-terms.html              # Static page (/cat-terms)
+├── flying-monkey.html          # Static page (/flying-monkey)
 ├── styles.css                  # Site styling
 ├── config.js                   # Site configuration
 ├── analytics.js                # Visitor tracking
 ├── banner-quotes.js            # Quote/banner system
-├── setup.sql                   # Database schema
-├── assets/images/              # Main site images
+├── js/                         # Core modules (device detection, routing)
+├── shared/                     # Shared utilities (DateUtils, DOMUtils, etc.)
 ├── components/                 # Modal components
-├── shared/                     # Shared utilities
-├── seahawks/                   # Sports blog (see seahawks/README.md)
+├── updates/                    # AI-powered sports blog
+│   └── posts/                  # Individual post pages
 ├── stats/                      # Analytics dashboard
-└── supabase/                   # Edge functions
+│   └── js/                     # Dashboard modules
+└── supabase/functions/         # Edge functions
 ```
 
 ## Setup
@@ -48,6 +51,14 @@ Quotes rotate daily using weighted distribution to avoid repetition.
 Tracks sessions, page views, click events, and banner edits. Includes geographic and device breakdowns, custom date ranges, timezone selection, IP filtering, and CSV export.
 
 Login credentials are configured in `stats/config.js`.
+
+## Testing
+
+```bash
+npm test                  # Run unit tests
+npm run test:integration  # Run integration tests (requires .env)
+npm run test:watch        # Watch mode
+```
 
 ## Deployment
 
