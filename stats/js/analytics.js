@@ -1,7 +1,7 @@
 // Analytics Data Module  
 // Handles data loading, processing, and KPI calculations
 
-import { state, getDateFilter, updateUI, updateLastUpdated, getValidFilteredIPs, applyDeviceFilter } from './utils.js';
+import { state, getDateFilter, updateUI, updateLastUpdated, applyIPFilter, applyDeviceFilter } from './utils.js';
 import { loadAllCharts } from './charts.js';
 import { loadAllTables } from './tables.js';
 
@@ -53,15 +53,10 @@ export async function loadKeyMetrics() {
         let pageViewsQuery = state.supabase.from('page_views').select('*, visitor_sessions!inner(ip_address)', { count: 'exact', head: true });
 
         // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            uniqueQuery = uniqueQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-            totalSessionsQuery = totalSessionsQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-            sessionsQuery = sessionsQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-            // Filter page_views via JOIN with visitor_sessions
-            pageViewsQuery = pageViewsQuery.not('visitor_sessions.ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
+        uniqueQuery = applyIPFilter(uniqueQuery);
+        totalSessionsQuery = applyIPFilter(totalSessionsQuery);
+        sessionsQuery = applyIPFilter(sessionsQuery);
+        pageViewsQuery = applyIPFilter(pageViewsQuery, 'visitor_sessions.ip_address');
 
         // Apply device filter
         uniqueQuery = applyDeviceFilter(uniqueQuery);

@@ -3,7 +3,7 @@
  * Tracks and displays which devices were redirected to which URLs
  */
 
-import { state, getDateFilter, getValidFilteredIPs, applyDeviceFilter } from './utils.js';
+import { state, getDateFilter, applyIPFilter, applyDeviceFilter } from './utils.js';
 
 /**
  * Load iframe redirect data
@@ -18,13 +18,8 @@ export async function loadIframeRedirects() {
             .eq('element_text', 'conditional_iframe_redirect')
             .order('timestamp', { ascending: false });
 
-        // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            query = query.not('visitor_sessions.ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
-
-        // Apply device filter
+        // Apply filters
+        query = applyIPFilter(query, 'visitor_sessions.ip_address');
         query = applyDeviceFilter(query);
 
         const dateFilter = getDateFilter();

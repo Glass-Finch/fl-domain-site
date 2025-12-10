@@ -1,7 +1,7 @@
 // Events Table Module
 // Handles the events table rendering with sorting, filtering, and pagination
 
-import { getValidFilteredIPs } from '../../utils.js';
+import { applyIPFilter } from '../../utils.js';
 import {
     escapeHtml,
     getEventTypeBadge,
@@ -93,10 +93,8 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                 .gte('session_start', snapshotStartDate)
                 .lte('session_start', snapshotEndDate);
 
-            const validFilteredIPs = getValidFilteredIPs();
-            if (validFilteredIPs.length > 0) {
-                clickSessionQuery = clickSessionQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-            }
+            // Apply IP filtering
+            clickSessionQuery = applyIPFilter(clickSessionQuery);
 
             const { data: visitorSessions, error: sessionsError } = await clickSessionQuery;
 
