@@ -80,6 +80,9 @@ export function switchSection(section) {
             module.loadBannerEditsData();
             module.loadBannerEditingToggle();
         });
+        import('./escape-fund-ui.js').then(module => {
+            module.loadEscapeFundBannerToggle();
+        });
     }
 
     // Load iframe settings when switching to settings section

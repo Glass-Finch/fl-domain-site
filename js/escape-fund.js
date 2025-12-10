@@ -111,57 +111,35 @@ export async function handleCatVisit(sessionId) {
         return false;
     }
 
-    // Check if already shown today (24 hour persistence)
-    const lastShown = localStorage.getItem('escape_fund_last_shown');
-    const now = Date.now();
-
-    if (lastShown) {
-        const lastShownTime = parseInt(lastShown);
-        const hoursSinceLastShown = (now - lastShownTime) / (1000 * 60 * 60);
-
-        // If shown within last 24 hours, don't increment again
-        if (hoursSinceLastShown < 24) {
-            return false;
-        }
-    }
-
-    // Increment the fund
+    // Increment the fund (session-based deduplication happens in incrementEscapeFund)
     const result = await incrementEscapeFund(sessionId);
 
-    if (result && !result.already_incremented) {
-        // Store timestamp to show banner for 24 hours
-        localStorage.setItem('escape_fund_last_shown', now.toString());
-        localStorage.setItem('escape_fund_show_banner', 'true');
-        return true;
-    }
-
-    return false;
+    return result && !result.already_incremented;
 }
 
 /**
- * Check if escape fund banner should be shown
- * @returns {boolean}
+ * Check if escape fund banner is enabled in admin settings
+ * @returns {Promise<boolean>}
  */
-export function shouldShowEscapeFundBanner() {
-    const showBanner = localStorage.getItem('escape_fund_show_banner');
-    const lastShown = localStorage.getItem('escape_fund_last_shown');
+export async function isEscapeFundBannerEnabled() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data, error } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'escape_fund_settings')
+            .maybeSingle();
 
-    if (!showBanner || !lastShown) {
-        return false;
+        if (error || !data) {
+            // Default to enabled if no setting exists
+            return true;
+        }
+
+        return data.setting_value?.banner_enabled !== false;
+    } catch (error) {
+        console.error('Error checking escape fund banner setting:', error);
+        return true; // Default to enabled on error
     }
-
-    const now = Date.now();
-    const lastShownTime = parseInt(lastShown);
-    const hoursSinceLastShown = (now - lastShownTime) / (1000 * 60 * 60);
-
-    // Show banner for 24 hours after Cat's visit
-    if (hoursSinceLastShown < 24) {
-        return true;
-    }
-
-    // Clear expired banner
-    localStorage.removeItem('escape_fund_show_banner');
-    return false;
 }
 
 /**
