@@ -12,6 +12,10 @@ let currentEditPostId = null;
 let blogConfig = null;
 let isLoading = false;
 
+// Quill editor instance
+let quillEditor = null;
+let isHtmlMode = false;
+
 // Supabase function URL (from config)
 const SUPABASE_FUNCTIONS_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1';
 
@@ -162,8 +166,8 @@ function displayPostsTable(posts) {
                     ${statusBadge}
                     <span class="text-xs text-dark-muted">v${post.version || 1}</span>
                 </div>
-                <div class="font-medium text-white">${escapeHtml(post.title)}</div>
-                <div class="text-sm text-dark-muted">${escapeHtml(truncatedPreview)}</div>
+                <div class="font-medium text-white cursor-pointer hover:text-brand-purple transition-colors" onclick="openEditModal(${post.id})">${escapeHtml(post.title)}</div>
+                <div class="text-sm text-dark-muted cursor-pointer hover:text-dark-text transition-colors" onclick="openEditModal(${post.id})">${escapeHtml(truncatedPreview)}</div>
                 <div class="text-xs text-dark-muted">${dateStr}</div>
                 <div class="flex items-center space-x-2 pt-2 border-t border-dark-border">
                     <button onclick="toggleVisibility(${post.id}, ${post.visible})" class="flex-1 px-3 py-1 text-sm ${post.visible ? 'bg-brand-orange/20 text-brand-orange' : 'bg-brand-green/20 text-brand-green'} rounded transition-all">
@@ -192,8 +196,8 @@ function displayPostsTable(posts) {
 
             row.innerHTML = `
                 <td class="px-4 py-3">${statusBadge}</td>
-                <td class="px-4 py-3 text-sm text-dark-text" title="${escapeHtml(post.title)}">${escapeHtml(truncatedTitle)}</td>
-                <td class="px-4 py-3 text-sm text-dark-muted" title="${escapeHtml(post.preview || '')}">${escapeHtml(truncatedPreview)}</td>
+                <td class="px-4 py-3 text-sm text-dark-text cursor-pointer hover:text-brand-purple transition-colors" title="${escapeHtml(post.title)}" onclick="openEditModal(${post.id})">${escapeHtml(truncatedTitle)}</td>
+                <td class="px-4 py-3 text-sm text-dark-muted cursor-pointer hover:text-dark-text transition-colors" title="${escapeHtml(post.preview || '')}" onclick="openEditModal(${post.id})">${escapeHtml(truncatedPreview)}</td>
                 <td class="px-4 py-3 text-sm text-dark-muted">${dateStr}</td>
                 <td class="px-4 py-3 text-center text-sm text-dark-muted">${post.version || 1}</td>
                 <td class="px-4 py-3 text-center">
@@ -304,6 +308,73 @@ export async function generateNewPost() {
     }
 }
 
+// Initialize Quill editor (called once)
+function initQuillEditor() {
+    if (quillEditor) return;
+
+    const editorContainer = document.getElementById('editPostContentEditor');
+    if (!editorContainer || !window.Quill) return;
+
+    quillEditor = new Quill('#editPostContentEditor', {
+        theme: 'snow',
+        placeholder: 'Write your post content...',
+        modules: {
+            toolbar: [
+                [{ 'header': [1, 2, 3, false] }],
+                ['bold', 'italic', 'underline', 'strike'],
+                [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+                ['blockquote', 'code-block'],
+                ['link', 'image'],
+                [{ 'align': [] }],
+                ['clean']
+            ]
+        }
+    });
+}
+
+// Toggle between rich text and HTML mode
+export function toggleEditorMode() {
+    const editorContainer = document.getElementById('editPostContentEditor');
+    const textarea = document.getElementById('editPostContent');
+    const toggleBtn = document.getElementById('toggleEditorMode');
+
+    if (isHtmlMode) {
+        // Switch to rich text mode
+        const htmlContent = textarea.value;
+        editorContainer.classList.remove('hidden');
+        textarea.classList.add('hidden');
+        toggleBtn.textContent = 'Switch to HTML';
+
+        // Initialize Quill if needed
+        initQuillEditor();
+
+        // Set content from textarea
+        if (quillEditor) {
+            quillEditor.clipboard.dangerouslyPasteHTML(htmlContent);
+        }
+        isHtmlMode = false;
+    } else {
+        // Switch to HTML mode
+        if (quillEditor) {
+            textarea.value = quillEditor.root.innerHTML;
+        }
+        editorContainer.classList.add('hidden');
+        textarea.classList.remove('hidden');
+        toggleBtn.textContent = 'Switch to Rich Text';
+        isHtmlMode = true;
+    }
+}
+
+// Get current content from editor (handles both modes)
+function getEditorContent() {
+    if (isHtmlMode) {
+        return document.getElementById('editPostContent').value;
+    } else if (quillEditor) {
+        return quillEditor.root.innerHTML;
+    }
+    return document.getElementById('editPostContent').value;
+}
+
 // Open edit modal
 export function openEditModal(postId) {
     const post = allPosts.find(p => p.id === postId);
@@ -317,6 +388,25 @@ export function openEditModal(postId) {
     document.getElementById('editPostContent').value = post.content || '';
     document.getElementById('editPostVersion').textContent = post.version || 1;
 
+    // Initialize Quill if not already done
+    initQuillEditor();
+
+    // Set content in Quill editor
+    if (quillEditor) {
+        quillEditor.clipboard.dangerouslyPasteHTML(post.content || '');
+    }
+
+    // Reset to rich text mode
+    const editorContainer = document.getElementById('editPostContentEditor');
+    const textarea = document.getElementById('editPostContent');
+    const toggleBtn = document.getElementById('toggleEditorMode');
+    if (editorContainer && textarea && toggleBtn) {
+        editorContainer.classList.remove('hidden');
+        textarea.classList.add('hidden');
+        toggleBtn.textContent = 'Switch to HTML';
+        isHtmlMode = false;
+    }
+
     // Handle featured media
     const mediaContainer = document.getElementById('editPostMediaContainer');
     const mediaImg = document.getElementById('editPostMedia');
@@ -329,7 +419,7 @@ export function openEditModal(postId) {
 
     // Set view on site link
     const viewLink = document.getElementById('viewOnSiteLink');
-    viewLink.href = `https://fucktheseahawks.com/posts/${post.slug}`;
+    viewLink.href = `https://fucktheseahawks.com/updates/posts/${post.slug}`;
 
     // Show modal
     document.getElementById('editPostModal').classList.remove('hidden');
@@ -370,7 +460,7 @@ export async function savePost() {
     try {
         const title = document.getElementById('editPostTitle').value;
         const preview = document.getElementById('editPostPreview').value;
-        const content = document.getElementById('editPostContent').value;
+        const content = getEditorContent();
 
         const { error } = await state.supabase
             .from('seahawks_posts')
@@ -518,3 +608,4 @@ window.toggleSettingsPanel = toggleSettingsPanel;
 window.saveModelSetting = saveModelSetting;
 window.saveTemperature = saveTemperature;
 window.saveMinHours = saveMinHours;
+window.toggleEditorMode = toggleEditorMode;

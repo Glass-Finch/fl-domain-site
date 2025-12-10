@@ -7,6 +7,10 @@
       "destination": "/stats/index.html"
     },
     {
+      "source": "/updates/posts/:slug",
+      "destination": "/updates/posts/index.html"
+    },
+    {
       "source": "/cat-terms.html",
       "destination": "/cat/index.html"
     },

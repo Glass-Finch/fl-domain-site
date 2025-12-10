@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loading... | FuckTheSeahawks.com</title>
+    <link rel="icon" type="image/png" href="/updates/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/updates/styles.css">
+</head>
+<body>
+    <div class="layout">
+        <!-- Left Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-bg" style="background-image: url('/updates/images/sidebar-bg-all.png');"></div>
+            <div class="sidebar-overlay"></div>
+            <div class="sidebar-content">
+                <div class="branding">
+                    <a href="/updates/">
+                        <img src="/updates/images/FuckTheSeahawks-1.png"
+                             class="site-logo"
+                             alt="Fuck The Seahawks">
+                    </a>
+                    <div class="title-underline"></div>
+                    <p class="tagline">Because neon green is a cry for help, not a uniform choice.</p>
+                </div>
+                <div class="author-card">
+                    <div class="author-avatar" role="img" aria-label="Maqqi" style="background-image: url('/updates/images/maqqi.png'); background-size: 165%; background-position: center 18%;"></div>
+                    <div class="author-info">
+                        <div class="author-name-row">
+                            <span class="author-name">May "Maqqi" Q. Lück</span>
+                        </div>
+                        <span class="author-tagline">Definitely not an alien in disguise.</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="content">
+            <!-- Breadcrumb Navigation -->
+            <nav class="post-breadcrumb">
+                <a href="/updates/" class="breadcrumb-link">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m15 18-6-6 6-6"/>
+                    </svg>
+                    Back to Updates
+                </a>
+            </nav>
+
+            <!-- Post Container -->
+            <article id="post-container" class="single-post">
+                <div class="loading-placeholder">Loading post...</div>
+            </article>
+
+            <!-- Visibility Notice (for unpublished posts) -->
+            <div id="visibility-notice" class="visibility-notice hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span>Preview Only — This post is not yet published</span>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="module" src="/updates/posts/post.js"></script>
+</body>
+</html>

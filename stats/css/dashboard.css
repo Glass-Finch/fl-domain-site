@@ -164,3 +164,104 @@
 .legend-indicator-high {
     color: #F92672;
 }
+
+/* Quill Rich Text Editor - Dark Theme Override */
+.ql-toolbar.ql-snow {
+    background-color: #3E3E42;
+    border-color: #4A4A4F;
+    border-radius: 8px 8px 0 0;
+}
+
+.ql-container.ql-snow {
+    background-color: #2D2D30;
+    border-color: #4A4A4F;
+    border-radius: 0 0 8px 8px;
+    color: #CCCCCC;
+    font-family: 'Inter', system-ui, sans-serif;
+}
+
+.ql-editor {
+    min-height: 280px;
+    color: #CCCCCC;
+}
+
+.ql-editor.ql-blank::before {
+    color: #858585;
+    font-style: normal;
+}
+
+/* Toolbar button colors */
+.ql-snow .ql-stroke {
+    stroke: #858585;
+}
+
+.ql-snow .ql-fill {
+    fill: #858585;
+}
+
+.ql-snow .ql-picker {
+    color: #858585;
+}
+
+.ql-snow .ql-picker-label:hover,
+.ql-snow .ql-picker-label.ql-active,
+.ql-snow .ql-picker-item:hover,
+.ql-snow .ql-picker-item.ql-selected {
+    color: #66D9EF;
+}
+
+.ql-snow.ql-toolbar button:hover .ql-stroke,
+.ql-snow .ql-toolbar button:hover .ql-stroke,
+.ql-snow.ql-toolbar button.ql-active .ql-stroke,
+.ql-snow .ql-toolbar button.ql-active .ql-stroke {
+    stroke: #66D9EF;
+}
+
+.ql-snow.ql-toolbar button:hover .ql-fill,
+.ql-snow .ql-toolbar button:hover .ql-fill,
+.ql-snow.ql-toolbar button.ql-active .ql-fill,
+.ql-snow .ql-toolbar button.ql-active .ql-fill {
+    fill: #66D9EF;
+}
+
+/* Dropdown menus */
+.ql-snow .ql-picker-options {
+    background-color: #3E3E42;
+    border-color: #4A4A4F;
+}
+
+.ql-snow .ql-tooltip {
+    background-color: #3E3E42;
+    border-color: #4A4A4F;
+    color: #CCCCCC;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.ql-snow .ql-tooltip input[type="text"] {
+    background-color: #2D2D30;
+    border-color: #4A4A4F;
+    color: #CCCCCC;
+}
+
+.ql-snow .ql-tooltip a.ql-action::after,
+.ql-snow .ql-tooltip a.ql-remove::before {
+    color: #66D9EF;
+}
+
+/* Code blocks */
+.ql-snow .ql-editor pre.ql-syntax {
+    background-color: #1E1E1E;
+    color: #A6E22E;
+    border-radius: 4px;
+}
+
+/* Links */
+.ql-snow .ql-editor a {
+    color: #66D9EF;
+}
+
+/* Blockquotes */
+.ql-snow .ql-editor blockquote {
+    border-left-color: #AE81FF;
+    color: #858585;
+}

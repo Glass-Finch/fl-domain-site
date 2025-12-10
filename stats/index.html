@@ -10,6 +10,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Quill Rich Text Editor -->
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2158,8 +2161,16 @@ https://www.domesticshelters.org/"></textarea>
                             </div>
 
                             <div>
-                                <label class="block text-sm text-dark-muted mb-1">Content (HTML)</label>
-                                <textarea id="editPostContent" rows="12" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text font-mono text-sm focus:border-brand-purple focus:outline-none resize-y"></textarea>
+                                <label class="block text-sm text-dark-muted mb-1">Content</label>
+                                <div class="flex mb-2 space-x-2">
+                                    <button type="button" id="toggleEditorMode" onclick="toggleEditorMode()" class="px-3 py-1 text-xs bg-dark-elevated hover:bg-dark-border text-dark-muted rounded transition-colors">
+                                        Switch to HTML
+                                    </button>
+                                </div>
+                                <!-- Rich text editor container -->
+                                <div id="editPostContentEditor" class="bg-dark-elevated border border-dark-border rounded-lg" style="height: 350px;"></div>
+                                <!-- HTML textarea (hidden by default) -->
+                                <textarea id="editPostContent" rows="12" class="hidden w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text font-mono text-sm focus:border-brand-purple focus:outline-none resize-y"></textarea>
                             </div>
 
                             <div id="editPostMediaContainer" class="hidden">
