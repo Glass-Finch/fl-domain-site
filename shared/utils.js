@@ -69,41 +69,6 @@ export const DateUtils = {
 };
 
 /**
- * Number Formatting Utilities
- */
-export const NumberUtils = {
-    // Format number with commas
-    formatNumber: (num) => {
-        if (num === null || num === undefined) return '0';
-        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    },
-
-    // Format percentage
-    formatPercentage: (value, total, decimals = 1) => {
-        if (!total || total === 0) return '0%';
-        return ((value / total) * 100).toFixed(decimals) + '%';
-    },
-
-    // Format bytes to human readable
-    formatBytes: (bytes, decimals = 2) => {
-        if (bytes === 0) return '0 Bytes';
-
-        const k = 1024;
-        const dm = decimals < 0 ? 0 : decimals;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-    },
-
-    // Round to specified decimals
-    round: (num, decimals = 2) => {
-        return Math.round(num * Math.pow(10, decimals)) / Math.pow(10, decimals);
-    }
-};
-
-/**
  * DOM Utilities
  */
 export const DOMUtils = {
@@ -120,56 +85,11 @@ export const DOMUtils = {
         };
     },
 
-    // Throttle function
-    throttle: (func, limit) => {
-        let inThrottle;
-        return function(...args) {
-            if (!inThrottle) {
-                func.apply(this, args);
-                inThrottle = true;
-                setTimeout(() => inThrottle = false, limit);
-            }
-        };
-    },
-
     // Escape HTML to prevent XSS
     escapeHtml: (text) => {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
-    },
-
-    // Create element with attributes
-    createElement: (tag, attrs = {}, children = []) => {
-        const element = document.createElement(tag);
-
-        Object.entries(attrs).forEach(([key, value]) => {
-            if (key === 'className') {
-                element.className = value;
-            } else if (key === 'style' && typeof value === 'object') {
-                Object.assign(element.style, value);
-            } else {
-                element.setAttribute(key, value);
-            }
-        });
-
-        children.forEach(child => {
-            if (typeof child === 'string') {
-                element.appendChild(document.createTextNode(child));
-            } else if (child instanceof Node) {
-                element.appendChild(child);
-            }
-        });
-
-        return element;
-    },
-
-    // Toggle class on element
-    toggleClass: (element, className, force) => {
-        if (force !== undefined) {
-            return force ? element.classList.add(className) : element.classList.remove(className);
-        }
-        return element.classList.toggle(className);
     },
 
     // Extract comment ID from URL hash (e.g., #comment-123 or #123)
@@ -178,45 +98,6 @@ export const DOMUtils = {
         const match = url.match(/#comment-(\d+)|#(\d+)$/);
         if (!match) return null;
         return parseInt(match[1] || match[2]);
-    }
-};
-
-/**
- * Validation Utilities
- */
-export const ValidationUtils = {
-    // Validate email format
-    isValidEmail: (email) => {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        return emailRegex.test(email);
-    },
-
-    // Validate URL format
-    isValidUrl: (url) => {
-        try {
-            new URL(url);
-            return true;
-        } catch {
-            return false;
-        }
-    },
-
-    // Sanitize input string
-    sanitizeInput: (input) => {
-        if (typeof input !== 'string') return '';
-        return input
-            .replace(/[<>]/g, '') // Remove < and >
-            .trim()
-            .slice(0, 1000); // Limit length
-    },
-
-    // Check if value is empty
-    isEmpty: (value) => {
-        return value === null ||
-               value === undefined ||
-               value === '' ||
-               (Array.isArray(value) && value.length === 0) ||
-               (typeof value === 'object' && Object.keys(value).length === 0);
     }
 };
 
@@ -385,77 +266,11 @@ export const LocationUtils = {
     }
 };
 
-/**
- * Array and Object Utilities
- */
-export const DataUtils = {
-    // Group array by property
-    groupBy: (array, key) => {
-        return array.reduce((result, item) => {
-            const group = item[key];
-            if (!result[group]) result[group] = [];
-            result[group].push(item);
-            return result;
-        }, {});
-    },
-
-    // Sort array by property
-    sortBy: (array, key, direction = 'asc') => {
-        return [...array].sort((a, b) => {
-            const aVal = a[key];
-            const bVal = b[key];
-
-            if (aVal === bVal) return 0;
-
-            const result = aVal < bVal ? -1 : 1;
-            return direction === 'asc' ? result : -result;
-        });
-    },
-
-    // Deep clone object
-    deepClone: (obj) => {
-        if (obj === null || typeof obj !== 'object') return obj;
-        if (obj instanceof Date) return new Date(obj.getTime());
-        if (obj instanceof Array) return obj.map(item => deepClone(item));
-
-        const cloned = {};
-        for (const key in obj) {
-            if (obj.hasOwnProperty(key)) {
-                cloned[key] = deepClone(obj[key]);
-            }
-        }
-        return cloned;
-    },
-
-    // Merge objects deeply
-    deepMerge: (target, ...sources) => {
-        if (!sources.length) return target;
-
-        const source = sources.shift();
-
-        if (typeof target === 'object' && typeof source === 'object') {
-            for (const key in source) {
-                if (typeof source[key] === 'object') {
-                    if (!target[key]) Object.assign(target, { [key]: {} });
-                    deepMerge(target[key], source[key]);
-                } else {
-                    Object.assign(target, { [key]: source[key] });
-                }
-            }
-        }
-
-        return deepMerge(target, ...sources);
-    }
-};
-
 // Export all utilities as default
 export default {
     DateUtils,
-    NumberUtils,
     DOMUtils,
-    ValidationUtils,
     StorageUtils,
     DeviceUtils,
-    LocationUtils,
-    DataUtils
+    LocationUtils
 };
