@@ -83,15 +83,15 @@ export async function loadFootballBlogData() {
                 .order('created_at', { ascending: false }),
             state.supabase
                 .from('app_settings')
-                .select('value')
-                .eq('key', 'sports_blog_config')
+                .select('setting_value')
+                .eq('setting_key', 'sports_blog_config')
                 .single()
         ]);
 
         if (postsResult.error) throw postsResult.error;
 
         allPosts = postsResult.data || [];
-        blogConfig = settingsResult.data?.value?.seahawks?.generation || null;
+        blogConfig = settingsResult.data?.setting_value?.seahawks?.generation || null;
 
         // Update stats
         updateStats();
@@ -549,13 +549,13 @@ async function updateBlogConfig(path, value) {
         // First get current config
         const { data, error: fetchError } = await state.supabase
             .from('app_settings')
-            .select('value')
-            .eq('key', 'sports_blog_config')
+            .select('setting_value')
+            .eq('setting_key', 'sports_blog_config')
             .single();
 
         if (fetchError) throw fetchError;
 
-        const config = data.value;
+        const config = data.setting_value;
 
         // Update the nested path
         const pathParts = path.split('.');
@@ -572,8 +572,8 @@ async function updateBlogConfig(path, value) {
         // Save back
         const { error: updateError } = await state.supabase
             .from('app_settings')
-            .update({ value: config })
-            .eq('key', 'sports_blog_config');
+            .update({ setting_value: config })
+            .eq('setting_key', 'sports_blog_config');
 
         if (updateError) throw updateError;
 

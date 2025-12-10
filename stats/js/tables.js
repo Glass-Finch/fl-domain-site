@@ -1,7 +1,7 @@
 // Tables Module
 // Handles all table loading, rendering, and data display
 
-import { state, getDateFilter, getValidFilteredIPs, applyDeviceFilter } from './utils.js';
+import { state, getDateFilter, applyIPFilter, applyDeviceFilter, buildVisitorQuery } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
 import { DateUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
@@ -72,30 +72,8 @@ export async function loadAllTables() {
 
 export async function loadUniqueVisitorTable() {
     try {
-        // Get all session data for analysis
-        let query = state.supabase
-            .from('visitor_sessions')
-            .select('*')
-            .order('created_at', { ascending: false });
-
-        // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
-
-        // Apply device filter
-        query = applyDeviceFilter(query);
-
-        const dateFilter = getDateFilter();
-        if (dateFilter && dateFilter.start) {
-            query = query.gte('created_at', dateFilter.start);
-        }
-        if (dateFilter && dateFilter.end) {
-            query = query.lte('created_at', dateFilter.end);
-        }
-
+        // Get all session data for analysis with common filters
+        const query = buildVisitorQuery().order('created_at', { ascending: false });
         const { data } = await query;
 
         // Process data by IP address
@@ -262,28 +240,8 @@ function renderUniqueVisitorsTable(data) {
 
 export async function loadRecentSessions() {
     try {
-        let query = state.supabase
-            .from('visitor_sessions')
-            .select('*')
-            .order('created_at', { ascending: false });
-
-        // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
-
-        // Apply device filter
-        query = applyDeviceFilter(query);
-
-        const dateFilter = getDateFilter();
-        if (dateFilter && dateFilter.start) {
-            query = query.gte('created_at', dateFilter.start);
-        }
-        if (dateFilter && dateFilter.end) {
-            query = query.lte('created_at', dateFilter.end);
-        }
+        // Build query with common filters
+        let query = buildVisitorQuery().order('created_at', { ascending: false });
 
         const { data } = await (state.maxRows === 1000 ? query : query.limit(state.maxRows));
 
@@ -397,21 +355,8 @@ function renderSessionsTable(data) {
 
 export async function loadGeographicDistribution() {
     try {
-        let query = state.supabase
-            .from('visitor_sessions')
-            .select('country, region, city, ip_address')
-            .not('country', 'is', null);
-
-        // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
-
-        // Apply device filter
-        query = applyDeviceFilter(query);
-
+        // Build query with common filters and additional country filter
+        let query = buildVisitorQuery('country, region, city, ip_address').not('country', 'is', null);
         const { data } = await query;
 
         const locationStats = {};
@@ -457,21 +402,8 @@ export async function loadGeographicDistribution() {
 
 export async function loadOperatingSystems() {
     try {
-        let query = state.supabase
-            .from('visitor_sessions')
-            .select('operating_system');
-
-        // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
-
-        // Apply device filter
-        query = applyDeviceFilter(query);
-
-        const { data } = await query;
+        // Build query with common filters
+        const { data } = await buildVisitorQuery('operating_system');
 
         const osStats = {};
         data?.forEach(session => {
@@ -522,11 +454,7 @@ export async function loadVisitorAnalytics() {
             .select('ip_address, is_returning_visitor, session_id');
 
         // Apply IP filtering
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
+        query = applyIPFilter(query);
 
         const { data: allSessions } = await query;
 
@@ -555,12 +483,8 @@ export async function loadVisitorAnalytics() {
         let returningQuery = state.supabase.from('visitor_sessions').select('*', { count: 'exact', head: true }).eq('is_returning_visitor', true);
 
         // Apply IP filtering
-        const validFilteredIPs2 = getValidFilteredIPs();
-        if (validFilteredIPs2.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            newQuery = newQuery.not('ip_address', 'in', `("${validFilteredIPs2.join('","')}")`);
-            returningQuery = returningQuery.not('ip_address', 'in', `("${validFilteredIPs2.join('","')}")`);
-        }
+        newQuery = applyIPFilter(newQuery);
+        returningQuery = applyIPFilter(returningQuery);
 
         const [newResult, returningResult] = await Promise.all([newQuery, returningQuery]);
 
@@ -733,37 +657,26 @@ export async function loadClickEvents() {
         // Fetch quotes first for lookup
         await fetchQuotes(state.supabase);
 
-        // If IPs are filtered, get valid session IDs first
-        let validSessionIds = null;
-        const validFilteredIPs3 = getValidFilteredIPs();
-        if (validFilteredIPs3.length > 0) {
-            // IPs must be quoted because dots are PostgREST reserved characters
-            let sessionsQuery = state.supabase
-                .from('visitor_sessions')
-                .select('session_id')
-                .not('ip_address', 'in', `("${validFilteredIPs3.join('","')}")`);
+        // Get valid session IDs (with IP filtering applied)
+        let sessionsQuery = state.supabase
+            .from('visitor_sessions')
+            .select('session_id');
+        sessionsQuery = applyIPFilter(sessionsQuery);
 
-            const { data: sessions } = await sessionsQuery;
-            validSessionIds = sessions ? sessions.map(s => s.session_id) : [];
-        }
+        const { data: sessions } = await sessionsQuery;
+        const validSessionIds = sessions ? sessions.map(s => s.session_id) : [];
 
         let query = state.supabase
             .from('click_events')
             .select('element_type, element_text, element_url, session_id, timestamp')
             .order('timestamp', { ascending: false });
 
-        // Filter click events by valid session IDs if IPs are filtered
+        // Filter click events by valid session IDs
         let data;
-        if (validSessionIds !== null) {
-            if (validSessionIds.length === 0) {
-                // No valid sessions, return empty
-                data = [];
-            } else {
-                query = query.in('session_id', validSessionIds);
-                const result = await query;
-                data = result.data;
-            }
+        if (validSessionIds.length === 0) {
+            data = [];
         } else {
+            query = query.in('session_id', validSessionIds);
             const result = await query;
             data = result.data;
         }

@@ -5,8 +5,6 @@ import { StorageUtils } from '../../shared/utils.js';
 import {
     state,
     getSupabaseClient,
-    getDateFilter as getDateFilterFromState,
-    getDeviceFilter as getDeviceFilterFromState,
     getFilteredIPs,
     setFilteredIPs,
     addFilteredIP as addFilteredIPToState,
@@ -137,10 +135,20 @@ export function getValidFilteredIPs() {
     return getFilteredIPs();
 }
 
-export function saveFilteredIPs() {
-    // No longer needed - state-manager.js auto-saves on changes
-    // Kept for backwards compatibility but does nothing
-    debouncedSaveSettings();
+/**
+ * Apply IP filtering to a Supabase query
+ * @param {Object} query - Supabase query object
+ * @param {string} ipField - Field name for IP address (default: 'ip_address')
+ * @returns {Object} - Modified query with IP filtering applied
+ */
+export function applyIPFilter(query, ipField = 'ip_address') {
+    const validFilteredIPs = getValidFilteredIPs();
+    if (validFilteredIPs.length > 0) {
+        // IP addresses contain dots which are PostgREST reserved characters
+        // Each IP must be wrapped in quotes: ("192.168.1.1","10.0.0.1")
+        return query.not(ipField, 'in', `("${validFilteredIPs.join('","')}")`);
+    }
+    return query;
 }
 
 export function addFilteredIP(ip) {
@@ -158,6 +166,23 @@ export function clearFilteredIPs() {
     // Auto-save is triggered by state-manager.js
 }
 
+/**
+ * Build a filtered visitor_sessions query with common filters applied
+ * @param {string} select - Fields to select (default: '*')
+ * @returns {Object} - Supabase query with IP, device, and date filters applied
+ */
+export function buildVisitorQuery(select = '*') {
+    let query = state.supabase.from('visitor_sessions').select(select);
+    query = applyIPFilter(query);
+    query = applyDeviceFilter(query);
+
+    const dateFilter = getDateFilter();
+    if (dateFilter?.start) query = query.gte('created_at', dateFilter.start);
+    if (dateFilter?.end) query = query.lte('created_at', dateFilter.end);
+
+    return query;
+}
+
 // Database query utilities
 export async function getFilteredData(table, dateField, daysBack = null, ipField = null) {
     let query = state.supabase.from(table).select('*');
@@ -172,14 +197,9 @@ export async function getFilteredData(table, dateField, daysBack = null, ipField
     if (dateFilter?.start) query = query.gte(dateField, dateFilter.start);
     if (dateFilter?.end) query = query.lte(dateField, dateFilter.end);
 
-    // Apply IP filtering if field is specified and IPs are filtered
-    if (ipField && state.filteredIPs.length > 0) {
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            // IP addresses contain dots which are PostgREST reserved characters
-            // Each IP must be wrapped in quotes: ("192.168.1.1","10.0.0.1")
-            query = query.not(ipField, 'in', `("${validFilteredIPs.join('","')}")`);
-        }
+    // Apply IP filtering if field is specified
+    if (ipField) {
+        query = applyIPFilter(query, ipField);
     }
 
     return query;
@@ -210,6 +230,41 @@ export function showError(message) {
     }
 }
 
+// CSV Export configuration - maps section to export settings
+const CSV_EXPORT_CONFIGS = {
+    overview: {
+        table: 'visitor_sessions',
+        ipField: 'ip_address',
+        headers: ['IP Address', 'Connection Label', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'],
+        mapRow: s => [s.ip_address, s.connection_label, s.browser, s.operating_system, s.device_type, s.country, s.region, s.city, new Date(s.created_at).toLocaleString(), s.total_time_seconds || 0]
+    },
+    visitors: 'overview', // Same as overview
+    geographic: {
+        table: 'visitor_sessions',
+        ipField: 'ip_address',
+        headers: ['Country', 'Region', 'City', 'IP Address', 'Connection Label', 'Created At'],
+        mapRow: s => [s.country, s.region, s.city, s.ip_address, s.connection_label, new Date(s.created_at).toLocaleString()]
+    },
+    devices: {
+        table: 'visitor_sessions',
+        ipField: 'ip_address',
+        headers: ['Browser', 'OS', 'Device Type', 'IP Address', 'Connection Label', 'Created At'],
+        mapRow: s => [s.browser, s.operating_system, s.device_type, s.ip_address, s.connection_label, new Date(s.created_at).toLocaleString()]
+    },
+    interactions: {
+        table: 'click_events',
+        ipField: null,
+        headers: ['Element Type', 'Element Text', 'Element URL', 'Session ID', 'Timestamp'],
+        mapRow: c => [c.element_type, c.element_text, c.element_url, c.session_id, new Date(c.timestamp).toLocaleString()]
+    },
+    'banner-edits': {
+        table: 'user_banner_text',
+        ipField: 'ip_address',
+        headers: ['Text', 'Author', 'IP Address', 'Connection Label', 'Country', 'Region', 'City', 'Created At', 'Expires At'],
+        mapRow: b => [b.text, b.author, b.ip_address, b.connection_label, b.country, b.region, b.city, new Date(b.created_at).toLocaleString(), new Date(b.expires_at).toLocaleString()]
+    }
+};
+
 // CSV Export utilities
 export async function exportToCSV() {
     const section = state.currentSection;
@@ -218,142 +273,40 @@ export async function exportToCSV() {
     let headers = [];
 
     try {
-        switch(section) {
-            case 'overview':
-                // Export all overview metrics
-                const sessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
-                const { data: sessions } = await sessionsQuery;
+        // Check for config-driven export first
+        let config = CSV_EXPORT_CONFIGS[section];
+        if (typeof config === 'string') config = CSV_EXPORT_CONFIGS[config]; // Handle aliases
 
-                data = sessions || [];
-                headers = ['IP Address', 'Connection Label', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
-                filename = `overview-${getDateString()}.csv`;
+        if (config) {
+            // Config-driven export
+            const query = await getFilteredData(config.table, 'created_at', null, config.ipField);
+            const { data: rawData } = await query;
+            data = (rawData || []).map(row => config.mapRow(row).map(v => v || ''));
+            headers = config.headers;
+            filename = `${section}-${getDateString()}.csv`;
+        } else {
+            // Handle special cases that need custom logic
+            switch(section) {
+                case 'quotes':
+                    const { data: quotes } = await state.supabase
+                        .from('quotes')
+                        .select('*')
+                        .order('id', { ascending: true });
 
-                data = data.map(s => [
-                    s.ip_address || '',
-                    s.connection_label || '',
-                    s.browser || '',
-                    s.operating_system || '',
-                    s.device_type || '',
-                    s.country || '',
-                    s.region || '',
-                    s.city || '',
-                    new Date(s.created_at).toLocaleString(),
-                    s.total_time_seconds || 0
-                ]);
-                break;
+                    data = (quotes || []).map(q => [
+                        q.id || '',
+                        q.text || '',
+                        q.author || '',
+                        q.type || '',
+                        q.active ? 'Yes' : 'No',
+                        q.weight || 1,
+                        new Date(q.created_at).toLocaleString()
+                    ]);
+                    headers = ['ID', 'Text', 'Author', 'Type', 'Active', 'Weight', 'Created At'];
+                    filename = `quotes-${getDateString()}.csv`;
+                    break;
 
-            case 'visitors':
-                const visitorSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
-                const { data: visitorSessions } = await visitorSessionsQuery;
-                data = visitorSessions || [];
-                headers = ['IP Address', 'Connection Label', 'Browser', 'OS', 'Device', 'Country', 'Region', 'City', 'Created At', 'Duration (s)'];
-                filename = `visitors-${getDateString()}.csv`;
-
-                data = data.map(s => [
-                    s.ip_address || '',
-                    s.connection_label || '',
-                    s.browser || '',
-                    s.operating_system || '',
-                    s.device_type || '',
-                    s.country || '',
-                    s.region || '',
-                    s.city || '',
-                    new Date(s.created_at).toLocaleString(),
-                    s.total_time_seconds || 0
-                ]);
-                break;
-
-            case 'geographic':
-                const geoSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
-                const { data: geoSessions } = await geoSessionsQuery;
-                data = geoSessions || [];
-                headers = ['Country', 'Region', 'City', 'IP Address', 'Connection Label', 'Created At'];
-                filename = `geographic-${getDateString()}.csv`;
-
-                data = data.map(s => [
-                    s.country || '',
-                    s.region || '',
-                    s.city || '',
-                    s.ip_address || '',
-                    s.connection_label || '',
-                    new Date(s.created_at).toLocaleString()
-                ]);
-                break;
-
-            case 'devices':
-                const deviceSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
-                const { data: deviceSessions } = await deviceSessionsQuery;
-                data = deviceSessions || [];
-                headers = ['Browser', 'OS', 'Device Type', 'IP Address', 'Connection Label', 'Created At'];
-                filename = `devices-${getDateString()}.csv`;
-
-                data = data.map(s => [
-                    s.browser || '',
-                    s.operating_system || '',
-                    s.device_type || '',
-                    s.ip_address || '',
-                    s.connection_label || '',
-                    new Date(s.created_at).toLocaleString()
-                ]);
-                break;
-
-            case 'interactions':
-                const clicksQuery = await getFilteredData('click_events', 'created_at');
-                const { data: clicks } = await clicksQuery;
-                data = clicks || [];
-                headers = ['Element', 'Page URL', 'Session IP', 'Created At'];
-                filename = `interactions-${getDateString()}.csv`;
-
-                data = data.map(c => [
-                    c.element_clicked || '',
-                    c.page_url || '',
-                    c.session_ip || '',
-                    new Date(c.created_at).toLocaleString()
-                ]);
-                break;
-
-            case 'quotes':
-                const { data: quotes } = await state.supabase
-                    .from('quotes')
-                    .select('*')
-                    .order('id', { ascending: true });
-
-                data = quotes || [];
-                headers = ['ID', 'Text', 'Author', 'Type', 'Active', 'Weight', 'Created At'];
-                filename = `quotes-${getDateString()}.csv`;
-
-                data = data.map(q => [
-                    q.id || '',
-                    q.text || '',
-                    q.author || '',
-                    q.type || '',
-                    q.active ? 'Yes' : 'No',
-                    q.weight || 1,
-                    new Date(q.created_at).toLocaleString()
-                ]);
-                break;
-
-            case 'banner-edits':
-                const bannerEditsQuery = await getFilteredData('user_banner_text', 'created_at', null, 'ip_address');
-                const { data: bannerEdits } = await bannerEditsQuery;
-                data = bannerEdits || [];
-                headers = ['Text', 'Author', 'IP Address', 'Connection Label', 'Country', 'Region', 'City', 'Created At', 'Expires At'];
-                filename = `banner-edits-${getDateString()}.csv`;
-
-                data = data.map(b => [
-                    b.text || '',
-                    b.author || '',
-                    b.ip_address || '',
-                    b.connection_label || '',
-                    b.country || '',
-                    b.region || '',
-                    b.city || '',
-                    new Date(b.created_at).toLocaleString(),
-                    new Date(b.expires_at).toLocaleString()
-                ]);
-                break;
-
-            case 'settings':
+                case 'settings':
                 // Export comprehensive analytics data with all related tables
                 const settingsSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
                 const { data: settingsSessions } = await settingsSessionsQuery;
@@ -479,9 +432,10 @@ export async function exportToCSV() {
                 });
                 break;
 
-            default:
-                showError('No data available to export for this section');
-                return;
+                default:
+                    showError('No data available to export for this section');
+                    return;
+            }
         }
 
         if (data.length === 0) {

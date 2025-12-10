@@ -205,7 +205,17 @@ function renderSessionsView() {
                                 ` : ''}
                                 ${eventData && eventData.iframe_src ? `
                                     <div class="text-xs text-dark-text truncate">
-                                        Iframe: ${eventData.iframe_src}
+                                        Iframe: ${escapeHtml(eventData.iframe_src)}
+                                    </div>
+                                ` : ''}
+                                ${eventData && eventData.post_title ? `
+                                    <div class="text-xs text-dark-text truncate">
+                                        "${escapeHtml(eventData.post_title)}"
+                                    </div>
+                                ` : ''}
+                                ${eventData && eventData.from_mode ? `
+                                    <div class="text-xs text-dark-text">
+                                        ${eventData.from_mode === 'maqqi' ? 'Maqqi' : 'Maki'} → ${eventData.to_mode === 'maqqi' ? 'Maqqi' : 'Maki'} Mode
                                     </div>
                                 ` : ''}
                             </div>

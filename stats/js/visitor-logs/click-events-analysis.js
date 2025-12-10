@@ -381,7 +381,12 @@ export function getEventBadgeColor(eventType) {
         'iframe_interaction': 'bg-brand-green',
         'edit_icon_clicked': 'bg-brand-orange',
         'daily_quote_refreshed': 'bg-brand-pink',
-        'button': 'bg-dark-muted'
+        'button': 'bg-dark-muted',
+        // Blog events
+        'blog_post_expand': 'bg-brand-blue',
+        'blog_mode_toggle': 'bg-brand-purple',
+        // Media events
+        'img': 'bg-brand-yellow'
     };
 
     return colorMap[eventType] || 'bg-dark-border';
@@ -400,7 +405,12 @@ export function getEventDisplayName(eventType) {
         'iframe_interaction': 'Iframe Interaction',
         'edit_icon_clicked': 'Edit Clicked',
         'daily_quote_refreshed': 'Quote Refreshed',
-        'button': 'Button Click'
+        'button': 'Button Click',
+        // Blog events
+        'blog_post_expand': 'Post Expanded',
+        'blog_mode_toggle': 'Mode Toggle',
+        // Media events
+        'img': 'Image Clicked'
     };
 
     return nameMap[eventType] || eventType;

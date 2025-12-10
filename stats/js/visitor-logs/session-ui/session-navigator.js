@@ -1,7 +1,7 @@
 // Session Navigator Module
 // Handles session accordion UI rendering
 
-import { getValidFilteredIPs } from '../../utils.js';
+import { applyIPFilter } from '../../utils.js';
 import { getQuoteDisplay, parseEventData, getEventBadgeColor, getEventDisplayName } from '../click-events-analysis.js';
 import {
     escapeHtml,
@@ -77,8 +77,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         const snapshotEndDate = state.currentSnapshot?.date_range_end;
 
         if (snapshotStartDate && snapshotEndDate) {
-            // Apply IP filtering to exclude filtered IPs
-            const validFilteredIPs = getValidFilteredIPs();
+            // Build query with IP filtering
             let query = state.supabase
                 .from('visitor_sessions')
                 .select('session_id, ip_address, connection_label, session_start')
@@ -86,10 +85,8 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
                 .lte('session_start', snapshotEndDate)
                 .order('session_start', { ascending: true });
 
-            // Filter out excluded IPs if any exist
-            if (validFilteredIPs.length > 0) {
-                query = query.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-            }
+            // Apply IP filtering
+            query = applyIPFilter(query);
 
             const { data: allVisitorSessions, error: sessionsError } = await query;
 
@@ -119,11 +116,8 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
             .gte('session_start', snapshotStartDate)
             .lte('session_start', snapshotEndDate);
 
-        // Apply IP filtering to exclude filtered IPs (if any)
-        const validFilteredIPs = getValidFilteredIPs();
-        if (validFilteredIPs.length > 0) {
-            clickSessionQuery = clickSessionQuery.not('ip_address', 'in', `("${validFilteredIPs.join('","')}")`);
-        }
+        // Apply IP filtering
+        clickSessionQuery = applyIPFilter(clickSessionQuery);
 
         const { data: visitorSessions, error: sessionsError2 } = await clickSessionQuery;
 

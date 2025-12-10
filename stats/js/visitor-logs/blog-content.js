@@ -5,9 +5,7 @@ import supabaseConfig from '../../../js/supabase-config.js';
 import { DOMUtils } from '../../../shared/utils.js';
 import {
     formatTimezone,
-    parseTimestampWithTZ,
-    getHourInTimezone,
-    getDateInTimezone
+    parseTimestampWithTZ
 } from '../services/timezone-utils.js';
 
 // Use shared escapeHtml utility
@@ -38,20 +36,6 @@ export function initializeBlogContent(state, updateDataSourceStatus) {
 // ============================================================================
 
 export { formatTimezone };
-
-/**
- * Format date for CT display (legacy, use formatTimezone instead)
- */
-function formatCT(date) {
-    return formatTimezone(date, 'CT', 'time');
-}
-
-/**
- * Format date for PT display (legacy, use formatTimezone instead)
- */
-function formatPT(date) {
-    return formatTimezone(date, 'PT', 'time');
-}
 
 // ============================================================================
 // COMMENT TRACKING
