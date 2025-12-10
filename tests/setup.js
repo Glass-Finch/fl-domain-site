@@ -1,5 +1,6 @@
 // Test Setup File
 // Mocks for Supabase, navigator, and screen
+import { vi } from 'vitest';
 
 // Mock Supabase client
 export const mockSupabase = {
@@ -93,3 +94,52 @@ export function resetMocks() {
     mockLocation();
     mockLocalStorage.clear();
 }
+
+// Mock fetch for API calls
+export function mockFetch(responses = {}) {
+    global.fetch = vi.fn((url) => {
+        const response = responses[url] || { ok: true, json: () => Promise.resolve({}) };
+        return Promise.resolve({
+            ok: response.ok !== false,
+            json: () => Promise.resolve(response.data || response),
+            text: () => Promise.resolve(JSON.stringify(response.data || response))
+        });
+    });
+}
+
+// Mock confirm/alert for dialog tests
+export function mockDialogs() {
+    global.confirm = vi.fn(() => true);
+    global.alert = vi.fn();
+}
+
+// Create a mock Supabase client with chainable query methods
+export function createMockSupabaseClient(options = {}) {
+    const { defaultData = [], defaultError = null } = options;
+
+    const createChain = (data = defaultData, error = defaultError) => {
+        const chain = {
+            select: vi.fn(() => chain),
+            insert: vi.fn(() => chain),
+            update: vi.fn(() => chain),
+            upsert: vi.fn(() => chain),
+            delete: vi.fn(() => chain),
+            eq: vi.fn(() => chain),
+            neq: vi.fn(() => chain),
+            in: vi.fn(() => chain),
+            not: vi.fn(() => chain),
+            gte: vi.fn(() => chain),
+            lte: vi.fn(() => chain),
+            order: vi.fn(() => chain),
+            limit: vi.fn(() => chain),
+            single: vi.fn(() => Promise.resolve({ data: data[0] || null, error })),
+            then: (resolve) => resolve({ data, error })
+        };
+        return chain;
+    };
+
+    return {
+        from: vi.fn(() => createChain())
+    };
+}
+

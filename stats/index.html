@@ -10,6 +10,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Quill Rich Text Editor -->
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -338,6 +341,16 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                         </svg>
                         <span class="sidebar-text font-medium">Banner Edits</span>
+                    </div>
+                </div>
+
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="football-blog" data-tooltip="Football Blog">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M10 18a8 8 0 100-16 8 8 0 000 16zm0-2a6 6 0 110-12 6 6 0 010 12z"/>
+                            <path d="M10 5l2.5 5-2.5 5-2.5-5 2.5-5z"/>
+                        </svg>
+                        <span class="sidebar-text font-medium">Football Blog</span>
                     </div>
                 </div>
 
@@ -2010,6 +2023,171 @@ https://www.domesticshelters.org/"></textarea>
                     </div>
 
                 </section>
+
+                <!-- Football Blog Section -->
+                <section id="football-blog-section" class="space-y-6 hidden">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <!-- Header Row: Stats + Generate Button -->
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 class="text-lg font-semibold text-white">Football Blog Management</h3>
+                                <p class="text-sm text-dark-muted">
+                                    <span id="footballBlogTotalPosts">0</span> posts
+                                    (<span id="footballBlogPendingPosts" class="text-brand-orange">0</span> pending,
+                                    <span id="footballBlogPublishedPosts" class="text-brand-green">0</span> published)
+                                </p>
+                            </div>
+                            <button onclick="generateNewPost()" id="generatePostBtn" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg flex items-center space-x-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                                <span>Generate New Post</span>
+                            </button>
+                        </div>
+
+                        <!-- Posts Table -->
+                        <div class="overflow-x-auto rounded-lg border border-dark-border mb-6">
+                            <table class="w-full" id="footballBlogTable">
+                                <thead class="analytics-table-header hidden lg:table-header-group">
+                                    <tr>
+                                        <th class="analytics-table-th" style="width: 10%">Status</th>
+                                        <th class="analytics-table-th" style="width: 25%">Title</th>
+                                        <th class="analytics-table-th" style="width: 30%">Preview</th>
+                                        <th class="analytics-table-th" style="width: 12%">Date</th>
+                                        <th class="analytics-table-th-center" style="width: 8%">Ver</th>
+                                        <th class="analytics-table-th-center" style="width: 15%">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="footballBlogTableBody">
+                                    <!-- Posts will be loaded here -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Settings Panel (Collapsible) -->
+                        <div class="border border-dark-border rounded-lg">
+                            <button onclick="toggleSettingsPanel()" class="w-full px-4 py-3 flex items-center justify-between text-left bg-dark-elevated hover:bg-dark-border rounded-lg transition-colors">
+                                <span class="font-medium text-white">Generation Settings</span>
+                                <svg id="settingsChevron" class="w-5 h-5 text-dark-muted transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </button>
+                            <div id="settingsPanel" class="hidden p-4 border-t border-dark-border">
+                                <!-- AI Model Dropdowns -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Topic Selection Model</label>
+                                        <select id="modelTopicSelection" onchange="saveModelSetting('topicSelection', this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                            <option value="claude-sonnet-4-5-20250929">Claude Sonnet 4.5</option>
+                                            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+                                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Draft Writing Model</label>
+                                        <select id="modelDraft" onchange="saveModelSetting('draft', this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                            <option value="claude-sonnet-4-5-20250929">Claude Sonnet 4.5</option>
+                                            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Editor Model</label>
+                                        <select id="modelEditor" onchange="saveModelSetting('editor', this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                            <option value="claude-sonnet-4-5-20250929">Claude Sonnet 4.5</option>
+                                            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+                                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">QA Model</label>
+                                        <select id="modelQa" onchange="saveModelSetting('qa', this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                            <option value="claude-sonnet-4-5-20250929">Claude Sonnet 4.5</option>
+                                            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">GIF Query Model</label>
+                                        <select id="modelGifQuery" onchange="saveModelSetting('gifQuery', this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                            <option value="claude-sonnet-4-5-20250929">Claude Sonnet 4.5</option>
+                                            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+                                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Image Caption Model</label>
+                                        <select id="modelImageCaption" onchange="saveModelSetting('imageCaption', this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                            <option value="claude-sonnet-4-5-20250929">Claude Sonnet 4.5</option>
+                                            <option value="claude-opus-4-5-20251101">Claude Opus 4.5</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Temperature and Min Hours -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Temperature: <span id="temperatureValue">0.75</span></label>
+                                        <input type="range" id="temperatureSlider" min="0" max="1" step="0.05" value="0.75" onchange="saveTemperature(this.value)" oninput="document.getElementById('temperatureValue').textContent = this.value" class="w-full">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Min Hours Between Posts</label>
+                                        <input type="number" id="minHoursBetweenPosts" min="1" max="48" value="6" onchange="saveMinHours(this.value)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Edit Post Modal -->
+                <div id="editPostModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-start justify-center pt-10 overflow-y-auto">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl max-w-4xl w-full mx-4 p-6 my-10">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-white">Edit Post</h3>
+                            <span class="text-sm text-dark-muted">Version <span id="editPostVersion">1</span></span>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm text-dark-muted mb-1">Title</label>
+                                <input type="text" id="editPostTitle" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm text-dark-muted mb-1">Preview</label>
+                                <textarea id="editPostPreview" rows="2" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none resize-none"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm text-dark-muted mb-1">Content</label>
+                                <div class="flex mb-2 space-x-2">
+                                    <button type="button" id="toggleEditorMode" onclick="toggleEditorMode()" class="px-3 py-1 text-xs bg-dark-elevated hover:bg-dark-border text-dark-muted rounded transition-colors">
+                                        Switch to HTML
+                                    </button>
+                                </div>
+                                <!-- Rich text editor container -->
+                                <div id="editPostContentEditor" class="bg-dark-elevated border border-dark-border rounded-lg" style="height: 350px;"></div>
+                                <!-- HTML textarea (hidden by default) -->
+                                <textarea id="editPostContent" rows="12" class="hidden w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text font-mono text-sm focus:border-brand-purple focus:outline-none resize-y"></textarea>
+                            </div>
+
+                            <div id="editPostMediaContainer" class="hidden">
+                                <label class="block text-sm text-dark-muted mb-1">Featured Media</label>
+                                <img id="editPostMedia" class="max-w-xs rounded-lg border border-dark-border" />
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between mt-6 pt-4 border-t border-dark-border">
+                            <a id="viewOnSiteLink" href="#" target="_blank" class="text-brand-blue hover:underline text-sm">View on site →</a>
+                            <div class="flex space-x-3">
+                                <button onclick="closeEditModal()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white rounded-lg transition-colors">Cancel</button>
+                                <button onclick="savePost()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg transition-colors">Save Changes</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </main>
         </div>
     </div>

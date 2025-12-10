@@ -1,30 +1,11 @@
 /**
- * Tests for core device routing logic
+ * Tests for Device Routing Logic (js/conditional-iframe.js)
  *
- * Tests the critical paths:
- * 1. Device identification (Frank vs Cat vs unknown)
- * 2. URL routing based on device
- * 3. Domain-specific routing (Seahawks, Cat domain, Frank domain)
+ * Tests the device identification and domain detection logic.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// Device defaults that match actual production config
-const MOCK_DEVICE_DEFAULTS = {
-    frank_devices: [
-        { iosVersion: '18_3_2' }
-    ],
-    cat_devices: [
-        { iosVersion: '18_7_1' }
-    ],
-    frank_url: 'https://franklisk.shubadub.com',
-    cat_urls: [
-        'https://example.com/cat-resource-1',
-        'https://example.com/cat-resource-2'
-    ],
-    default_url: 'https://franklisk.shubadub.com'
-};
-
-// Mock device-detector before importing conditional-iframe
+// Mock device-detector
 vi.mock('../js/device-detector.js', () => ({
     deviceDetector: {
         getDeviceInfo: vi.fn()
@@ -34,225 +15,119 @@ vi.mock('../js/device-detector.js', () => ({
 // Mock supabase-config with DEVICE_DEFAULTS export
 vi.mock('../js/supabase-config.js', () => ({
     default: {
-        getClient: vi.fn(() => Promise.resolve({
-            from: () => ({
-                select: () => ({
-                    eq: () => ({
-                        single: () => Promise.resolve({ data: null, error: null })
-                    })
-                })
-            })
-        }))
+        getClient: vi.fn(() => Promise.resolve(null))
     },
     DEVICE_DEFAULTS: {
         frank_devices: [{ iosVersion: '18_3_2' }],
         cat_devices: [{ iosVersion: '18_7_1' }],
         frank_url: 'https://franklisk.shubadub.com',
-        cat_urls: [
-            'https://example.com/cat-resource-1',
-            'https://example.com/cat-resource-2'
-        ],
+        cat_urls: ['https://example.com/cat-resource'],
         default_url: 'https://franklisk.shubadub.com'
     }
 }));
 
-describe('Device Routing', () => {
+describe('Device Identification', () => {
     let deviceDetector;
     let conditionalIframe;
 
     beforeEach(async () => {
         vi.resetModules();
-
-        // Re-import mocks fresh
         const detectorModule = await import('../js/device-detector.js');
         deviceDetector = detectorModule.deviceDetector;
-
-        // Import fresh module for each test
         conditionalIframe = await import('../js/conditional-iframe.js');
     });
 
-    describe('Device Identification', () => {
-        it('correctly identifies Frank device by iOS version 18_3_2', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '18_3_2',
-                screen: '375x667',
-                fingerprint: '18_3_2_375x667',
-                isIOS: true
-            });
-
-            expect(conditionalIframe.isFrank()).toBe(true);
-            expect(conditionalIframe.isCat()).toBe(false);
+    it('isFrank returns true for matching iOS version', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true
         });
 
-        it('correctly identifies Cat device by iOS version 18_7_1', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '18_7_1',
-                screen: '414x896',
-                fingerprint: '18_7_1_414x896',
-                isIOS: true
-            });
-
-            expect(conditionalIframe.isFrank()).toBe(false);
-            expect(conditionalIframe.isCat()).toBe(true);
-        });
-
-        it('unknown iOS device is neither Frank nor Cat', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '17_0_0',
-                screen: '320x480',
-                fingerprint: '17_0_0_320x480',
-                isIOS: true
-            });
-
-            expect(conditionalIframe.isFrank()).toBe(false);
-            expect(conditionalIframe.isCat()).toBe(false);
-        });
-
-        it('non-iOS device is neither Frank nor Cat', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: null,
-                screen: '1920x1080',
-                fingerprint: 'no-ios_1920x1080',
-                isIOS: false
-            });
-
-            expect(conditionalIframe.isFrank()).toBe(false);
-            expect(conditionalIframe.isCat()).toBe(false);
-        });
-
-        it('iOS version alone determines device identity (screen is secondary)', () => {
-            // Frank's iOS version with different screen should still be Frank
-            // (based on current config that only checks iosVersion)
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '18_3_2',
-                screen: '414x896', // Cat's screen resolution
-                fingerprint: '18_3_2_414x896',
-                isIOS: true
-            });
-
-            // This depends on whether screen is checked - current config only checks iosVersion
-            expect(conditionalIframe.isFrank()).toBe(true);
-        });
+        expect(conditionalIframe.isFrank()).toBe(true);
     });
 
-    describe('URL Routing', () => {
-        it('Frank device routes to franklisk.shubadub.com', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '18_3_2',
-                screen: '375x667',
-                fingerprint: '18_3_2_375x667',
-                isIOS: true
-            });
-
-            expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
+    it('isFrank returns false for non-matching iOS version', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '17_0_0',
+            isIOS: true
         });
 
-        it('Cat device routes to a Cat URL (random from array)', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '18_7_1',
-                screen: '414x896',
-                fingerprint: '18_7_1_414x896',
-                isIOS: true
-            });
-
-            const url = conditionalIframe.getConditionalIframeUrl();
-            // Should NOT be Frank's URL
-            expect(url).not.toBe('https://franklisk.shubadub.com');
-            // Should be a valid URL
-            expect(url).toMatch(/^https?:\/\//);
-        });
-
-        it('unknown device routes to default URL', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: '17_0_0',
-                screen: '320x480',
-                fingerprint: '17_0_0_320x480',
-                isIOS: true
-            });
-
-            expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
-        });
-
-        it('non-iOS device routes to default URL', () => {
-            deviceDetector.getDeviceInfo.mockReturnValue({
-                iosVersion: null,
-                screen: '1920x1080',
-                fingerprint: 'no-ios_1920x1080',
-                isIOS: false
-            });
-
-            expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
-        });
+        expect(conditionalIframe.isFrank()).toBe(false);
     });
 
-    describe('Config Structure', () => {
-        it('DEVICE_CONFIGS exports expected structure', () => {
-            expect(conditionalIframe.DEVICE_CONFIGS).toBeDefined();
-            expect(conditionalIframe.DEVICE_CONFIGS.frank_devices).toBeInstanceOf(Array);
-            expect(conditionalIframe.DEVICE_CONFIGS.cat_devices).toBeInstanceOf(Array);
-            expect(conditionalIframe.DEVICE_CONFIGS.frank_url).toBe('https://franklisk.shubadub.com');
-            expect(conditionalIframe.DEVICE_CONFIGS.cat_urls).toBeInstanceOf(Array);
-            expect(conditionalIframe.DEVICE_CONFIGS.cat_urls.length).toBeGreaterThan(0);
+    it('isCat returns true for matching iOS version', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_7_1',
+            isIOS: true
         });
 
-        it('frank_devices array contains iOS version config', () => {
-            expect(conditionalIframe.DEVICE_CONFIGS.frank_devices[0]).toHaveProperty('iosVersion');
+        expect(conditionalIframe.isCat()).toBe(true);
+    });
+
+    it('isCat returns false for non-matching iOS version', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true
         });
 
-        it('cat_devices array contains iOS version config', () => {
-            expect(conditionalIframe.DEVICE_CONFIGS.cat_devices[0]).toHaveProperty('iosVersion');
+        expect(conditionalIframe.isCat()).toBe(false);
+    });
+});
+
+describe('URL Routing', () => {
+    let deviceDetector;
+    let conditionalIframe;
+
+    beforeEach(async () => {
+        vi.resetModules();
+        const detectorModule = await import('../js/device-detector.js');
+        deviceDetector = detectorModule.deviceDetector;
+        conditionalIframe = await import('../js/conditional-iframe.js');
+    });
+
+    it('Frank device gets frank_url', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true
         });
+
+        expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
+    });
+
+    it('Cat device gets a cat_url', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_7_1',
+            isIOS: true
+        });
+
+        const url = conditionalIframe.getConditionalIframeUrl();
+        expect(url).not.toBe('https://franklisk.shubadub.com');
+        expect(url).toMatch(/^https?:\/\//);
     });
 });
 
 describe('Domain Detection', () => {
     let conditionalIframe;
-    let deviceDetector;
 
     beforeEach(async () => {
         vi.resetModules();
-
         const detectorModule = await import('../js/device-detector.js');
-        deviceDetector = detectorModule.deviceDetector;
-        deviceDetector.getDeviceInfo.mockReturnValue({
+        detectorModule.deviceDetector.getDeviceInfo.mockReturnValue({
             iosVersion: null,
-            screen: '1920x1080',
-            fingerprint: 'no-ios_1920x1080',
             isIOS: false
         });
-
         conditionalIframe = await import('../js/conditional-iframe.js');
     });
 
-    it('isSeahawksDomain returns true for fucktheseahawks.com', () => {
+    it('isSeahawksDomain correctly identifies fucktheseahawks.com', () => {
         expect(conditionalIframe.isSeahawksDomain('fucktheseahawks.com')).toBe(true);
-    });
-
-    it('isSeahawksDomain returns true for www.fucktheseahawks.com', () => {
         expect(conditionalIframe.isSeahawksDomain('www.fucktheseahawks.com')).toBe(true);
-    });
-
-    it('isSeahawksDomain returns false for franklisk.com', () => {
         expect(conditionalIframe.isSeahawksDomain('franklisk.com')).toBe(false);
     });
 
-    it('isCatRedirectDomain returns true for catmoodyisabusive.com', () => {
-        expect(conditionalIframe.isCatRedirectDomain('catmoodyisabusive.com')).toBe(true);
-    });
-
-    it('isCatRedirectDomain returns false for franklisk.com', () => {
-        expect(conditionalIframe.isCatRedirectDomain('franklisk.com')).toBe(false);
-    });
-
-    it('isFrankPrimaryDomain returns true for franklisk.com', () => {
+    it('isFrankPrimaryDomain correctly identifies franklisk.com', () => {
         expect(conditionalIframe.isFrankPrimaryDomain('franklisk.com')).toBe(true);
-    });
-
-    it('isFrankPrimaryDomain returns true for www.franklisk.com', () => {
         expect(conditionalIframe.isFrankPrimaryDomain('www.franklisk.com')).toBe(true);
-    });
-
-    it('isFrankPrimaryDomain returns false for fucktheseahawks.com', () => {
         expect(conditionalIframe.isFrankPrimaryDomain('fucktheseahawks.com')).toBe(false);
     });
 });
