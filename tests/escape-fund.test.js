@@ -3,26 +3,9 @@
  *
  * Tests only the actual logic that could break:
  * 1. replaceTemplateVariables() - Pure string replacement function
- * 2. shouldShowEscapeFundBanner() - localStorage + time calculation
- * 3. handleCatVisit() - isCat check (early return)
+ * 2. handleCatVisit() - isCat check (early return)
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-
-// Mock localStorage
-const mockLocalStorage = (() => {
-    let store = {};
-    return {
-        getItem: vi.fn((key) => store[key] || null),
-        setItem: vi.fn((key, value) => { store[key] = String(value); }),
-        removeItem: vi.fn((key) => { delete store[key]; }),
-        clear: vi.fn(() => { store = {}; })
-    };
-})();
-
-Object.defineProperty(global, 'localStorage', {
-    value: mockLocalStorage,
-    writable: true
-});
 
 // Mock isCat to test handleCatVisit early return
 vi.mock('../js/conditional-iframe.js', () => ({
@@ -70,50 +53,12 @@ describe('replaceTemplateVariables', () => {
     });
 });
 
-describe('shouldShowEscapeFundBanner', () => {
-    let escapeFund;
-
-    beforeEach(async () => {
-        vi.resetModules();
-        mockLocalStorage.clear();
-        escapeFund = await import('../js/escape-fund.js');
-    });
-
-    it('returns true when banner flag set and within 24 hours', () => {
-        const oneHourAgo = Date.now() - (1 * 60 * 60 * 1000);
-        mockLocalStorage.getItem = vi.fn((key) => {
-            if (key === 'escape_fund_show_banner') return 'true';
-            if (key === 'escape_fund_last_shown') return oneHourAgo.toString();
-            return null;
-        });
-
-        const result = escapeFund.shouldShowEscapeFundBanner();
-
-        expect(result).toBe(true);
-    });
-
-    it('returns false and clears storage after 24 hours', () => {
-        const twentyFiveHoursAgo = Date.now() - (25 * 60 * 60 * 1000);
-        mockLocalStorage.getItem = vi.fn((key) => {
-            if (key === 'escape_fund_show_banner') return 'true';
-            if (key === 'escape_fund_last_shown') return twentyFiveHoursAgo.toString();
-            return null;
-        });
-
-        const result = escapeFund.shouldShowEscapeFundBanner();
-
-        expect(result).toBe(false);
-        expect(mockLocalStorage.removeItem).toHaveBeenCalledWith('escape_fund_show_banner');
-    });
-});
-
 describe('handleCatVisit', () => {
     let escapeFund;
     let conditionalIframe;
 
     beforeEach(async () => {
         vi.resetModules();
-        mockLocalStorage.clear();
         conditionalIframe = await import('../js/conditional-iframe.js');
         escapeFund = await import('../js/escape-fund.js');
     });
@@ -124,7 +69,110 @@ describe('handleCatVisit', () => {
         const result = await escapeFund.handleCatVisit('test-session');
 
         expect(result).toBe(false);
-        // Should not have checked localStorage since it returned early
+        // Should return early since it's not Cat's device
         expect(conditionalIframe.isCat).toHaveBeenCalled();
+    });
+});
+
+describe('isEscapeFundBannerEnabled', () => {
+    let escapeFund;
+    let supabaseConfig;
+
+    beforeEach(async () => {
+        vi.resetModules();
+    });
+
+    it('returns true when no setting exists (default behavior)', async () => {
+        // Mock Supabase to return null (no setting)
+        vi.doMock('../js/supabase-config.js', () => ({
+            default: {
+                getClient: vi.fn(() => Promise.resolve({
+                    from: () => ({
+                        select: () => ({
+                            eq: () => ({
+                                maybeSingle: () => Promise.resolve({ data: null, error: null })
+                            })
+                        })
+                    })
+                }))
+            }
+        }));
+
+        escapeFund = await import('../js/escape-fund.js');
+        const result = await escapeFund.isEscapeFundBannerEnabled();
+
+        expect(result).toBe(true);
+    });
+
+    it('returns true when banner_enabled is true', async () => {
+        vi.doMock('../js/supabase-config.js', () => ({
+            default: {
+                getClient: vi.fn(() => Promise.resolve({
+                    from: () => ({
+                        select: () => ({
+                            eq: () => ({
+                                maybeSingle: () => Promise.resolve({
+                                    data: { setting_value: { banner_enabled: true } },
+                                    error: null
+                                })
+                            })
+                        })
+                    })
+                }))
+            }
+        }));
+
+        escapeFund = await import('../js/escape-fund.js');
+        const result = await escapeFund.isEscapeFundBannerEnabled();
+
+        expect(result).toBe(true);
+    });
+
+    it('returns false when banner_enabled is false', async () => {
+        vi.doMock('../js/supabase-config.js', () => ({
+            default: {
+                getClient: vi.fn(() => Promise.resolve({
+                    from: () => ({
+                        select: () => ({
+                            eq: () => ({
+                                maybeSingle: () => Promise.resolve({
+                                    data: { setting_value: { banner_enabled: false } },
+                                    error: null
+                                })
+                            })
+                        })
+                    })
+                }))
+            }
+        }));
+
+        escapeFund = await import('../js/escape-fund.js');
+        const result = await escapeFund.isEscapeFundBannerEnabled();
+
+        expect(result).toBe(false);
+    });
+
+    it('returns true on database error (fail-safe default)', async () => {
+        vi.doMock('../js/supabase-config.js', () => ({
+            default: {
+                getClient: vi.fn(() => Promise.resolve({
+                    from: () => ({
+                        select: () => ({
+                            eq: () => ({
+                                maybeSingle: () => Promise.resolve({
+                                    data: null,
+                                    error: { message: 'Database error' }
+                                })
+                            })
+                        })
+                    })
+                }))
+            }
+        }));
+
+        escapeFund = await import('../js/escape-fund.js');
+        const result = await escapeFund.isEscapeFundBannerEnabled();
+
+        expect(result).toBe(true);
     });
 });

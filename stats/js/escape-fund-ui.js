@@ -362,6 +362,56 @@ function showStatus(message, type = 'success') {
     }
 }
 
+/**
+ * Load escape fund banner toggle state
+ */
+export async function loadEscapeFundBannerToggle() {
+    try {
+        const { data, error } = await state.supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'escape_fund_settings')
+            .maybeSingle();
+
+        const toggle = document.getElementById('escapeFundBannerToggle');
+        if (toggle) {
+            // Default to enabled if no setting exists
+            const enabled = !data || data.setting_value?.banner_enabled !== false;
+            toggle.checked = enabled;
+        }
+    } catch (error) {
+        console.error('Error loading escape fund banner toggle:', error);
+    }
+}
+
+/**
+ * Toggle escape fund banner enabled/disabled
+ */
+export async function toggleEscapeFundBanner(enabled) {
+    try {
+        // Upsert the escape_fund_settings
+        const { error } = await state.supabase
+            .from('app_settings')
+            .upsert({
+                setting_key: 'escape_fund_settings',
+                setting_value: { banner_enabled: enabled }
+            }, {
+                onConflict: 'setting_key'
+            });
+
+        if (error) {
+            showStatus('Error updating banner toggle: ' + error.message, 'error');
+            // Revert toggle
+            const toggle = document.getElementById('escapeFundBannerToggle');
+            if (toggle) toggle.checked = !enabled;
+        } else {
+            showStatus(`Escape Fund banner ${enabled ? 'enabled' : 'disabled'}`, 'success');
+        }
+    } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+    }
+}
+
 // Auto-update preview when typing
 document.addEventListener('DOMContentLoaded', () => {
     const textarea = document.getElementById('escapeFundBannerText');
@@ -381,4 +431,6 @@ if (typeof window !== 'undefined') {
     window.updateFrankHelper = updateFrankHelper;
     window.updateCatHelper = updateCatHelper;
     window.initTestCardHelpers = initTestCardHelpers;
+    window.loadEscapeFundBannerToggle = loadEscapeFundBannerToggle;
+    window.toggleEscapeFundBanner = toggleEscapeFundBanner;
 }

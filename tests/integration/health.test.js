@@ -250,3 +250,73 @@ describe('Memory System Health', () => {
         console.log(`Memory entries in last 7 days: ${data?.length || 0}`);
     });
 });
+
+describe('Escape Fund Health', () => {
+    it('escape_fund table exists and has data', async () => {
+        const { data, error } = await supabase
+            .from('escape_fund')
+            .select('*')
+            .limit(1)
+            .single();
+
+        expect(error).toBeNull();
+        expect(data).toBeDefined();
+        expect(data.total_amount).toBeDefined();
+        expect(data.cat_contribution).toBeDefined();
+        console.log(`Escape Fund: $${data.total_amount} total, $${data.cat_contribution} from Cat`);
+    });
+
+    it('can read and write escape_fund_settings', async () => {
+        // Read current setting (may not exist yet)
+        const { data: existing } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'escape_fund_settings')
+            .maybeSingle();
+
+        const currentValue = existing?.setting_value?.banner_enabled ?? true;
+
+        // Write the setting (upsert)
+        const { error: writeError } = await supabase
+            .from('app_settings')
+            .upsert({
+                setting_key: 'escape_fund_settings',
+                setting_value: { banner_enabled: currentValue }
+            }, {
+                onConflict: 'setting_key'
+            });
+
+        expect(writeError).toBeNull();
+
+        // Verify it was written
+        const { data: verify, error: readError } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'escape_fund_settings')
+            .single();
+
+        expect(readError).toBeNull();
+        expect(verify.setting_value.banner_enabled).toBe(currentValue);
+        console.log(`Escape Fund banner enabled: ${currentValue}`);
+    });
+
+    it('can query quotes table for escape fund template', async () => {
+        // Tests that the query structure works - template is optional (code has fallback)
+        const { data, error } = await supabase
+            .from('quotes')
+            .select('id, text, type')
+            .eq('type', 'notification')
+            .or('text.ilike.%{{total_amount}}%,text.ilike.%{{cat_contribution}}%')
+            .limit(1);
+
+        expect(error).toBeNull();
+        expect(data).toBeDefined();
+        expect(Array.isArray(data)).toBe(true);
+
+        if (data.length > 0) {
+            console.log(`Escape Fund template found: "${data[0].text.substring(0, 50)}..."`);
+        } else {
+            console.log('No escape fund template found (code uses default fallback)');
+        }
+    });
+});

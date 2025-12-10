@@ -3,7 +3,7 @@
 import quotesAPI from './js/quotes.js';
 import { quoteModal } from './components/quote-modal.js';
 import { bannerEditModal } from './components/banner-edit-modal.js';
-import { getEscapeFund, handleCatVisit, isCat, shouldShowEscapeFundBanner, replaceTemplateVariables } from './js/escape-fund.js';
+import { getEscapeFund, handleCatVisit, isCat, isEscapeFundBannerEnabled, replaceTemplateVariables } from './js/escape-fund.js';
 
 class BannerQuotes {
     constructor() {
@@ -13,6 +13,7 @@ class BannerQuotes {
         this.realtimeSubscription = null;
         this.escapeFund = { total_amount: 0, cat_contribution: 0 };
         this.bannerSettings = { editing_enabled: true }; // Default to enabled
+        this.escapeFundBannerEnabled = true; // Admin toggle for escape fund banner
         this.init();
 
         // Update max chars on window resize with debouncing
@@ -39,6 +40,14 @@ class BannerQuotes {
         return 170; // Large desktop
     }
 
+    /**
+     * Check if escape fund banner should be shown
+     * Only shows to Cat when admin toggle is enabled
+     */
+    shouldShowEscapeFundBanner() {
+        return isCat() && this.escapeFundBannerEnabled;
+    }
+
     async init() {
         // Wait for DOM to be ready
         if (document.readyState === 'loading') {
@@ -59,6 +68,9 @@ class BannerQuotes {
         // Load banner settings (editing enabled/disabled)
         await this.loadBannerSettings();
 
+        // Load escape fund banner enabled setting
+        this.escapeFundBannerEnabled = await isEscapeFundBannerEnabled();
+
         // Handle Cat visit detection and fund increment
         await this.handleCatVisitDetection();
 
@@ -67,8 +79,7 @@ class BannerQuotes {
 
         // Only set up quote rotation and realtime features if NOT showing escape fund banner
         // Escape fund banner is static and doesn't need rotation/realtime updates
-        const showEscapeFund = isCat() || shouldShowEscapeFundBanner();
-        if (!showEscapeFund) {
+        if (!this.shouldShowEscapeFundBanner()) {
             // Check if rotation is needed (client-side redundancy)
             await this.checkRotationNeeded();
 
@@ -110,25 +121,27 @@ class BannerQuotes {
         }
     }
 
+    /**
+     * Check if a quote is the escape fund template
+     */
+    isEscapeFundTemplate(quote) {
+        if (!quote) return false;
+        return quote.type === 'notification' &&
+            (quote.text?.includes('{{total_amount}}') || quote.text?.includes('{{cat_contribution}}'));
+    }
+
     async loadQuote() {
         try {
             // Get escape fund amounts
             this.escapeFund = await getEscapeFund();
 
-            // Check if escape fund banner should be shown
-            // Show if: Cat is viewing OR banner should be shown to everyone (24h after Cat visit)
-            const showEscapeFund = isCat() || shouldShowEscapeFundBanner();
-
-            if (showEscapeFund) {
-                // Load escape fund template
+            if (this.shouldShowEscapeFundBanner()) {
+                // Cat path - load escape fund template
                 const result = await quotesAPI.getAllQuotes();
                 const allQuotes = result.success ? result.data : [];
 
                 // Find the escape fund template (notification with template variables)
-                const escapeFundTemplate = allQuotes.find(q =>
-                    q.type === 'notification' &&
-                    (q.text.includes('{{total_amount}}') || q.text.includes('{{cat_contribution}}'))
-                );
+                const escapeFundTemplate = allQuotes.find(q => this.isEscapeFundTemplate(q));
 
                 this.currentQuote = escapeFundTemplate || {
                     text: 'Frank\'s Escape Fund: {{total_amount}} (+{{cat_contribution}} from Cat\'s contributions)',
@@ -136,8 +149,23 @@ class BannerQuotes {
                     type: 'notification'
                 };
             } else {
-                // For everyone else, use normal daily quote system
-                this.currentQuote = await quotesAPI.getDailyQuote();
+                // Non-Cat path - get daily quote but filter out escape fund template
+                let quote = await quotesAPI.getDailyQuote();
+
+                // If we got the escape fund notification, fall back to a regular quote
+                // This can happen because current_banner_display view prioritizes notifications
+                if (this.isEscapeFundTemplate(quote)) {
+                    const result = await quotesAPI.getAllQuotes();
+                    const regularQuotes = (result.data || []).filter(q =>
+                        q.active && q.type === 'quote'
+                    );
+                    quote = regularQuotes[0] || {
+                        text: 'Contact admin@franklisk.com to claim this domain',
+                        author: null
+                    };
+                }
+
+                this.currentQuote = quote;
             }
 
             // Display the quote
@@ -158,7 +186,7 @@ class BannerQuotes {
         const isCatViewing = isCat();
 
         // Check if escape fund banner should be shown
-        const showEscapeFund = isCatViewing || shouldShowEscapeFundBanner();
+        const showEscapeFund = this.shouldShowEscapeFundBanner();
 
         // Replace template variables if showing escape fund banner
         const fullText = showEscapeFund

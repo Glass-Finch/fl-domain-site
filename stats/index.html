@@ -1219,9 +1219,18 @@
 
                     <!-- Cat's Escape Fund Banner -->
                     <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
-                        <div class="mb-6">
-                            <h3 class="text-lg font-semibold text-white">Cat's Escape Fund Banner</h3>
-                            <p class="text-sm text-dark-muted mt-1">Automatic banner shown when Cat visits. Increments by $100 per visit.</p>
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 class="text-lg font-semibold text-white">Cat's Escape Fund Banner</h3>
+                                <p class="text-sm text-dark-muted mt-1">Automatic banner shown when Cat visits. Increments by $100 per visit.</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-xs text-dark-muted">Show to Cat</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="escapeFundBannerToggle" class="sr-only peer" onchange="toggleEscapeFundBanner(this.checked)">
+                                    <div class="w-11 h-6 bg-dark-border rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-pink"></div>
+                                </label>
+                            </div>
                         </div>
 
                         <!-- Current Fund Amounts -->
