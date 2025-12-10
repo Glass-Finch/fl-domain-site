@@ -31,6 +31,7 @@ Devices are identified by **iOS version + screen resolution** (not IP), so recog
 | Others | - | - | Default iframe content |
 
 **Testing device routing:**
+
 - `?device=frank` - Simulate Frank's device
 - `?device=cat` - Simulate Cat's device
 - `?ios=18_3_2&screen=375x667` - Custom device
@@ -39,12 +40,14 @@ Devices are identified by **iOS version + screen resolution** (not IP), so recog
 ## The Blog System (`/updates/`)
 
 ### Maqqi Mode (Public)
+
 - Auto-generated posts every 6 hours via edge function
 - AI pipeline: Claude/Gemini for writing, Tavily for news, GIPHY for reactions
 - Character: Roger's chaos energy through Maqqi's blogger persona
 - Sign-off always includes heart symbol
 
 ### Maki Mode (Frank Only)
+
 - Private chat/comments interface
 - Toggle only visible when Frank's device detected
 - Comments support: edit, delete, self-destruct (24hr expiry)
@@ -76,6 +79,7 @@ Devices are identified by **iOS version + screen resolution** (not IP), so recog
 ## Analytics Dashboard (`/stats/`)
 
 Protected admin dashboard with:
+
 - Visitor session tracking (device, location, referrer)
 - Click event analysis with session grouping
 - Blog post management (visibility, editing)
@@ -105,32 +109,44 @@ npm run test:watch        # Watch mode
 
 ## Architecture
 
-```
+```text
+/                       # Root HTML pages
+  cat-terms.html        # Static page (served at /cat-terms)
+  flying-monkey.html    # Static page (served at /flying-monkey)
 /js/                    # Core modules (device detection, routing, quotes)
 /updates/               # Blog system (Maqqi/Maki)
+  /posts/               # Individual post pages
 /stats/                 # Analytics dashboard
-  /js/visitor-logs/     # Session analysis, click events
-  /js/football-blog.js  # Blog post management
-/shared/                # Shared utilities
+  /js/                  # Dashboard modules
+    /visitor-logs/      # Session analysis, click events
+    utils.js            # Shared state, helpers (applyIPFilter, buildVisitorQuery, exportCSV)
+    football-blog.js    # Blog post management
+/shared/                # Shared utilities (DateUtils, DOMUtils, StorageUtils, etc.)
 /supabase/functions/    # Edge functions
 /tests/                 # Unit tests
-/tests/integration/     # Integration tests (real Supabase calls)
+  /integration/         # Integration tests (real Supabase calls)
+  /stats/               # Stats module tests
+  /updates/             # Updates module tests
 ```
 
 ## Testing Rules
 
 ### The "Broken Implementation" Test
+
 Before writing any test, ask: **"If I completely broke this function's implementation, would this test fail?"**
+
 - If NO -> Don't write the test
 - If YES -> Write the test
 
 ### What to Test
+
 - Pure functions with real inputs/outputs
 - DOM manipulation with assertions on actual content
 - Conditional logic branching
 - Error handling that affects behavior
 
 ### What NOT to Test
+
 - Supabase CRUD operations (use integration tests instead)
 - Mock responses (you're testing the mock, not the code)
 - That functions exist or have certain properties

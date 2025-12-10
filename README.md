@@ -1,64 +1,178 @@
-# FrankLisk.com
+# Multi-Domain Personal Website
 
-Domain parking page with visitor analytics, editable banner system, and an AI-powered sports blog.
+A sophisticated multi-domain web application featuring device-based access control, AI-powered content generation, and comprehensive analytics. The system enables secure, private communication channels while maintaining public-facing content—designed for scenarios requiring protection from digital surveillance and coercive monitoring.
+
+## Key Capabilities
+
+- **Device Fingerprinting**: Identifies visitors by iOS version + screen resolution, persisting across networks and IP changes
+- **Conditional Content Delivery**: Different users see different content based on device recognition
+- **Private Communication Channels**: Secure messaging that bypasses traditional surveillance methods
+- **Decoy Content Layer**: Public-facing content masks private communication features
+- **Real-time Analytics**: Track access patterns, detect surveillance attempts, log interactions
+
+## Domains
+
+| Domain | Purpose |
+|--------|---------|
+| **FrankLisk.com** | Primary personal site |
+| **FuckTheSeahawks.com** | Public blog with hidden private messaging layer |
+| **CatMoodyIsAbusive.com** | Conditional redirect system based on visitor identity |
+
+## Architecture
+
+```text
+┌─────────────────────────────────────────────────────────────────┐
+│                         Vercel (Static Host)                     │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
+│  │  index.html  │  │   /updates/  │  │       /stats/        │  │
+│  │  Main Page   │  │  Blog System │  │  Analytics Dashboard │  │
+│  └──────┬───────┘  └──────┬───────┘  └──────────┬───────────┘  │
+│         │                 │                      │               │
+│         └────────────┬────┴──────────────────────┘               │
+│                      │                                           │
+│              ┌───────▼───────┐                                   │
+│              │  Device Router │                                  │
+│              │ (iOS + Screen) │                                  │
+│              └───────┬───────┘                                   │
+│                      │                                           │
+└──────────────────────┼───────────────────────────────────────────┘
+                       │
+┌──────────────────────▼───────────────────────────────────────────┐
+│                         Supabase                                  │
+├───────────────────────────────────────────────────────────────────┤
+│  Tables:                    │  Edge Functions:                    │
+│  • seahawks_posts           │  • generate-seahawks-post (6hr)     │
+│  • seahawks_comments        │  • rotate-daily-quote (hourly)      │
+│  • visitor_sessions         │  • notify-comment (webhook)         │
+│  • click_events             │                                     │
+│  • quotes                   │                                     │
+│  • escape_fund              │                                     │
+│  • app_settings             │                                     │
+└───────────────────────────────────────────────────────────────────┘
+```
+
+## Features
+
+### Device-Based Access Control
+
+The system identifies devices by iOS version and screen resolution rather than IP address, ensuring consistent recognition even when users switch networks. This approach:
+
+- Persists identification across WiFi, cellular, and VPN connections
+- Cannot be defeated by simple IP-based evasion techniques
+- Enables allowlisting and blocklisting specific devices
+- Supports test modes for development
+
+```bash
+?device=frank    # Test as allowed device
+?device=cat      # Test as blocked device
+?device=reset    # Clear override
+```
+
+### Dual-Layer Content System (`/updates/`)
+
+The blog operates with two distinct modes:
+
+**Public Mode**: AI-generated content posted every 6 hours, integrating news via Tavily API and media via GIPHY. Presents as a standard blog to outside observers.
+
+**Private Mode**: Accessible only to recognized devices. Provides secure messaging with features including edit/delete capabilities and time-based message expiration.
+
+### Analytics & Monitoring (`/stats/`)
+
+Comprehensive dashboard for tracking:
+
+- Visitor sessions with device fingerprinting
+- Geographic and temporal access patterns
+- Click event analysis grouped by session
+- Surveillance attempt detection
+- Export capabilities for evidence collection
+
+### Banner Communication System
+
+Rotating banner with priority display: user messages (24hr TTL) → admin notifications → daily quotes. Provides an additional covert communication channel through seemingly innocuous quote displays.
+
+## Project Structure
+
+```text
+fl-domain-site/
+├── index.html              # Main page with conditional routing
+├── cat-terms.html          # Static informational page
+├── flying-monkey.html      # Resource page
+├── analytics.js            # Visitor tracking
+│
+├── js/                     # Core modules
+│   ├── conditional-iframe.js   # Device routing logic
+│   ├── device-detector.js      # Fingerprint generation
+│   ├── device-override.js      # Testing utilities
+│   └── escape-fund.js          # Engagement tracking
+│
+├── updates/                # Blog system
+│   ├── index.html          # Blog listing
+│   ├── app.js              # Dual-mode application
+│   ├── posts/              # Individual post pages
+│   └── config.js           # Persona configuration
+│
+├── stats/                  # Analytics dashboard
+│   ├── index.html          # Dashboard UI
+│   └── js/
+│       ├── utils.js        # Shared state, query helpers
+│       ├── football-blog.js    # Content management
+│       └── visitor-logs/       # Session analysis
+│
+├── shared/                 # Shared utilities
+│   └── utils.js            # DateUtils, DOMUtils, StorageUtils
+│
+├── supabase/functions/     # Edge functions
+│   ├── generate-seahawks-post/
+│   ├── rotate-daily-quote/
+│   └── notify-comment/
+│
+└── tests/                  # Test suite (50 unit tests)
+    ├── integration/        # API integration tests
+    ├── stats/              # Dashboard tests
+    └── updates/            # Blog tests
+```
 
 ## Quick Start
 
 ```bash
+npm install
 python3 -m http.server 8000
 open http://localhost:8000
 ```
 
-Dashboard at `/stats` (credentials in `.env` file).
-
-## Structure
-
-```
-fl-domain-site/
-├── index.html                  # Main page
-├── styles.css                  # Site styling
-├── config.js                   # Site configuration
-├── analytics.js                # Visitor tracking
-├── banner-quotes.js            # Quote/banner system
-├── setup.sql                   # Database schema
-├── assets/images/              # Main site images
-├── components/                 # Modal components
-├── shared/                     # Shared utilities
-├── seahawks/                   # Sports blog (see seahawks/README.md)
-├── stats/                      # Analytics dashboard
-└── supabase/                   # Edge functions
-```
-
 ## Setup
 
-**Database**: Create a Supabase project, run `setup.sql` in the SQL editor.
+1. **Database**: Create Supabase project, run `setup.sql`
+2. **Config**: Update `js/supabase-config.js` with credentials
+3. **Edge Functions**: `cd supabase && supabase functions deploy`
 
-**Config**: Update credentials in `js/supabase-config.js` with your Supabase URL and anon key.
+## Testing
 
-**Edge Functions** (optional): For automated quote rotation, install Supabase CLI and run `./supabase/deploy.sh`.
-
-## Banner System
-
-The banner displays in priority order: user-submitted messages (24hr), admin notifications, then daily quotes. Users click the edit icon to submit messages through a vintage "message in a bottle" interface with torn paper edges and handwritten fonts.
-
-Quotes rotate daily using weighted distribution to avoid repetition.
-
-## Analytics Dashboard
-
-Tracks sessions, page views, click events, and banner edits. Includes geographic and device breakdowns, custom date ranges, timezone selection, IP filtering, and CSV export.
-
-Login credentials are configured in `stats/config.js`.
+```bash
+npm test                  # Unit tests (50 tests)
+npm run test:integration  # Integration tests (real API)
+npm run test:watch        # Watch mode
+```
 
 ## Deployment
 
-Works with any static host: Vercel, Netlify, GitHub Pages, or traditional FTP.
+Deployed on Vercel with automatic deploys from `main` branch.
 
-For Vercel: `vercel --prod`
+```bash
+vercel --prod
+```
 
-## Troubleshooting
+## Environment Variables
 
-**Analytics not loading**: Check Supabase credentials and verify tables exist.
+Required in `.env`:
 
-**Dashboard login failing**: Check credentials in `stats/config.js`, clear localStorage if needed.
-
-**Quote not rotating**: Check edge function logs with `supabase functions logs rotate-daily-quote`.
+```text
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+ANTHROPIC_API_KEY=
+GOOGLE_API_KEY=
+TAVILY_API_KEY=
+GIPHY_API_KEY=
+```
