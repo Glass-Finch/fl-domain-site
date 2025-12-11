@@ -336,9 +336,8 @@ async function suggestGifQuery(
 ): Promise<string> {
     // Character context for consistent voice
     const characterContext = `Roger is a chaos goblin disguised as a woman sports blogger (Maqqi).
-He hates the Seahawks with theatrical passion, loves betting disasters,
-and turns everything into personal drama. He's petty, vindicated, and
-always the victim of the universe's cruelty.`
+Anti-Seahawks, pro-Falcons. Past lives leak through, everything becomes personal drama.
+He's petty, vindicated, and always the victim of the universe's cruelty.`
 
     const systemPrompt = `${characterContext}
 
@@ -471,8 +470,8 @@ Write a snarky, funny caption for a blog image.
 - Return ONLY the caption, nothing else
 
 Examples:
-- "Geno contemplating his career choices and my fantasy lineup simultaneously"
-- "This image costs less than my last parlay"
+- "Geno contemplating his career choices and my will to live simultaneously"
+- "This costs less than my therapy but hurts just as much"
 - "The face of a man who knows he's about to disappoint 40,000 people"
 - "Me? Bitter? I prefer the term 'emotionally invested'"
 - "Pete Carroll's ghost haunting the sidelines again"
@@ -492,8 +491,9 @@ Image from: ${sourceTitle}`
 // Extended type for QA response (can make minor edits or bounce back)
 interface QAResponse extends ReviewResult {
     needs_rewrite: boolean
-    rewrite_feedback: string[]
-    edited_content?: string  // If QA made minor fixes (≤10%)
+    issues: string[]           // Rule violations found
+    positives?: string[]       // What's working well
+    edited_content?: string    // If QA made minor fixes
     edited_title?: string
     edited_preview?: string
     // Memory extraction fields
@@ -506,40 +506,38 @@ interface QAResponse extends ReviewResult {
 // Least creative step - enforces rules, catches problems
 // Uses Gemini 2.5 Pro for QA
 async function reviewPost(
+    anthropicKey: string,
     googleApiKey: string,
     post: GeneratedPost,
     hasGif: boolean,
     config: BlogConfig
 ): Promise<QAResponse> {
     // QA rubric from database config + behavior instructions
-    const systemPrompt = `You are QA for Maqqi's blog. STRICT RULESET. Least creative step.
+    const systemPrompt = `You are QA for Maqqi's blog. STRICT pass/fail checking.
 
 ${config.persona.qaRubric}
 
-=== ADDITIONAL HARD RULES ===
-1. NO IDENTIFYING DETAILS:
-   - No specific island names (Vashon, Bainbridge) - only "the island"
-   - No real names of people (only Maqqi, Roger references ok)
-
 === YOUR JOB ===
-- If you find MINOR issues (≤10% of content needs fixing): fix them yourself, set passed: true
-- If you find MAJOR issues (>10% needs changing): set needs_rewrite: true with specific feedback
-- Be strict about the rules but don't nitpick the voice (editor handles that)
-- ALSO: Extract memorable jokes, metaphors, and the sign-off for our memory system
+- Check ALL auto-fail conditions strictly
+- If ANY auto-fail triggered: set needs_rewrite: true and list the issues
+- If no auto-fails but minor formatting issues: you may fix them
+- Note what's GOOD about the post (voice, energy, metaphors) so editor knows what to preserve
+- Extract memorable content for our memory system
+
+DO NOT suggest how to fix issues - just identify them. Editor decides how to rewrite.
 
 Return JSON only:
 {
     "passed": true/false,
-    "needs_rewrite": false,
-    "rewrite_feedback": [],
-    "issues": ["list of rule violations found"],
-    "fix_suggestions": ["specific fixes if not auto-fixing"],
-    "edited_content": "...(only if you made minor fixes)...",
-    "edited_title": "...(only if title needed fixing)...",
-    "edited_preview": "...(only if preview needed fixing)...",
-    "extracted_jokes": ["1-3 memorable jokes or funny lines worth tracking"],
-    "extracted_metaphors": ["1-3 memorable metaphors or creative comparisons"],
-    "extracted_signoff": "exact sign-off line used"
+    "needs_rewrite": true/false,
+    "issues": ["specific rule violations found"],
+    "positives": ["what's working well - preserve these"],
+    "edited_content": "...(only for minor formatting fixes)...",
+    "edited_title": "...(only if title format wrong)...",
+    "edited_preview": "...(only if preview too long)...",
+    "extracted_jokes": ["memorable jokes worth tracking"],
+    "extracted_metaphors": ["memorable metaphors"],
+    "extracted_signoff": "exact sign-off"
 }`
 
     const userPrompt = `QA check this post:
@@ -557,9 +555,12 @@ HAS GIF: ${hasGif ? 'Yes' : 'No'}
 
 Check against the strict ruleset. Fix minor issues yourself, or bounce back if major problems.`
 
-    // Use configured QA model (defaults to Gemini 2.5 Pro)
+    // Use configured QA model - route to Claude or Gemini based on model name
     const qaModel = getModelForStage(config, 'qa')
-    const response = await callGemini(googleApiKey, systemPrompt, userPrompt, qaModel, config.generation.temperature, 3000)
+    const isClaude = qaModel.startsWith('claude')
+    const response = isClaude
+        ? await callClaude(anthropicKey, systemPrompt, userPrompt, config, 3000, qaModel)
+        : await callGemini(googleApiKey, systemPrompt, userPrompt, qaModel, config.generation.temperature, 3000)
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
@@ -568,15 +569,14 @@ Check against the strict ruleset. Fix minor issues yourself, or bounce back if m
 
         // Ensure required fields
         if (parsed.needs_rewrite === undefined) parsed.needs_rewrite = false
-        if (!parsed.rewrite_feedback) parsed.rewrite_feedback = []
         if (!parsed.issues) parsed.issues = []
-        if (!parsed.fix_suggestions) parsed.fix_suggestions = []
+        if (!parsed.positives) parsed.positives = []
 
         return parsed as QAResponse
     } catch {
         console.error('Failed to parse QA response:', response)
         // Default to passing if we can't parse
-        return { passed: true, needs_rewrite: false, rewrite_feedback: [], issues: [], fix_suggestions: [] }
+        return { passed: true, needs_rewrite: false, issues: [], positives: [] }
     }
 }
 
@@ -674,8 +674,8 @@ async function generateSearchTerms(
 
     // Character context so search terms reflect Roger's perspective
     const characterContext = `You're helping Roger find something to rant about. Roger is a chaos goblin
-disguised as a woman sports blogger named Maqqi. He HATES the Seahawks with theatrical passion,
-loves betting disasters and personal tangents. He's petty, vindicated, and dramatic about everything.`
+disguised as a woman sports blogger named Maqqi. Anti-Seahawks, pro-Falcons.
+Loves pop culture tangents and personal drama. He's petty, vindicated, and dramatic about everything.`
 
     const systemPrompt = `${characterContext}
 
@@ -686,7 +686,7 @@ ${config.persona.topicMix}
 Don't generate boring news aggregator terms. Generate terms Roger would actually search for:
 - BAD: "Seattle Seahawks news December 2025"
 - GOOD: "Seahawks embarrassing loss" or "Geno Smith interception disaster"
-- GOOD: "DraftKings NFL bad beats" or "worst fantasy football week"
+- GOOD: "NFL drama controversy" or "celebrity NFL news"
 - GOOD: "NFL coaching disasters" or "overpaid quarterback failures"
 
 What would make Roger angry, vindicated, or dramatically devastated today?
@@ -726,9 +726,9 @@ Respond in JSON format only:
     } catch {
         console.error('Failed to parse search terms:', response)
         return {
-            search_terms: ['Seattle Seahawks news', 'NFL betting lines'],
+            search_terms: ['Seattle Seahawks news', 'NFL drama controversy'],
             post_style: 'full_rant',
-            angle_hint: 'General Seahawks criticism with betting angle',
+            angle_hint: 'General Seahawks criticism with dramatic energy',
             category: category
         }
     }
@@ -791,12 +791,14 @@ interface EditorResponse extends GeneratedPost {
 // Has writing samples to compare against. Can make light edits, bounces back if major issues.
 // Also checks: topic mix, category alignment, old jokes/metaphors/sign-offs
 async function formatPost(
-    apiKey: string,
+    anthropicKey: string,
+    googleKey: string,
     draftContent: string,
     searchTerms: SearchTerms,
     config: BlogConfig,
     recentTopics: string[] = [],
-    memory: { jokes: string[]; metaphors: string[]; signoffs: string[] } = { jokes: [], metaphors: [], signoffs: [] }
+    memory: { jokes: string[]; metaphors: string[]; signoffs: string[] } = { jokes: [], metaphors: [], signoffs: [] },
+    qaFeedback?: string[]  // Optional: QA issues to fix
 ): Promise<EditorResponse> {
     const avoidance = config.persona.avoidance || {}
     const stageDirections = avoidance.stageDirections || ['*whispers*', '*adjusts*', '*shake*', '*sips*', '(sighs)', '(laughs)']
@@ -822,9 +824,18 @@ async function formatPost(
         memoryContext += '\n'
     }
 
+    // QA feedback section (if QA sent this back)
+    const qaSection = qaFeedback && qaFeedback.length > 0
+        ? `\n=== QA FOUND THESE ISSUES - YOU MUST FIX ===
+${qaFeedback.map(f => `- ${f}`).join('\n')}
+
+Decide: Can you fix these yourself (minor edits)? Or does the writer need to redo this (set needs_rewrite: true)?
+If fixing yourself, make the SPECIFIC changes suggested above.\n`
+        : ''
+
     // Base prompt from database config + dynamic additions
     const systemPrompt = `${config.persona.editorPrompt}
-
+${qaSection}
 === CONTENT MIX CHECK ===
 INTENDED CATEGORY: ${searchTerms.category.replace('_', ' ').toUpperCase()}
 INTENDED ANGLE: ${searchTerms.angle_hint}
@@ -832,7 +843,7 @@ INTENDED ANGLE: ${searchTerms.angle_hint}
 Verify the post:
 1. Matches the intended category/angle (or takes it somewhere interesting)
 2. Has SOME content variety - NOT pure football analysis. Should have at least one of:
-   - Betting/fantasy angle
+   - Past lives reference
    - Personal tangent
    - Pop culture reference
    - Kids chaos
@@ -864,9 +875,12 @@ Return JSON only:
 ${draftContent}
 ---`
 
-    // Use configured editor model (defaults to Sonnet 4.5)
+    // Use configured editor model - route to Claude or Gemini based on model name
     const editorModel = getModelForStage(config, 'editor')
-    const response = await callClaude(apiKey, systemPrompt, userPrompt, config, 2500, editorModel)
+    const isClaude = editorModel.startsWith('claude')
+    const response = isClaude
+        ? await callClaude(anthropicKey, systemPrompt, userPrompt, config, 2500, editorModel)
+        : await callGemini(googleKey, systemPrompt, userPrompt, editorModel, config.generation.temperature, 2500)
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
@@ -908,7 +922,7 @@ async function writePost(
 
     // Step 2: Send to editor (Claude Sonnet 4.5) with memory context
     console.log('  Editor step: Light polish...')
-    let edited = await formatPost(anthropicKey, draft, searchTerms, config, recentTopics, memory)
+    let edited = await formatPost(anthropicKey, googleKey, draft, searchTerms, config, recentTopics, memory)
 
     // Step 3: If editor bounced it back, redraft with feedback
     if (edited.needs_rewrite && edited.rewrite_feedback.length > 0) {
@@ -921,7 +935,7 @@ async function writePost(
 
         // Send to editor again (no more bounces - accept whatever comes back)
         console.log('  Editor step 2: Final polish...')
-        edited = await formatPost(anthropicKey, draft, searchTerms, config, recentTopics, memory)
+        edited = await formatPost(anthropicKey, googleKey, draft, searchTerms, config, recentTopics, memory)
     }
 
     // Return as GeneratedPost (strip the editor-specific fields)
@@ -1092,22 +1106,50 @@ Deno.serve(async (req) => {
             let hasGif = false
             const qaModel = getModelForStage(config, 'qa')
             console.log(`QA model: ${qaModel}`)
-            let review = await reviewPost(googleKey, post, hasGif, config)
+            let review = await reviewPost(anthropicKey, googleKey, post, hasGif, config)
 
             if (review.needs_rewrite) {
-                console.log(`QA BOUNCED BACK. Issues:`, review.rewrite_feedback)
-                console.log(`Regenerating from scratch (QA issues are structural, fresh attempt works better)...`)
+                console.log(`QA BOUNCED BACK. Issues:`, review.issues)
+                if (review.positives) console.log(`QA positives to preserve:`, review.positives)
+                console.log(`Sending to editor with QA notes...`)
 
-                // QA bounce = structural issues (rule violations, length, format)
-                // Fresh regeneration is intentional - randomness often produces compliant content
-                // Editor bounce (inside writePost) DOES pass feedback for voice/style fixes
-                post = await writePost(
-                    anthropicKey, googleKey, searchTerms, uniqueResults, config,
-                    recentSignOffs, recentTopics, memory
+                // Build QA feedback for editor (issues + positives)
+                const qaFeedback = [
+                    ...review.issues.map(i => `ISSUE: ${i}`),
+                    ...(review.positives || []).map(p => `PRESERVE: ${p}`)
+                ]
+
+                // Send to editor with QA feedback - editor decides: fix themselves or bounce to writer
+                const editorFixed = await formatPost(
+                    anthropicKey,
+                    googleKey,
+                    post.content,  // Send current content
+                    searchTerms,
+                    config,
+                    recentTopics,
+                    memory,
+                    qaFeedback
                 )
-                console.log(`Regenerated:`, post.title)
 
-                review = await reviewPost(googleKey, post, hasGif, config)
+                if (editorFixed.needs_rewrite) {
+                    // Editor says it's too broken, needs writer
+                    console.log(`Editor bouncing to writer: ${editorFixed.rewrite_feedback}`)
+                    post = await writePost(
+                        anthropicKey, googleKey, searchTerms, uniqueResults, config,
+                        recentSignOffs, recentTopics, memory
+                    )
+                    console.log(`Writer regenerated:`, post.title)
+                } else {
+                    // Editor fixed it themselves
+                    console.log(`Editor fixed QA issues`)
+                    post.title = editorFixed.title
+                    post.content = editorFixed.content
+                    post.preview = editorFixed.preview
+                    if (editorFixed.sign_off) post.sign_off = editorFixed.sign_off
+                }
+
+                // Re-run QA
+                review = await reviewPost(anthropicKey, googleKey, post, hasGif, config)
                 if (review.edited_content) post.content = review.edited_content
                 if (review.edited_title) post.title = review.edited_title
                 if (review.edited_preview) post.preview = review.edited_preview

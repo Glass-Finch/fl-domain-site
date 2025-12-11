@@ -43,13 +43,15 @@ A sophisticated multi-domain web application featuring device-based access contr
 │                         Supabase                                  │
 ├───────────────────────────────────────────────────────────────────┤
 │  Tables:                    │  Edge Functions:                    │
-│  • seahawks_posts           │  • generate-seahawks-post (6hr)     │
-│  • seahawks_comments        │  • rotate-daily-quote (hourly)      │
-│  • visitor_sessions         │  • notify-comment (webhook)         │
+│  • seahawks_posts           │  • generate-seahawks-post (cron)    │
+│  • seahawks_posts_history   │  • rotate-daily-quote (cron)        │
+│  • seahawks_memory          │  • notify-comment (webhook)         │
+│  • seahawks_comments        │  • batch-qa-posts (manual)          │
+│  • visitor_sessions         │                                     │
 │  • click_events             │                                     │
-│  • quotes                   │                                     │
 │  • escape_fund              │                                     │
 │  • app_settings             │                                     │
+│  • quotes                   │                                     │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
@@ -97,41 +99,52 @@ Rotating banner with priority display: user messages (24hr TTL) → admin notifi
 ```text
 fl-domain-site/
 ├── index.html              # Main page with conditional routing
-├── cat-terms.html          # Static informational page
-├── flying-monkey.html      # Resource page
+├── cat-terms.html          # Static page (served at /cat-terms)
+├── flying-monkey.html      # Static page (served at /flying-monkey)
 ├── analytics.js            # Visitor tracking
+├── banner-quotes.js        # Banner quote system
 │
 ├── js/                     # Core modules
 │   ├── conditional-iframe.js   # Device routing logic
 │   ├── device-detector.js      # Fingerprint generation
 │   ├── device-override.js      # Testing utilities
-│   └── escape-fund.js          # Engagement tracking
+│   ├── escape-fund.js          # Engagement tracking
+│   └── supabase-config.js      # Database configuration
 │
 ├── updates/                # Blog system
 │   ├── index.html          # Blog listing
 │   ├── app.js              # Dual-mode application
-│   ├── posts/              # Individual post pages
-│   └── config.js           # Persona configuration
+│   ├── config.js           # Persona configuration
+│   └── posts/              # Individual post pages
+│       ├── index.html      # Post detail page
+│       └── post.js         # Post rendering logic
 │
 ├── stats/                  # Analytics dashboard
 │   ├── index.html          # Dashboard UI
 │   └── js/
-│       ├── utils.js        # Shared state, query helpers
-│       ├── football-blog.js    # Content management
-│       └── visitor-logs/       # Session analysis
+│       ├── utils.js            # Shared state, query helpers
+│       ├── football-blog.js    # Blog post management
+│       ├── escape-fund-ui.js   # Escape fund display
+│       └── visitor-logs/       # Session analysis modules
 │
 ├── shared/                 # Shared utilities
 │   └── utils.js            # DateUtils, DOMUtils, StorageUtils
 │
-├── supabase/functions/     # Edge functions
-│   ├── generate-seahawks-post/
-│   ├── rotate-daily-quote/
-│   └── notify-comment/
+├── supabase/
+│   ├── functions/          # Edge functions
+│   │   ├── generate-seahawks-post/   # AI blog generation (cron)
+│   │   ├── rotate-daily-quote/       # Quote rotation (cron)
+│   │   ├── notify-comment/           # Email notifications (webhook)
+│   │   └── batch-qa-posts/           # Manual QA processing
+│   └── migrations/         # Database migrations
 │
-└── tests/                  # Test suite (50 unit tests)
-    ├── integration/        # API integration tests
-    ├── stats/              # Dashboard tests
-    └── updates/            # Blog tests
+├── tests/                  # Test suite
+│   ├── integration/        # API integration tests
+│   ├── stats/              # Dashboard tests
+│   └── updates/            # Blog tests
+│
+└── .github/workflows/      # CI/CD
+    └── ci.yml              # Automated testing
 ```
 
 ## Quick Start
@@ -151,10 +164,13 @@ open http://localhost:8000
 ## Testing
 
 ```bash
-npm test                  # Unit tests (50 tests)
-npm run test:integration  # Integration tests (real API)
+npm test                  # Unit tests
+npm run test:integration  # Integration tests (requires .env)
+npm run test:all          # All tests
 npm run test:watch        # Watch mode
 ```
+
+**CI/CD:** GitHub Actions runs unit tests on all PRs, integration tests on merge to main.
 
 ## Deployment
 
