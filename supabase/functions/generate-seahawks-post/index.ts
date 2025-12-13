@@ -522,9 +522,16 @@ ${config.persona.qaRubric}
 - If ANY auto-fail triggered: set needs_rewrite: true and list the issues
 - If no auto-fails but minor formatting issues: you may fix them
 - Note what's GOOD about the post (voice, energy, metaphors) so editor knows what to preserve
-- Extract memorable content for our memory system
 
 DO NOT suggest how to fix issues - just identify them. Editor decides how to rewrite.
+
+=== MEMORY EXTRACTION (REQUIRED) ===
+You MUST extract content to prevent repetition in future posts:
+- extracted_jokes: 1-3 memorable jokes or funny observations from this post (phrases that shouldn't repeat)
+- extracted_metaphors: 1-3 vivid metaphors or comparisons (phrases that shouldn't repeat)
+- extracted_signoff: The exact sign-off text used
+
+These get stored in our memory system. If a post has no memorable jokes, use empty array []. But TRY to find something.
 
 Return JSON only:
 {
@@ -535,9 +542,9 @@ Return JSON only:
     "edited_content": "...(only for minor formatting fixes)...",
     "edited_title": "...(only if title format wrong)...",
     "edited_preview": "...(only if preview too long)...",
-    "extracted_jokes": ["memorable jokes worth tracking"],
-    "extracted_metaphors": ["memorable metaphors"],
-    "extracted_signoff": "exact sign-off"
+    "extracted_jokes": ["joke 1", "joke 2"],
+    "extracted_metaphors": ["metaphor 1", "metaphor 2"],
+    "extracted_signoff": "exact sign-off text"
 }`
 
     const userPrompt = `QA check this post:
@@ -573,10 +580,31 @@ Check against the strict ruleset. Fix minor issues yourself, or bounce back if m
         if (!parsed.positives) parsed.positives = []
 
         return parsed as QAResponse
-    } catch {
-        console.error('Failed to parse QA response:', response)
-        // Default to passing if we can't parse
-        return { passed: true, needs_rewrite: false, issues: [], positives: [] }
+    } catch (error) {
+        console.error('Failed to parse QA response:', response, error)
+        // Try to salvage extraction even if full JSON fails
+        const result: QAResponse = { passed: true, needs_rewrite: false, issues: [], positives: [] }
+
+        // Attempt to extract arrays from response text
+        const jokesMatch = response.match(/"extracted_jokes"\s*:\s*\[(.*?)\]/s)
+        const metaphorsMatch = response.match(/"extracted_metaphors"\s*:\s*\[(.*?)\]/s)
+        const signoffMatch = response.match(/"extracted_signoff"\s*:\s*"([^"]+)"/)
+
+        if (jokesMatch) {
+            try {
+                result.extracted_jokes = JSON.parse(`[${jokesMatch[1]}]`)
+            } catch { /* ignore */ }
+        }
+        if (metaphorsMatch) {
+            try {
+                result.extracted_metaphors = JSON.parse(`[${metaphorsMatch[1]}]`)
+            } catch { /* ignore */ }
+        }
+        if (signoffMatch) {
+            result.extracted_signoff = signoffMatch[1]
+        }
+
+        return result
     }
 }
 
@@ -1189,6 +1217,38 @@ Deno.serve(async (req) => {
             return { post, finalReview: review }
         }
 
+        // Code-based validation - catches things AI QA might miss
+        function validatePostContent(content: string, title: string): { valid: boolean; errors: string[] } {
+            const errors: string[] = []
+            const textToCheck = `${title} ${content}`.toLowerCase()
+
+            // Forbidden American Dad names (case-insensitive)
+            const forbiddenNames = ['klaus', 'stan smith', 'francine', 'steve smith', 'hayley',
+                                   'jeff fischer', 'langley falls', 'cia headquarters']
+            for (const name of forbiddenNames) {
+                if (textToCheck.includes(name)) {
+                    errors.push(`Contains forbidden name: "${name}"`)
+                }
+            }
+
+            // Stage directions (specific patterns)
+            const stageDirections = ['*whispers*', '*adjusts*', '*shakes*', '*sips*', '*sighs*',
+                                    '*laughs*', '*pauses*', '*winks*', '(sighs)', '(laughs)',
+                                    '(pauses)', '(whispers)']
+            for (const sd of stageDirections) {
+                if (content.toLowerCase().includes(sd)) {
+                    errors.push(`Contains stage direction: "${sd}"`)
+                }
+            }
+
+            // Headers/formatting
+            if (/<h[1-6][^>]*>/i.test(content)) errors.push('Contains header tags')
+            if (/<ul>|<ol>|<li>/i.test(content)) errors.push('Contains list tags')
+            if (/^---$/m.test(content)) errors.push('Contains horizontal rule')
+
+            return { valid: errors.length === 0, errors }
+        }
+
         // Helper function to save a post to database
         async function savePost(
             post: GeneratedPost,
@@ -1284,6 +1344,21 @@ Deno.serve(async (req) => {
 
         // Generate post with configured models
         const { post, finalReview } = await generateSinglePost()
+
+        // Code-based validation check (catches what AI QA might miss)
+        const validation = validatePostContent(post.content, post.title)
+        if (!validation.valid) {
+            console.error('CODE VALIDATION FAILED:', validation.errors)
+            return new Response(
+                JSON.stringify({
+                    status: 'validation_failed',
+                    errors: validation.errors,
+                    post: { title: post.title, preview: post.preview }
+                }),
+                { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
         console.log('Step 6: Saving to database...')
         const savedPost = await savePost(post, publishedAt)
 

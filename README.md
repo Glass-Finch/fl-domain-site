@@ -9,6 +9,7 @@ A sophisticated multi-domain web application featuring device-based access contr
 - **Private Communication Channels**: Secure messaging that bypasses traditional surveillance methods
 - **Decoy Content Layer**: Public-facing content masks private communication features
 - **Real-time Analytics**: Track access patterns, detect surveillance attempts, log interactions
+- **AI Blog Generation**: Auto-generated content every 6 hours with multi-step pipeline and code validation
 
 ## Domains
 
@@ -42,16 +43,19 @@ A sophisticated multi-domain web application featuring device-based access contr
 ┌──────────────────────▼───────────────────────────────────────────┐
 │                         Supabase                                  │
 ├───────────────────────────────────────────────────────────────────┤
-│  Tables:                    │  Edge Functions:                    │
-│  • seahawks_posts           │  • generate-seahawks-post (cron)    │
-│  • seahawks_posts_history   │  • rotate-daily-quote (cron)        │
-│  • seahawks_memory          │  • notify-comment (webhook)         │
-│  • seahawks_comments        │  • batch-qa-posts (manual)          │
-│  • visitor_sessions         │                                     │
-│  • click_events             │                                     │
-│  • escape_fund              │                                     │
-│  • app_settings             │                                     │
-│  • quotes                   │                                     │
+│  Core Tables:                 │  Edge Functions:                  │
+│  • visitor_sessions           │  • generate-seahawks-post (cron)  │
+│  • click_events               │  • rotate-daily-quote (cron)      │
+│  • page_views                 │  • notify-comment (webhook)       │
+│  • escape_fund                │  • batch-qa-posts (manual)        │
+│  • app_settings               │  • sync-wordpress-posts (manual)  │
+│  • quotes                     │  • sync-wordpress-comments (man.) │
+│  • quote_settings             │                                   │
+│  • user_banner_text           │  Blog Tables (separate schema):   │
+│  • quote_rotation_history     │  • seahawks_posts                 │
+│  • visitor_log_snapshots      │  • seahawks_posts_history         │
+│  • visitor_log_events         │  • seahawks_memory                │
+│                               │  • seahawks_comments              │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
@@ -76,23 +80,41 @@ The system identifies devices by iOS version and screen resolution rather than I
 
 The blog operates with two distinct modes:
 
-**Public Mode**: AI-generated content posted every 6 hours, integrating news via Tavily API and media via GIPHY. Presents as a standard blog to outside observers.
+**Public Mode (Maqqi)**: AI-generated content posted every 6 hours using a multi-step pipeline:
+1. Topic selection via Claude
+2. News fetching via Tavily API
+3. Draft generation via Gemini
+4. Editorial review
+5. QA with memory extraction (jokes, metaphors, signoffs stored to prevent repetition)
+6. Code validation (hard rejects forbidden names, stage directions, format violations)
+7. Optional GIF selection via GIPHY
+8. Save to database
 
-**Private Mode**: Accessible only to recognized devices. Provides secure messaging with features including edit/delete capabilities and time-based message expiration.
+**Private Mode (Maki)**: Accessible only to recognized devices. Provides secure messaging with edit/delete capabilities and time-based message expiration.
 
-### Analytics & Monitoring (`/stats/`)
+See [`updates/README.md`](updates/README.md) for detailed blog documentation.
 
-Comprehensive dashboard for tracking:
+### Analytics Dashboard (`/stats/`)
 
-- Visitor sessions with device fingerprinting
-- Geographic and temporal access patterns
-- Click event analysis grouped by session
-- Surveillance attempt detection
-- Export capabilities for evidence collection
+Comprehensive admin dashboard with:
+
+- **Visitor Tracking**: Sessions with device fingerprinting, geographic/temporal patterns
+- **Click Analysis**: Events grouped by session with detailed breakdowns
+- **Blog Management**: Post visibility, editing, QA review
+- **Escape Fund**: Track engagement metrics and Cat contributions
+- **Quote Management**: Banner quotes, rotation history, user messages
+- **WordPress Sync**: Import posts and comments from external WordPress sites
+- **CSV Export/Import**: Bulk data operations for visitor logs
 
 ### Banner Communication System
 
 Rotating banner with priority display: user messages (24hr TTL) → admin notifications → daily quotes. Provides an additional covert communication channel through seemingly innocuous quote displays.
+
+### WordPress Integration
+
+Edge functions for syncing content from external WordPress sites:
+- `sync-wordpress-posts`: Imports RSS feed posts
+- `sync-wordpress-comments`: Scrapes and imports comments
 
 ## Project Structure
 
@@ -101,45 +123,113 @@ fl-domain-site/
 ├── index.html              # Main page with conditional routing
 ├── cat-terms.html          # Static page (served at /cat-terms)
 ├── flying-monkey.html      # Static page (served at /flying-monkey)
-├── analytics.js            # Visitor tracking
+├── analytics.js            # Visitor tracking (sessions, clicks)
 ├── banner-quotes.js        # Banner quote system
+├── config.js               # Root-level configuration
+├── seo-config.js           # SEO settings
+├── robots.txt              # Search engine directives
+├── sitemap.xml             # Site map
+├── vercel.json             # Vercel deployment config
+├── setup.sql               # Database schema
 │
 ├── js/                     # Core modules
-│   ├── conditional-iframe.js   # Device routing logic
+│   ├── conditional-iframe.js   # Device routing (isFrank, isCat)
 │   ├── device-detector.js      # Fingerprint generation
-│   ├── device-override.js      # Testing utilities
-│   ├── escape-fund.js          # Engagement tracking
+│   ├── device-override.js      # URL param testing utilities
+│   ├── escape-fund.js          # Escape fund tracking
+│   ├── quotes.js               # Quote management
 │   └── supabase-config.js      # Database configuration
 │
-├── updates/                # Blog system
+├── components/             # Shared UI components
+│   ├── banner-edit-modal.js    # Banner editing modal
+│   └── quote-modal.js          # Quote display modal
+│
+├── shared/                 # Shared utilities
+│   ├── utils.js            # DateUtils, DOMUtils, StorageUtils
+│   ├── colors.js           # Color utilities
+│   └── table-styles.js     # Table styling utilities
+│
+├── updates/                # Blog system (see updates/README.md)
 │   ├── index.html          # Blog listing
 │   ├── app.js              # Dual-mode application
 │   ├── config.js           # Persona configuration
-│   └── posts/              # Individual post pages
-│       ├── index.html      # Post detail page
-│       └── post.js         # Post rendering logic
+│   ├── utils.js            # Blog-specific utilities
+│   ├── styles.css          # Blog styles
+│   ├── posts/              # Individual post pages
+│   │   ├── index.html      # Post detail page
+│   │   └── post.js         # Post rendering logic
+│   ├── images/             # Blog images (avatars, backgrounds)
+│   └── docs/               # Blog documentation
 │
 ├── stats/                  # Analytics dashboard
-│   ├── index.html          # Dashboard UI
+│   ├── index.html          # Dashboard UI (170KB, comprehensive)
+│   ├── config.js           # Dashboard configuration
+│   ├── css/
+│   │   └── dashboard.css   # Dashboard styles
+│   ├── components/
+│   │   ├── date-controls.js    # Date range picker
+│   │   └── maps.js             # Geographic visualization
 │   └── js/
 │       ├── utils.js            # Shared state, query helpers
+│       ├── auth.js             # Dashboard authentication
+│       ├── navigation.js       # Tab/section navigation
+│       ├── tables.js           # Data table rendering
+│       ├── table-utils.js      # Table utilities
+│       ├── charts.js           # Chart visualizations
+│       ├── analytics.js        # Analytics processing
 │       ├── football-blog.js    # Blog post management
 │       ├── escape-fund-ui.js   # Escape fund display
-│       └── visitor-logs/       # Session analysis modules
-│
-├── shared/                 # Shared utilities
-│   └── utils.js            # DateUtils, DOMUtils, StorageUtils
+│       ├── quotes.js           # Quote management (40KB)
+│       ├── banner-edits.js     # Banner edit history
+│       ├── cat-activity.js     # Cat device tracking
+│       ├── device-utils.js     # Device identification
+│       ├── auto-label-devices.js   # Auto device labeling
+│       ├── iframe-redirects.js # Iframe redirect management
+│       ├── iframe-settings.js  # Iframe configuration
+│       ├── visitor-logs.js     # Main visitor logs (47KB)
+│       ├── services/
+│       │   ├── state-manager.js    # Application state
+│       │   └── timezone-utils.js   # Timezone handling
+│       └── visitor-logs/
+│           ├── blog-content.js     # Blog content analysis
+│           ├── blog-view.js        # Blog view rendering
+│           ├── click-events-analysis.js  # Click event processing
+│           ├── click-events-ui.js  # Click event display
+│           ├── csv-export.js       # CSV export functionality
+│           ├── csv-upload.js       # CSV import functionality
+│           ├── paste-upload.js     # Paste import functionality
+│           ├── device-matching.js  # Device fingerprint matching
+│           ├── session-detection.js    # Session identification
+│           ├── session-ui.js       # Session UI entry point
+│           ├── summary-charts.js   # Summary visualizations
+│           ├── upload-shared.js    # Shared upload utilities
+│           ├── wordpress-sync.js   # WordPress sync UI
+│           └── session-ui/
+│               ├── index.js            # Session UI module
+│               ├── events-table.js     # Events table rendering
+│               ├── session-navigator.js    # Session navigation
+│               ├── session-helpers.js  # Session utilities
+│               └── visibility.js       # Visibility controls
 │
 ├── supabase/
 │   ├── functions/          # Edge functions
-│   │   ├── generate-seahawks-post/   # AI blog generation (cron)
-│   │   ├── rotate-daily-quote/       # Quote rotation (cron)
+│   │   ├── generate-seahawks-post/   # AI blog generation (cron, 6hr)
+│   │   ├── rotate-daily-quote/       # Quote rotation (cron, hourly)
 │   │   ├── notify-comment/           # Email notifications (webhook)
-│   │   └── batch-qa-posts/           # Manual QA processing
+│   │   ├── batch-qa-posts/           # Manual QA processing
+│   │   ├── sync-wordpress-posts/     # WordPress RSS sync (manual)
+│   │   └── sync-wordpress-comments/  # WordPress comment scraping (manual)
 │   └── migrations/         # Database migrations
 │
 ├── tests/                  # Test suite
-│   ├── integration/        # API integration tests
+│   ├── setup.js            # Test configuration
+│   ├── banner-quotes.test.js
+│   ├── device-detector.test.js
+│   ├── device-override.test.js
+│   ├── escape-fund.test.js
+│   ├── quotes.test.js
+│   ├── routing.test.js
+│   ├── integration/        # Integration tests (real API calls)
 │   ├── stats/              # Dashboard tests
 │   └── updates/            # Blog tests
 │
@@ -160,6 +250,7 @@ open http://localhost:8000
 1. **Database**: Create Supabase project, run `setup.sql`
 2. **Config**: Update `js/supabase-config.js` with credentials
 3. **Edge Functions**: `cd supabase && supabase functions deploy`
+4. **Dashboard Auth**: Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` in environment
 
 ## Testing
 
@@ -185,10 +276,65 @@ vercel --prod
 Required in `.env`:
 
 ```text
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-ANTHROPIC_API_KEY=
-GOOGLE_API_KEY=
-TAVILY_API_KEY=
-GIPHY_API_KEY=
+# API Keys
+ANTHROPIC_API_KEY=         # Claude API for AI generation
+TAVILY_API_KEY=            # News search for blog topics
+GIPHY_API_KEY=             # Reaction GIFs (optional)
+RESEND_API_KEY=            # Email notifications
+
+# Supabase
+SUPABASE_URL=              # Project URL
+SUPABASE_ANON_KEY=         # Public key (frontend)
+SUPABASE_SERVICE_ROLE_KEY= # Service key (edge functions only)
+
+# Dashboard
+DASHBOARD_USERNAME=        # Admin login
+DASHBOARD_PASSWORD=        # Admin password
+
+# Notifications
+NOTIFICATION_EMAIL=        # Email recipient for alerts
 ```
+
+## Supabase Tables
+
+### Core Tables (in setup.sql)
+
+| Table | Purpose |
+|-------|---------|
+| `visitor_sessions` | Visitor session tracking with device fingerprints |
+| `page_views` | Page view tracking |
+| `click_events` | Click event tracking |
+| `visitor_log_snapshots` | CSV upload metadata |
+| `visitor_log_events` | Individual visitor page events |
+| `escape_fund` | Escape fund totals and Cat contributions |
+| `app_settings` | Configuration storage (`setting_key`/`setting_value` columns) |
+| `quotes` | Banner quote library |
+| `quote_settings` | Current quote tracking |
+| `quote_rotation_history` | Quote rotation log |
+| `user_banner_text` | User-edited banner messages |
+| `frank_comments` | Visitor time tracking comments |
+| `blog_posts` | WordPress RSS feed posts |
+| `blog_comments` | Scraped WordPress comments |
+| `author_name_mappings` | Maki/Frank identification mappings |
+| `scraping_jobs` | WordPress scraping job tracking |
+| `data_source_updates` | Data source update tracking |
+
+### Blog Tables (managed separately)
+
+| Table | Purpose |
+|-------|---------|
+| `seahawks_posts` | Auto-generated blog posts |
+| `seahawks_posts_history` | Version history for posts (automatic backup) |
+| `seahawks_memory` | Extracted jokes/metaphors/signoffs to prevent repetition |
+| `seahawks_comments` | Contact form (public) + private chat (Frank only) |
+
+## Edge Functions
+
+| Function | Trigger | Purpose |
+|----------|---------|---------|
+| `generate-seahawks-post` | Cron (6 hours) | AI blog post generation with multi-step pipeline |
+| `rotate-daily-quote` | Cron (hourly) | Quote rotation with 24hr cycle |
+| `notify-comment` | DB webhook | Email notifications for new/edited comments |
+| `batch-qa-posts` | Manual | Batch QA review of generated posts |
+| `sync-wordpress-posts` | Manual | Import posts from WordPress RSS feed |
+| `sync-wordpress-comments` | Manual | Scrape and import WordPress comments |
