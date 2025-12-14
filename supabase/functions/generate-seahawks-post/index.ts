@@ -777,7 +777,7 @@ async function draftPost(
     reviewFeedback?: string[]
 ): Promise<string> {
     const newsContext = tavilyResults.slice(0, 3).map((r, i) =>
-        `[Source ${i + 1}] ${r.title}\n${(r.content || '').substring(0, 500)}`
+        `[Source ${i + 1}] ${r.title}\n${r.content || ''}`
     ).join('\n\n')
 
     // Sign-off avoidance context
