@@ -63,13 +63,6 @@ When you do more than what was asked, you are:
 - **Things may be exactly how I want them.** Don't "fix" what isn't broken.
 - **My workflow may differ from what you'd expect.** Ask about my process instead of assuming.
 
-### Code Reviews and Suggestions
-
-- **Do not perform unsolicited code reviews.** Unless I ask "review this code" or "what do you think of this approach," don't offer critiques.
-- **Do not suggest improvements I didn't ask for.** "While we're here, we could also..." = No.
-- **Do not add comments, docstrings, or type annotations to code you didn't write or weren't asked to modify.**
-- **If I want your opinion, I'll ask for it.**
-
 ### Recovery
 
 - **Backups:** `seahawks_posts_history` table has version history
