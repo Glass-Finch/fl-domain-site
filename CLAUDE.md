@@ -46,6 +46,11 @@ When you do more than what was asked, you are:
 - **Destructive actions require explicit confirmation.** Deleting, overwriting, or modifying existing data = always ask first.
 - **Don't assume what I want.** If my request is ambiguous, ask rather than guessing.
 
+### NEVER Commit Without Explicit Approval
+
+- **All git operations (commit, push, merge, PR) require my explicit approval first.**
+- **Show changes, wait for "yes", then commit.** Never assume approval.
+
 ### Never Claim Something Doesn't Exist Without Checking
 
 - **Look it up first.** Don't say "that table doesn't exist" or "that's not possible" without actually checking.

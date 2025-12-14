@@ -1,6 +1,6 @@
 # Seahawks Blog
 
-AI-powered sports blog written by "Maqqi" (Roger the Alien disguised as a woman blogger, Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using Claude for writing, Tavily for news, and GIPHY for reaction GIFs.
+AI-powered sports blog written by "Maqqi" (Roger the Alien disguised as a woman blogger, Seahawks-hating Atlanta Falcons superfan). Posts generate automatically every 6 hours using a multi-model pipeline: Gemini for drafting/QA, Claude for editing/topic selection, Tavily for news, and GIPHY for reaction GIFs.
 
 ## Dual-Mode System
 
@@ -61,11 +61,20 @@ Columns:
 - Location: `ip_address`, `country`, `region`, `city`
 - Tracking: `referrer`, `page_url`, `local_time`, `timezone`
 
+### `seahawks_memory`
+Extracted content from posts to prevent repetition:
+- `type` - 'joke', 'metaphor', or 'signoff'
+- `content` - The extracted text
+- `post_id` - Source post reference
+- `created_at` - When extracted
+
+QA step extracts 1-3 jokes, 1-3 metaphors, and the sign-off from each post. Editor receives recent memory to avoid reuse.
+
 ### `app_settings`
 Configuration stored with key `sports_blog_config` containing:
 - `site`: Name, URL, tagline
 - `persona`: Maqqi's character (name, bio, tone, voiceInstructions, topicMix, qaRubric, gifInstructions)
-- `generation`: Model settings (claude model, tokens, temperature, timing)
+- `generation`: Model settings (models per stage, tokens, temperature, timing)
 - `display`: UI settings (posts per page)
 
 **Schema**: `/supabase/sports-blog-config.sql`
@@ -111,7 +120,8 @@ supabase functions deploy notify-comment
 
 | Secret | Purpose |
 |--------|---------|
-| `ANTHROPIC_API_KEY` | Claude API for post generation |
+| `ANTHROPIC_API_KEY` | Claude API (editor, topic selection) |
+| `GOOGLE_API_KEY` | Gemini API (draft, QA, image captions) |
 | `TAVILY_API_KEY` | News search for post topics |
 | `GIPHY_API_KEY` | Reaction GIFs (optional) |
 | `RESEND_API_KEY` | Email notifications |

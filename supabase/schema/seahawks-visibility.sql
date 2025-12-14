@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS seahawks_posts_history (
     title TEXT,
     content TEXT,
     preview TEXT,
+    source_urls JSONB,
+    generation_metadata JSONB,
+    featured_media JSONB,
+    embedded_media JSONB,
     changed_at TIMESTAMPTZ DEFAULT now(),
     changed_by TEXT DEFAULT 'system'
 );
@@ -78,8 +82,16 @@ BEGIN
     IF OLD.title IS DISTINCT FROM NEW.title
        OR OLD.content IS DISTINCT FROM NEW.content
        OR OLD.preview IS DISTINCT FROM NEW.preview THEN
-        INSERT INTO seahawks_posts_history (post_id, version, title, content, preview, changed_by)
-        VALUES (OLD.id, OLD.version, OLD.title, OLD.content, OLD.preview, 'auto-archive');
+        INSERT INTO seahawks_posts_history (
+            post_id, version, title, content, preview,
+            source_urls, generation_metadata, featured_media, embedded_media,
+            changed_by
+        )
+        VALUES (
+            OLD.id, OLD.version, OLD.title, OLD.content, OLD.preview,
+            OLD.source_urls, OLD.generation_metadata, OLD.featured_media, OLD.embedded_media,
+            'auto-archive'
+        );
     END IF;
 
     -- Update metadata
