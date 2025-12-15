@@ -401,9 +401,6 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 168 | DRY: Extract shared Gemini API utility | Open |
-| 169 | Add type validation to preview-newsletter-content | Open |
-| 170 | Move hardcoded URLs in email-utils.ts to config | Open |
 | 123 | Batch notification emails to prevent spam | Open |
 | 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |

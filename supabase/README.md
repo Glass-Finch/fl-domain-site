@@ -54,6 +54,50 @@ curl -X POST https://[project-ref].supabase.co/functions/v1/batch-qa-posts \
 
 Automated daily quote rotation for the main site.
 
+### send-newsletter
+
+Sends blog posts to subscribers via SendGrid.
+
+**Invoke:**
+```bash
+curl -X POST https://[project-ref].supabase.co/functions/v1/send-newsletter \
+  -H "Authorization: Bearer [anon-key]" \
+  -H "Content-Type: application/json" \
+  -d '{"post_id": 1, "format": "full", "subject": "Newsletter Subject"}'
+```
+
+**Parameters:**
+- `post_id: number` - Blog post to send
+- `format: 'full' | 'summary'` - Full HTML or AI summary
+- `subject: string` - Email subject line
+- `intro_text?: string` - Optional intro paragraph
+- `test_only?: boolean` - Send to test email only
+- `scheduled_for?: string` - ISO date for scheduled send
+
+### generate-newsletter-summary
+
+Generates AI excerpts for newsletter summaries using Gemini.
+
+**Invoke:**
+```bash
+curl -X POST https://[project-ref].supabase.co/functions/v1/generate-newsletter-summary \
+  -H "Authorization: Bearer [anon-key]" \
+  -H "Content-Type: application/json" \
+  -d '{"post_id": 1}'
+```
+
+### preview-newsletter-content
+
+Server-side HTML processing for email preview.
+
+### track-open
+
+Custom tracking pixel for newsletter opens (replaces SendGrid open tracking).
+
+### newsletter-webhook
+
+Handles SendGrid events (clicks, bounces, unsubscribes).
+
 ## Database Schema
 
 ### Tables
@@ -74,10 +118,33 @@ id, type ('joke'|'metaphor'|'signoff'), content, post_id, created_at
 setting_key, setting_value (JSONB)
 ```
 
+**newsletter_subscribers** - Email list
+```sql
+id, email, name, added_at, is_active, last_email_sent_at
+```
+
+**newsletter_sends** - Send history
+```sql
+id, post_id, format, subject, recipient_count, scheduled_for, sent_at,
+status, opens, clicks, sendgrid_batch_id, html_content, recipients, created_at
+```
+
+**newsletter_summaries** - Cached AI summaries
+```sql
+id, post_id, summary_text, generated_at
+```
+
+**newsletter_opens** / **newsletter_clicks** - Tracking events
+```sql
+id, email, send_id, opened_at/clicked_at, user_agent, ip_address, sg_event_id, sg_timestamp
+```
+
 ### SQL Files
 
 ```
 supabase/
+├── migrations/
+│   └── 20251215_newsletter_schema.sql  # Newsletter tables and functions
 ├── schema/
 │   ├── seahawks-schema.sql         # Posts and memory tables
 │   ├── seahawks-comments-schema.sql # Comments table
@@ -115,18 +182,30 @@ Model configuration is stored in `app_settings` under key `sports_blog_config`:
 Set via `supabase secrets set`:
 
 ```
+# AI & Content Generation
 ANTHROPIC_API_KEY
 GOOGLE_API_KEY
 TAVILY_API_KEY
 GIPHY_API_KEY
+
+# Newsletter
+SENDGRID_API_KEY
+RESEND_API_KEY          # For open notifications
 ```
 
 ## Deployment
 
 ```bash
-# Deploy functions
+# Deploy blog functions
 supabase functions deploy generate-seahawks-post --no-verify-jwt
 supabase functions deploy batch-qa-posts --no-verify-jwt
+
+# Deploy newsletter functions
+supabase functions deploy send-newsletter
+supabase functions deploy generate-newsletter-summary
+supabase functions deploy preview-newsletter-content
+supabase functions deploy track-open --no-verify-jwt
+supabase functions deploy newsletter-webhook --no-verify-jwt
 
 # Run SQL (via dashboard or psql) in order:
 # 1. schema/seahawks-schema.sql (creates tables)
