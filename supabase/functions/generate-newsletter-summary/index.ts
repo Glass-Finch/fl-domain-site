@@ -6,6 +6,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 
 const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -16,17 +17,10 @@ interface SummaryRequest {
     regenerate?: boolean
 }
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-}
-
 serve(async (req) => {
     // Handle CORS preflight
-    if (req.method === 'OPTIONS') {
-        return new Response(null, { headers: corsHeaders })
-    }
+    const corsResponse = handleCors(req)
+    if (corsResponse) return corsResponse
 
     try {
         if (!GOOGLE_API_KEY) {
@@ -40,6 +34,11 @@ serve(async (req) => {
 
         if (!post_id) {
             throw new Error('Missing required field: post_id')
+        }
+
+        // Input validation
+        if (typeof post_id !== 'number' || post_id <= 0) {
+            throw new Error('Invalid post_id: must be a positive number')
         }
 
         // Check for cached summary (unless regenerating)

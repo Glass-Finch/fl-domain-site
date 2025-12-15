@@ -106,6 +106,7 @@ let cachedSummary = null;
 let cachedPreviewHtml = null; // Store original HTML for theme switching
 let recentOpens = [];
 let recentClicks = [];
+let previewAbortController = null; // For canceling stale preview requests
 
 /**
  * Initialize newsletter module
@@ -791,9 +792,15 @@ export async function openNewsletterPreview(postId) {
  * Close newsletter preview modal
  */
 export function closeNewsletterPreview() {
+    // Cancel any in-flight preview request
+    if (previewAbortController) {
+        previewAbortController.abort();
+        previewAbortController = null;
+    }
     document.getElementById('newsletterPreviewModal').classList.add('hidden');
     currentPreviewPost = null;
     cachedSummary = null;
+    cachedPreviewHtml = null;
 }
 
 /**
@@ -825,10 +832,18 @@ export async function setPreviewFormat(format) {
 /**
  * Update preview content based on format
  * Fetches processed HTML from server (single source of truth)
+ * Uses AbortController to cancel stale requests when switching posts rapidly
  */
 async function updatePreviewContent() {
     const container = document.getElementById('newsletterPreviewContent');
     if (!currentPreviewPost) return;
+
+    // Cancel any in-flight request
+    if (previewAbortController) {
+        previewAbortController.abort();
+    }
+    previewAbortController = new AbortController();
+    const signal = previewAbortController.signal;
 
     // For summary format, first ensure we have a cached summary
     if (currentPreviewFormat === 'summary' && !cachedSummary) {
@@ -840,7 +855,8 @@ async function updatePreviewContent() {
                 {
                     method: 'POST',
                     headers: getSupabaseHeaders(true),
-                    body: JSON.stringify({ post_id: currentPreviewPost.post_id })
+                    body: JSON.stringify({ post_id: currentPreviewPost.post_id }),
+                    signal
                 }
             );
 
@@ -855,6 +871,7 @@ async function updatePreviewContent() {
                 return;
             }
         } catch (error) {
+            if (error.name === 'AbortError') return; // Request was cancelled, ignore
             console.error('Failed to generate summary:', error);
             container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.summaryFailed}</div>`;
             return;
@@ -875,7 +892,8 @@ async function updatePreviewContent() {
                     post_id: currentPreviewPost.post_id,
                     format: currentPreviewFormat,
                     intro_text: introText
-                })
+                }),
+                signal
             }
         );
 
@@ -890,6 +908,7 @@ async function updatePreviewContent() {
             container.innerHTML = `<div class="text-center py-8 text-red-500">${escapeHtml(result.error || STRINGS.previewFailed)}</div>`;
         }
     } catch (error) {
+        if (error.name === 'AbortError') return; // Request was cancelled, ignore
         console.error('Failed to load preview:', error);
         container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.previewFailed}</div>`;
     }
@@ -924,7 +943,19 @@ function applyPreviewTheme(container) {
             previewContainer.classList.add('bg-gray-800');
         }
     } else {
-        container.innerHTML = cachedPreviewHtml;
+        // Inject light mode styles to override any inherited dark styles
+        const lightModeStyles = `
+<style id="light-mode-override">
+    body, .email-wrapper { background-color: #ffffff !important; }
+    .email-container { background-color: #ffffff !important; }
+    .email-content p, .email-content li { color: #1f2937 !important; }
+    .email-content h1, .email-content h2, .email-content h3 { color: #111827 !important; }
+    .email-content blockquote { background-color: #f3f4f6 !important; }
+    .email-content figcaption { color: #6b7280 !important; }
+    .footer-text { color: #6b7280 !important; }
+</style>`;
+        const htmlWithLight = cachedPreviewHtml.replace('</head>', lightModeStyles + '</head>');
+        container.innerHTML = htmlWithLight;
 
         // Reset container background
         const previewContainer = document.getElementById('newsletterPreviewContainer');
