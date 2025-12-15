@@ -341,6 +341,11 @@ export async function buildEmailHtml(
     </style>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f4f4f5;">
+    <!-- Preheader (hidden preview text for email clients) -->
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;">
+        ${introText ? escapeHtml(introText).substring(0, 150) : (config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn for your story to continue.')}
+        &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847;
+    </div>
     <table role="presentation" class="email-wrapper" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f5;">
         <tr>
             <td align="center" style="padding: 24px 16px;">
@@ -352,7 +357,7 @@ export async function buildEmailHtml(
                 <table role="presentation" class="email-container" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
                     <!-- Banner -->
                     <tr>
-                        <td style="padding: 0;">
+                        <td style="padding: 0; background-color: #CAC4F8;">
                             <a href="https://www.summersavefile.com/updates" style="display: block;">
                                 <img src="https://summersavefile.com/assets/images/summer_save_file_banner.png"
                                      alt="Summer Save File"

@@ -125,6 +125,8 @@ function populateSettings() {
         'newsletterReplyTo': 'reply_to',
         'newsletterTestEmail': 'test_email',
         'newsletterNotificationEmail': 'notification_email',
+        'newsletterSubjectPrefix': 'subject_prefix',
+        'newsletterPreheader': 'default_preheader',
         'newsletterMinWords': 'summary_min_words',
         'newsletterMaxWords': 'summary_max_words',
         'newsletterSummaryPrompt': 'summary_prompt'
@@ -176,6 +178,8 @@ export async function saveAllNewsletterSettings() {
         'newsletterReplyTo': 'reply_to',
         'newsletterTestEmail': 'test_email',
         'newsletterNotificationEmail': 'notification_email',
+        'newsletterSubjectPrefix': 'subject_prefix',
+        'newsletterPreheader': 'default_preheader',
         'newsletterMinWords': 'summary_min_words',
         'newsletterMaxWords': 'summary_max_words',
         'newsletterSummaryPrompt': 'summary_prompt'
@@ -621,7 +625,8 @@ export async function openNewsletterPreview(postId) {
     const subjectEl = document.getElementById('newsletterSubject');
     const introEl = document.getElementById('newsletterIntro');
 
-    const defaultSubject = `New Checkpoint: ${post.title}`;
+    const subjectPrefix = newsletterConfig.subject_prefix || 'Chapter Unlocked:';
+    const defaultSubject = `${subjectPrefix} ${post.title}`;
     const defaultIntro = `Thank you for subscribing! Welcome to the Summer Save File newsletter, bringing you the latest from the past.\n\nIf at any point you want to restore your save file (or unsubscribe forever), please reply to this email with your phone number and the best time to reach you.`;
 
     subjectEl.value = defaultSubject;
