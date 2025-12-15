@@ -15,12 +15,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
-
-// CORS headers (same pattern as other edge functions)
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 
 // Helper: Get next category from database (data-driven selection based on deficit)
 async function getNextCategory(supabase: any, lastCategory?: string): Promise<string> {

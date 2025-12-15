@@ -7,6 +7,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildEmailHtml } from '../_shared/email-utils.ts'
+import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 
 const SENDGRID_API_KEY = Deno.env.get('SENDGRID_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -22,17 +23,10 @@ interface SendRequest {
     scheduled_for?: string // ISO date string
 }
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-}
-
 serve(async (req) => {
     // Handle CORS preflight
-    if (req.method === 'OPTIONS') {
-        return new Response(null, { headers: corsHeaders })
-    }
+    const corsResponse = handleCors(req)
+    if (corsResponse) return corsResponse
 
     try {
         if (!SENDGRID_API_KEY) {
@@ -46,6 +40,17 @@ serve(async (req) => {
 
         if (!post_id || !format || !subject) {
             throw new Error('Missing required fields: post_id, format, subject')
+        }
+
+        // Input validation
+        if (typeof post_id !== 'number' || post_id <= 0) {
+            throw new Error('Invalid post_id: must be a positive number')
+        }
+        if (format !== 'full' && format !== 'summary') {
+            throw new Error('Invalid format: must be "full" or "summary"')
+        }
+        if (typeof subject !== 'string' || subject.trim().length === 0) {
+            throw new Error('Invalid subject: must be a non-empty string')
         }
 
         // Get newsletter config
@@ -216,7 +221,11 @@ serve(async (req) => {
 
         // Add scheduling if specified (convert to UNIX timestamp in seconds)
         if (scheduled_for && !test_only) {
-            const scheduledTime = Math.round(new Date(scheduled_for).getTime() / 1000)
+            const scheduledDate = new Date(scheduled_for)
+            if (isNaN(scheduledDate.getTime())) {
+                throw new Error('Invalid scheduled_for date format')
+            }
+            const scheduledTime = Math.round(scheduledDate.getTime() / 1000)
             sendgridPayload.send_at = scheduledTime
         }
 
