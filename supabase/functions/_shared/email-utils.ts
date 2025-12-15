@@ -82,7 +82,27 @@ export async function processWordPressContent(content: string): Promise<string> 
     )
 
     // Convert WordPress video embeds to clickable thumbnail placeholders
-    // iframe embeds (YouTube, Vimeo, etc.) - handles both single and double quotes
+    // FIRST: Handle WordPress embed FIGURE blocks (YouTube) - replaces entire figure including figcaption
+    processed = processed.replace(
+        /<figure[^>]*class="[^"]*wp-block-embed[^"]*youtube[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src=['"]([^'"]*youtube[^'"]*)['""][^>]*>[\s\S]*?<\/figure>/gi,
+        (match, src) => {
+            const youtubeMatch = src.match(/youtube\.com\/embed\/([^?&"]+)/)
+            if (youtubeMatch) {
+                const videoId = youtubeMatch[1]
+                const videoUrl = `https://www.youtube.com/watch?v=${videoId}`
+                const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+                // Simple clickable thumbnail - no overlay (email clients don't support position:absolute well)
+                return `<div style="margin: 24px 0; text-align: center;">
+                    <a href="${videoUrl}" style="display: block;">
+                        <img src="${thumbnailUrl}" alt="Video thumbnail" style="max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto;">
+                    </a>
+                </div>`
+            }
+            return match
+        }
+    )
+
+    // SECOND: Handle standalone iframe embeds (YouTube, Vimeo, etc.) - for iframes not in figure blocks
     // Also removes any following script tags (VideoPress includes a script after iframe)
     processed = processed.replace(
         /<iframe[^>]*src=['"]([^'"]*)['""][^>]*>.*?<\/iframe>(?:<script[^>]*>.*?<\/script>)?/gi,
@@ -93,14 +113,11 @@ export async function processWordPressContent(content: string): Promise<string> 
                 const videoId = youtubeMatch[1]
                 const videoUrl = `https://www.youtube.com/watch?v=${videoId}`
                 const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+                // Simple clickable thumbnail - no overlay (email clients don't support position:absolute well)
                 return `<div style="margin: 24px 0; text-align: center;">
-                    <a href="${videoUrl}" style="display: block; position: relative;">
+                    <a href="${videoUrl}" style="display: block;">
                         <img src="${thumbnailUrl}" alt="Video thumbnail" style="max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto;">
-                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 68px; height: 48px; background: rgba(0,0,0,0.8); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
-                            <div style="width: 0; height: 0; border-left: 18px solid white; border-top: 10px solid transparent; border-bottom: 10px solid transparent; margin-left: 4px;"></div>
-                        </div>
                     </a>
-                    <p style="font-size: 13px; color: #6b7280; margin-top: 8px;">▶ <a href="${videoUrl}" style="color: #4F46E5;">Watch on YouTube</a></p>
                 </div>`
             }
 
