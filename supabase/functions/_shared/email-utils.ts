@@ -199,10 +199,31 @@ export async function buildEmailHtml(
     config: any,
     isSummary: boolean,
     introText?: string,
-    sendId?: string
+    sendId?: string,
+    publishedAt?: string
 ): Promise<string> {
     // Process WordPress content for email compatibility (async for VideoPress thumbnails)
     const processedContent = await processWordPressContent(content)
+
+    // Format published date in Pacific Time
+    let formattedDate = ''
+    if (publishedAt) {
+        try {
+            const date = new Date(publishedAt)
+            formattedDate = date.toLocaleString('en-US', {
+                timeZone: 'America/Los_Angeles',
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true
+            }) + ' PT'
+        } catch (e) {
+            console.error('Failed to format date:', e)
+        }
+    }
 
     const readMoreLink = permalink
         ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 32px;">
@@ -375,6 +396,16 @@ export async function buildEmailHtml(
                         <td style="padding: 24px 32px 0 32px;">
                             <p style="font-size: 16px; color: #4b5563; font-style: italic; margin: 0; line-height: 1.6;">
                                 ${escapeHtml(introText).replace(/\n/g, '<br>')}
+                            </p>
+                        </td>
+                    </tr>
+                    ` : ''}
+                    <!-- Published Date -->
+                    ${formattedDate ? `
+                    <tr>
+                        <td style="padding: 16px 32px 0 32px;">
+                            <p style="font-size: 13px; color: #9ca3af; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">
+                                Originally published ${formattedDate}
                             </p>
                         </td>
                     </tr>
