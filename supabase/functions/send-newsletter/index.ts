@@ -90,8 +90,10 @@ serve(async (req) => {
 
         // Get recipients with rate limit filtering
         // Rate limit: no email address can receive more than 1 email per hour
+        // For scheduled sends, use scheduled time as reference (not current time)
         const rateLimitMinutes = config.rate_limit_minutes || 60
-        const cutoffTime = new Date(Date.now() - rateLimitMinutes * 60 * 1000).toISOString()
+        const referenceTime = scheduled_for ? new Date(scheduled_for).getTime() : Date.now()
+        const cutoffTime = new Date(referenceTime - rateLimitMinutes * 60 * 1000).toISOString()
 
         let recipients: { email: string; name?: string }[]
         let rateLimitedCount = 0
