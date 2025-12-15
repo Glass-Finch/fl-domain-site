@@ -560,30 +560,53 @@ async function loadSendDetails(sendId, detailsDiv) {
         const opens = await opensResponse.json();
 
         const recipients = sendData?.recipients || [];
-        const openedEmails = new Set(opens.map(o => o.email));
-        const openTimes = Object.fromEntries(opens.map(o => [o.email, o.opened_at]));
+
+        // Group opens by email (track every open, not just first)
+        const opensByEmail = {};
+        for (const open of opens) {
+            if (!opensByEmail[open.email]) {
+                opensByEmail[open.email] = [];
+            }
+            opensByEmail[open.email].push(open.opened_at);
+        }
 
         if (recipients.length === 0) {
             detailsDiv.innerHTML = `<div class="text-xs text-dark-muted py-2">No recipient data (older send)</div>`;
         } else {
-            // Sort: opened first, then not opened
+            // Sort: most opens first, then by email
             const sorted = [...recipients].sort((a, b) => {
-                const aOpened = openedEmails.has(a);
-                const bOpened = openedEmails.has(b);
-                if (aOpened && !bOpened) return -1;
-                if (!aOpened && bOpened) return 1;
+                const aOpens = opensByEmail[a]?.length || 0;
+                const bOpens = opensByEmail[b]?.length || 0;
+                if (aOpens !== bOpens) return bOpens - aOpens;
                 return a.localeCompare(b);
             });
 
             detailsDiv.innerHTML = sorted.map(email => {
-                const opened = openedEmails.has(email);
-                const openTime = openTimes[email] ? formatDate(openTimes[email], true) : '';
+                const emailOpens = opensByEmail[email] || [];
+                const openCount = emailOpens.length;
+
+                if (openCount === 0) {
+                    return `
+                        <div class="py-1 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="text-dark-text truncate">${escapeHtml(email)}</span>
+                                <span class="text-dark-muted">— Not opened</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // Sort opens by time (most recent first)
+                const sortedOpens = [...emailOpens].sort((a, b) => new Date(b) - new Date(a));
+                const openTimesHtml = sortedOpens.map(t => `<div class="text-dark-muted ml-4">• ${formatDate(t, true)}</div>`).join('');
+
                 return `
-                    <div class="flex items-center justify-between py-1 text-xs">
-                        <span class="text-dark-text truncate">${escapeHtml(email)}</span>
-                        <span class="${opened ? 'text-brand-green' : 'text-dark-muted'}">
-                            ${opened ? `✓ Opened ${openTime}` : '— Not opened'}
-                        </span>
+                    <div class="py-1 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-dark-text truncate">${escapeHtml(email)}</span>
+                            <span class="text-brand-green">✓ Opened ${openCount}x</span>
+                        </div>
+                        ${openTimesHtml}
                     </div>
                 `;
             }).join('');

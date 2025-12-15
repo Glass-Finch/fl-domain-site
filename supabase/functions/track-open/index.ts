@@ -70,20 +70,8 @@ serve(async (req) => {
 
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
-        // Check if this open already exists (deduplication)
-        const { data: existingOpen } = await supabase
-            .from('newsletter_opens')
-            .select('id')
-            .eq('send_id', sendId)
-            .eq('email', email)
-            .single()
-
-        if (existingOpen) {
-            console.log('Duplicate open ignored:', email)
-            return gifResponse()
-        }
-
-        // Insert new open record
+        // Insert open record (track every open, not just first)
+        // Each open gets its own record with timestamp
         const { error: insertError } = await supabase.from('newsletter_opens').insert({
             email: email,
             send_id: sendId,
