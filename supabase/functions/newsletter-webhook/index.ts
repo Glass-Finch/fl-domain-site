@@ -130,13 +130,7 @@ serve(async (req) => {
         const config = configData?.setting_value || {}
         const shouldNotify = config.use_resend_for_notifications && config.notification_email
 
-        // Debug logging for notification conditions
-        console.log('Notification config:', {
-            use_resend: config.use_resend_for_notifications,
-            notification_email: config.notification_email,
-            shouldNotify,
-            hasResendKey: !!RESEND_API_KEY
-        })
+        // Note: Notification enabled = shouldNotify && RESEND_API_KEY configured
 
         // Track clicks per send (opens are tracked via custom tracking pixel)
         const clickCounts: Record<string, number> = {}
@@ -210,7 +204,6 @@ serve(async (req) => {
         }
 
         // Send admin notifications for clicks (opens are notified by track-open function)
-        console.log('Notification check:', { shouldNotify, hasResendKey: !!RESEND_API_KEY })
         let notificationResult: any = null
 
         if (shouldNotify && RESEND_API_KEY) {
@@ -246,13 +239,7 @@ serve(async (req) => {
         return new Response(
             JSON.stringify({
                 processed: events.length,
-                clicks: Object.values(clickCounts).reduce((a, b) => a + b, 0),
-                debug: {
-                    shouldNotify,
-                    hasResendKey: !!RESEND_API_KEY,
-                    notificationEmail: config.notification_email,
-                    notificationResult
-                }
+                clicks: Object.values(clickCounts).reduce((a, b) => a + b, 0)
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )

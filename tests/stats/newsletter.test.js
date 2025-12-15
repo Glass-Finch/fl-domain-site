@@ -69,6 +69,7 @@ function setupNewsletterDOM() {
             <button id="previewSummaryBtn" class="bg-dark-elevated">AI Summary</button>
             <button id="regenerateSummaryBtn" class="hidden">Regenerate</button>
             <input id="newsletterSubject" value="" />
+            <textarea id="newsletterIntro"></textarea>
             <input id="newsletterSchedule" type="datetime-local" value="" />
             <div id="newsletterPreviewContent"></div>
             <button id="sendNewsletterBtn">Send to All</button>
@@ -107,8 +108,12 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('subscriberList');
-            expect(list.innerHTML).toContain('test@example.com');
-            expect(list.innerHTML).toContain('another@example.com');
+            // Verify emails appear in subscriber row elements (not just anywhere in HTML)
+            const emailElements = list.querySelectorAll('.text-sm.text-dark-text');
+            const emails = Array.from(emailElements).map(el => el.textContent);
+            expect(emails).toContain('test@example.com');
+            expect(emails).toContain('another@example.com');
+            expect(emailElements.length).toBe(2); // Exactly 2 subscribers
         });
 
         it('shows subscriber name in parentheses when available', async () => {
@@ -131,7 +136,10 @@ describe('Newsletter Module', () => {
 
             const list = document.getElementById('subscriberList');
             const removeBtn = list.querySelector('[data-subscriber-id="1"]');
+            // Verify it's actually a button with correct properties (not just any element)
             expect(removeBtn).toBeTruthy();
+            expect(removeBtn.tagName).toBe('BUTTON');
+            expect(removeBtn.getAttribute('onclick')).toContain("removeSubscriber('1')");
         });
 
         it('updates subscriber count', async () => {
@@ -207,10 +215,15 @@ describe('Newsletter Module', () => {
     });
 
     describe('renderSendHistory', () => {
-        it('calculates open rate correctly', async () => {
+        it('calculates open rate correctly for multiple different rates', async () => {
+            // Test with multiple different open rates to verify calculation isn't hardcoded
+            const variedSendHistory = [
+                { id: '1', subject: 'Newsletter 30%', sent_at: '2025-12-14T10:00:00Z', status: 'sent', opens: 3, clicks: 1, recipient_count: 10 },
+                { id: '2', subject: 'Newsletter 70%', sent_at: '2025-12-14T09:00:00Z', status: 'sent', opens: 7, clicks: 2, recipient_count: 10 }
+            ];
             global.fetch = vi.fn((url) => {
                 if (url.includes('newsletter_sends')) {
-                    return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_SEND_HISTORY) });
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(variedSendHistory) });
                 }
                 return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
             });
@@ -220,8 +233,9 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('newsletterSendHistory');
-            // 5 opens / 10 recipients = 50%
-            expect(list.innerHTML).toContain('50%');
+            // Verify BOTH rates appear - proves calculation is dynamic
+            expect(list.innerHTML).toContain('30%');
+            expect(list.innerHTML).toContain('70%');
         });
 
         it('shows correct status color for sent', async () => {
@@ -271,10 +285,13 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('newsletterRecentClicks');
-            // Should show path, not full URL
-            expect(list.innerHTML).toContain('/very/long/path/to/article?param=value');
-            // Should NOT show full protocol+domain twice
-            expect(list.innerHTML.match(/https:\/\/example\.com/g)?.length || 0).toBeLessThanOrEqual(1);
+            // Verify the click item exists and contains the truncated URL
+            const clickItem = list.querySelector('.bg-dark-elevated');
+            expect(clickItem).toBeTruthy();
+            // Path MUST be visible (not just "not broken")
+            expect(clickItem.textContent).toContain('/very/long/path/to/article');
+            // Full protocol+domain should NOT be in visible text
+            expect(clickItem.textContent).not.toContain('https://example.com/very');
         });
     });
 
@@ -305,10 +322,15 @@ describe('Newsletter Module', () => {
             const fullBtn = document.getElementById('previewFullBtn');
             const summaryBtn = document.getElementById('previewSummaryBtn');
 
+            // Test summary format
             await newsletter.setPreviewFormat('summary');
+            expect(summaryBtn.classList.contains('bg-brand-purple')).toBe(true);
+            expect(fullBtn.classList.contains('bg-brand-purple')).toBe(false);
 
-            expect(summaryBtn.className).toContain('bg-brand-purple');
-            expect(fullBtn.className).not.toContain('bg-brand-purple');
+            // Test full format (verify it actually toggles, not just one state)
+            await newsletter.setPreviewFormat('full');
+            expect(fullBtn.classList.contains('bg-brand-purple')).toBe(true);
+            expect(summaryBtn.classList.contains('bg-brand-purple')).toBe(false);
         });
     });
 

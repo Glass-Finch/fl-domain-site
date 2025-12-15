@@ -13,6 +13,31 @@ const escapeHtml = (text) => text ? DOMUtils.escapeHtml(text) : '';
 // UI strings from config
 const STRINGS = DASHBOARD_CONFIG.strings.newsletter;
 
+// Field mappings for settings form (DOM element ID -> config key)
+const SETTINGS_FIELD_MAP = {
+    'newsletterFromName': 'from_name',
+    'newsletterFromEmail': 'from_email',
+    'newsletterReplyTo': 'reply_to',
+    'newsletterTestEmail': 'test_email',
+    'newsletterNotificationEmail': 'notification_email',
+    'newsletterSubjectPrefix': 'subject_prefix',
+    'newsletterPreheader': 'default_preheader',
+    'newsletterDefaultIntro': 'default_intro_text',
+    'newsletterMinWords': 'summary_min_words',
+    'newsletterMaxWords': 'summary_max_words',
+    'newsletterSummaryPrompt': 'summary_prompt'
+};
+
+/**
+ * Create consistent status HTML for loading/error/empty states
+ * @param {string} message - Message to display
+ * @param {'muted'|'error'} type - Style type
+ */
+function createStatusHtml(message, type = 'muted') {
+    const colorClass = type === 'error' ? 'text-red-500' : 'text-dark-muted';
+    return `<div class="text-sm ${colorClass} text-center py-4">${message}</div>`;
+}
+
 // Safe toast wrapper (football-blog.js may not be loaded yet)
 function showToast(message, type) {
     if (window.showToast && typeof window.showToast === 'function') {
@@ -105,6 +130,7 @@ async function loadConfig() {
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config&select=setting_value`,
             { headers: getSupabaseHeaders() }
         );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (data.length > 0) {
             newsletterConfig = data[0].setting_value;
@@ -119,21 +145,7 @@ async function loadConfig() {
  * Populate settings inputs with current config
  */
 function populateSettings() {
-    const fields = {
-        'newsletterFromName': 'from_name',
-        'newsletterFromEmail': 'from_email',
-        'newsletterReplyTo': 'reply_to',
-        'newsletterTestEmail': 'test_email',
-        'newsletterNotificationEmail': 'notification_email',
-        'newsletterSubjectPrefix': 'subject_prefix',
-        'newsletterPreheader': 'default_preheader',
-        'newsletterDefaultIntro': 'default_intro_text',
-        'newsletterMinWords': 'summary_min_words',
-        'newsletterMaxWords': 'summary_max_words',
-        'newsletterSummaryPrompt': 'summary_prompt'
-    };
-
-    for (const [elementId, configKey] of Object.entries(fields)) {
+    for (const [elementId, configKey] of Object.entries(SETTINGS_FIELD_MAP)) {
         const element = document.getElementById(elementId);
         if (element && newsletterConfig[configKey] !== undefined) {
             element.value = newsletterConfig[configKey];
@@ -174,33 +186,19 @@ export async function saveNewsletterSetting(key, value) {
  */
 export async function saveAllNewsletterSettings() {
     const saveBtn = document.querySelector('button[onclick="saveAllNewsletterSettings()"]');
-    const originalText = saveBtn?.textContent || 'Save Settings';
+    const originalText = saveBtn?.textContent || STRINGS.saveSettings;
 
     // Show loading state
     if (saveBtn) {
         saveBtn.disabled = true;
-        saveBtn.textContent = 'Saving...';
+        saveBtn.textContent = STRINGS.savingSettings;
     }
 
-    const fields = {
-        'newsletterFromName': 'from_name',
-        'newsletterFromEmail': 'from_email',
-        'newsletterReplyTo': 'reply_to',
-        'newsletterTestEmail': 'test_email',
-        'newsletterNotificationEmail': 'notification_email',
-        'newsletterSubjectPrefix': 'subject_prefix',
-        'newsletterPreheader': 'default_preheader',
-        'newsletterDefaultIntro': 'default_intro_text',
-        'newsletterMinWords': 'summary_min_words',
-        'newsletterMaxWords': 'summary_max_words',
-        'newsletterSummaryPrompt': 'summary_prompt'
-    };
-
     // Collect all values from form
-    for (const [elementId, configKey] of Object.entries(fields)) {
+    for (const [elementId, configKey] of Object.entries(SETTINGS_FIELD_MAP)) {
         const element = document.getElementById(elementId);
         if (element) {
-            const value = element.type === 'number' ? parseInt(element.value) || null : element.value;
+            const value = element.type === 'number' ? parseInt(element.value, 10) || null : element.value;
             newsletterConfig[configKey] = value;
         }
     }
@@ -249,7 +247,7 @@ export async function saveAllNewsletterSettings() {
  */
 async function loadSubscribers() {
     const list = document.getElementById('subscriberList');
-    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
         const response = await fetch(
@@ -263,7 +261,7 @@ async function loadSubscribers() {
         renderSubscribers();
     } catch (error) {
         console.error('Failed to load subscribers:', error);
-        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
     }
 }
 
@@ -279,7 +277,7 @@ function renderSubscribers() {
     if (!list) return;
 
     if (subscribers.length === 0) {
-        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noSubscribers}</div>`;
+        list.innerHTML = createStatusHtml(STRINGS.noSubscribers);
         return;
     }
 
@@ -339,8 +337,12 @@ export async function addSubscriber() {
         );
 
         if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.message);
+            let errorMsg = `HTTP ${response.status}`;
+            try {
+                const error = await response.json();
+                errorMsg = error.message || errorMsg;
+            } catch { /* ignore parse error */ }
+            throw new Error(errorMsg);
         }
 
         emailInput.value = '';
@@ -383,7 +385,7 @@ export async function removeSubscriber(id) {
  */
 async function loadPosts() {
     const list = document.getElementById('newsletterPostsList');
-    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
         // Fetch posts and send status in parallel
@@ -418,7 +420,7 @@ async function loadPosts() {
         renderPosts();
     } catch (error) {
         console.error('Failed to load posts:', error);
-        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
     }
 }
 
@@ -430,7 +432,7 @@ function renderPosts() {
     if (!list) return;
 
     if (posts.length === 0) {
-        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noPosts}</div>`;
+        list.innerHTML = createStatusHtml(STRINGS.noPosts);
         return;
     }
 
@@ -459,7 +461,7 @@ function renderPosts() {
  */
 async function loadSendHistory() {
     const list = document.getElementById('newsletterSendHistory');
-    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
         const response = await fetch(
@@ -473,7 +475,7 @@ async function loadSendHistory() {
         renderSendHistory();
     } catch (error) {
         console.error('Failed to load send history:', error);
-        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
     }
 }
 
@@ -485,12 +487,12 @@ function renderSendHistory() {
     if (!list) return;
 
     if (sendHistory.length === 0) {
-        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noSends}</div>`;
+        list.innerHTML = createStatusHtml(STRINGS.noSends);
         return;
     }
 
     list.innerHTML = sendHistory.map(send => {
-        const date = send.sent_at ? formatDate(send.sent_at, true) : (send.scheduled_for ? `Scheduled: ${formatDate(send.scheduled_for, true)}` : STRINGS.scheduledStatus);
+        const date = send.sent_at ? formatDate(send.sent_at, true) : (send.scheduled_for ? `${STRINGS.scheduledPrefix}${formatDate(send.scheduled_for, true)}` : STRINGS.scheduledStatus);
         const statusColor = send.status === 'sent' ? 'text-brand-green' : send.status === 'failed' ? 'text-red-500' : 'text-brand-orange';
         const opensCount = send.opens || 0;
         const clicksCount = send.clicks || 0;
@@ -571,7 +573,7 @@ async function loadSendDetails(sendId, detailsDiv) {
         }
 
         if (recipients.length === 0) {
-            detailsDiv.innerHTML = `<div class="text-xs text-dark-muted py-2">No recipient data (older send)</div>`;
+            detailsDiv.innerHTML = `<div class="text-xs text-dark-muted py-2">${STRINGS.noRecipientData}</div>`;
         } else {
             // Sort: most opens first, then by email
             const sorted = [...recipients].sort((a, b) => {
@@ -590,7 +592,7 @@ async function loadSendDetails(sendId, detailsDiv) {
                         <div class="py-1 text-xs">
                             <div class="flex items-center justify-between">
                                 <span class="text-dark-text truncate">${escapeHtml(email)}</span>
-                                <span class="text-dark-muted">— Not opened</span>
+                                <span class="text-dark-muted">— ${STRINGS.notOpened}</span>
                             </div>
                         </div>
                     `;
@@ -604,7 +606,7 @@ async function loadSendDetails(sendId, detailsDiv) {
                     <div class="py-1 text-xs">
                         <div class="flex items-center justify-between">
                             <span class="text-dark-text truncate">${escapeHtml(email)}</span>
-                            <span class="text-brand-green">✓ Opened ${openCount}x</span>
+                            <span class="text-brand-green">✓ ${STRINGS.openedCount.replace('{count}', openCount)}</span>
                         </div>
                         ${openTimesHtml}
                     </div>
@@ -624,7 +626,7 @@ async function loadSendDetails(sendId, detailsDiv) {
  */
 async function loadRecentOpens() {
     const list = document.getElementById('newsletterRecentOpens');
-    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
         const response = await fetch(
@@ -638,7 +640,7 @@ async function loadRecentOpens() {
         renderRecentOpens();
     } catch (error) {
         console.error('Failed to load recent opens:', error);
-        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
     }
 }
 
@@ -651,7 +653,7 @@ function renderRecentOpens() {
 
     // Safety check in case API returns non-array (e.g., error object)
     if (!Array.isArray(recentOpens) || recentOpens.length === 0) {
-        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noOpens}</div>`;
+        list.innerHTML = createStatusHtml(STRINGS.noOpens);
         return;
     }
 
@@ -677,7 +679,7 @@ function renderRecentOpens() {
  */
 async function loadRecentClicks() {
     const list = document.getElementById('newsletterRecentClicks');
-    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
         const response = await fetch(
@@ -691,7 +693,7 @@ async function loadRecentClicks() {
         renderRecentClicks();
     } catch (error) {
         console.error('Failed to load recent clicks:', error);
-        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
     }
 }
 
@@ -704,7 +706,7 @@ function renderRecentClicks() {
 
     // Safety check in case API returns non-array (e.g., error object)
     if (!Array.isArray(recentClicks) || recentClicks.length === 0) {
-        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noClicks}</div>`;
+        list.innerHTML = createStatusHtml(STRINGS.noClicks);
         return;
     }
 
