@@ -100,7 +100,7 @@ Comprehensive admin dashboard with:
 
 - **Visitor Tracking**: Sessions with device fingerprinting, geographic/temporal patterns
 - **Click Analysis**: Events grouped by session with detailed breakdowns
-- **Blog Management**: Post visibility, editing, QA review
+- **Blog Management**: Post visibility, editing, pipeline controls (Writer/Editor/QA), version history with diff and restore
 - **Escape Fund**: Track engagement metrics and Cat contributions
 - **Quote Management**: Banner quotes, rotation history, user messages
 - **WordPress Sync**: Import posts and comments from external WordPress sites
@@ -214,6 +214,7 @@ fl-domain-site/
 ├── supabase/
 │   ├── functions/          # Edge functions
 │   │   ├── generate-seahawks-post/   # AI blog generation (cron, 6hr)
+│   │   ├── revise-seahawks-post/     # Pipeline controls (Writer/Editor/QA)
 │   │   ├── rotate-daily-quote/       # Quote rotation (cron, hourly)
 │   │   ├── notify-comment/           # Email notifications (webhook)
 │   │   ├── batch-qa-posts/           # Manual QA processing
@@ -333,6 +334,7 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | Function | Trigger | Purpose |
 |----------|---------|---------|
 | `generate-seahawks-post` | Cron (6 hours) | AI blog post generation with multi-step pipeline |
+| `revise-seahawks-post` | API call | Pipeline controls (Writer/Editor/QA) with feedback and chaining |
 | `rotate-daily-quote` | Cron (hourly) | Quote rotation with 24hr cycle |
 | `notify-comment` | DB webhook | Email notifications for new/edited comments |
 | `batch-qa-posts` | Manual | Batch QA review of generated posts |
