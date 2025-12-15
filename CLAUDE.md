@@ -445,7 +445,9 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 173 | Newsletter: Track individual email delivery status | Open |
+| 174 | Newsletter: HTML character codes not translated in subject | Bug |
+| 178 | Newsletter: DRY violations (15 HTTP error handlers) | Code quality |
+| 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
 | 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Implement Roger-first principle across AI pipeline | Open |
