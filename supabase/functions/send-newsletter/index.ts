@@ -69,7 +69,8 @@ serve(async (req) => {
         }
 
         // Get email content based on format
-        let htmlContent: string
+        // Note: sendId is added later after we create the send record
+        let emailContent: string
         if (format === 'summary') {
             // Get cached summary or generate new one
             const { data: summaryData } = await supabase
@@ -79,12 +80,12 @@ serve(async (req) => {
                 .single()
 
             if (summaryData?.summary_text) {
-                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text)
+                emailContent = summaryData.summary_text
             } else {
                 throw new Error('No cached summary found. Generate summary first.')
             }
         } else {
-            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text)
+            emailContent = post.content
         }
 
         // Get recipients with rate limit filtering
@@ -140,10 +141,56 @@ serve(async (req) => {
             throw new Error(`No eligible recipients. ${rateLimitedCount > 0 ? `${rateLimitedCount} subscribers were rate-limited.` : ''}`)
         }
 
-        // Build SendGrid request
+        // For non-test sends, create send record FIRST to get sendId for tracking pixel
+        let sendId: string | undefined
+        if (!test_only) {
+            const { data: sendRecord, error: sendError } = await supabase
+                .from('newsletter_sends')
+                .insert({
+                    post_id: post_id,
+                    format: format,
+                    subject: subject,
+                    recipient_count: recipients.length,
+                    scheduled_for: scheduled_for || null,
+                    status: 'pending'
+                })
+                .select('id')
+                .single()
+
+            if (sendError) {
+                console.error('Failed to create send record:', sendError)
+                // Continue without tracking pixel
+            } else {
+                sendId = sendRecord.id
+                console.log('Created send record:', sendId)
+            }
+        }
+
+        // Build email HTML with tracking pixel (if sendId available)
+        console.log('DEBUG: sendId before buildEmailHtml:', sendId, '| test_only:', test_only)
+        const isSummary = format === 'summary'
+        const htmlContent = await buildEmailHtml(emailContent, post.url, config, isSummary, intro_text, sendId)
+        console.log('DEBUG: HTML includes tracking pixel:', htmlContent.includes('track-open'))
+
+        // Save HTML content to send record for debugging
+        if (sendId) {
+            const { error: htmlError } = await supabase
+                .from('newsletter_sends')
+                .update({ html_content: htmlContent })
+                .eq('id', sendId)
+            if (htmlError) {
+                console.error('Failed to save html_content:', htmlError)
+            }
+        }
+
+        // Build SendGrid request with per-recipient substitutions for tracking pixel
         const sendgridPayload: any = {
             personalizations: recipients.map(r => ({
-                to: [{ email: r.email, name: r.name || undefined }]
+                to: [{ email: r.email, name: r.name || undefined }],
+                // Substitution for tracking pixel - URL-encoded base64 of email
+                substitutions: sendId ? {
+                    '{{TRACKING_EMAIL}}': encodeURIComponent(btoa(r.email))
+                } : undefined
             })),
             from: {
                 email: config.from_email || 'newsletter@example.com',
@@ -154,7 +201,7 @@ serve(async (req) => {
             content: [{ type: 'text/html', value: htmlContent }],
             tracking_settings: {
                 click_tracking: { enable: true },
-                open_tracking: { enable: true }
+                open_tracking: { enable: false }  // Disabled SendGrid's - using our own custom tracking pixel
             }
         }
 
@@ -176,6 +223,13 @@ serve(async (req) => {
 
         if (!response.ok) {
             const error = await response.text()
+            // Mark send as failed if we have a sendId
+            if (sendId) {
+                await supabase
+                    .from('newsletter_sends')
+                    .update({ status: 'failed' })
+                    .eq('id', sendId)
+            }
             throw new Error(`SendGrid error: ${error}`)
         }
 
@@ -192,21 +246,18 @@ serve(async (req) => {
             // Don't fail - email was sent, rate limit tracking is secondary
         }
 
-        // Record send in database (unless test)
-        if (!test_only) {
-            const { error: insertError } = await supabase.from('newsletter_sends').insert({
-                post_id: post_id,
-                format: format,
-                subject: subject,
-                recipient_count: recipients.length,
-                scheduled_for: scheduled_for || null,
-                sent_at: scheduled_for ? null : new Date().toISOString(),
-                status: scheduled_for ? 'scheduled' : 'sent'
-            })
-            if (insertError) {
-                console.error('Failed to record newsletter send:', insertError)
-                // Don't fail the request - email was sent successfully
-                // but log the error for debugging
+        // Update send record status (unless test - test sends don't have a record)
+        if (sendId) {
+            const { error: statusError } = await supabase
+                .from('newsletter_sends')
+                .update({
+                    sent_at: scheduled_for ? null : new Date().toISOString(),
+                    status: scheduled_for ? 'scheduled' : 'sent'
+                })
+                .eq('id', sendId)
+
+            if (statusError) {
+                console.error('Failed to update send status:', statusError)
             }
         }
 

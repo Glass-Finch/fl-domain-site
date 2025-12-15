@@ -190,13 +190,16 @@ export async function processWordPressContent(content: string): Promise<string> 
  * Build email HTML with proper formatting and footer
  * Handles WordPress content: figures, images, videos, captions
  * Used by both send-newsletter and preview-newsletter-content
+ *
+ * @param sendId - Optional send_id for tracking pixel (omit for previews)
  */
 export async function buildEmailHtml(
     content: string,
     permalink: string | null,
     config: any,
     isSummary: boolean,
-    introText?: string
+    introText?: string,
+    sendId?: string
 ): Promise<string> {
     // Process WordPress content for email compatibility (async for VideoPress thumbnails)
     const processedContent = await processWordPressContent(content)
@@ -360,7 +363,7 @@ export async function buildEmailHtml(
                         <td style="padding: 0; background-color: #CAC4F8;">
                             <a href="https://www.summersavefile.com/updates" style="display: block;">
                                 <img src="https://summersavefile.com/assets/images/summer_save_file_banner.png"
-                                     alt="${introText ? escapeHtml(introText).substring(0, 100) : (config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn for your story to continue.')}"
+                                     alt="${escapeHtml(config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn for your story to continue.')}"
                                      width="600"
                                      style="display: block; width: 100%; max-width: 600px; height: auto;">
                             </a>
@@ -406,6 +409,8 @@ export async function buildEmailHtml(
             </td>
         </tr>
     </table>
+    ${sendId ? `<!-- Open tracking pixel - {{TRACKING_EMAIL}} replaced per-recipient by SendGrid -->
+    <img src="https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s=${sendId}&e={{TRACKING_EMAIL}}" width="1" height="1" style="display:none;width:1px;height:1px;" alt="">` : ''}
 </body>
 </html>
 `.trim()
