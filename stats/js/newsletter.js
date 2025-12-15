@@ -76,7 +76,9 @@ let postSendStatus = {}; // Map of post_id -> { sent_at, status }
 let sendHistory = [];
 let currentPreviewPost = null;
 let currentPreviewFormat = 'full';
+let currentPreviewTheme = 'light';
 let cachedSummary = null;
+let cachedPreviewHtml = null; // Store original HTML for theme switching
 let recentOpens = [];
 let recentClicks = [];
 
@@ -611,10 +613,13 @@ export async function openNewsletterPreview(postId) {
 
     currentPreviewPost = post;
     currentPreviewFormat = 'full';
+    currentPreviewTheme = 'light';
     cachedSummary = null;
+    cachedPreviewHtml = null;
 
-    // Set default subject
-    document.getElementById('newsletterSubject').value = post.title;
+    // Set default subject and intro
+    document.getElementById('newsletterSubject').value = `New Checkpoint: ${post.title}`;
+    document.getElementById('newsletterIntro').value = `Thank you for subscribing! Welcome to the Summer Save File newsletter, bringing you the latest from the past.\n\nIf at any point you want to restore your save file (or unsubscribe forever), please reply to this email with your phone number and the best time to reach you.`;
 
     // Update format buttons
     setPreviewFormat('full');
@@ -704,6 +709,7 @@ async function updatePreviewContent() {
     container.innerHTML = `<div class="text-center py-8 text-gray-500">${STRINGS.loadingPreview}</div>`;
 
     try {
+        const introText = document.getElementById('newsletterIntro')?.value || '';
         const response = await fetch(
             `${SUPABASE_URL}/functions/v1/preview-newsletter-content`,
             {
@@ -711,7 +717,8 @@ async function updatePreviewContent() {
                 headers: getSupabaseHeaders(true),
                 body: JSON.stringify({
                     post_id: currentPreviewPost.post_id,
-                    format: currentPreviewFormat
+                    format: currentPreviewFormat,
+                    intro_text: introText
                 })
             }
         );
@@ -721,13 +728,83 @@ async function updatePreviewContent() {
         }
         const result = await response.json();
         if (result.processed_html) {
-            container.innerHTML = result.processed_html;
+            cachedPreviewHtml = result.processed_html;
+            applyPreviewTheme(container);
         } else {
             container.innerHTML = `<div class="text-center py-8 text-red-500">${escapeHtml(result.error || STRINGS.previewFailed)}</div>`;
         }
     } catch (error) {
         console.error('Failed to load preview:', error);
         container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.previewFailed}</div>`;
+    }
+}
+
+/**
+ * Apply current theme to preview content
+ */
+function applyPreviewTheme(container) {
+    if (!cachedPreviewHtml) return;
+
+    if (currentPreviewTheme === 'dark') {
+        // Inject dark mode styles that override the media query
+        const darkModeStyles = `
+<style id="dark-mode-override">
+    body, .email-wrapper { background-color: #1f2937 !important; }
+    .email-container { background-color: #111827 !important; }
+    .email-content p, .email-content li { color: #e5e7eb !important; }
+    .email-content h1, .email-content h2, .email-content h3 { color: #f9fafb !important; }
+    .email-content blockquote { background-color: #1f2937 !important; }
+    .email-content figcaption { color: #9ca3af !important; }
+    .footer-text { color: #9ca3af !important; }
+</style>`;
+        // Insert dark mode styles after <head>
+        const htmlWithDark = cachedPreviewHtml.replace('</head>', darkModeStyles + '</head>');
+        container.innerHTML = htmlWithDark;
+
+        // Also update the container background
+        const previewContainer = document.getElementById('newsletterPreviewContainer');
+        if (previewContainer) {
+            previewContainer.classList.remove('bg-white');
+            previewContainer.classList.add('bg-gray-800');
+        }
+    } else {
+        container.innerHTML = cachedPreviewHtml;
+
+        // Reset container background
+        const previewContainer = document.getElementById('newsletterPreviewContainer');
+        if (previewContainer) {
+            previewContainer.classList.remove('bg-gray-800');
+            previewContainer.classList.add('bg-white');
+        }
+    }
+}
+
+/**
+ * Set preview theme (light or dark)
+ */
+export function setPreviewTheme(theme) {
+    currentPreviewTheme = theme;
+
+    // Update button styles
+    const lightBtn = document.getElementById('previewLightBtn');
+    const darkBtn = document.getElementById('previewDarkBtn');
+
+    if (theme === 'light') {
+        lightBtn?.classList.remove('bg-dark-elevated', 'text-dark-muted');
+        lightBtn?.classList.add('bg-brand-purple', 'text-white');
+        darkBtn?.classList.remove('bg-brand-purple', 'text-white');
+        darkBtn?.classList.add('bg-dark-elevated', 'text-dark-muted');
+    } else {
+        darkBtn?.classList.remove('bg-dark-elevated', 'text-dark-muted');
+        darkBtn?.classList.add('bg-brand-purple', 'text-white');
+        lightBtn?.classList.remove('bg-brand-purple', 'text-white');
+        lightBtn?.classList.add('bg-dark-elevated', 'text-dark-muted');
+    }
+
+    // Apply theme to existing content
+    const container = document.getElementById('newsletterPreviewContent');
+    if (container && cachedPreviewHtml) {
+        applyPreviewTheme(container);
     }
 }
 
@@ -821,6 +898,7 @@ export async function sendNewsletter() {
 async function sendNewsletterRequest(testOnly) {
     const subject = document.getElementById('newsletterSubject').value;
     const schedule = document.getElementById('newsletterSchedule').value;
+    const introText = document.getElementById('newsletterIntro')?.value || '';
 
     if (!subject) {
         showToast(STRINGS.enterSubject, 'error');
@@ -854,6 +932,7 @@ async function sendNewsletterRequest(testOnly) {
                     post_id: currentPreviewPost.post_id,
                     format: currentPreviewFormat,
                     subject: subject,
+                    intro_text: introText,
                     test_only: testOnly,
                     test_email: testOnly ? newsletterConfig.test_email : null,
                     scheduled_for: schedule || null

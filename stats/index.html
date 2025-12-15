@@ -2325,6 +2325,12 @@ https://www.domesticshelters.org/"></textarea>
                             <input type="text" id="newsletterSubject" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
                         </div>
 
+                        <!-- Intro Text -->
+                        <div class="mb-4">
+                            <label for="newsletterIntro" class="block text-sm text-dark-muted mb-1">Intro Text <span class="text-dark-muted/60">(optional)</span></label>
+                            <textarea id="newsletterIntro" rows="3" placeholder="Write a custom intro for this newsletter..." class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none resize-none"></textarea>
+                        </div>
+
                         <!-- Schedule -->
                         <div class="mb-4">
                             <label for="newsletterSchedule" class="block text-sm text-dark-muted mb-1">Schedule (optional)</label>
@@ -2332,8 +2338,15 @@ https://www.domesticshelters.org/"></textarea>
                         </div>
 
                         <!-- Preview Content -->
-                        <div class="mb-2 text-xs text-dark-muted">Email Preview (actual appearance in inbox)</div>
-                        <div class="mb-6 border border-dark-border rounded-lg p-4 bg-white max-h-96 overflow-y-auto">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs text-dark-muted">Email Preview (actual appearance in inbox)</span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-dark-muted">Theme:</span>
+                                <button id="previewLightBtn" onclick="setPreviewTheme('light')" class="px-2 py-1 text-xs rounded bg-brand-purple text-white">Light</button>
+                                <button id="previewDarkBtn" onclick="setPreviewTheme('dark')" class="px-2 py-1 text-xs rounded bg-dark-elevated text-dark-muted hover:text-white">Dark</button>
+                            </div>
+                        </div>
+                        <div id="newsletterPreviewContainer" class="mb-6 border border-dark-border rounded-lg p-4 bg-white max-h-96 overflow-y-auto">
                             <div id="newsletterPreviewContent" class="prose prose-sm max-w-none">
                                 <!-- Preview content will be loaded here -->
                             </div>
@@ -2645,6 +2658,7 @@ https://www.domesticshelters.org/"></textarea>
                 window.openNewsletterPreview = newsletter.openNewsletterPreview;
                 window.closeNewsletterPreview = newsletter.closeNewsletterPreview;
                 window.setPreviewFormat = newsletter.setPreviewFormat;
+                window.setPreviewTheme = newsletter.setPreviewTheme;
                 window.sendTestNewsletter = newsletter.sendTestNewsletter;
                 window.sendNewsletter = newsletter.sendNewsletter;
                 window.saveNewsletterSetting = newsletter.saveNewsletterSetting;

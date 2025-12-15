@@ -4,13 +4,55 @@
  */
 
 /**
+ * Escape HTML special characters to prevent XSS and broken markup
+ */
+function escapeHtml(text: string): string {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;')
+}
+
+/**
+ * Fetch VideoPress thumbnail via WordPress oEmbed API
+ */
+async function fetchVideoPressThumb(videoId: string): Promise<{ url: string; title: string } | null> {
+    try {
+        const videoUrl = `https://videopress.com/v/${videoId}`
+        const oembedUrl = `https://public-api.wordpress.com/oembed/?url=${encodeURIComponent(videoUrl)}&format=json&for=summersavefile.com`
+        const response = await fetch(oembedUrl)
+        if (response.ok) {
+            const data = await response.json()
+            if (data.thumbnail_url) {
+                return { url: data.thumbnail_url, title: data.title || 'Video' }
+            }
+        }
+    } catch (e) {
+        console.error('oEmbed fetch failed:', e)
+    }
+    return null
+}
+
+/**
  * Process WordPress content for email compatibility
  * - Simplifies complex srcset images
- * - Converts video embeds to links
+ * - Converts video embeds to links with thumbnails
  * - Ensures figures/captions render properly
  */
-export function processWordPressContent(content: string): string {
+export async function processWordPressContent(content: string): Promise<string> {
     let processed = content
+
+    // Pre-fetch VideoPress thumbnails (async operation before sync replacements)
+    const videopressIds = [...content.matchAll(/videopress\.com\/embed\/([^?&"]+)/gi)]
+        .map(m => m[1])
+        .filter((id, i, arr) => arr.indexOf(id) === i) // unique
+    const videopressThumbs: Map<string, { url: string; title: string }> = new Map()
+    await Promise.all(videopressIds.map(async (videoId) => {
+        const thumb = await fetchVideoPressThumb(videoId)
+        if (thumb) videopressThumbs.set(videoId, thumb)
+    }))
 
     // Remove srcset (email clients don't support it well) and use a reasonable size
     processed = processed.replace(
@@ -36,29 +78,82 @@ export function processWordPressContent(content: string): string {
     // Add inline styles to images for email compatibility
     processed = processed.replace(
         /<img([^>]*?)>/gi,
-        '<img$1 style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 8px;">'
+        '<img$1 style="max-width: 100%; width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 8px;">'
     )
 
-    // Convert WordPress video embeds to clickable placeholders
-    // iframe embeds (YouTube, Vimeo, etc.)
+    // Convert WordPress video embeds to clickable thumbnail placeholders
+    // iframe embeds (YouTube, Vimeo, etc.) - handles both single and double quotes
+    // Also removes any following script tags (VideoPress includes a script after iframe)
     processed = processed.replace(
-        /<iframe[^>]*src="([^"]*)"[^>]*>.*?<\/iframe>/gi,
+        /<iframe[^>]*src=['"]([^'"]*)['""][^>]*>.*?<\/iframe>(?:<script[^>]*>.*?<\/script>)?/gi,
         (match, src) => {
-            const videoUrl = src.replace('/embed/', '/watch?v=').replace('player.vimeo.com/video/', 'vimeo.com/')
+            // Extract YouTube video ID for thumbnail
+            const youtubeMatch = src.match(/youtube\.com\/embed\/([^?&"]+)/)
+            if (youtubeMatch) {
+                const videoId = youtubeMatch[1]
+                const videoUrl = `https://www.youtube.com/watch?v=${videoId}`
+                const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+                return `<div style="margin: 24px 0; text-align: center;">
+                    <a href="${videoUrl}" style="display: block; position: relative;">
+                        <img src="${thumbnailUrl}" alt="Video thumbnail" style="max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto;">
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 68px; height: 48px; background: rgba(0,0,0,0.8); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                            <div style="width: 0; height: 0; border-left: 18px solid white; border-top: 10px solid transparent; border-bottom: 10px solid transparent; margin-left: 4px;"></div>
+                        </div>
+                    </a>
+                    <p style="font-size: 13px; color: #6b7280; margin-top: 8px;">▶ <a href="${videoUrl}" style="color: #4F46E5;">Watch on YouTube</a></p>
+                </div>`
+            }
+
+            // Vimeo
+            const vimeoMatch = src.match(/player\.vimeo\.com\/video\/([^?&"]+)/)
+            if (vimeoMatch) {
+                const videoUrl = `https://vimeo.com/${vimeoMatch[1]}`
+                return `<div class="video-placeholder">
+                    <p style="color: #fff; margin: 0 0 12px 0;">🎬 Vimeo Video</p>
+                    <a href="${videoUrl}" style="color: #fff;">Watch on Vimeo &rarr;</a>
+                </div>`
+            }
+
+            // VideoPress (WordPress video hosting) - use pre-fetched thumbnails
+            const videopressMatch = src.match(/videopress\.com\/embed\/([^?&"]+)/)
+            if (videopressMatch) {
+                const videoId = videopressMatch[1]
+                const videoUrl = `https://videopress.com/v/${videoId}`
+                const thumb = videopressThumbs.get(videoId)
+                if (thumb) {
+                    // Simple clickable thumbnail - no overlay (email clients don't support position:absolute)
+                    return `<div style="margin: 24px 0; text-align: center;">
+                        <a href="${videoUrl}" style="display: block;">
+                            <img src="${thumb.url}" alt="${thumb.title}" style="max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto;">
+                        </a>
+                    </div>`
+                }
+                // Fallback to styled placeholder if thumbnail fetch failed
+                return `<div class="video-placeholder">
+                    <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
+                    <a href="${videoUrl}" style="color: #fff;">Watch Video &rarr;</a>
+                </div>`
+            }
+
+            // Generic iframe fallback
+            const videoUrl = src.replace('/embed/', '/watch?v=')
             return `<div class="video-placeholder">
                 <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
-                <a href="${videoUrl}" style="color: #fff;">Watch on original site &rarr;</a>
+                <a href="${videoUrl}" style="color: #fff;">Watch video &rarr;</a>
             </div>`
         }
     )
 
-    // WordPress video blocks
+    // WordPress video blocks (self-hosted videos)
     processed = processed.replace(
         /<figure class="wp-block-video"[^>]*>.*?<video[^>]*src="([^"]*)"[^>]*>.*?<\/video>.*?<\/figure>/gis,
         (match, src) => {
-            return `<div class="video-placeholder">
-                <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
-                <a href="${src}" style="color: #fff;">Watch video &rarr;</a>
+            // Link directly to the video file
+            return `<div style="margin: 24px 0; text-align: center;">
+                <div class="video-placeholder">
+                    <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
+                    <a href="${src}" style="color: #fff; font-weight: 600;">Watch video &rarr;</a>
+                </div>
             </div>`
         }
     )
@@ -82,5 +177,231 @@ export function processWordPressContent(content: string): string {
     // Clean up multiple spaces in tags
     processed = processed.replace(/<([^>]*)\s{2,}([^>]*)>/g, '<$1 $2>')
 
+    // Remove empty WordPress embed wrapper divs (left after iframe replacement)
+    processed = processed.replace(/<div class="wp-block-embed__wrapper">\s*<\/div>/gi, '')
+
+    // Remove empty divs with only whitespace
+    processed = processed.replace(/<div[^>]*>\s*<\/div>/gi, '')
+
     return processed
+}
+
+/**
+ * Build email HTML with proper formatting and footer
+ * Handles WordPress content: figures, images, videos, captions
+ * Used by both send-newsletter and preview-newsletter-content
+ */
+export async function buildEmailHtml(
+    content: string,
+    permalink: string | null,
+    config: any,
+    isSummary: boolean,
+    introText?: string
+): Promise<string> {
+    // Process WordPress content for email compatibility (async for VideoPress thumbnails)
+    const processedContent = await processWordPressContent(content)
+
+    const readMoreLink = permalink
+        ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 32px;">
+            <tr>
+                <td style="background-color: #4F46E5; border-radius: 6px; padding: 12px 24px;">
+                    <a href="${permalink}" style="color: #ffffff; text-decoration: none; font-weight: 600; display: inline-block;">Read the full post &rarr;</a>
+                </td>
+            </tr>
+        </table>`
+        : ''
+
+    const address = [
+        config.company_address,
+        config.company_address_2,
+        [config.city, config.state, config.zip].filter(Boolean).join(', '),
+        config.country
+    ].filter(Boolean).join('<br>')
+
+    // Using hybrid email approach for maximum compatibility
+    return `
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>Newsletter</title>
+    <!--[if mso]>
+    <noscript>
+        <xml>
+            <o:OfficeDocumentSettings>
+                <o:PixelsPerInch>96</o:PixelsPerInch>
+            </o:OfficeDocumentSettings>
+        </xml>
+    </noscript>
+    <![endif]-->
+    <style>
+        :root {
+            color-scheme: light dark;
+            supported-color-schemes: light dark;
+        }
+        body {
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f4f5;
+        }
+        table {
+            border-spacing: 0;
+            border-collapse: collapse;
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
+        }
+        td {
+            padding: 0;
+        }
+        img {
+            border: 0;
+            height: auto;
+            line-height: 100%;
+            outline: none;
+            text-decoration: none;
+            -ms-interpolation-mode: bicubic;
+            max-width: 100% !important;
+        }
+        a {
+            color: #4F46E5;
+            text-decoration: underline;
+        }
+        /* Content styles */
+        .email-content p {
+            margin: 0 0 16px 0;
+            line-height: 1.6;
+            font-size: 16px;
+            color: #1f2937;
+        }
+        .email-content h1, .email-content h2, .email-content h3 {
+            margin: 24px 0 12px 0;
+            color: #111827;
+            line-height: 1.3;
+        }
+        .email-content h1 { font-size: 28px; }
+        .email-content h2 { font-size: 22px; }
+        .email-content h3 { font-size: 18px; }
+        /* Figure/image with caption */
+        .email-content figure {
+            margin: 24px 0;
+            padding: 0;
+        }
+        .email-content figcaption {
+            font-size: 14px;
+            color: #6b7280;
+            text-align: center;
+            margin-top: 8px;
+            font-style: italic;
+        }
+        /* Blockquote */
+        .email-content blockquote {
+            margin: 24px 0;
+            padding: 16px 24px;
+            border-left: 4px solid #4F46E5;
+            background-color: #f9fafb;
+            font-style: italic;
+        }
+        /* Video placeholder */
+        .video-placeholder {
+            background: linear-gradient(135deg, #1f2937 0%, #374151 100%);
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            margin: 24px 0;
+        }
+        .video-placeholder a {
+            color: #ffffff;
+            font-weight: 600;
+        }
+        /* Dark mode */
+        @media (prefers-color-scheme: dark) {
+            body, .email-wrapper { background-color: #1f2937 !important; }
+            .email-container { background-color: #111827 !important; }
+            .email-content p, .email-content li { color: #e5e7eb !important; }
+            .email-content h1, .email-content h2, .email-content h3 { color: #f9fafb !important; }
+            .email-content blockquote { background-color: #1f2937 !important; }
+            .email-content figcaption { color: #9ca3af !important; }
+            .footer-text { color: #9ca3af !important; }
+        }
+        /* Responsive */
+        @media only screen and (max-width: 600px) {
+            .email-container { width: 100% !important; padding: 16px !important; }
+            .email-content { padding: 24px 16px !important; }
+            .email-content p { font-size: 15px !important; }
+            .email-content img { width: 100% !important; }
+        }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f4f5;">
+    <table role="presentation" class="email-wrapper" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f5;">
+        <tr>
+            <td align="center" style="padding: 24px 16px;">
+                <!--[if mso]>
+                <table role="presentation" align="center" style="width:600px;">
+                <tr>
+                <td>
+                <![endif]-->
+                <table role="presentation" class="email-container" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                    <!-- Banner -->
+                    <tr>
+                        <td style="padding: 0;">
+                            <a href="https://www.summersavefile.com/updates" style="display: block;">
+                                <img src="https://summersavefile.com/assets/images/summer_save_file_banner.png"
+                                     alt="Summer Save File"
+                                     width="600"
+                                     style="display: block; width: 100%; max-width: 600px; height: auto;">
+                            </a>
+                        </td>
+                    </tr>
+                    <!-- Intro (if provided) -->
+                    ${introText ? `
+                    <tr>
+                        <td style="padding: 24px 32px 0 32px;">
+                            <p style="font-size: 16px; color: #4b5563; font-style: italic; margin: 0; line-height: 1.6;">
+                                ${escapeHtml(introText).replace(/\n/g, '<br>')}
+                            </p>
+                        </td>
+                    </tr>
+                    ` : ''}
+                    <!-- Content -->
+                    <tr>
+                        <td class="email-content" style="padding: 32px;">
+                            ${processedContent}
+                            ${isSummary ? readMoreLink : ''}
+                        </td>
+                    </tr>
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 24px 32px; background-color: #f9fafb; border-top: 1px solid #e5e7eb;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td align="center" class="footer-text" style="font-size: 13px; color: #6b7280; line-height: 1.5;">
+                                        <p style="margin: 0 0 8px 0; font-weight: 600;">${config.from_name || 'Newsletter'}</p>
+                                        <p style="margin: 0 0 16px 0;">${address}</p>
+                                        <p style="margin: 0;"><a href="https://www.summersavefile.com/updates" style="color: #6b7280;">Unsubscribe</a></p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+                <!--[if mso]>
+                </td>
+                </tr>
+                </table>
+                <![endif]-->
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+`.trim()
 }
