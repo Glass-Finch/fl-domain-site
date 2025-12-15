@@ -173,6 +173,15 @@ export async function saveNewsletterSetting(key, value) {
  * Save all newsletter settings at once
  */
 export async function saveAllNewsletterSettings() {
+    const saveBtn = document.querySelector('button[onclick="saveAllNewsletterSettings()"]');
+    const originalText = saveBtn?.textContent || 'Save Settings';
+
+    // Show loading state
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+    }
+
     const fields = {
         'newsletterFromName': 'from_name',
         'newsletterFromEmail': 'from_email',
@@ -203,6 +212,7 @@ export async function saveAllNewsletterSettings() {
     }
 
     try {
+        console.log('Saving newsletter config:', newsletterConfig);
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config`,
             {
@@ -211,13 +221,24 @@ export async function saveAllNewsletterSettings() {
                 body: JSON.stringify({ setting_value: newsletterConfig })
             }
         );
+
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+            const errorText = await response.text();
+            console.error('Save response error:', response.status, errorText);
+            throw new Error(`HTTP ${response.status}: ${errorText}`);
         }
+
+        console.log('Newsletter settings saved successfully');
         showToast(STRINGS.saved, 'success');
     } catch (error) {
         console.error('Failed to save newsletter settings:', error);
-        showToast(STRINGS.saveFailed, 'error');
+        showToast(STRINGS.saveFailed + ': ' + error.message, 'error');
+    } finally {
+        // Restore button state
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = originalText;
+        }
     }
 }
 
