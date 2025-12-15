@@ -210,7 +210,6 @@ export async function saveAllNewsletterSettings() {
     }
 
     try {
-        console.log('Saving newsletter config:', newsletterConfig);
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config`,
             {
@@ -226,7 +225,6 @@ export async function saveAllNewsletterSettings() {
             throw new Error(`HTTP ${response.status}: ${errorText}`);
         }
 
-        console.log('Newsletter settings saved successfully');
         showToast(STRINGS.saved, 'success');
     } catch (error) {
         console.error('Failed to save newsletter settings:', error);
@@ -341,7 +339,7 @@ export async function addSubscriber() {
             try {
                 const error = await response.json();
                 errorMsg = error.message || errorMsg;
-            } catch { /* ignore parse error */ }
+            } catch (e) { /* Non-JSON error response */ }
             throw new Error(errorMsg);
         }
 
@@ -365,7 +363,7 @@ export async function removeSubscriber(id) {
     const { restore } = setButtonLoading(`button[data-subscriber-id="${id}"]`, STRINGS.removing);
 
     try {
-        await fetch(
+        const response = await fetch(
             `${SUPABASE_URL}/rest/v1/newsletter_subscribers?id=eq.${id}`,
             {
                 method: 'PATCH',
@@ -373,6 +371,9 @@ export async function removeSubscriber(id) {
                 body: JSON.stringify({ is_active: false })
             }
         );
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
         await loadSubscribers();
     } catch (error) {
         console.error('Failed to remove subscriber:', error);
@@ -617,7 +618,7 @@ async function loadSendDetails(sendId, detailsDiv) {
         detailsDiv.dataset.loaded = 'true';
     } catch (error) {
         console.error('Failed to load send details:', error);
-        detailsDiv.innerHTML = `<div class="text-xs text-red-500 py-2">Failed to load details</div>`;
+        detailsDiv.innerHTML = `<div class="text-xs text-red-500 py-2">${STRINGS.failedLoadDetails}</div>`;
     }
 }
 
@@ -770,9 +771,6 @@ export async function openNewsletterPreview(postId) {
     introEl.value = defaultIntro;
     if (scheduleEl) scheduleEl.value = '';  // Clear schedule on each preview open
 
-    console.log('DEBUG openNewsletterPreview: Set subject to:', subjectEl.value.substring(0, 30) + '...');
-    console.log('DEBUG openNewsletterPreview: Set intro to:', introEl.value.substring(0, 30) + '...');
-
     // Update format button styles (don't load content yet - wait until after modal is shown)
     const fullBtn = document.getElementById('previewFullBtn');
     const summaryBtn = document.getElementById('previewSummaryBtn');
@@ -867,8 +865,6 @@ async function updatePreviewContent() {
 
     try {
         const introText = document.getElementById('newsletterIntro')?.value || '';
-        console.log('DEBUG updatePreviewContent: Reading intro from textarea:', introText ? introText.substring(0, 50) + '...' : '(empty)');
-        console.log('DEBUG updatePreviewContent: Calling preview-newsletter-content with post_id:', currentPreviewPost.post_id, 'format:', currentPreviewFormat);
         const response = await fetch(
             `${SUPABASE_URL}/functions/v1/preview-newsletter-content`,
             {
@@ -886,11 +882,7 @@ async function updatePreviewContent() {
             throw new Error(`HTTP ${response.status}`);
         }
         const result = await response.json();
-        console.log('DEBUG updatePreviewContent: Response received, has processed_html:', !!result.processed_html, 'html length:', result.processed_html?.length || 0);
         if (result.processed_html) {
-            // Check if intro appears in the HTML
-            const hasIntro = result.processed_html.includes('Progress saved');
-            console.log('DEBUG updatePreviewContent: HTML contains intro text:', hasIntro);
             cachedPreviewHtml = result.processed_html;
             applyPreviewTheme(container);
         } else {
