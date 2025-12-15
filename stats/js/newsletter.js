@@ -732,9 +732,10 @@ export async function openNewsletterPreview(postId) {
     cachedSummary = null;
     cachedPreviewHtml = null;
 
-    // Set default subject and intro
+    // Set default subject and intro, clear schedule
     const subjectEl = document.getElementById('newsletterSubject');
     const introEl = document.getElementById('newsletterIntro');
+    const scheduleEl = document.getElementById('newsletterSchedule');
 
     const subjectPrefix = newsletterConfig.subject_prefix || 'Chapter Unlocked:';
     const defaultSubject = `${subjectPrefix} ${post.title}`;
@@ -742,6 +743,7 @@ export async function openNewsletterPreview(postId) {
 
     subjectEl.value = defaultSubject;
     introEl.value = defaultIntro;
+    if (scheduleEl) scheduleEl.value = '';  // Clear schedule on each preview open
 
     console.log('DEBUG openNewsletterPreview: Set subject to:', subjectEl.value.substring(0, 30) + '...');
     console.log('DEBUG openNewsletterPreview: Set intro to:', introEl.value.substring(0, 30) + '...');
