@@ -363,7 +363,7 @@ export async function buildEmailHtml(
                         <td style="padding: 0; background-color: #CAC4F8;">
                             <a href="https://www.summersavefile.com/updates" style="display: block;">
                                 <img src="https://summersavefile.com/assets/images/summer_save_file_banner.png"
-                                     alt="${escapeHtml(config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn for your story to continue.')}"
+                                     alt="${escapeHtml(config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn and your story will continue.')}"
                                      width="600"
                                      style="display: block; width: 100%; max-width: 600px; height: auto;">
                             </a>

@@ -127,6 +127,7 @@ function populateSettings() {
         'newsletterNotificationEmail': 'notification_email',
         'newsletterSubjectPrefix': 'subject_prefix',
         'newsletterPreheader': 'default_preheader',
+        'newsletterDefaultIntro': 'default_intro_text',
         'newsletterMinWords': 'summary_min_words',
         'newsletterMaxWords': 'summary_max_words',
         'newsletterSummaryPrompt': 'summary_prompt'
@@ -180,6 +181,7 @@ export async function saveAllNewsletterSettings() {
         'newsletterNotificationEmail': 'notification_email',
         'newsletterSubjectPrefix': 'subject_prefix',
         'newsletterPreheader': 'default_preheader',
+        'newsletterDefaultIntro': 'default_intro_text',
         'newsletterMinWords': 'summary_min_words',
         'newsletterMaxWords': 'summary_max_words',
         'newsletterSummaryPrompt': 'summary_prompt'
@@ -627,7 +629,7 @@ export async function openNewsletterPreview(postId) {
 
     const subjectPrefix = newsletterConfig.subject_prefix || 'Chapter Unlocked:';
     const defaultSubject = `${subjectPrefix} ${post.title}`;
-    const defaultIntro = `Progress saved. Your file has been updated. Click to respawn for your story to continue.`;
+    const defaultIntro = newsletterConfig.default_intro_text || 'Progress saved. Your file has been updated. Click to respawn and your story will continue.';
 
     subjectEl.value = defaultSubject;
     introEl.value = defaultIntro;
