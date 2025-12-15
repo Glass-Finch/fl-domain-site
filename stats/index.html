@@ -356,6 +356,15 @@
                     </div>
                 </div>
 
+                <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="newsletter" data-tooltip="Newsletter">
+                    <div class="flex items-center space-x-3">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                        </svg>
+                        <span class="sidebar-text font-medium">Newsletter</span>
+                    </div>
+                </div>
+
                 <div class="sidebar-item px-4 py-3 rounded-lg cursor-pointer" data-section="visitor-logs" data-tooltip="Visitor Logs">
                     <div class="flex items-center space-x-3">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2158,6 +2167,193 @@ https://www.domesticshelters.org/"></textarea>
                     </div>
                 </section>
 
+                <!-- Newsletter Section -->
+                <section id="newsletter-section" class="space-y-6 hidden">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl p-6">
+                        <!-- Header -->
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 class="text-lg font-semibold text-white">Newsletter Management</h3>
+                                <p class="text-sm text-dark-muted">
+                                    <span id="newsletterSubscriberCount">0</span> subscribers
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Two Column Layout -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Left: Subscribers -->
+                            <div class="border border-dark-border rounded-lg p-4">
+                                <h4 class="font-medium text-white mb-4">Subscribers</h4>
+
+                                <!-- Add Subscriber Form -->
+                                <div class="flex flex-col sm:flex-row gap-2 mb-4">
+                                    <div class="flex-1">
+                                        <label for="newSubscriberEmail" class="sr-only">Email address</label>
+                                        <input type="email" id="newSubscriberEmail" placeholder="email@example.com" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <div class="w-full sm:w-32">
+                                        <label for="newSubscriberName" class="sr-only">Name (optional)</label>
+                                        <input type="text" id="newSubscriberName" placeholder="Name (optional)" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <button onclick="addSubscriber()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg text-sm whitespace-nowrap">
+                                        Add
+                                    </button>
+                                </div>
+
+                                <!-- Subscriber List -->
+                                <div id="subscriberList" class="space-y-2 max-h-64 overflow-y-auto">
+                                    <!-- Subscribers will be loaded here -->
+                                </div>
+                            </div>
+
+                            <!-- Right: Posts to Send -->
+                            <div class="border border-dark-border rounded-lg p-4">
+                                <h4 class="font-medium text-white mb-4">WordPress Posts</h4>
+                                <div id="newsletterPostsList" class="space-y-2 max-h-64 overflow-y-auto">
+                                    <!-- Posts will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Send History -->
+                        <div class="mt-6 border border-dark-border rounded-lg p-4">
+                            <h4 class="font-medium text-white mb-4">Send History</h4>
+                            <div id="newsletterSendHistory" class="space-y-2 max-h-48 overflow-y-auto">
+                                <!-- History will be loaded here -->
+                            </div>
+                        </div>
+
+                        <!-- Recent Opens -->
+                        <div class="mt-6 border border-dark-border rounded-lg p-4">
+                            <h4 class="font-medium text-white mb-4">Recent Opens</h4>
+                            <div id="newsletterRecentOpens" class="space-y-2 max-h-48 overflow-y-auto">
+                                <!-- Opens will be loaded here -->
+                            </div>
+                        </div>
+
+                        <!-- Recent Clicks -->
+                        <div class="mt-6 border border-dark-border rounded-lg p-4">
+                            <h4 class="font-medium text-white mb-4">Recent Clicks</h4>
+                            <div id="newsletterRecentClicks" class="space-y-2 max-h-48 overflow-y-auto">
+                                <!-- Clicks will be loaded here -->
+                            </div>
+                        </div>
+
+                        <!-- Settings Panel (Collapsible) -->
+                        <div class="mt-6 border border-dark-border rounded-lg">
+                            <button onclick="toggleNewsletterSettings()" class="w-full px-4 py-3 flex items-center justify-between text-left bg-dark-elevated hover:bg-dark-border rounded-lg transition-colors">
+                                <span class="font-medium text-white">Newsletter Settings</span>
+                                <svg id="newsletterSettingsChevron" class="w-5 h-5 text-dark-muted transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </button>
+                            <div id="newsletterSettingsPanel" class="hidden p-4 border-t border-dark-border">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">From Name</label>
+                                        <input type="text" id="newsletterFromName" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">From Email</label>
+                                        <input type="email" id="newsletterFromEmail" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Reply To</label>
+                                        <input type="email" id="newsletterReplyTo" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Test Email</label>
+                                        <input type="email" id="newsletterTestEmail" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Notification Email</label>
+                                        <input type="email" id="newsletterNotificationEmail" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm" placeholder="Where to send open alerts">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Summary Min Words</label>
+                                        <input type="number" id="newsletterMinWords" min="100" max="1000" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-dark-muted mb-1">Summary Max Words</label>
+                                        <input type="number" id="newsletterMaxWords" min="200" max="2000" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm">
+                                    </div>
+                                </div>
+                                <div class="mt-4">
+                                    <label class="block text-sm text-dark-muted mb-1">AI Summary Prompt</label>
+                                    <textarea id="newsletterSummaryPrompt" rows="3" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm resize-none"></textarea>
+                                </div>
+                                <div class="mt-4">
+                                    <label class="flex items-center space-x-2 cursor-pointer">
+                                        <input type="checkbox" id="newsletterUseResendNotify" class="w-4 h-4 rounded border-dark-border bg-dark-elevated text-brand-purple focus:ring-brand-purple">
+                                        <span class="text-sm text-dark-text">Send email notification when newsletter is opened</span>
+                                    </label>
+                                </div>
+                                <div class="mt-4 flex justify-end">
+                                    <button onclick="saveAllNewsletterSettings()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white text-sm rounded-lg transition-colors">
+                                        Save Settings
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Newsletter Preview Modal -->
+                <div id="newsletterPreviewModal" role="dialog" aria-modal="true" aria-labelledby="newsletterPreviewTitle" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-start justify-center pt-10 overflow-y-auto">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl max-w-4xl w-full mx-4 p-6 my-10">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 id="newsletterPreviewTitle" class="text-lg font-semibold text-white">Newsletter Preview</h3>
+                            <button onclick="closeNewsletterPreview()" aria-label="Close preview" class="text-dark-muted hover:text-white">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Format Toggle -->
+                        <div class="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">
+                            <span class="text-sm text-dark-muted">Format:</span>
+                            <button id="previewFullBtn" onclick="setPreviewFormat('full')" class="px-3 py-1 text-sm rounded-lg bg-brand-purple text-white">Full HTML</button>
+                            <button id="previewSummaryBtn" onclick="setPreviewFormat('summary')" class="px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white">AI Summary</button>
+                            <button id="regenerateSummaryBtn" onclick="regenerateSummary()" class="px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-brand-orange hidden">Regenerate</button>
+                        </div>
+
+                        <!-- Subject Line -->
+                        <div class="mb-4">
+                            <label for="newsletterSubject" class="block text-sm text-dark-muted mb-1">Subject Line</label>
+                            <input type="text" id="newsletterSubject" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                        </div>
+
+                        <!-- Schedule -->
+                        <div class="mb-4">
+                            <label for="newsletterSchedule" class="block text-sm text-dark-muted mb-1">Schedule (optional)</label>
+                            <input type="datetime-local" id="newsletterSchedule" class="w-full sm:w-auto px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                        </div>
+
+                        <!-- Preview Content -->
+                        <div class="mb-2 text-xs text-dark-muted">Email Preview (actual appearance in inbox)</div>
+                        <div class="mb-6 border border-dark-border rounded-lg p-4 bg-white max-h-96 overflow-y-auto">
+                            <div id="newsletterPreviewContent" class="prose prose-sm max-w-none">
+                                <!-- Preview content will be loaded here -->
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex justify-end space-x-3">
+                            <button onclick="closeNewsletterPreview()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-dark-text rounded-lg transition-colors">
+                                Cancel
+                            </button>
+                            <button onclick="sendTestNewsletter()" class="px-4 py-2 bg-brand-orange hover:bg-orange-600 text-white font-medium rounded-lg">
+                                Send Test
+                            </button>
+                            <button onclick="sendNewsletter()" id="sendNewsletterBtn" class="px-4 py-2 bg-brand-green hover:bg-green-600 text-white font-medium rounded-lg">
+                                Send to All
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Edit Post Modal -->
                 <div id="editPostModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-start justify-center pt-10 overflow-y-auto">
                     <div class="bg-dark-surface border border-dark-border rounded-xl max-w-4xl w-full mx-4 p-6 my-10">
@@ -2289,7 +2485,7 @@ https://www.domesticshelters.org/"></textarea>
         document.addEventListener('DOMContentLoaded', async function() {
             try {
                 // Load all modules dynamically
-                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, visitorLogs, sharedUtils, autoLabelDevices, escapeFundUI, iframeSettings] = await Promise.all([
+                const [config, utils, auth, navigation, dateControls, analytics, maps, quotes, visitorLogs, sharedUtils, autoLabelDevices, escapeFundUI, iframeSettings, newsletter] = await Promise.all([
                     import('/stats/config.js'),
                     import('/stats/js/utils.js'),
                     import('/stats/js/auth.js'),
@@ -2302,7 +2498,8 @@ https://www.domesticshelters.org/"></textarea>
                     import('/shared/utils.js'),
                     import('/stats/js/auto-label-devices.js'),
                     import('/stats/js/escape-fund-ui.js'),
-                    import('/stats/js/iframe-settings.js')
+                    import('/stats/js/iframe-settings.js'),
+                    import('/stats/js/newsletter.js')
                 ]);
 
                 // Expose StorageUtils globally for inline functions
@@ -2437,6 +2634,22 @@ https://www.domesticshelters.org/"></textarea>
 
                 // Initialize test card helper text
                 escapeFundUI.initTestCardHelpers();
+
+                // Initialize newsletter module
+                await newsletter.init();
+
+                // Expose newsletter functions globally for onclick handlers
+                window.addSubscriber = newsletter.addSubscriber;
+                window.removeSubscriber = newsletter.removeSubscriber;
+                window.toggleNewsletterSettings = newsletter.toggleNewsletterSettings;
+                window.openNewsletterPreview = newsletter.openNewsletterPreview;
+                window.closeNewsletterPreview = newsletter.closeNewsletterPreview;
+                window.setPreviewFormat = newsletter.setPreviewFormat;
+                window.sendTestNewsletter = newsletter.sendTestNewsletter;
+                window.sendNewsletter = newsletter.sendNewsletter;
+                window.saveNewsletterSetting = newsletter.saveNewsletterSetting;
+                window.regenerateSummary = newsletter.regenerateSummary;
+                window.saveAllNewsletterSettings = newsletter.saveAllNewsletterSettings;
 
             } catch (error) {
                 console.error('Error loading dashboard modules:', error);

@@ -1,0 +1,886 @@
+/**
+ * Newsletter Management Module
+ * Handles subscriber management, post preview, and sending via SendGrid
+ */
+
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/stats/config.js';
+import DASHBOARD_CONFIG from '/stats/config.js';
+import { DOMUtils } from '../../shared/utils.js';
+
+// Use shared escapeHtml utility
+const escapeHtml = (text) => text ? DOMUtils.escapeHtml(text) : '';
+
+// UI strings from config
+const STRINGS = DASHBOARD_CONFIG.strings.newsletter;
+
+// Safe toast wrapper (football-blog.js may not be loaded yet)
+function showToast(message, type) {
+    if (window.showToast && typeof window.showToast === 'function') {
+        window.showToast(message, type);
+    } else {
+        console.log(`[${type}] ${message}`);
+    }
+}
+
+/**
+ * Get headers for Supabase API calls
+ * @param {boolean} isEdgeFunction - If true, omit apikey (edge functions use Authorization only)
+ */
+function getSupabaseHeaders(isEdgeFunction = false) {
+    return isEdgeFunction ? {
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json'
+    } : {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json'
+    };
+}
+
+/**
+ * Set button to loading state and return restore function
+ * @param {string} selector - CSS selector for the button
+ * @param {string} loadingText - Text to show while loading
+ * @returns {{ btn: HTMLElement|null, restore: Function }}
+ */
+function setButtonLoading(selector, loadingText) {
+    const btn = document.querySelector(selector);
+    if (!btn) return { btn: null, restore: () => {} };
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = loadingText;
+    return {
+        btn,
+        restore: () => { btn.disabled = false; btn.textContent = originalText; }
+    };
+}
+
+/**
+ * Safely format a date string, returning fallback if invalid
+ * @param {string|null} dateString - ISO date string
+ * @param {boolean} includeTime - Include time in output
+ * @returns {string}
+ */
+function formatDate(dateString, includeTime = false) {
+    if (!dateString) return STRINGS.notAvailable;
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return STRINGS.notAvailable;
+    return includeTime ? date.toLocaleString() : date.toLocaleDateString();
+}
+
+// State
+let newsletterConfig = {};
+let subscribers = [];
+let posts = [];
+let postSendStatus = {}; // Map of post_id -> { sent_at, status }
+let sendHistory = [];
+let currentPreviewPost = null;
+let currentPreviewFormat = 'full';
+let cachedSummary = null;
+let recentOpens = [];
+let recentClicks = [];
+
+/**
+ * Initialize newsletter module
+ */
+export async function init() {
+    await Promise.all([
+        loadConfig(),
+        loadSubscribers(),
+        loadPosts(),
+        loadSendHistory(),
+        loadRecentOpens(),
+        loadRecentClicks()
+    ]);
+}
+
+/**
+ * Load newsletter config from app_settings
+ */
+async function loadConfig() {
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config&select=setting_value`,
+            { headers: getSupabaseHeaders() }
+        );
+        const data = await response.json();
+        if (data.length > 0) {
+            newsletterConfig = data[0].setting_value;
+            populateSettings();
+        }
+    } catch (error) {
+        console.error('Failed to load newsletter config:', error);
+    }
+}
+
+/**
+ * Populate settings inputs with current config
+ */
+function populateSettings() {
+    const fields = {
+        'newsletterFromName': 'from_name',
+        'newsletterFromEmail': 'from_email',
+        'newsletterReplyTo': 'reply_to',
+        'newsletterTestEmail': 'test_email',
+        'newsletterNotificationEmail': 'notification_email',
+        'newsletterMinWords': 'summary_min_words',
+        'newsletterMaxWords': 'summary_max_words',
+        'newsletterSummaryPrompt': 'summary_prompt'
+    };
+
+    for (const [elementId, configKey] of Object.entries(fields)) {
+        const element = document.getElementById(elementId);
+        if (element && newsletterConfig[configKey] !== undefined) {
+            element.value = newsletterConfig[configKey];
+        }
+    }
+
+    // Handle checkbox
+    const notifyCheckbox = document.getElementById('newsletterUseResendNotify');
+    if (notifyCheckbox) {
+        notifyCheckbox.checked = newsletterConfig.use_resend_for_notifications || false;
+    }
+}
+
+/**
+ * Save a newsletter setting
+ */
+export async function saveNewsletterSetting(key, value) {
+    newsletterConfig[key] = value;
+
+    try {
+        await fetch(
+            `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config`,
+            {
+                method: 'PATCH',
+                headers: getSupabaseHeaders(),
+                body: JSON.stringify({ setting_value: newsletterConfig })
+            }
+        );
+        showToast(STRINGS.saved, 'success');
+    } catch (error) {
+        console.error('Failed to save newsletter setting:', error);
+        showToast(STRINGS.saveFailed, 'error');
+    }
+}
+
+/**
+ * Save all newsletter settings at once
+ */
+export async function saveAllNewsletterSettings() {
+    const fields = {
+        'newsletterFromName': 'from_name',
+        'newsletterFromEmail': 'from_email',
+        'newsletterReplyTo': 'reply_to',
+        'newsletterTestEmail': 'test_email',
+        'newsletterNotificationEmail': 'notification_email',
+        'newsletterMinWords': 'summary_min_words',
+        'newsletterMaxWords': 'summary_max_words',
+        'newsletterSummaryPrompt': 'summary_prompt'
+    };
+
+    // Collect all values from form
+    for (const [elementId, configKey] of Object.entries(fields)) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            const value = element.type === 'number' ? parseInt(element.value) || null : element.value;
+            newsletterConfig[configKey] = value;
+        }
+    }
+
+    // Handle checkbox separately
+    const notifyCheckbox = document.getElementById('newsletterUseResendNotify');
+    if (notifyCheckbox) {
+        newsletterConfig.use_resend_for_notifications = notifyCheckbox.checked;
+    }
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config`,
+            {
+                method: 'PATCH',
+                headers: getSupabaseHeaders(),
+                body: JSON.stringify({ setting_value: newsletterConfig })
+            }
+        );
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        showToast(STRINGS.saved, 'success');
+    } catch (error) {
+        console.error('Failed to save newsletter settings:', error);
+        showToast(STRINGS.saveFailed, 'error');
+    }
+}
+
+// Use global showToast from football-blog.js instead of custom notification
+
+/**
+ * Load subscribers from database
+ */
+async function loadSubscribers() {
+    const list = document.getElementById('subscriberList');
+    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/newsletter_subscribers?is_active=eq.true&order=added_at.desc`,
+            { headers: getSupabaseHeaders() }
+        );
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        subscribers = await response.json();
+        renderSubscribers();
+    } catch (error) {
+        console.error('Failed to load subscribers:', error);
+        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+    }
+}
+
+/**
+ * Render subscriber list
+ */
+function renderSubscribers() {
+    const list = document.getElementById('subscriberList');
+    const count = document.getElementById('newsletterSubscriberCount');
+
+    if (count) count.textContent = subscribers.length;
+
+    if (!list) return;
+
+    if (subscribers.length === 0) {
+        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noSubscribers}</div>`;
+        return;
+    }
+
+    list.innerHTML = subscribers.map(sub => `
+        <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
+            <div>
+                <span class="text-sm text-dark-text">${escapeHtml(sub.email)}</span>
+                ${sub.name ? `<span class="text-xs text-dark-muted ml-2">(${escapeHtml(sub.name)})</span>` : ''}
+            </div>
+            <button onclick="removeSubscriber('${sub.id}')" data-subscriber-id="${sub.id}" class="text-xs text-dark-muted hover:text-red-500">
+                ${STRINGS.remove}
+            </button>
+        </div>
+    `).join('');
+}
+
+/**
+ * Add a new subscriber
+ */
+export async function addSubscriber() {
+    const emailInput = document.getElementById('newSubscriberEmail');
+    const nameInput = document.getElementById('newSubscriberName');
+
+    const email = emailInput.value.trim();
+    const name = nameInput.value.trim();
+
+    if (!email) {
+        showToast(STRINGS.enterEmail, 'warning');
+        return;
+    }
+
+    // Validate email format using HTML5 validation
+    if (!emailInput.checkValidity()) {
+        showToast(STRINGS.invalidEmail, 'warning');
+        return;
+    }
+
+    // Show loading state
+    const { restore } = setButtonLoading('button[onclick="addSubscriber()"]', STRINGS.adding);
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/newsletter_subscribers`,
+            {
+                method: 'POST',
+                headers: { ...getSupabaseHeaders(), 'Prefer': 'return=representation' },
+                body: JSON.stringify({ email, name: name || null })
+            }
+        );
+
+        if (!response.ok) {
+            const error = await response.json();
+            if (error.code === '23505') {
+                showToast(STRINGS.alreadySubscribed, 'warning');
+            } else {
+                throw new Error(error.message);
+            }
+            return;
+        }
+
+        emailInput.value = '';
+        nameInput.value = '';
+        await loadSubscribers();
+    } catch (error) {
+        console.error('Failed to add subscriber:', error);
+        showToast(STRINGS.failedToAdd, 'error');
+    } finally {
+        restore();
+    }
+}
+
+/**
+ * Remove a subscriber (soft delete)
+ */
+export async function removeSubscriber(id) {
+    if (!confirm(STRINGS.removeConfirm)) return;
+
+    const { restore } = setButtonLoading(`button[data-subscriber-id="${id}"]`, STRINGS.removing);
+
+    try {
+        await fetch(
+            `${SUPABASE_URL}/rest/v1/newsletter_subscribers?id=eq.${id}`,
+            {
+                method: 'PATCH',
+                headers: getSupabaseHeaders(),
+                body: JSON.stringify({ is_active: false })
+            }
+        );
+        await loadSubscribers();
+    } catch (error) {
+        console.error('Failed to remove subscriber:', error);
+        restore();
+    }
+}
+
+/**
+ * Load posts from blog_posts table
+ */
+async function loadPosts() {
+    const list = document.getElementById('newsletterPostsList');
+    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+
+    try {
+        // Fetch posts and send status in parallel
+        const [postsResponse, sendsResponse] = await Promise.all([
+            fetch(
+                `${SUPABASE_URL}/rest/v1/blog_posts?select=post_id,title,published_at,content&order=published_at.desc&limit=20`,
+                { headers: getSupabaseHeaders() }
+            ),
+            fetch(
+                `${SUPABASE_URL}/rest/v1/newsletter_sends?select=post_id,sent_at,status&status=eq.sent`,
+                { headers: getSupabaseHeaders() }
+            )
+        ]);
+
+        if (!postsResponse.ok) {
+            throw new Error(`HTTP ${postsResponse.status}`);
+        }
+        if (!sendsResponse.ok) {
+            throw new Error(`HTTP ${sendsResponse.status}`);
+        }
+        posts = await postsResponse.json();
+        const sends = await sendsResponse.json();
+
+        // Build post send status map (most recent send per post)
+        postSendStatus = {};
+        for (const send of sends) {
+            if (!postSendStatus[send.post_id] || new Date(send.sent_at) > new Date(postSendStatus[send.post_id].sent_at)) {
+                postSendStatus[send.post_id] = { sent_at: send.sent_at, status: send.status };
+            }
+        }
+
+        renderPosts();
+    } catch (error) {
+        console.error('Failed to load posts:', error);
+        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+    }
+}
+
+/**
+ * Render posts list
+ */
+function renderPosts() {
+    const list = document.getElementById('newsletterPostsList');
+    if (!list) return;
+
+    if (posts.length === 0) {
+        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noPosts}</div>`;
+        return;
+    }
+
+    list.innerHTML = posts.map(post => {
+        const date = formatDate(post.published_at);
+        const sendStatus = postSendStatus[post.post_id];
+        const sentBadge = sendStatus
+            ? `<span class="text-xs text-brand-green ml-2">${STRINGS.sentBadge} ${formatDate(sendStatus.sent_at)}</span>`
+            : '';
+        return `
+            <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm text-dark-text truncate">${escapeHtml(post.title)}${sentBadge}</div>
+                    <div class="text-xs text-dark-muted">${date}</div>
+                </div>
+                <button onclick="openNewsletterPreview(${post.post_id})" class="px-3 py-1 text-xs bg-brand-purple hover:bg-purple-600 text-white rounded ml-2">
+                    ${STRINGS.preview}
+                </button>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Load send history
+ */
+async function loadSendHistory() {
+    const list = document.getElementById('newsletterSendHistory');
+    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/newsletter_sends?select=*,blog_posts(title)&order=created_at.desc&limit=10`,
+            { headers: getSupabaseHeaders() }
+        );
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        sendHistory = await response.json();
+        renderSendHistory();
+    } catch (error) {
+        console.error('Failed to load send history:', error);
+        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+    }
+}
+
+/**
+ * Render send history
+ */
+function renderSendHistory() {
+    const list = document.getElementById('newsletterSendHistory');
+    if (!list) return;
+
+    if (sendHistory.length === 0) {
+        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noSends}</div>`;
+        return;
+    }
+
+    list.innerHTML = sendHistory.map(send => {
+        const date = send.sent_at ? formatDate(send.sent_at, true) : STRINGS.scheduledStatus;
+        const statusColor = send.status === 'sent' ? 'text-brand-green' : send.status === 'failed' ? 'text-red-500' : 'text-brand-orange';
+        const opensCount = send.opens || 0;
+        const clicksCount = send.clicks || 0;
+        const openRate = send.recipient_count > 0 ? Math.round((opensCount / send.recipient_count) * 100) : 0;
+        return `
+            <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm text-dark-text truncate">${escapeHtml(send.subject)}</div>
+                    <div class="text-xs text-dark-muted">${date} · ${send.recipient_count} ${STRINGS.recipients}</div>
+                </div>
+                <div class="flex items-center space-x-4 text-xs">
+                    <span class="${statusColor}">${send.status}</span>
+                    <span class="text-dark-muted">${opensCount} ${STRINGS.opens} (${openRate}%)</span>
+                    <span class="text-dark-muted">${clicksCount} ${STRINGS.clicks}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Load recent opens from database
+ */
+async function loadRecentOpens() {
+    const list = document.getElementById('newsletterRecentOpens');
+    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc&limit=20`,
+            { headers: getSupabaseHeaders() }
+        );
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        recentOpens = await response.json();
+        renderRecentOpens();
+    } catch (error) {
+        console.error('Failed to load recent opens:', error);
+        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+    }
+}
+
+/**
+ * Render recent opens
+ */
+function renderRecentOpens() {
+    const list = document.getElementById('newsletterRecentOpens');
+    if (!list) return;
+
+    // Safety check in case API returns non-array (e.g., error object)
+    if (!Array.isArray(recentOpens) || recentOpens.length === 0) {
+        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noOpens}</div>`;
+        return;
+    }
+
+    list.innerHTML = recentOpens.map(open => {
+        const date = formatDate(open.opened_at, true);
+        const subject = open.newsletter_sends?.subject || STRINGS.unknownSubject;
+        return `
+            <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm text-dark-text">${escapeHtml(open.email)}</div>
+                    <div class="text-xs text-dark-muted truncate">${escapeHtml(subject)}</div>
+                </div>
+                <div class="text-xs text-dark-muted">
+                    ${date}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Load recent clicks from database
+ */
+async function loadRecentClicks() {
+    const list = document.getElementById('newsletterRecentClicks');
+    if (list) list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.loading}</div>`;
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc&limit=20`,
+            { headers: getSupabaseHeaders() }
+        );
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        recentClicks = await response.json();
+        renderRecentClicks();
+    } catch (error) {
+        console.error('Failed to load recent clicks:', error);
+        if (list) list.innerHTML = `<div class="text-sm text-red-500 text-center py-4">${STRINGS.failedToLoad}</div>`;
+    }
+}
+
+/**
+ * Render recent clicks
+ */
+function renderRecentClicks() {
+    const list = document.getElementById('newsletterRecentClicks');
+    if (!list) return;
+
+    // Safety check in case API returns non-array (e.g., error object)
+    if (!Array.isArray(recentClicks) || recentClicks.length === 0) {
+        list.innerHTML = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.noClicks}</div>`;
+        return;
+    }
+
+    list.innerHTML = recentClicks.map(click => {
+        const date = formatDate(click.clicked_at, true);
+        // Extract just the path from the full URL for display
+        let displayUrl = click.url;
+        try {
+            const urlObj = new URL(click.url);
+            displayUrl = urlObj.pathname + urlObj.search;
+        } catch (e) {
+            // Keep original if not a valid URL
+        }
+        return `
+            <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm text-dark-text">${escapeHtml(click.email)}</div>
+                    <div class="text-xs text-brand-purple truncate" title="${escapeHtml(click.url)}">${escapeHtml(displayUrl)}</div>
+                </div>
+                <div class="text-xs text-dark-muted">
+                    ${date}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Toggle newsletter settings panel
+ */
+export function toggleNewsletterSettings() {
+    const panel = document.getElementById('newsletterSettingsPanel');
+    const chevron = document.getElementById('newsletterSettingsChevron');
+    panel.classList.toggle('hidden');
+    chevron.classList.toggle('rotate-180');
+}
+
+/**
+ * Open newsletter preview modal
+ */
+export async function openNewsletterPreview(postId) {
+    const post = posts.find(p => p.post_id === postId);
+    if (!post) return;
+
+    currentPreviewPost = post;
+    currentPreviewFormat = 'full';
+    cachedSummary = null;
+
+    // Set default subject
+    document.getElementById('newsletterSubject').value = post.title;
+
+    // Update format buttons
+    setPreviewFormat('full');
+
+    // Show modal
+    document.getElementById('newsletterPreviewModal').classList.remove('hidden');
+
+    // Load preview content
+    await updatePreviewContent();
+}
+
+/**
+ * Close newsletter preview modal
+ */
+export function closeNewsletterPreview() {
+    document.getElementById('newsletterPreviewModal').classList.add('hidden');
+    currentPreviewPost = null;
+    cachedSummary = null;
+}
+
+/**
+ * Set preview format (full or summary)
+ */
+export async function setPreviewFormat(format) {
+    currentPreviewFormat = format;
+
+    // Update button styles
+    const fullBtn = document.getElementById('previewFullBtn');
+    const summaryBtn = document.getElementById('previewSummaryBtn');
+    const regenerateBtn = document.getElementById('regenerateSummaryBtn');
+
+    if (format === 'full') {
+        fullBtn.className = 'px-3 py-1 text-sm rounded-lg bg-brand-purple text-white';
+        summaryBtn.className = 'px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white';
+        if (regenerateBtn) regenerateBtn.classList.add('hidden');
+    } else {
+        fullBtn.className = 'px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white';
+        summaryBtn.className = 'px-3 py-1 text-sm rounded-lg bg-brand-purple text-white';
+        if (regenerateBtn) regenerateBtn.classList.remove('hidden');
+    }
+
+    await updatePreviewContent();
+}
+
+// Content processing is now server-side only (preview-newsletter-content edge function)
+
+/**
+ * Update preview content based on format
+ * Fetches processed HTML from server (single source of truth)
+ */
+async function updatePreviewContent() {
+    const container = document.getElementById('newsletterPreviewContent');
+    if (!currentPreviewPost) return;
+
+    // For summary format, first ensure we have a cached summary
+    if (currentPreviewFormat === 'summary' && !cachedSummary) {
+        container.innerHTML = `<div class="text-center py-8 text-gray-500">${STRINGS.generatingSummary}</div>`;
+
+        try {
+            const response = await fetch(
+                `${SUPABASE_URL}/functions/v1/generate-newsletter-summary`,
+                {
+                    method: 'POST',
+                    headers: getSupabaseHeaders(true),
+                    body: JSON.stringify({ post_id: currentPreviewPost.post_id })
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const result = await response.json();
+            if (result.summary) {
+                cachedSummary = result.summary;
+            } else {
+                container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.summaryFailed}</div>`;
+                return;
+            }
+        } catch (error) {
+            console.error('Failed to generate summary:', error);
+            container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.summaryFailed}</div>`;
+            return;
+        }
+    }
+
+    // Fetch processed HTML from server
+    container.innerHTML = `<div class="text-center py-8 text-gray-500">${STRINGS.loadingPreview}</div>`;
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/functions/v1/preview-newsletter-content`,
+            {
+                method: 'POST',
+                headers: getSupabaseHeaders(true),
+                body: JSON.stringify({
+                    post_id: currentPreviewPost.post_id,
+                    format: currentPreviewFormat
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const result = await response.json();
+        if (result.processed_html) {
+            container.innerHTML = result.processed_html;
+        } else {
+            container.innerHTML = `<div class="text-center py-8 text-red-500">${escapeHtml(result.error || STRINGS.previewFailed)}</div>`;
+        }
+    } catch (error) {
+        console.error('Failed to load preview:', error);
+        container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.previewFailed}</div>`;
+    }
+}
+
+/**
+ * Regenerate AI summary (forces new generation)
+ */
+export async function regenerateSummary() {
+    if (!currentPreviewPost || currentPreviewFormat !== 'summary') return;
+
+    const container = document.getElementById('newsletterPreviewContent');
+    const regenerateBtn = document.getElementById('regenerateSummaryBtn');
+    const originalText = regenerateBtn?.textContent || STRINGS.regenerate;
+
+    // Show loading state on button
+    if (regenerateBtn) {
+        regenerateBtn.disabled = true;
+        regenerateBtn.textContent = STRINGS.regeneratingSummary;
+    }
+
+    container.innerHTML = `<div class="text-center py-8 text-gray-500">${STRINGS.regeneratingSummary}</div>`;
+    cachedSummary = null;
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/functions/v1/generate-newsletter-summary`,
+            {
+                method: 'POST',
+                headers: getSupabaseHeaders(true),
+                body: JSON.stringify({
+                    post_id: currentPreviewPost.post_id,
+                    regenerate: true
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const result = await response.json();
+        if (result.summary) {
+            cachedSummary = result.summary;
+            // Fetch processed version from server (with email-safe styling)
+            await updatePreviewContent();
+        } else {
+            container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.summaryFailed}</div>`;
+        }
+    } catch (error) {
+        console.error('Failed to regenerate summary:', error);
+        container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.summaryFailed}</div>`;
+    } finally {
+        // Reset button state
+        if (regenerateBtn) {
+            regenerateBtn.disabled = false;
+            regenerateBtn.textContent = originalText;
+        }
+    }
+}
+
+/**
+ * Send test newsletter
+ */
+export async function sendTestNewsletter() {
+    const testEmail = newsletterConfig.test_email;
+    if (!testEmail) {
+        showToast(STRINGS.setTestEmail, 'warning');
+        return;
+    }
+
+    await sendNewsletterRequest(true);
+}
+
+/**
+ * Send newsletter to all subscribers
+ */
+export async function sendNewsletter() {
+    if (subscribers.length === 0) {
+        showToast(STRINGS.noRecipients, 'warning');
+        return;
+    }
+
+    if (!confirm(STRINGS.sendConfirm.replace('{count}', subscribers.length))) {
+        return;
+    }
+
+    await sendNewsletterRequest(false);
+}
+
+/**
+ * Send newsletter request to edge function
+ */
+async function sendNewsletterRequest(testOnly) {
+    const subject = document.getElementById('newsletterSubject').value;
+    const schedule = document.getElementById('newsletterSchedule').value;
+
+    if (!subject) {
+        showToast(STRINGS.enterSubject, 'error');
+        return;
+    }
+
+    // Validate schedule is in the future (if provided)
+    if (schedule && new Date(schedule) <= new Date()) {
+        showToast(STRINGS.schedulePast, 'warning');
+        return;
+    }
+
+    // Get both buttons and set loading states
+    const sendAllBtn = document.getElementById('sendNewsletterBtn');
+    const testBtn = document.querySelector('button[onclick="sendTestNewsletter()"]');
+    const activeBtn = testOnly ? testBtn : sendAllBtn;
+    const originalText = activeBtn?.textContent || (testOnly ? STRINGS.sendTest : STRINGS.sendToAll);
+
+    if (activeBtn) {
+        activeBtn.disabled = true;
+        activeBtn.textContent = STRINGS.sending;
+    }
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/functions/v1/send-newsletter`,
+            {
+                method: 'POST',
+                headers: getSupabaseHeaders(true),
+                body: JSON.stringify({
+                    post_id: currentPreviewPost.post_id,
+                    format: currentPreviewFormat,
+                    subject: subject,
+                    test_only: testOnly,
+                    test_email: testOnly ? newsletterConfig.test_email : null,
+                    scheduled_for: schedule || null
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const result = await response.json();
+
+        if (result.status === 'sent' || result.status === 'test_sent' || result.status === 'scheduled') {
+            showToast(testOnly ? STRINGS.testSent : (schedule ? STRINGS.scheduled : STRINGS.sent), 'success');
+            closeNewsletterPreview();
+            // Refresh both history and posts (to show "Sent" badge)
+            await Promise.all([loadSendHistory(), loadPosts()]);
+        } else {
+            throw new Error(result.error || STRINGS.sendFailed);
+        }
+    } catch (error) {
+        console.error('Failed to send newsletter:', error);
+        showToast(STRINGS.sendFailed + ': ' + error.message, 'error');
+    } finally {
+        if (activeBtn) {
+            activeBtn.disabled = false;
+            activeBtn.textContent = originalText;
+        }
+    }
+}

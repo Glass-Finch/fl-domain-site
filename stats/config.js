@@ -1,7 +1,11 @@
 // Dashboard Configuration
 // Local dashboard config with settings imported from centralized source
 
-import { DASHBOARD_CONFIG as BASE_CONFIG } from '../js/supabase-config.js';
+import supabaseConfig, { DASHBOARD_CONFIG as BASE_CONFIG } from '../js/supabase-config.js';
+
+// Re-export Supabase connection details for newsletter module
+export const SUPABASE_URL = supabaseConfig.supabaseUrl;
+export const SUPABASE_ANON_KEY = supabaseConfig.supabaseKey;
 
 // Dashboard credentials - for local development only
 // In production, use proper authentication (Supabase Auth, etc.)
@@ -46,6 +50,60 @@ const DASHBOARD_CONFIG = {
             withCurrent: 'with current',
             loading: 'Loading...',
             duplicate: '(Duplicate)'
+        },
+        newsletter: {
+            loading: 'Loading...',
+            noSubscribers: 'No subscribers yet',
+            noPosts: 'No posts found',
+            noSends: 'No sends yet',
+            noOpens: 'No opens recorded yet',
+            failedToLoad: 'Failed to load',
+            enterEmail: 'Please enter an email address',
+            invalidEmail: 'Please enter a valid email address',
+            alreadySubscribed: 'This email is already subscribed',
+            failedToAdd: 'Failed to add subscriber',
+            removeConfirm: 'Remove this subscriber?',
+            noRecipients: 'No subscribers to send to',
+            sendConfirm: 'Send newsletter to {count} subscribers?',
+            enterSubject: 'Please enter a subject line',
+            setTestEmail: 'Please set a test email address in settings first',
+            testSent: 'Test email sent!',
+            scheduled: 'Newsletter scheduled!',
+            sent: 'Newsletter sent!',
+            sendFailed: 'Failed to send newsletter',
+            generatingSummary: 'Generating summary...',
+            regeneratingSummary: 'Regenerating summary...',
+            summaryFailed: 'Failed to generate summary',
+            loadingPreview: 'Loading preview...',
+            previewFailed: 'Failed to load preview',
+            saved: 'Saved',
+            saveFailed: 'Failed to save setting',
+            // Button states
+            sending: 'Sending...',
+            adding: 'Adding...',
+            removing: 'Removing...',
+            sendToAll: 'Send to All',
+            sendTest: 'Send Test',
+            add: 'Add',
+            remove: 'Remove',
+            preview: 'Preview',
+            // History & stats labels
+            sentBadge: 'Sent',
+            scheduledStatus: 'Scheduled',
+            unknownSubject: 'Unknown',
+            recipients: 'recipients',
+            opens: 'opens',
+            clicks: 'clicks',
+            // Recent activity labels
+            noClicks: 'No clicks recorded yet',
+            recentClicks: 'Recent Clicks',
+            recentOpens: 'Recent Opens',
+            // Regenerate button
+            regenerate: 'Regenerate',
+            // Validation
+            schedulePast: 'Schedule time must be in the future',
+            // Formatting fallbacks
+            notAvailable: 'N/A'
         }
     }
 };

@@ -101,6 +101,7 @@ Comprehensive admin dashboard with:
 - **Visitor Tracking**: Sessions with device fingerprinting, geographic/temporal patterns
 - **Click Analysis**: Events grouped by session with detailed breakdowns
 - **Blog Management**: Post visibility, editing, pipeline controls (Writer/Editor/QA), version history with diff and restore
+- **Newsletter**: Subscriber management, send history, open/click tracking, AI summaries via Gemini
 - **Escape Fund**: Track engagement metrics and Cat contributions
 - **Quote Management**: Banner quotes, rotation history, user messages
 - **WordPress Sync**: Import posts and comments from external WordPress sites
@@ -178,6 +179,7 @@ fl-domain-site/
 │       ├── charts.js           # Chart visualizations
 │       ├── analytics.js        # Analytics processing
 │       ├── football-blog.js    # Blog post management
+│       ├── newsletter.js       # Newsletter tab (subscribers, sends, tracking)
 │       ├── escape-fund-ui.js   # Escape fund display
 │       ├── quotes.js           # Quote management (40KB)
 │       ├── banner-edits.js     # Banner edit history
@@ -219,7 +221,11 @@ fl-domain-site/
 │   │   ├── notify-comment/           # Email notifications (webhook)
 │   │   ├── batch-qa-posts/           # Manual QA processing
 │   │   ├── sync-wordpress-posts/     # WordPress RSS sync (manual)
-│   │   └── sync-wordpress-comments/  # WordPress comment scraping (manual)
+│   │   ├── sync-wordpress-comments/  # WordPress comment scraping (manual)
+│   │   ├── send-newsletter/          # SendGrid email sending
+│   │   ├── generate-newsletter-summary/  # AI excerpt generation
+│   │   ├── preview-newsletter-content/   # HTML processing for email
+│   │   └── newsletter-webhook/       # SendGrid event tracking
 │   └── migrations/         # Database migrations
 │
 ├── tests/                  # Test suite
@@ -282,6 +288,9 @@ ANTHROPIC_API_KEY=         # Claude API for AI generation
 TAVILY_API_KEY=            # News search for blog topics
 GIPHY_API_KEY=             # Reaction GIFs (optional)
 RESEND_API_KEY=            # Email notifications
+SENDGRID_API_KEY=          # Newsletter sending via SendGrid
+SENDGRID_WEBHOOK_VERIFICATION_KEY=  # Webhook signature verification (required)
+GOOGLE_API_KEY=            # Gemini 3.5 Pro for newsletter summaries
 
 # Supabase
 SUPABASE_URL=              # Project URL
@@ -329,6 +338,16 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | `seahawks_memory` | Extracted jokes/metaphors/signoffs to prevent repetition |
 | `seahawks_comments` | Contact form (public) + private chat (Frank only) |
 
+### Newsletter Tables
+
+| Table | Purpose |
+|-------|---------|
+| `newsletter_subscribers` | Email list subscribers (email, name, is_active) |
+| `newsletter_sends` | Send history with tracking stats (opens, clicks, recipient_count) |
+| `newsletter_summaries` | Cached AI summaries per post |
+| `newsletter_opens` | Individual open events from SendGrid webhook |
+| `newsletter_clicks` | Individual click events from SendGrid webhook |
+
 ## Edge Functions
 
 | Function | Trigger | Purpose |
@@ -340,3 +359,7 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | `batch-qa-posts` | Manual | Batch QA review of generated posts |
 | `sync-wordpress-posts` | Manual | Import posts from WordPress RSS feed |
 | `sync-wordpress-comments` | Manual | Scrape and import WordPress comments |
+| `send-newsletter` | API call | Send newsletters via SendGrid |
+| `generate-newsletter-summary` | API call | Gemini 3.5 Pro AI excerpt generation |
+| `preview-newsletter-content` | API call | Server-side HTML processing for email |
+| `newsletter-webhook` | SendGrid events | Open/click/bounce tracking |
