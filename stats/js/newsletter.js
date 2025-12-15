@@ -490,7 +490,7 @@ function renderSendHistory() {
     }
 
     list.innerHTML = sendHistory.map(send => {
-        const date = send.sent_at ? formatDate(send.sent_at, true) : STRINGS.scheduledStatus;
+        const date = send.sent_at ? formatDate(send.sent_at, true) : (send.scheduled_for ? `Scheduled: ${formatDate(send.scheduled_for, true)}` : STRINGS.scheduledStatus);
         const statusColor = send.status === 'sent' ? 'text-brand-green' : send.status === 'failed' ? 'text-red-500' : 'text-brand-orange';
         const opensCount = send.opens || 0;
         const clicksCount = send.clicks || 0;
