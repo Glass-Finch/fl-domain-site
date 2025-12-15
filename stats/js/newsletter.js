@@ -321,23 +321,26 @@ export async function addSubscriber() {
     const { restore } = setButtonLoading('button[onclick="addSubscriber()"]', STRINGS.adding);
 
     try {
+        // Use upsert to reactivate existing subscribers or add new ones
         const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/newsletter_subscribers`,
+            `${SUPABASE_URL}/rest/v1/newsletter_subscribers?on_conflict=email`,
             {
                 method: 'POST',
-                headers: { ...getSupabaseHeaders(), 'Prefer': 'return=representation' },
-                body: JSON.stringify({ email, name: name || null })
+                headers: {
+                    ...getSupabaseHeaders(),
+                    'Prefer': 'return=representation,resolution=merge-duplicates'
+                },
+                body: JSON.stringify({
+                    email,
+                    name: name || null,
+                    is_active: true  // Reactivate if previously removed
+                })
             }
         );
 
         if (!response.ok) {
             const error = await response.json();
-            if (error.code === '23505') {
-                showToast(STRINGS.alreadySubscribed, 'warning');
-            } else {
-                throw new Error(error.message);
-            }
-            return;
+            throw new Error(error.message);
         }
 
         emailInput.value = '';
