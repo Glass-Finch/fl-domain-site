@@ -103,7 +103,16 @@ const DASHBOARD_CONFIG = {
             // Validation
             schedulePast: 'Schedule time must be in the future',
             // Formatting fallbacks
-            notAvailable: 'N/A'
+            notAvailable: 'N/A',
+            // Settings form
+            savingSettings: 'Saving...',
+            saveSettings: 'Save Settings',
+            // Send details
+            noRecipientData: 'No recipient data (older send)',
+            failedLoadDetails: 'Failed to load details',
+            scheduledPrefix: 'Scheduled: ',
+            openedCount: 'Opened {count}x',
+            notOpened: 'Not opened'
         }
     }
 };
