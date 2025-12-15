@@ -10,6 +10,31 @@ const DASHBOARD_CONFIG = {
     credentials: {
         username: 'admin',
         password: 'franklisk2025'
+    },
+    // UI strings for blog management (avoids hard-coded text in JS)
+    strings: {
+        blog: {
+            deleteConfirm: 'Are you sure you want to delete this post? This cannot be undone.',
+            deleteFailed: 'Failed to delete post',
+            visibilityFailed: 'Failed to update post visibility',
+            saveFailed: 'Failed to save post',
+            settingFailed: 'Failed to save setting',
+            generateSuccess: 'Post generated successfully!',
+            generateSkipped: 'Post generation skipped',
+            generateFailed: 'Failed to generate post'
+        },
+        pipeline: {
+            busy: 'Please wait for current pipeline to complete',
+            background: 'Processing continues in background',
+            success: 'Post updated to v',
+            complete: 'Pipeline complete: v',
+            failed: 'Pipeline failed. See modal for details.',
+            cancelled: 'Pipeline cancelled'
+        },
+        status: {
+            published: 'Published',
+            pending: 'Pending'
+        }
     }
 };
 
