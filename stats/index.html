@@ -2645,7 +2645,7 @@ https://www.domesticshelters.org/"></textarea>
                 auth.setupAuth();
                 navigation.setupNavigation();
                 dateControls.setupDateControls();
-                await visitorLogs.initializeVisitorLogs();
+                // Note: visitorLogs.initializeVisitorLogs() is now lazy-loaded on tab click
 
                 // Load analytics data (includes Cat Activity widget)
                 await analytics.loadAnalyticsData();
