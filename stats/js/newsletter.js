@@ -945,7 +945,7 @@ export async function sendNewsletter() {
  */
 async function sendNewsletterRequest(testOnly) {
     const subject = document.getElementById('newsletterSubject').value;
-    const schedule = document.getElementById('newsletterSchedule').value;
+    const scheduleInput = document.getElementById('newsletterSchedule').value;
     const introText = document.getElementById('newsletterIntro')?.value || '';
 
     if (!subject) {
@@ -953,10 +953,17 @@ async function sendNewsletterRequest(testOnly) {
         return;
     }
 
-    // Validate schedule is in the future (if provided)
-    if (schedule && new Date(schedule) <= new Date()) {
-        showToast(STRINGS.schedulePast, 'warning');
-        return;
+    // Convert datetime-local value to ISO string with timezone
+    // datetime-local returns "2025-12-15T01:50" (no timezone), we need to convert to UTC ISO string
+    let schedule = null;
+    if (scheduleInput) {
+        const localDate = new Date(scheduleInput);
+        if (localDate <= new Date()) {
+            showToast(STRINGS.schedulePast, 'warning');
+            return;
+        }
+        // toISOString() converts to UTC which is what the server expects
+        schedule = localDate.toISOString();
     }
 
     // Get both buttons and set loading states
