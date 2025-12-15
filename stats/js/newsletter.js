@@ -627,7 +627,7 @@ export async function openNewsletterPreview(postId) {
 
     const subjectPrefix = newsletterConfig.subject_prefix || 'Chapter Unlocked:';
     const defaultSubject = `${subjectPrefix} ${post.title}`;
-    const defaultIntro = `Thank you for subscribing! Welcome to the Summer Save File newsletter, bringing you the latest from the past.\n\nIf at any point you want to restore your save file (or unsubscribe forever), please reply to this email with your phone number and the best time to reach you.`;
+    const defaultIntro = `Progress saved. Your file has been updated. Click to respawn for your story to continue.`;
 
     subjectEl.value = defaultSubject;
     introEl.value = defaultIntro;
@@ -751,7 +751,7 @@ async function updatePreviewContent() {
         console.log('DEBUG updatePreviewContent: Response received, has processed_html:', !!result.processed_html, 'html length:', result.processed_html?.length || 0);
         if (result.processed_html) {
             // Check if intro appears in the HTML
-            const hasIntro = result.processed_html.includes('Thank you for subscribing');
+            const hasIntro = result.processed_html.includes('Progress saved');
             console.log('DEBUG updatePreviewContent: HTML contains intro text:', hasIntro);
             cachedPreviewHtml = result.processed_html;
             applyPreviewTheme(container);
