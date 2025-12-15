@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS newsletter_sends (
   recipient_count INTEGER DEFAULT 0,
   scheduled_for TIMESTAMP WITH TIME ZONE,
   sent_at TIMESTAMP WITH TIME ZONE,
-  status TEXT CHECK (status IN ('scheduled', 'sent', 'failed')) DEFAULT 'scheduled',
+  status TEXT CHECK (status IN ('pending', 'scheduled', 'sent', 'failed')) DEFAULT 'pending',
   opens INTEGER DEFAULT 0,
   clicks INTEGER DEFAULT 0,
   sendgrid_batch_id TEXT,
