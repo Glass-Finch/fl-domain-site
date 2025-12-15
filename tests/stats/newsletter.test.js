@@ -617,6 +617,245 @@ describe('Newsletter Module', () => {
         });
     });
 
+    describe('processNotificationBatches', () => {
+        beforeEach(() => {
+            document.body.innerHTML += `
+                <button id="processNotificationsBtn">Process Queued Notifications</button>
+                <span id="notificationQueueStatus"></span>
+            `;
+        });
+
+        it('disables button and shows loading text while processing', async () => {
+            // Mock slow API response
+            global.fetch = vi.fn(() => new Promise(resolve => setTimeout(() => {
+                resolve({ ok: true, json: () => Promise.resolve({ status: 'ok', processed: 0, batches_sent: 0 }) });
+            }, 50)));
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const btn = document.getElementById('processNotificationsBtn');
+            const processPromise = newsletter.processNotificationBatches();
+
+            // Button should be disabled immediately
+            expect(btn.disabled).toBe(true);
+            expect(btn.textContent).toBe(STRINGS.processingBatches);
+
+            await processPromise;
+
+            // Button should be re-enabled after completion
+            expect(btn.disabled).toBe(false);
+        });
+
+        it('shows success message when events are processed', async () => {
+            global.fetch = vi.fn(() => Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'ok', processed: 5, batches_sent: 2 })
+            }));
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.processNotificationBatches();
+
+            // Verify toast was called with processed count
+            expect(window.showToast).toHaveBeenCalledWith(
+                expect.stringContaining('5'),
+                'success'
+            );
+            // Status element should also show the message
+            const status = document.getElementById('notificationQueueStatus');
+            expect(status.textContent).toContain('5');
+        });
+
+        it('shows no queued notifications message when queue is empty', async () => {
+            global.fetch = vi.fn(() => Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'ok', processed: 0, batches_sent: 0 })
+            }));
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.processNotificationBatches();
+
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.noQueuedNotifications, 'success');
+        });
+
+        it('shows error toast on API failure', async () => {
+            global.fetch = vi.fn(() => Promise.resolve({
+                ok: false,
+                status: 500
+            }));
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.processNotificationBatches();
+
+            expect(window.showToast).toHaveBeenCalledWith(
+                expect.stringContaining('500'),
+                'error'
+            );
+        });
+
+        it('handles skipped status from API', async () => {
+            global.fetch = vi.fn(() => Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'skipped', reason: 'Notifications not configured' })
+            }));
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.processNotificationBatches();
+
+            expect(window.showToast).toHaveBeenCalledWith('Notifications not configured', 'info');
+        });
+    });
+
+    describe('formatDate', () => {
+        it('returns N/A for null input', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+            expect(newsletter.formatDate(null)).toBe(STRINGS.notAvailable);
+        });
+
+        it('returns N/A for empty string input', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+            expect(newsletter.formatDate('')).toBe(STRINGS.notAvailable);
+        });
+
+        it('returns N/A for invalid date string', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+            expect(newsletter.formatDate('not-a-valid-date')).toBe(STRINGS.notAvailable);
+        });
+
+        it('returns date only when includeTime is false', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+            const result = newsletter.formatDate('2025-12-15T10:30:00Z', false);
+            // Should not include time components like "10:30"
+            expect(result).not.toContain(':');
+        });
+
+        it('returns date and time when includeTime is true', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+            const result = newsletter.formatDate('2025-12-15T10:30:00Z', true);
+            // Should include time (colon indicates time component)
+            expect(result).toContain(':');
+        });
+    });
+
+    describe('sendNewsletter', () => {
+        beforeEach(() => {
+            document.body.innerHTML += `
+                <button id="sendNewsletterBtn">Send to All</button>
+            `;
+        });
+
+        it('shows error when subject is empty', async () => {
+            global.fetch = vi.fn((url) => {
+                if (url.includes('newsletter_subscribers')) {
+                    return Promise.resolve({
+                        ok: true,
+                        json: () => Promise.resolve(MOCK_SUBSCRIBERS)
+                    });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([{ setting_value: {} }]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            window.confirm = vi.fn(() => true); // Confirm the send
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            // Set empty subject
+            document.getElementById('newsletterSubject').value = '';
+
+            await newsletter.sendNewsletter();
+
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.enterSubject, 'error');
+        });
+
+        it('shows no recipients error when no subscribers', async () => {
+            global.fetch = vi.fn((url) => {
+                if (url.includes('newsletter_subscribers')) {
+                    return Promise.resolve({
+                        ok: true,
+                        json: () => Promise.resolve([]) // No subscribers
+                    });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([{ setting_value: {} }]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            // Set up valid subject
+            document.getElementById('newsletterSubject').value = 'Test Subject';
+
+            await newsletter.sendNewsletter();
+
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.noRecipients, 'warning');
+        });
+
+        it('shows confirmation dialog before sending', async () => {
+            global.fetch = vi.fn((url) => {
+                if (url.includes('newsletter_subscribers')) {
+                    return Promise.resolve({
+                        ok: true,
+                        json: () => Promise.resolve(MOCK_SUBSCRIBERS)
+                    });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([{ setting_value: {} }]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            window.confirm = vi.fn(() => false); // User cancels
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            // Set up valid subject and open preview to set currentPreviewPost
+            document.getElementById('newsletterSubject').value = 'Test Subject';
+
+            await newsletter.sendNewsletter();
+
+            // Confirm dialog should have been shown with subscriber count
+            expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('2'));
+        });
+    });
+
+    describe('sendTestNewsletter', () => {
+        it('shows error when test email not configured', async () => {
+            global.fetch = vi.fn(() => Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve([{ setting_value: {} }]) // No test_email
+            }));
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            await newsletter.sendTestNewsletter();
+
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.setTestEmail, 'warning');
+        });
+    });
+
     describe('saveAllNewsletterSettings', () => {
         beforeEach(() => {
             document.body.innerHTML += `

@@ -86,7 +86,7 @@ function setButtonLoading(selector, loadingText) {
  * @param {boolean} includeTime - Include time in output
  * @returns {string}
  */
-function formatDate(dateString, includeTime = false) {
+export function formatDate(dateString, includeTime = false) {
     if (!dateString) return STRINGS.notAvailable;
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return STRINGS.notAvailable;
@@ -1154,6 +1154,69 @@ async function sendNewsletterRequest(testOnly) {
         if (activeBtn) {
             activeBtn.disabled = false;
             activeBtn.textContent = originalText;
+        }
+    }
+}
+
+/**
+ * Process queued notification batches manually
+ * Calls the process-notification-batches edge function
+ */
+export async function processNotificationBatches() {
+    const btn = document.getElementById('processNotificationsBtn');
+    const status = document.getElementById('notificationQueueStatus');
+    const originalText = btn?.textContent || STRINGS.processNotifications;
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = STRINGS.processingBatches;
+    }
+    if (status) {
+        status.textContent = '';
+    }
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/functions/v1/process-notification-batches`,
+            {
+                method: 'POST',
+                headers: getSupabaseHeaders(true),
+                body: JSON.stringify({})
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        const result = await response.json();
+
+        if (result.status === 'ok') {
+            const msg = result.processed === 0
+                ? STRINGS.noQueuedNotifications
+                : STRINGS.processedEvents.replace('{processed}', result.processed).replace('{batches}', result.batches_sent);
+            showToast(msg, 'success');
+            if (status) {
+                status.textContent = msg;
+            }
+        } else if (result.status === 'skipped') {
+            showToast(result.reason || STRINGS.skipped, 'info');
+            if (status) {
+                status.textContent = result.reason || STRINGS.skipped;
+            }
+        } else {
+            throw new Error(result.error || STRINGS.unknownError);
+        }
+    } catch (error) {
+        console.error('Failed to process notification batches:', error);
+        showToast(STRINGS.processFailedPrefix + error.message, 'error');
+        if (status) {
+            status.textContent = 'Error: ' + error.message;
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = originalText;
         }
     }
 }

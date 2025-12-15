@@ -2,14 +2,14 @@
  * Newsletter Webhook Edge Function
  * Handles SendGrid event webhooks for CLICKS ONLY
  * Opens are handled by our custom tracking pixel (track-open function)
- * Sends admin notification via Resend for clicks
+ * Queues click notifications for batch processing (process-notification-batches)
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { crypto } from 'https://deno.land/std@0.168.0/crypto/mod.ts'
-import { sendNotification, type SendDetails, type ClickInfo } from '../_shared/notification-utils.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { EVENT_TYPES, SEND_STATUS } from '../_shared/constants.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -18,18 +18,18 @@ const SENDGRID_WEBHOOK_VERIFICATION_KEY = Deno.env.get('SENDGRID_WEBHOOK_VERIFIC
 
 /**
  * Verify SendGrid webhook signature (ECDSA)
- * Returns true if signature is valid or verification is not configured
+ * Returns true only if signature is valid
+ * Fails closed (returns false) if verification key is not configured
  */
 async function verifyWebhookSignature(
     payload: string,
     signature: string | null,
     timestamp: string | null
 ): Promise<boolean> {
-    // Skip verification if key not configured (log warning but allow for testing)
-    // TODO: Once SENDGRID_WEBHOOK_VERIFICATION_KEY is set, change this to fail closed
+    // Fail closed: reject webhooks if verification key not configured
     if (!SENDGRID_WEBHOOK_VERIFICATION_KEY) {
-        console.warn('SENDGRID_WEBHOOK_VERIFICATION_KEY not configured - skipping verification')
-        return true
+        console.error('SENDGRID_WEBHOOK_VERIFICATION_KEY not configured - rejecting webhook')
+        return false
     }
 
     // Require signature if verification is configured
@@ -133,7 +133,7 @@ serve(async (req) => {
         const { data: recentSend } = await supabase
             .from('newsletter_sends')
             .select('id')
-            .eq('status', 'sent')
+            .eq('status', SEND_STATUS.SENT)
             .order('sent_at', { ascending: false })
             .limit(1)
             .single()
@@ -147,7 +147,7 @@ serve(async (req) => {
                 // Note: 'open' events are now handled by our custom tracking pixel (track-open function)
                 // SendGrid open tracking is unreliable, so we use our own implementation
 
-                case 'click':
+                case EVENT_TYPES.CLICK:
                     // Increment click count
                     if (sg_message_id) {
                         clickCounts[sg_message_id] = (clickCounts[sg_message_id] || 0) + 1
@@ -166,7 +166,7 @@ serve(async (req) => {
                     }, { onConflict: 'sg_event_id', ignoreDuplicates: true })
                     break
 
-                case 'unsubscribe':
+                case EVENT_TYPES.UNSUBSCRIBE:
                     // Mark subscriber as inactive
                     await supabase
                         .from('newsletter_subscribers')
@@ -175,7 +175,7 @@ serve(async (req) => {
                     console.log(`Unsubscribe: ${email}`)
                     break
 
-                case 'bounce':
+                case EVENT_TYPES.BOUNCE:
                     // Mark subscriber as inactive on hard bounce
                     await supabase
                         .from('newsletter_subscribers')
@@ -197,36 +197,27 @@ serve(async (req) => {
             }
         }
 
-        // Send admin notifications for clicks (opens are notified by track-open function)
-        let notificationResult: any = null
-
+        // Queue click notifications for batch processing (opens queued by track-open function)
         if (shouldNotify && RESEND_API_KEY) {
-            // Get newsletter details for richer notification
-            let sendDetails = null
-            if (recentSendId) {
-                const { data } = await supabase
-                    .from('newsletter_sends')
-                    .select('subject, sent_at, recipient_count, post_id, blog_posts(title)')
-                    .eq('id', recentSendId)
-                    .single()
-                sendDetails = data
-            }
+            const clickEvents = events.filter(e => e.event === EVENT_TYPES.CLICK)
+            if (clickEvents.length > 0) {
+                // Queue each click event for batch processing
+                const queueInserts = clickEvents.map(e => ({
+                    event_type: EVENT_TYPES.CLICK as const,
+                    email: e.email,
+                    send_id: recentSendId,
+                    url: e.url || null
+                }))
 
-            // Send click notification
-            const clickUrls = events
-                .filter(e => e.event === 'click')
-                .map(e => ({ email: e.email, url: e.url }))
-            if (clickUrls.length > 0) {
-                console.log('Sending notification for clicks:', clickUrls)
-                notificationResult = await sendNotification(
-                    RESEND_API_KEY,
-                    config.notification_email,
-                    'click',
-                    clickUrls.map(c => c.email),
-                    config.from_email,
-                    sendDetails,
-                    clickUrls
-                )
+                const { error: queueError } = await supabase
+                    .from('notification_queue')
+                    .insert(queueInserts)
+
+                if (queueError) {
+                    console.error('Failed to queue click notifications:', queueError)
+                } else {
+                    console.log(`Queued ${clickEvents.length} click notifications for batch processing`)
+                }
             }
         }
 

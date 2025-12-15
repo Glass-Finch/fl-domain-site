@@ -8,6 +8,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildEmailHtml } from '../_shared/email-utils.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { SEND_STATUS } from '../_shared/constants.ts'
 
 const SENDGRID_API_KEY = Deno.env.get('SENDGRID_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -168,7 +169,7 @@ serve(async (req) => {
                     recipient_count: recipients.length,
                     recipients: recipientEmails,
                     scheduled_for: scheduled_for || null,
-                    status: 'pending'
+                    status: SEND_STATUS.PENDING
                 })
                 .select('id')
                 .single()
@@ -245,7 +246,7 @@ serve(async (req) => {
             if (sendId) {
                 await supabase
                     .from('newsletter_sends')
-                    .update({ status: 'failed' })
+                    .update({ status: SEND_STATUS.FAILED })
                     .eq('id', sendId)
             }
             throw new Error(`SendGrid error: ${error}`)
@@ -270,7 +271,7 @@ serve(async (req) => {
                 .from('newsletter_sends')
                 .update({
                     sent_at: scheduled_for ? null : new Date().toISOString(),
-                    status: scheduled_for ? 'scheduled' : 'sent'
+                    status: scheduled_for ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT
                 })
                 .eq('id', sendId)
 
@@ -281,7 +282,7 @@ serve(async (req) => {
 
         return new Response(
             JSON.stringify({
-                status: test_only ? 'test_sent' : (scheduled_for ? 'scheduled' : 'sent'),
+                status: test_only ? SEND_STATUS.TEST_SENT : (scheduled_for ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT),
                 recipient_count: recipients.length,
                 rate_limited_count: rateLimitedCount
             }),
