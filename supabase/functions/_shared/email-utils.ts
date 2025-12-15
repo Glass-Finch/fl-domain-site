@@ -458,7 +458,7 @@ export async function buildEmailHtml(
         </tr>
     </table>
     ${sendId ? `<!-- Open tracking pixel - {{TRACKING_EMAIL}} replaced per-recipient by SendGrid -->
-    <img src="https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s=${sendId}&e={{TRACKING_EMAIL}}" width="1" height="1" style="display:none;width:1px;height:1px;" alt="">` : ''}
+    <img src="${Deno.env.get('SUPABASE_URL')}/functions/v1/track-open?s=${sendId}&e={{TRACKING_EMAIL}}" width="1" height="1" style="display:none;width:1px;height:1px;" alt="">` : ''}
 </body>
 </html>
 `.trim()

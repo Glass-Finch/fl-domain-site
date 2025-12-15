@@ -143,6 +143,11 @@ serve(async (req) => {
             throw new Error(`No eligible recipients. ${rateLimitedCount > 0 ? `${rateLimitedCount} subscribers were rate-limited.` : ''}`)
         }
 
+        // SendGrid API limits to 1000 personalizations per request
+        if (recipients.length > 1000) {
+            throw new Error(`Too many recipients (${recipients.length}). SendGrid API limits to 1000 per request.`)
+        }
+
         // For non-test sends, create send record FIRST to get sendId for tracking pixel
         let sendId: string | undefined
         if (!test_only) {
@@ -173,10 +178,8 @@ serve(async (req) => {
         }
 
         // Build email HTML with tracking pixel (if sendId available)
-        console.log('DEBUG: sendId before buildEmailHtml:', sendId, '| test_only:', test_only)
         const isSummary = format === 'summary'
         const htmlContent = await buildEmailHtml(emailContent, post.url, config, isSummary, intro_text, sendId, post.published_at)
-        console.log('DEBUG: HTML includes tracking pixel:', htmlContent.includes('track-open'))
 
         // Save HTML content to send record for debugging
         if (sendId) {
