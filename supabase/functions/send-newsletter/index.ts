@@ -87,21 +87,57 @@ serve(async (req) => {
             htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text)
         }
 
-        // Get recipients
+        // Get recipients with rate limit filtering
+        // Rate limit: no email address can receive more than 1 email per hour
+        const rateLimitMinutes = config.rate_limit_minutes || 60
+        const cutoffTime = new Date(Date.now() - rateLimitMinutes * 60 * 1000).toISOString()
+
         let recipients: { email: string; name?: string }[]
+        let rateLimitedCount = 0
+
         if (test_only && test_email) {
+            // For test sends, check if test email was recently sent to
+            const { data: testSubscriber } = await supabase
+                .from('newsletter_subscribers')
+                .select('email, name, last_email_sent_at')
+                .eq('email', test_email)
+                .single()
+
+            if (testSubscriber?.last_email_sent_at && testSubscriber.last_email_sent_at > cutoffTime) {
+                const lastSentAt = new Date(testSubscriber.last_email_sent_at)
+                const minutesAgo = Math.round((Date.now() - lastSentAt.getTime()) / 60000)
+                console.error(`Rate limit: ${test_email} was sent to ${minutesAgo} minutes ago`)
+                throw new Error(`Rate limit: ${test_email} received an email ${minutesAgo} minutes ago. Wait ${rateLimitMinutes - minutesAgo} more minutes.`)
+            }
             recipients = [{ email: test_email }]
         } else {
-            const { data: subscribers } = await supabase
+            // For production sends, filter out recently-emailed subscribers
+            const { data: allSubscribers } = await supabase
                 .from('newsletter_subscribers')
-                .select('email, name')
+                .select('email, name, last_email_sent_at')
                 .eq('is_active', true)
 
-            recipients = subscribers || []
+            const eligibleRecipients: { email: string; name?: string }[] = []
+            const rateLimitedEmails: string[] = []
+
+            for (const sub of allSubscribers || []) {
+                if (sub.last_email_sent_at && sub.last_email_sent_at > cutoffTime) {
+                    rateLimitedEmails.push(sub.email)
+                } else {
+                    eligibleRecipients.push({ email: sub.email, name: sub.name })
+                }
+            }
+
+            if (rateLimitedEmails.length > 0) {
+                console.error(`Rate limit: ${rateLimitedEmails.length} subscribers skipped (received email within ${rateLimitMinutes} minutes): ${rateLimitedEmails.join(', ')}`)
+                rateLimitedCount = rateLimitedEmails.length
+            }
+
+            recipients = eligibleRecipients
         }
 
         if (recipients.length === 0) {
-            throw new Error('No recipients to send to')
+            throw new Error(`No eligible recipients. ${rateLimitedCount > 0 ? `${rateLimitedCount} subscribers were rate-limited.` : ''}`)
         }
 
         // Build SendGrid request
@@ -143,6 +179,19 @@ serve(async (req) => {
             throw new Error(`SendGrid error: ${error}`)
         }
 
+        // Update last_email_sent_at for all recipients (for rate limiting)
+        // Do this for both test and production sends
+        const recipientEmails = recipients.map(r => r.email)
+        const { error: updateError } = await supabase
+            .from('newsletter_subscribers')
+            .update({ last_email_sent_at: new Date().toISOString() })
+            .in('email', recipientEmails)
+
+        if (updateError) {
+            console.error('Failed to update last_email_sent_at:', updateError)
+            // Don't fail - email was sent, rate limit tracking is secondary
+        }
+
         // Record send in database (unless test)
         if (!test_only) {
             const { error: insertError } = await supabase.from('newsletter_sends').insert({
@@ -164,7 +213,8 @@ serve(async (req) => {
         return new Response(
             JSON.stringify({
                 status: test_only ? 'test_sent' : (scheduled_for ? 'scheduled' : 'sent'),
-                recipient_count: recipients.length
+                recipient_count: recipients.length,
+                rate_limited_count: rateLimitedCount
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )

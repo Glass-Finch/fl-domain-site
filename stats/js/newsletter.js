@@ -618,16 +618,30 @@ export async function openNewsletterPreview(postId) {
     cachedPreviewHtml = null;
 
     // Set default subject and intro
-    document.getElementById('newsletterSubject').value = `New Checkpoint: ${post.title}`;
-    document.getElementById('newsletterIntro').value = `Thank you for subscribing! Welcome to the Summer Save File newsletter, bringing you the latest from the past.\n\nIf at any point you want to restore your save file (or unsubscribe forever), please reply to this email with your phone number and the best time to reach you.`;
+    const subjectEl = document.getElementById('newsletterSubject');
+    const introEl = document.getElementById('newsletterIntro');
 
-    // Update format buttons
-    setPreviewFormat('full');
+    const defaultSubject = `New Checkpoint: ${post.title}`;
+    const defaultIntro = `Thank you for subscribing! Welcome to the Summer Save File newsletter, bringing you the latest from the past.\n\nIf at any point you want to restore your save file (or unsubscribe forever), please reply to this email with your phone number and the best time to reach you.`;
+
+    subjectEl.value = defaultSubject;
+    introEl.value = defaultIntro;
+
+    console.log('DEBUG openNewsletterPreview: Set subject to:', subjectEl.value.substring(0, 30) + '...');
+    console.log('DEBUG openNewsletterPreview: Set intro to:', introEl.value.substring(0, 30) + '...');
+
+    // Update format button styles (don't load content yet - wait until after modal is shown)
+    const fullBtn = document.getElementById('previewFullBtn');
+    const summaryBtn = document.getElementById('previewSummaryBtn');
+    const regenerateBtn = document.getElementById('regenerateSummaryBtn');
+    fullBtn.className = 'px-3 py-1 text-sm rounded-lg bg-brand-purple text-white';
+    summaryBtn.className = 'px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white';
+    if (regenerateBtn) regenerateBtn.classList.add('hidden');
 
     // Show modal
     document.getElementById('newsletterPreviewModal').classList.remove('hidden');
 
-    // Load preview content
+    // Load preview content (now intro is definitely set)
     await updatePreviewContent();
 }
 
@@ -710,6 +724,8 @@ async function updatePreviewContent() {
 
     try {
         const introText = document.getElementById('newsletterIntro')?.value || '';
+        console.log('DEBUG updatePreviewContent: Reading intro from textarea:', introText ? introText.substring(0, 50) + '...' : '(empty)');
+        console.log('DEBUG updatePreviewContent: Calling preview-newsletter-content with post_id:', currentPreviewPost.post_id, 'format:', currentPreviewFormat);
         const response = await fetch(
             `${SUPABASE_URL}/functions/v1/preview-newsletter-content`,
             {
@@ -727,7 +743,11 @@ async function updatePreviewContent() {
             throw new Error(`HTTP ${response.status}`);
         }
         const result = await response.json();
+        console.log('DEBUG updatePreviewContent: Response received, has processed_html:', !!result.processed_html, 'html length:', result.processed_html?.length || 0);
         if (result.processed_html) {
+            // Check if intro appears in the HTML
+            const hasIntro = result.processed_html.includes('Thank you for subscribing');
+            console.log('DEBUG updatePreviewContent: HTML contains intro text:', hasIntro);
             cachedPreviewHtml = result.processed_html;
             applyPreviewTheme(container);
         } else {
