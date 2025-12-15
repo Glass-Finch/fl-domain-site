@@ -181,20 +181,30 @@ Ideas identified but need review before implementing:
 | `seahawks_posts_history` | Version history (automatic backup) |
 | `seahawks_memory` | Extracted jokes/metaphors/signoffs (1-3 of each per post) |
 | `seahawks_comments` | Contact form + private chat |
-| `app_settings` | Config (`sports_blog_config`, `iframe_urls`) - uses `setting_key`/`setting_value` columns |
+| `app_settings` | Config (`sports_blog_config`, `iframe_urls`, `newsletter_config`) |
 | `escape_fund` | Fund totals and Cat contributions |
 | `visitor_sessions` | Analytics sessions |
 | `click_events` | Click tracking |
 | `quotes` | Banner quote library |
+| `newsletter_subscribers` | Email list subscribers |
+| `newsletter_sends` | Email send history with tracking stats |
+| `newsletter_summaries` | Cached AI summaries for posts |
+| `newsletter_opens` | Individual open events (SendGrid webhook) |
+| `newsletter_clicks` | Individual click events (SendGrid webhook) |
 
 ### Edge Functions
 
 | Function | Trigger | Purpose |
 |----------|---------|---------|
 | `generate-seahawks-post` | Every 6 hours | AI blog post generation |
+| `revise-seahawks-post` | Manual (admin) | Pipeline revision (W/E/Q) |
 | `rotate-daily-quote` | Hourly | Quote rotation (24hr cycle) |
 | `notify-comment` | DB webhook | Email notifications |
 | `batch-qa-posts` | Manual | QA review of generated posts |
+| `send-newsletter` | Manual (admin) | SendGrid email sending |
+| `generate-newsletter-summary` | On demand | Gemini 3.5 Pro AI excerpts |
+| `preview-newsletter-content` | On demand | Server-side HTML processing |
+| `newsletter-webhook` | SendGrid events | Open/click tracking |
 
 ### Key Files
 
@@ -206,7 +216,9 @@ Ideas identified but need review before implementing:
 | `/updates/app.js` | Blog app (mode toggle, rendering) |
 | `/updates/config.js` | Blog config (personas, strings) |
 | `/stats/js/football-blog.js` | Admin post management |
+| `/stats/js/newsletter.js` | Newsletter tab (subscribers, sends, tracking) |
 | `/stats/js/visitor-logs/click-events-analysis.js` | Event name mappings |
+| `/stats/config.js` | Dashboard strings (blog, pipeline, newsletter) |
 | `/analytics.js` | Visitor tracking (sessions, clicks) |
 
 ### Analytics Dashboard (`/stats/`)
@@ -258,6 +270,43 @@ npm run test:integration  # Integration tests (real API calls)
 npm run test:all          # Run all tests
 npm run test:watch        # Watch mode
 ```
+
+### Supabase Migrations
+
+To run database migrations:
+
+```bash
+# 1. Link to remote project (first time only)
+npx supabase link --project-ref qgyxffmvtnjgwdnrpvaz
+
+# 2. Push migrations to remote database
+npx supabase db push
+
+# If you get "Remote migration versions not found" error, repair first:
+npx supabase migration repair --status reverted <migration_ids>
+
+# List migration status
+npx supabase migration list
+```
+
+Migration files go in `supabase/migrations/` with format `YYYYMMDD_description.sql`.
+
+### Supabase Edge Functions
+
+To deploy edge functions:
+
+```bash
+# Deploy a single function
+npx supabase functions deploy <function-name>
+
+# Deploy all functions
+npx supabase functions deploy
+
+# View function logs
+npx supabase functions logs <function-name>
+```
+
+Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
 
 ---
 
@@ -351,6 +400,7 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
+| 121 | Email Newsletter for WordPress Blog | Complete |
 | 106 | Pipeline Controls (admin buttons) | Complete |
 | 116 | Version Management (diff, restore) | Complete |
 | 118 | Auto-save for edit modal | Planned |
@@ -482,3 +532,72 @@ POST /revise-seahawks-post
 - `showVersionDiff(oldVersion)` - Generates side-by-side diff
 - `clearVersionDiff()` - Clears diff display
 - `restoreVersion()` - Restores post to selected version
+
+---
+
+## Issue #121: Email Newsletter
+
+### Overview
+
+Send WordPress blog posts to mailing list subscribers via SendGrid. Two formats: full HTML or AI-generated summary (Gemini 3.5 Pro).
+
+### Sender Identity (SendGrid)
+
+| Field | Value |
+|-------|-------|
+| From Name | Serenity Falloughs |
+| From Email | restore@summersavefile.com |
+| Reply To | vault@summersavefile.com |
+| Address | Dept. of Quantum Collapse, 96404 Museum Dr. |
+| City/State | Amnesia, Iowa 696969 |
+
+### Key Features
+
+- **Subscriber Management** - Manual input on Newsletter tab, no confirmation emails
+- **Two Formats** - Toggle between Full HTML and AI Summary per send
+- **AI Summaries** - Gemini 3.5 Pro extracts 500-750 word contiguous section, minimal edits
+- **Scheduling** - Date/time picker for delayed sends
+- **Tracking** - SendGrid open/click tracking, Resend notification on opens
+
+### Database Tables
+
+| Table | Purpose |
+|-------|---------|
+| `newsletter_subscribers` | email, name, is_active |
+| `newsletter_sends` | post_id, format, subject, scheduled_for, sent_at, opens, clicks, recipient_count |
+| `newsletter_summaries` | cached AI summaries (post_id, summary_html) |
+| `newsletter_opens` | individual open events (email, send_id, sg_event_id) |
+| `newsletter_clicks` | individual click events (email, send_id, url, sg_event_id) |
+
+### Config Storage
+
+`app_settings` key: `newsletter_config` - all sender details, AI prompt, word counts configurable in dashboard
+
+### Implementation (Complete)
+
+**Files Created:**
+- `stats/js/newsletter.js` - Dashboard Newsletter tab module
+- `supabase/functions/send-newsletter/` - SendGrid integration
+- `supabase/functions/generate-newsletter-summary/` - Gemini 3.5 Pro excerpts
+- `supabase/functions/preview-newsletter-content/` - Server-side HTML processing for email
+- `supabase/functions/newsletter-webhook/` - SendGrid events + Resend notifications
+- `tests/stats/newsletter.test.js` - Unit tests
+
+**Key Functions (newsletter.js):**
+- `init()` - Loads subscribers, posts, config, and history
+- `addSubscriber()` / `removeSubscriber(id)` - Subscriber CRUD with validation
+- `openNewsletterPreview(postId)` - Opens preview modal for a post
+- `setPreviewFormat(format)` - Toggles Full HTML vs AI Summary
+- `regenerateSummary()` - Force regenerates AI summary (with loading state)
+- `sendNewsletter()` / `sendTestNewsletter()` - Bulk/test email sending
+- `toggleNewsletterSettings()` - Shows/hides settings panel
+- `saveNewsletterSetting(key)` - Persists config changes
+
+**Edge Functions:**
+- `send-newsletter` - Sends via SendGrid, validates schedule, stores send record
+- `generate-newsletter-summary` - Gemini 3.5 Pro generates 500-750 word excerpt
+- `preview-newsletter-content` - Processes WordPress HTML for email compatibility
+- `newsletter-webhook` - Handles SendGrid events (opens, clicks, bounces, unsubscribes)
+
+**UI Strings:**
+All UI strings in `stats/config.js` under `strings.newsletter` (no hardcoded text)
