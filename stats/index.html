@@ -13,6 +13,8 @@
     <!-- Quill Rich Text Editor -->
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+    <!-- jsdiff for version comparison -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsdiff/5.2.0/diff.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2161,7 +2163,15 @@ https://www.domesticshelters.org/"></textarea>
                     <div class="bg-dark-surface border border-dark-border rounded-xl max-w-4xl w-full mx-4 p-6 my-10">
                         <div class="flex items-center justify-between mb-4">
                             <h3 class="text-lg font-semibold text-white">Edit Post</h3>
-                            <span class="text-sm text-dark-muted">Version <span id="editPostVersion">1</span></span>
+                            <div class="flex items-center space-x-3">
+                                <span class="text-sm text-dark-muted">Version <span id="editPostVersion">1</span></span>
+                                <select id="versionHistoryDropdown" onchange="onVersionSelect(this.value)" class="px-2 py-1 text-xs bg-dark-elevated border border-dark-border rounded text-dark-text focus:border-brand-purple focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <option value="">Compare versions...</option>
+                                </select>
+                                <button id="restoreVersionBtn" onclick="restoreVersion()" class="hidden px-2 py-1 text-xs bg-brand-orange/20 text-brand-orange hover:bg-brand-orange/30 rounded transition-all">
+                                    Restore
+                                </button>
+                            </div>
                         </div>
 
                         <div class="space-y-4">
@@ -2191,6 +2201,17 @@ https://www.domesticshelters.org/"></textarea>
                             <div id="editPostMediaContainer" class="hidden">
                                 <label class="block text-sm text-dark-muted mb-1">Featured Media</label>
                                 <img id="editPostMedia" class="max-w-xs rounded-lg border border-dark-border" />
+                            </div>
+
+                            <!-- Version Diff Display (hidden by default) -->
+                            <div id="versionDiffContainer" class="hidden border-t border-dark-border pt-4 mt-4">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span id="diffVersionLabel" class="text-sm font-medium text-dark-text"></span>
+                                    <button id="clearDiffBtn" onclick="clearVersionDiff()" class="text-xs text-dark-muted hover:text-dark-text"></button>
+                                </div>
+                                <div id="versionDiffContent" class="space-y-4 max-h-96 overflow-y-auto">
+                                    <!-- Diff panels will be populated here -->
+                                </div>
                             </div>
                         </div>
 

@@ -137,6 +137,30 @@ supabase functions deploy notify-comment
    - Type: Supabase Edge Function
    - Function: `notify-comment`
 
+## Admin Dashboard (`/stats/`)
+
+The blog admin interface at `/stats/` provides:
+
+### Blog Post Management
+- View/edit post title, preview, and content
+- Toggle post visibility (published/pending)
+- Delete posts with confirmation
+
+### Pipeline Controls
+- **Writer** - Revise content with AI writer (Gemini)
+- **Editor** - Polish with AI editor (Claude/Gemini)
+- **QA** - Run quality check against rubric
+- Optional feedback to guide AI revisions
+- Step chaining (e.g., Writer → Editor → QA)
+- Toast notifications for background processing
+
+### Version Management
+- Version dropdown shows all historical versions with timestamps
+- Side-by-side diff comparing old vs current (title, preview, content)
+- Deletions shown in red, additions in green
+- Duplicate/unchanged versions grayed out with "(Duplicate)" label
+- Restore to any previous version (creates new version, preserves history)
+
 ## Admin Commands
 
 Generate a post manually:

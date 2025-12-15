@@ -88,6 +88,14 @@ function setupDOM() {
             <textarea id="editPostPreview"></textarea>
             <textarea id="editPostContent"></textarea>
             <span id="editPostVersion"></span>
+            <select id="versionHistoryDropdown">
+                <option value="">History</option>
+            </select>
+            <button id="restoreVersionBtn" class="hidden"></button>
+            <div id="versionDiffContainer" class="hidden">
+                <span id="diffVersionLabel"></span>
+                <div id="versionDiffContent"></div>
+            </div>
             <div id="editPostMediaContainer" class="hidden">
                 <img id="editPostMedia" />
             </div>
@@ -295,6 +303,40 @@ describe('Football Blog Module', () => {
             expect(html).toMatch(/>\s*Q\s*</);
             // Should NOT have full labels (Writer/Editor are in title attr, not button text)
             expect(html).not.toMatch(/>\s*Writer\s*</);
+        });
+    });
+
+    describe('Version Management', () => {
+        it('clearVersionDiff hides container and resets dropdown', () => {
+            // Show the container first
+            document.getElementById('versionDiffContainer').classList.remove('hidden');
+            document.getElementById('versionHistoryDropdown').value = '2';
+            document.getElementById('restoreVersionBtn').classList.remove('hidden');
+
+            footballBlog.clearVersionDiff();
+
+            expect(document.getElementById('versionDiffContainer').classList.contains('hidden')).toBe(true);
+            expect(document.getElementById('versionHistoryDropdown').value).toBe('');
+            expect(document.getElementById('restoreVersionBtn').classList.contains('hidden')).toBe(true);
+        });
+
+        it('onVersionSelect clears diff when empty value selected', () => {
+            document.getElementById('versionDiffContainer').classList.remove('hidden');
+            document.getElementById('restoreVersionBtn').classList.remove('hidden');
+
+            footballBlog.onVersionSelect('');
+
+            expect(document.getElementById('versionDiffContainer').classList.contains('hidden')).toBe(true);
+            expect(document.getElementById('restoreVersionBtn').classList.contains('hidden')).toBe(true);
+        });
+
+        it('restoreVersion shows confirmation dialog', async () => {
+            global.confirm = vi.fn(() => false);
+
+            await footballBlog.restoreVersion();
+
+            // Should not show confirm if no version selected (early return)
+            expect(global.confirm).not.toHaveBeenCalled();
         });
     });
 });

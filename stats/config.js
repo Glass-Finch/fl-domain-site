@@ -34,6 +34,18 @@ const DASHBOARD_CONFIG = {
         status: {
             published: 'Published',
             pending: 'Pending'
+        },
+        version: {
+            restoreConfirm: 'Restore to v{version}? This will create a new version.',
+            restoreFailed: 'Failed to restore version',
+            restored: 'Restored to v',
+            noHistory: 'No version history',
+            noDifferences: 'No differences found',
+            clearButton: '× Clear',
+            comparing: 'Comparing',
+            withCurrent: 'with current',
+            loading: 'Loading...',
+            duplicate: '(Duplicate)'
         }
     }
 };

@@ -28,6 +28,10 @@ let pipelineAbortController = null; // For cancelling fetch requests
 let quillEditor = null;
 let isHtmlMode = false;
 
+// Version history state
+let versionHistory = [];
+let selectedHistoryVersion = null;
+
 // Supabase function URL (from config)
 const SUPABASE_FUNCTIONS_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1';
 
@@ -446,6 +450,21 @@ export function openEditModal(postId) {
     const viewLink = document.getElementById('viewOnSiteLink');
     viewLink.href = `https://fucktheseahawks.com/updates/posts/${post.slug}`;
 
+    // Set dropdown to loading state, then fetch history
+    const dropdown = document.getElementById('versionHistoryDropdown');
+    if (dropdown) {
+        dropdown.innerHTML = `<option value="">${STRINGS.version.loading}</option>`;
+        dropdown.disabled = true;
+    }
+
+    fetchVersionHistory(postId).then(history => {
+        versionHistory = history;
+        populateVersionDropdown(history);
+    });
+
+    // Clear any previous diff state
+    clearVersionDiff();
+
     // Show modal
     document.getElementById('editPostModal').classList.remove('hidden');
 }
@@ -454,6 +473,230 @@ export function openEditModal(postId) {
 export function closeEditModal() {
     document.getElementById('editPostModal').classList.add('hidden');
     currentEditPostId = null;
+    clearVersionDiff();
+}
+
+// Fetch version history for a post
+async function fetchVersionHistory(postId) {
+    try {
+        const { data, error } = await state.supabase
+            .from('seahawks_posts_history')
+            .select('version, title, preview, content, changed_at')
+            .eq('post_id', postId)
+            .order('version', { ascending: false });
+
+        if (error) throw error;
+        if (!data || data.length === 0) return [];
+
+        // Get current post to compare against
+        const currentPost = allPosts.find(p => p.id === postId);
+
+        // Mark versions as duplicates instead of filtering them out
+        return data.map((v, i, arr) => {
+            let isDuplicate = false;
+
+            // If this history entry is same as current post, mark as duplicate
+            if (currentPost &&
+                v.content === currentPost.content &&
+                v.title === currentPost.title &&
+                v.preview === currentPost.preview) {
+                isDuplicate = true;
+            }
+            // If not the oldest, compare with the next (older) version
+            else if (i < arr.length - 1) {
+                const older = arr[i + 1];
+                if (v.content === older.content &&
+                    v.title === older.title &&
+                    v.preview === older.preview) {
+                    isDuplicate = true;
+                }
+            }
+
+            return { ...v, isDuplicate };
+        });
+    } catch (error) {
+        console.error('Error fetching version history:', error);
+        return [];
+    }
+}
+
+// Populate version dropdown with history
+function populateVersionDropdown(history) {
+    const dropdown = document.getElementById('versionHistoryDropdown');
+    if (!dropdown) return;
+
+    // Clear existing options except first
+    dropdown.innerHTML = '<option value="">Compare versions...</option>';
+
+    if (history.length === 0) {
+        dropdown.disabled = true;
+        dropdown.title = STRINGS.version.noHistory;
+        return;
+    }
+
+    dropdown.disabled = false;
+    dropdown.title = '';
+
+    history.forEach(v => {
+        const option = document.createElement('option');
+        option.value = v.version;
+        const date = v.changed_at ? DateUtils.formatDateWithTimezone(v.changed_at) : '';
+
+        if (v.isDuplicate) {
+            option.textContent = `v${v.version} - ${date} ${STRINGS.version.duplicate}`;
+            option.disabled = true;
+            option.style.color = '#858585'; // dark-muted color
+        } else {
+            option.textContent = `v${v.version} - ${date}`;
+        }
+
+        dropdown.appendChild(option);
+    });
+}
+
+// Handle version selection from dropdown
+export function onVersionSelect(versionStr) {
+    const restoreBtn = document.getElementById('restoreVersionBtn');
+
+    if (!versionStr) {
+        // "History" option selected - clear diff
+        selectedHistoryVersion = null;
+        clearVersionDiff();
+        if (restoreBtn) restoreBtn.classList.add('hidden');
+        return;
+    }
+
+    const version = parseInt(versionStr, 10);
+    const historyEntry = versionHistory.find(v => v.version === version);
+    if (!historyEntry) return;
+
+    selectedHistoryVersion = historyEntry;
+    showVersionDiff(historyEntry);
+    if (restoreBtn) restoreBtn.classList.remove('hidden');
+}
+
+// Show diff between selected version and current post
+function showVersionDiff(oldVersion) {
+    const container = document.getElementById('versionDiffContainer');
+    const content = document.getElementById('versionDiffContent');
+    const label = document.getElementById('diffVersionLabel');
+    const clearBtn = document.getElementById('clearDiffBtn');
+
+    if (!container || !content) return;
+
+    const currentPost = allPosts.find(p => p.id === currentEditPostId);
+    if (!currentPost) return;
+
+    // Set text from config
+    label.textContent = `${STRINGS.version.comparing} v${oldVersion.version} ${STRINGS.version.withCurrent}`;
+    if (clearBtn) clearBtn.textContent = STRINGS.version.clearButton;
+
+    // Generate diffs for each field
+    const fields = [
+        { name: 'Title', old: oldVersion.title || '', current: currentPost.title || '' },
+        { name: 'Preview', old: oldVersion.preview || '', current: currentPost.preview || '' },
+        { name: 'Content', old: oldVersion.content || '', current: currentPost.content || '' }
+    ];
+
+    let html = '';
+    fields.forEach(field => {
+        const diff = window.Diff.diffWords(field.old, field.current);
+        const diffHtml = diff.map(part => {
+            if (part.added) {
+                return `<span class="bg-green-500/30 text-green-300">${escapeHtml(part.value)}</span>`;
+            } else if (part.removed) {
+                return `<span class="bg-red-500/30 text-red-300 line-through">${escapeHtml(part.value)}</span>`;
+            }
+            return escapeHtml(part.value);
+        }).join('');
+
+        // Only show field if there are differences
+        const hasChanges = diff.some(part => part.added || part.removed);
+        if (hasChanges) {
+            html += `
+                <div class="border border-dark-border rounded-lg overflow-hidden">
+                    <div class="bg-dark-elevated px-3 py-2 text-xs font-medium text-dark-muted">${field.name}</div>
+                    <div class="grid grid-cols-2 divide-x divide-dark-border">
+                        <div class="p-3 text-sm text-dark-muted bg-dark-bg/50">
+                            <div class="text-xs text-dark-muted mb-1">v${oldVersion.version}</div>
+                            <div class="whitespace-pre-wrap break-words max-h-48 overflow-y-auto">${escapeHtml(field.old)}</div>
+                        </div>
+                        <div class="p-3 text-sm text-dark-text">
+                            <div class="text-xs text-dark-muted mb-1">Current</div>
+                            <div class="whitespace-pre-wrap break-words max-h-48 overflow-y-auto">${diffHtml}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+    });
+
+    if (!html) {
+        html = `<div class="text-sm text-dark-muted text-center py-4">${STRINGS.version.noDifferences}</div>`;
+    }
+
+    content.innerHTML = html;
+    container.classList.remove('hidden');
+}
+
+// Clear version diff display
+export function clearVersionDiff() {
+    const container = document.getElementById('versionDiffContainer');
+    const dropdown = document.getElementById('versionHistoryDropdown');
+    const restoreBtn = document.getElementById('restoreVersionBtn');
+
+    if (container) container.classList.add('hidden');
+    if (dropdown) dropdown.value = '';
+    if (restoreBtn) restoreBtn.classList.add('hidden');
+
+    selectedHistoryVersion = null;
+}
+
+// Restore post to a previous version
+export async function restoreVersion() {
+    if (!selectedHistoryVersion || !currentEditPostId) return;
+
+    const confirmMsg = STRINGS.version.restoreConfirm.replace('{version}', selectedHistoryVersion.version);
+    if (!confirm(confirmMsg)) return;
+
+    try {
+        const { error } = await state.supabase
+            .from('seahawks_posts')
+            .update({
+                title: selectedHistoryVersion.title,
+                preview: selectedHistoryVersion.preview,
+                content: selectedHistoryVersion.content
+            })
+            .eq('id', currentEditPostId);
+
+        if (error) throw error;
+
+        // Reload data and refresh modal
+        await loadFootballBlogData();
+
+        // Refresh the modal with updated post
+        const updatedPost = allPosts.find(p => p.id === currentEditPostId);
+        if (updatedPost) {
+            document.getElementById('editPostTitle').value = updatedPost.title || '';
+            document.getElementById('editPostPreview').value = updatedPost.preview || '';
+            document.getElementById('editPostContent').value = updatedPost.content || '';
+            document.getElementById('editPostVersion').textContent = updatedPost.version || 1;
+            if (quillEditor) {
+                quillEditor.clipboard.dangerouslyPasteHTML(updatedPost.content || '');
+            }
+        }
+
+        // Refresh version history
+        versionHistory = await fetchVersionHistory(currentEditPostId);
+        populateVersionDropdown(versionHistory);
+
+        // Clear diff and show toast
+        clearVersionDiff();
+        showToast(STRINGS.version.restored + selectedHistoryVersion.version, 'success');
+    } catch (error) {
+        console.error('Error restoring version:', error);
+        showToast(STRINGS.version.restoreFailed, 'error');
+    }
 }
 
 // Setup modal event listeners (called once on first load)
@@ -1087,3 +1330,6 @@ window.submitPipeline = submitPipeline;
 window.retryPipeline = retryPipeline;
 window.cancelPipeline = cancelPipeline;
 window.showToast = showToast;
+window.onVersionSelect = onVersionSelect;
+window.clearVersionDiff = clearVersionDiff;
+window.restoreVersion = restoreVersion;

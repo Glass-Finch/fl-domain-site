@@ -352,7 +352,8 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 | # | Title | Status |
 |---|-------|--------|
 | 106 | Pipeline Controls (admin buttons) | Complete |
-| 116 | Version Management (diff, restore) | Planned |
+| 116 | Version Management (diff, restore) | Complete |
+| 118 | Auto-save for edit modal | Planned |
 | 110 | Update prompts (Roger-first) | Separate task |
 | 104 | Refactor to TypeScript | Future |
 
@@ -445,13 +446,39 @@ POST /revise-seahawks-post
 
 ## Issue #116: Version Management
 
-### Requirements
-- Version badge in collapsed row
-- Version dropdown in expanded view
-- Side-by-side diff with jsdiff library
-- Restore with confirmation (creates new version)
+### User Stories
 
-### Implementation
-- B1: Version display (badge + dropdown)
-- B2: History fetch + diff display
-- B3: Restore with confirmation
+**Version Display**
+- As admin, I want to see a version badge in the post row so I can quickly identify post versions
+- As admin, I want a version dropdown in the edit modal showing all historical versions with timestamps
+- As admin, I want the dropdown disabled when a post has no history (only v1)
+- As admin, I want duplicate/unchanged versions grayed out with "(Duplicate)" label so I can identify meaningful changes
+
+**Version Comparison**
+- As admin, I want to select an older version from the dropdown to compare it with current
+- As admin, I want side-by-side diff panels showing old version (left) vs current (right)
+- As admin, I want all three fields (title, preview, content) compared with changes highlighted
+- As admin, I want deletions shown in red and additions shown in green
+
+**Restore**
+- As admin, I want a Restore button that appears when viewing an older version
+- As admin, I want a confirmation dialog before restoring to prevent accidents
+- As admin, I want restore to create a new version (not delete history) so I can always undo
+- As admin, I want to stay in the modal after restore with the dropdown updated
+- As admin, I want a toast confirmation after successful restore
+
+### Implementation (Complete)
+
+**Files Modified:**
+- `stats/index.html` - jsdiff library, version dropdown, diff container
+- `stats/js/football-blog.js` - Version history functions
+- `stats/config.js` - UI strings for version management
+- `tests/stats/football-blog.test.js` - Version management tests
+
+**Key Functions:**
+- `fetchVersionHistory(postId)` - Fetches and filters meaningful versions
+- `populateVersionDropdown(history)` - Populates dropdown with versions
+- `onVersionSelect(version)` - Handles dropdown selection
+- `showVersionDiff(oldVersion)` - Generates side-by-side diff
+- `clearVersionDiff()` - Clears diff display
+- `restoreVersion()` - Restores post to selected version
