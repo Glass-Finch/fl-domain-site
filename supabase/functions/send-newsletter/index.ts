@@ -14,6 +14,23 @@ const SENDGRID_API_KEY = Deno.env.get('SENDGRID_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
+/**
+ * Decode HTML entities in text (for email subjects)
+ * Handles common entities like &nbsp;, &amp;, &lt;, &gt;, &quot;, &#39;
+ */
+function decodeHtmlEntities(text: string): string {
+    return text
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, code) => String.fromCharCode(parseInt(code, 16)))
+}
+
 interface SendRequest {
     post_id: number
     format: 'full' | 'summary'
@@ -165,7 +182,7 @@ serve(async (req) => {
                 .insert({
                     post_id: post_id,
                     format: format,
-                    subject: subject,
+                    subject: decodeHtmlEntities(subject),
                     recipient_count: recipients.length,
                     recipients: recipientEmails,
                     scheduled_for: scheduled_for || null,
@@ -212,7 +229,7 @@ serve(async (req) => {
                 name: config.from_name || 'Newsletter'
             },
             reply_to: config.reply_to ? { email: config.reply_to } : undefined,
-            subject: subject,
+            subject: decodeHtmlEntities(subject),
             content: [{ type: 'text/html', value: htmlContent }],
             tracking_settings: {
                 click_tracking: { enable: true },
