@@ -41,10 +41,10 @@ serve(async (req) => {
             throw new Error('Missing required fields: post_id, format')
         }
 
-        // Get post content (include url for "Read More" link)
+        // Get post content (include url for "Read More" link, published_at for date display)
         const { data: post, error: postError } = await supabase
             .from('blog_posts')
-            .select('title, content, url')
+            .select('title, content, url, published_at')
             .eq('post_id', post_id)
             .single()
 
@@ -74,13 +74,15 @@ serve(async (req) => {
 
             if (summaryData?.summary_text) {
                 // Use full email template for preview (matches what's actually sent)
-                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text)
+                // Pass undefined for sendId (no tracking in preview), but include published_at
+                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text, undefined, post.published_at)
             } else {
                 throw new Error('No cached summary found. Generate summary first.')
             }
         } else {
             // Use full email template for preview (matches what's actually sent)
-            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text)
+            // Pass undefined for sendId (no tracking in preview), but include published_at
+            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text, undefined, post.published_at)
         }
 
         return new Response(

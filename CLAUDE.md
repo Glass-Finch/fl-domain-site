@@ -204,7 +204,8 @@ Ideas identified but need review before implementing:
 | `send-newsletter` | Manual (admin) | SendGrid email sending |
 | `generate-newsletter-summary` | On demand | Gemini 3.5 Pro AI excerpts |
 | `preview-newsletter-content` | On demand | Server-side HTML processing |
-| `newsletter-webhook` | SendGrid events | Open/click tracking |
+| `newsletter-webhook` | SendGrid events | Click/bounce tracking |
+| `track-open` | Email pixel | Custom open tracking |
 
 ### Key Files
 
@@ -401,6 +402,8 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 | # | Title | Status |
 |---|-------|--------|
 | 121 | Email Newsletter for WordPress Blog | Complete |
+| 127 | Newsletter Open Tracking Fix | Complete |
+| 133 | Custom Open Tracking Pixel | Complete |
 | 106 | Pipeline Controls (admin buttons) | Complete |
 | 116 | Version Management (diff, restore) | Complete |
 | 118 | Auto-save for edit modal | Planned |
@@ -601,3 +604,47 @@ Send WordPress blog posts to mailing list subscribers via SendGrid. Two formats:
 
 **UI Strings:**
 All UI strings in `stats/config.js` under `strings.newsletter` (no hardcoded text)
+
+---
+
+## Issue #133: Custom Open Tracking Pixel
+
+### Problem
+
+SendGrid's open tracking is unreliable - events aren't reaching our webhook. Click tracking works fine.
+
+### Solution
+
+Implement our own tracking pixel for **opens only**. Keep SendGrid for clicks.
+
+### Architecture
+
+1. `send-newsletter` creates `newsletter_sends` record FIRST (status='pending')
+2. Email HTML includes tracking pixel with `send_id` + encoded `email`
+3. After SendGrid send, update status to 'sent'
+4. When recipient opens email, their client loads tracking pixel
+5. `track-open` function logs open + sends notification
+
+### Tracking Pixel URL
+
+```
+https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s={send_id}&e={base64_email}
+```
+
+Each recipient gets unique URL via SendGrid substitution tags (`{{TRACKING_EMAIL}}`).
+
+### Files
+
+| File | Action |
+|------|--------|
+| `supabase/functions/track-open/index.ts` | CREATE - Return 1x1 GIF, log open, notify |
+| `supabase/functions/_shared/notification-utils.ts` | CREATE - Shared sendNotification() |
+| `supabase/functions/_shared/email-utils.ts` | MODIFY - Add tracking pixel |
+| `supabase/functions/send-newsletter/index.ts` | MODIFY - Create send record first |
+| `supabase/functions/newsletter-webhook/index.ts` | MODIFY - Use shared notification utils |
+
+### Limitations
+
+- Gmail caches images (repeated opens not tracked)
+- Apple Mail may pre-load (false positives)
+- ~40-60% accuracy typical

@@ -60,7 +60,7 @@ serve(async (req) => {
         // Get post content
         const { data: post, error: postError } = await supabase
             .from('blog_posts')
-            .select('title, content, url')
+            .select('title, content, url, published_at')
             .eq('post_id', post_id)
             .single()
 
@@ -169,7 +169,7 @@ serve(async (req) => {
         // Build email HTML with tracking pixel (if sendId available)
         console.log('DEBUG: sendId before buildEmailHtml:', sendId, '| test_only:', test_only)
         const isSummary = format === 'summary'
-        const htmlContent = await buildEmailHtml(emailContent, post.url, config, isSummary, intro_text, sendId)
+        const htmlContent = await buildEmailHtml(emailContent, post.url, config, isSummary, intro_text, sendId, post.published_at)
         console.log('DEBUG: HTML includes tracking pixel:', htmlContent.includes('track-open'))
 
         // Save HTML content to send record for debugging

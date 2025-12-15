@@ -225,7 +225,8 @@ fl-domain-site/
 │   │   ├── send-newsletter/          # SendGrid email sending
 │   │   ├── generate-newsletter-summary/  # AI excerpt generation
 │   │   ├── preview-newsletter-content/   # HTML processing for email
-│   │   └── newsletter-webhook/       # SendGrid event tracking
+│   │   ├── newsletter-webhook/       # SendGrid click/bounce tracking
+│   │   └── track-open/               # Custom open tracking pixel
 │   └── migrations/         # Database migrations
 │
 ├── tests/                  # Test suite
@@ -362,4 +363,5 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | `send-newsletter` | API call | Send newsletters via SendGrid |
 | `generate-newsletter-summary` | API call | Gemini 3.5 Pro AI excerpt generation |
 | `preview-newsletter-content` | API call | Server-side HTML processing for email |
-| `newsletter-webhook` | SendGrid events | Open/click/bounce tracking |
+| `newsletter-webhook` | SendGrid events | Click/bounce tracking |
+| `track-open` | Email pixel | Custom open tracking with notifications |
