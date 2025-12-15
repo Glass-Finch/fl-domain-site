@@ -124,7 +124,10 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('subscriberList');
-            expect(list.innerHTML).toContain('(Test User)');
+            // Find the name span element (muted text after email)
+            const nameSpan = list.querySelector('.text-xs.text-dark-muted');
+            expect(nameSpan).toBeTruthy();
+            expect(nameSpan.textContent).toBe('(Test User)');
         });
 
         it('shows remove button with correct data-subscriber-id', async () => {
@@ -192,8 +195,12 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('newsletterPostsList');
-            expect(list.innerHTML).toContain('Test Post 1');
-            expect(list.innerHTML).toContain('Test Post 2');
+            // Query post title elements specifically
+            const postTitles = list.querySelectorAll('.text-sm.text-dark-text');
+            const titles = Array.from(postTitles).map(el => el.textContent);
+            expect(titles.some(t => t.includes('Test Post 1'))).toBe(true);
+            expect(titles.some(t => t.includes('Test Post 2'))).toBe(true);
+            expect(postTitles.length).toBe(2); // Exactly 2 posts
         });
 
         it('shows Preview button for each post', async () => {
@@ -209,8 +216,12 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('newsletterPostsList');
-            expect(list.innerHTML).toContain('openNewsletterPreview(1)');
-            expect(list.innerHTML).toContain(STRINGS.preview);
+            // Find actual button elements with onclick handlers
+            const buttons = list.querySelectorAll('button');
+            expect(buttons.length).toBe(2); // One button per post
+            // Verify first button calls correct function with post_id
+            expect(buttons[0].getAttribute('onclick')).toBe('openNewsletterPreview(1)');
+            expect(buttons[0].textContent.trim()).toBe(STRINGS.preview);
         });
     });
 
@@ -251,7 +262,10 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('newsletterSendHistory');
-            expect(list.innerHTML).toContain('text-brand-green');
+            // Find the status span element with green color for 'sent' status
+            const statusSpan = list.querySelector('.text-brand-green');
+            expect(statusSpan).toBeTruthy();
+            expect(statusSpan.textContent).toBe('sent');
         });
 
         it('shows scheduled status for unsent newsletters', async () => {
@@ -267,7 +281,10 @@ describe('Newsletter Module', () => {
             await newsletter.init();
 
             const list = document.getElementById('newsletterSendHistory');
-            expect(list.innerHTML).toContain(STRINGS.scheduledStatus);
+            // Find the orange status span for scheduled newsletters
+            const scheduledSpan = list.querySelector('.text-brand-orange');
+            expect(scheduledSpan).toBeTruthy();
+            expect(scheduledSpan.textContent).toBe('scheduled');
         });
     });
 
@@ -336,15 +353,37 @@ describe('Newsletter Module', () => {
 
     describe('sendNewsletterRequest validation', () => {
         it('shows error toast for missing subject', async () => {
+            // Mock config with test_email so sendTestNewsletter can run
+            global.fetch = vi.fn((url) => {
+                if (url.includes('app_settings')) {
+                    return Promise.resolve({
+                        ok: true,
+                        json: () => Promise.resolve([{ setting_value: { test_email: 'test@test.com' } }])
+                    });
+                }
+                if (url.includes('blog_posts')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_POSTS) });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.init();
+
+            // Open preview to set currentPreviewPost
+            await newsletter.openNewsletterPreview(1);
+
+            // Clear subject to test validation
             document.getElementById('newsletterSubject').value = '';
+            document.getElementById('newsletterSchedule').value = ''; // No schedule
 
-            // We need to mock the internal function access
-            // For now, test the exported sendNewsletter which calls sendNewsletterRequest
-            await newsletter.sendNewsletter();
+            await newsletter.sendTestNewsletter();
 
-            // This won't reach subject validation because subscribers is empty
-            // The test confirms the validation flow exists
-            expect(window.showToast).toHaveBeenCalled();
+            // Should show error for missing subject (not warning for no recipients)
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.enterSubject, 'error');
         });
 
         it('shows warning toast when schedule is in the past', async () => {

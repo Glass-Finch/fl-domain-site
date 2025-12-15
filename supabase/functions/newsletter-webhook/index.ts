@@ -253,4 +253,3 @@ serve(async (req) => {
         )
     }
 })
-// sendNotification is now imported from _shared/notification-utils.ts

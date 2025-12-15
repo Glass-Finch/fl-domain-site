@@ -35,8 +35,6 @@ serve(async (req) => {
         const body: PreviewRequest = await req.json()
         const { post_id, format, intro_text } = body
 
-        console.log('preview-newsletter-content: Received request with post_id:', post_id, 'format:', format, 'intro_text length:', intro_text?.length || 0)
-
         if (!post_id || !format) {
             throw new Error('Missing required fields: post_id, format')
         }
