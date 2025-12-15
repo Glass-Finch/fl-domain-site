@@ -5,12 +5,24 @@ import { state } from './utils.js';
 import { isMobile } from './table-utils.js';
 import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import supabaseConfig from '../../js/supabase-config.js';
+import DASHBOARD_CONFIG from '../config.js';
+
+// UI strings from config
+const STRINGS = DASHBOARD_CONFIG.strings;
 
 // Store all posts for reference
 let allPosts = [];
 let currentEditPostId = null;
 let blogConfig = null;
 let isLoading = false;
+
+// Pipeline state
+let currentPipelinePostId = null;
+let currentPipelineStep = null;
+let pendingPipelineRequests = new Map(); // Track background requests
+let isPipelineProcessing = false; // Global processing flag
+let lastPipelineContext = null; // Saved context for retry { postId, step, feedback, chainSteps }
+let pipelineAbortController = null; // For cancelling fetch requests
 
 // Quill editor instance
 let quillEditor = null;
@@ -31,6 +43,20 @@ const MAX_TITLE_LENGTH = 40;
 const MAX_PREVIEW_LENGTH_DESKTOP = 60;
 const MAX_PREVIEW_LENGTH_MOBILE = 100;
 
+// Reusable SVG icons
+const ICONS = {
+    spinner: `<svg class="w-4 h-4 animate-spin text-dark-muted" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+    </svg>`,
+    checkmark: `<svg class="w-4 h-4 text-brand-green" fill="currentColor" viewBox="0 0 20 20">
+        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+    </svg>`,
+    error: `<svg class="w-4 h-4 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+    </svg>`
+};
+
 /**
  * Create a status badge HTML for post visibility
  * @param {boolean} visible - Whether the post is published
@@ -38,8 +64,8 @@ const MAX_PREVIEW_LENGTH_MOBILE = 100;
  */
 function createStatusBadge(visible) {
     return visible
-        ? '<span class="px-2 py-1 text-xs bg-brand-green bg-opacity-20 text-brand-green rounded-full">Published</span>'
-        : '<span class="px-2 py-1 text-xs bg-brand-orange bg-opacity-20 text-brand-orange rounded-full">Pending</span>';
+        ? `<span class="px-2 py-1 text-xs bg-brand-green bg-opacity-20 text-brand-green rounded-full">${STRINGS.status.published}</span>`
+        : `<span class="px-2 py-1 text-xs bg-brand-orange bg-opacity-20 text-brand-orange rounded-full">${STRINGS.status.pending}</span>`;
 }
 
 /**
@@ -63,10 +89,7 @@ export async function loadFootballBlogData() {
             <tr>
                 <td colspan="6" class="px-6 py-8 text-center text-dark-muted">
                     <div class="flex items-center justify-center space-x-2">
-                        <svg class="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
+                        ${ICONS.spinner}
                         <span>Loading posts...</span>
                     </div>
                 </td>
@@ -104,6 +127,7 @@ export async function loadFootballBlogData() {
 
         // Setup modal listeners (once)
         setupModalListeners();
+        setupPipelineModalListeners();
 
     } catch (error) {
         console.error('Error loading football blog data:', error);
@@ -177,8 +201,11 @@ function displayPostsTable(posts) {
                         Edit
                     </button>
                     <button onclick="deletePost(${post.id})" class="px-3 py-1 text-sm bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded transition-all">
-                        Delete
+                        ×
                     </button>
+                </div>
+                <div class="flex items-center space-x-2 pt-2">
+                    ${createPipelineButtonsHtml(post.id, true)}
                 </div>
             `;
             container.appendChild(card);
@@ -199,7 +226,7 @@ function displayPostsTable(posts) {
                 <td class="px-4 py-3 text-sm text-dark-text cursor-pointer hover:text-brand-purple transition-colors" title="${escapeHtml(post.title)}" onclick="openEditModal(${post.id})">${escapeHtml(truncatedTitle)}</td>
                 <td class="px-4 py-3 text-sm text-dark-muted cursor-pointer hover:text-dark-text transition-colors" title="${escapeHtml(post.preview || '')}" onclick="openEditModal(${post.id})">${escapeHtml(truncatedPreview)}</td>
                 <td class="px-4 py-3 text-sm text-dark-muted">${dateStr}</td>
-                <td class="px-4 py-3 text-center text-sm text-dark-muted">${post.version || 1}</td>
+                <td class="px-4 py-3 text-center text-sm text-dark-muted">v${post.version || 1}</td>
                 <td class="px-4 py-3 text-center">
                     <div class="flex items-center justify-center space-x-1">
                         <button onclick="toggleVisibility(${post.id}, ${post.visible})" class="px-2 py-1 text-xs ${post.visible ? 'bg-brand-orange/20 text-brand-orange hover:bg-brand-orange/30' : 'bg-brand-green/20 text-brand-green hover:bg-brand-green/30'} rounded transition-all" title="${post.visible ? 'Hide post' : 'Approve post'}">
@@ -208,6 +235,7 @@ function displayPostsTable(posts) {
                         <button onclick="openEditModal(${post.id})" class="px-2 py-1 text-xs bg-dark-border hover:bg-dark-elevated text-white rounded transition-all" title="Edit post">
                             Edit
                         </button>
+                        ${createPipelineButtonsHtml(post.id, false)}
                         <button onclick="deletePost(${post.id})" class="px-2 py-1 text-xs bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded transition-all" title="Delete post">
                             ×
                         </button>
@@ -234,13 +262,13 @@ export async function toggleVisibility(postId, currentVisible) {
         await loadFootballBlogData();
     } catch (error) {
         console.error('Error toggling visibility:', error);
-        alert('Failed to update post visibility');
+        alert(STRINGS.blog.visibilityFailed);
     }
 }
 
 // Delete post with confirmation
 export async function deletePost(postId) {
-    if (!confirm('Are you sure you want to delete this post? This cannot be undone.')) {
+    if (!confirm(STRINGS.blog.deleteConfirm)) {
         return;
     }
 
@@ -256,7 +284,7 @@ export async function deletePost(postId) {
         await loadFootballBlogData();
     } catch (error) {
         console.error('Error deleting post:', error);
-        alert('Failed to delete post');
+        alert(STRINGS.blog.deleteFailed);
     }
 }
 
@@ -269,10 +297,7 @@ export async function generateNewPost() {
         // Show loading state
         btn.disabled = true;
         btn.innerHTML = `
-            <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
+            ${ICONS.spinner}
             <span>Generating... (30-60s)</span>
         `;
 
@@ -292,15 +317,15 @@ export async function generateNewPost() {
         if (result.status === 'created' || result.post) {
             // Reload data to show new post
             await loadFootballBlogData();
-            alert('Post generated successfully!');
+            alert(STRINGS.blog.generateSuccess);
         } else if (result.status === 'skipped') {
-            alert(`Post generation skipped: ${result.reason || 'Unknown reason'}`);
+            alert(`${STRINGS.blog.generateSkipped}: ${result.reason || 'Unknown reason'}`);
         } else {
             throw new Error(result.error || 'Unknown error');
         }
     } catch (error) {
         console.error('Error generating post:', error);
-        alert('Failed to generate post: ' + error.message);
+        alert(`${STRINGS.blog.generateFailed}: ${error.message}`);
     } finally {
         // Restore button
         btn.disabled = false;
@@ -450,6 +475,23 @@ function setupModalListeners() {
         }
     });
 
+    // Wire up pipeline buttons in edit modal
+    document.getElementById('editModalWriterBtn')?.addEventListener('click', () => {
+        const postId = currentEditPostId;
+        closeEditModal();
+        openPipelineModal(postId, 'writer');
+    });
+    document.getElementById('editModalEditorBtn')?.addEventListener('click', () => {
+        const postId = currentEditPostId;
+        closeEditModal();
+        openPipelineModal(postId, 'editor');
+    });
+    document.getElementById('editModalQaBtn')?.addEventListener('click', () => {
+        const postId = currentEditPostId;
+        closeEditModal();
+        openPipelineModal(postId, 'qa');
+    });
+
     modal.dataset.listenersAttached = 'true';
 }
 
@@ -480,7 +522,7 @@ export async function savePost() {
 
     } catch (error) {
         console.error('Error saving post:', error);
-        alert('Failed to save post');
+        alert(STRINGS.blog.saveFailed);
     }
 }
 
@@ -582,7 +624,7 @@ async function updateBlogConfig(path, value) {
 
     } catch (error) {
         console.error('Error updating config:', error);
-        alert('Failed to save setting');
+        alert(STRINGS.blog.settingFailed);
     }
 }
 
@@ -594,6 +636,436 @@ function showSaveSuccess() {
     setTimeout(() => {
         panel.style.backgroundColor = '';
     }, 500);
+}
+
+// ============================================================================
+// Pipeline Modal Functions
+// ============================================================================
+
+const STEP_LABELS = {
+    writer: 'Writer',
+    editor: 'Editor',
+    qa: 'QA'
+};
+
+const STEP_COLORS = {
+    writer: 'text-brand-purple',
+    editor: 'text-brand-blue',
+    qa: 'text-brand-green'
+};
+
+const STEP_BG_STYLES = {
+    writer: 'bg-brand-purple/20 text-brand-purple hover:bg-brand-purple/30',
+    editor: 'bg-brand-blue/20 text-brand-blue hover:bg-brand-blue/30',
+    qa: 'bg-brand-green/20 text-brand-green hover:bg-brand-green/30'
+};
+
+/**
+ * Generate pipeline button HTML for a post
+ * @param {number} postId - Post ID
+ * @param {boolean} isMobile - Whether to use mobile-friendly labels
+ * @returns {string} HTML string for pipeline buttons
+ */
+export function createPipelineButtonsHtml(postId, isMobile) {
+    const sizeClass = isMobile
+        ? 'flex-1 px-3 py-1 text-sm'
+        : 'px-2 py-1 text-xs';
+    const labels = isMobile
+        ? STEP_LABELS
+        : { writer: 'W', editor: 'E', qa: 'Q' };
+
+    return ['writer', 'editor', 'qa'].map(step => `
+        <button onclick="openPipelineModal(${postId}, '${step}')" class="${sizeClass} ${STEP_BG_STYLES[step]} rounded transition-all" title="Send to ${STEP_LABELS[step]}">
+            ${labels[step]}
+        </button>
+    `).join('');
+}
+
+
+/**
+ * Disable/enable all pipeline buttons globally
+ */
+function setPipelineButtonsDisabled(disabled) {
+    isPipelineProcessing = disabled;
+    // Disable buttons in table rows and cards
+    document.querySelectorAll('[onclick^="openPipelineModal"]').forEach(btn => {
+        btn.disabled = disabled;
+        btn.classList.toggle('opacity-50', disabled);
+        btn.classList.toggle('pointer-events-none', disabled);
+    });
+    // Disable buttons in edit modal
+    ['editModalWriterBtn', 'editModalEditorBtn', 'editModalQaBtn'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) {
+            btn.disabled = disabled;
+            btn.classList.toggle('opacity-50', disabled);
+        }
+    });
+}
+
+/**
+ * Open pipeline modal for a specific post and step
+ */
+export function openPipelineModal(postId, step) {
+    // Block if already processing
+    if (isPipelineProcessing) {
+        showToast(STRINGS.pipeline.busy, 'info');
+        return;
+    }
+
+    const post = allPosts.find(p => p.id === postId);
+    if (!post) return;
+
+    currentPipelinePostId = postId;
+    currentPipelineStep = step;
+
+    // Set modal title and post info
+    document.getElementById('pipelinePostTitle').textContent = truncateText(post.title, 50);
+    const stepSpan = document.getElementById('pipelineCurrentStep');
+    stepSpan.textContent = STEP_LABELS[step];
+    // Update color to match step
+    stepSpan.className = STEP_COLORS[step];
+
+    // Reset form
+    document.getElementById('pipelineFeedback').value = '';
+    document.getElementById('chainEditor').checked = false;
+    document.getElementById('chainQa').checked = false;
+
+    // Show/hide chaining options based on selected step
+    const chainingSection = document.getElementById('chainingSection');
+    const chainEditorContainer = document.getElementById('chainEditorContainer');
+    const chainQaContainer = document.getElementById('chainQaContainer');
+
+    // Hide entire chaining section if QA (nothing to chain to)
+    chainingSection.classList.toggle('hidden', step === 'qa');
+    chainEditorContainer.classList.toggle('hidden', step === 'editor' || step === 'qa');
+    chainQaContainer.classList.toggle('hidden', step === 'qa');
+
+    // Reset progress area
+    document.getElementById('pipelineProgress').classList.add('hidden');
+    document.getElementById('pipelineProgressSteps').innerHTML = '';
+
+    // Show submit button
+    const submitBtn = document.getElementById('pipelineSubmitBtn');
+    submitBtn.classList.remove('hidden');
+    submitBtn.disabled = false;
+
+    // Show modal
+    document.getElementById('pipelineModal').classList.remove('hidden');
+}
+
+/**
+ * Close pipeline modal
+ */
+export function closePipelineModal() {
+    const modal = document.getElementById('pipelineModal');
+    modal.classList.add('hidden');
+
+    // If there's a pending request, show background toast
+    if (pendingPipelineRequests.has(currentPipelinePostId)) {
+        showToast(`${STRINGS.pipeline.background} for "${truncateText(allPosts.find(p => p.id === currentPipelinePostId)?.title || 'post', 30)}"`, 'info');
+    }
+
+    currentPipelinePostId = null;
+    currentPipelineStep = null;
+}
+
+/**
+ * Submit pipeline request
+ */
+export async function submitPipeline() {
+    if (!currentPipelinePostId || !currentPipelineStep) return;
+
+    // Prevent double-click
+    const submitBtn = document.getElementById('pipelineSubmitBtn');
+    if (submitBtn.disabled) return;
+    submitBtn.disabled = true;
+
+    const postId = currentPipelinePostId;
+    const step = currentPipelineStep;
+    const feedback = document.getElementById('pipelineFeedback').value.trim();
+
+    // Build chain steps
+    const chainSteps = [];
+    if (step === 'writer' && document.getElementById('chainEditor').checked) {
+        chainSteps.push('editor');
+    }
+    if ((step === 'writer' || step === 'editor') && document.getElementById('chainQa').checked) {
+        chainSteps.push('qa');
+    }
+
+    // Save context for retry (before clearing anything)
+    lastPipelineContext = { postId, step, feedback, chainSteps };
+
+    // Show progress area (clear any previous error panels)
+    const progressArea = document.getElementById('pipelineProgress');
+    const progressSteps = document.getElementById('pipelineProgressSteps');
+    progressArea.classList.remove('hidden');
+    // Reset to just the steps container (removes any error panels from previous attempts)
+    progressArea.innerHTML = '<div id="pipelineProgressSteps" class="space-y-1"></div>';
+    const freshProgressSteps = document.getElementById('pipelineProgressSteps');
+
+    // Hide submit button, show cancel button
+    document.getElementById('pipelineSubmitBtn').classList.add('hidden');
+    document.getElementById('pipelineCancelProcessingBtn').classList.remove('hidden');
+
+    // Disable all other pipeline buttons
+    setPipelineButtonsDisabled(true);
+
+    // Create abort controller for this request
+    pipelineAbortController = new AbortController();
+
+    // Initialize step display
+    const allSteps = [step, ...chainSteps];
+    freshProgressSteps.innerHTML = allSteps.map(s => `
+        <div id="pipelineStep_${s}" class="flex items-center space-x-2 py-2">
+            <span class="w-5 h-5 flex items-center justify-center">${ICONS.spinner}</span>
+            <span class="text-dark-muted">${STEP_LABELS[s]}</span>
+            <span id="pipelineStepSummary_${s}" class="text-xs text-dark-muted ml-2"></span>
+        </div>
+    `).join('');
+
+    // Track this request
+    pendingPipelineRequests.set(postId, { step, chainSteps, feedback });
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_FUNCTIONS_URL}/revise-seahawks-post`,
+            {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${supabaseConfig.supabaseKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    post_id: postId,
+                    step,
+                    feedback: feedback || undefined,
+                    chain_steps: chainSteps.length > 0 ? chainSteps : undefined
+                }),
+                signal: pipelineAbortController.signal
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || `HTTP ${response.status}`);
+        }
+
+        // Update step displays with results
+        if (result.steps_completed) {
+            result.steps_completed.forEach(completed => {
+                updateStepDisplay(completed.step, 'success', completed.summary);
+            });
+        }
+
+        // Show success - reset buttons
+        pendingPipelineRequests.delete(postId);
+        setPipelineButtonsDisabled(false);
+        document.getElementById('pipelineCancelProcessingBtn').classList.add('hidden');
+        document.getElementById('pipelineSubmitBtn').classList.remove('hidden');
+        document.getElementById('pipelineSubmitBtn').disabled = false;
+
+        // If modal is still open, show success state
+        if (currentPipelinePostId === postId) {
+            showToast(`${STRINGS.pipeline.success}${result.new_version}`, 'success');
+        } else {
+            // Modal was closed, show toast
+            showToast(`${STRINGS.pipeline.complete}${result.new_version}`, 'success');
+        }
+
+        // Reload posts
+        await loadFootballBlogData();
+
+    } catch (error) {
+        // Handle user cancellation
+        if (error.name === 'AbortError') {
+            console.log('Pipeline cancelled by user');
+            pendingPipelineRequests.delete(postId);
+            setPipelineButtonsDisabled(false);
+            document.getElementById('pipelineCancelProcessingBtn').classList.add('hidden');
+            document.getElementById('pipelineSubmitBtn').classList.remove('hidden');
+            document.getElementById('pipelineSubmitBtn').disabled = false;
+
+            // Update steps to show cancelled
+            allSteps.forEach(s => {
+                const stepEl = document.getElementById(`pipelineStep_${s}`);
+                const labelEl = stepEl?.querySelector('span:nth-child(2)');
+                if (stepEl && labelEl && !labelEl.classList.contains('text-brand-green')) {
+                    updateStepDisplay(s, 'error', 'Cancelled');
+                }
+            });
+
+            showToast(STRINGS.pipeline.cancelled, 'info');
+            return;
+        }
+
+        console.error('Pipeline error:', error);
+        pendingPipelineRequests.delete(postId);
+        setPipelineButtonsDisabled(false);
+        document.getElementById('pipelineCancelProcessingBtn').classList.add('hidden');
+        document.getElementById('pipelineSubmitBtn').classList.remove('hidden');
+        document.getElementById('pipelineSubmitBtn').disabled = false;
+
+        // Update all pending steps to error state (skip already-completed ones)
+        allSteps.forEach(s => {
+            const stepEl = document.getElementById(`pipelineStep_${s}`);
+            const labelEl = stepEl?.querySelector('span:nth-child(2)');
+            if (stepEl && labelEl && !labelEl.classList.contains('text-brand-green')) {
+                updateStepDisplay(s, 'error', 'Failed');
+            }
+        });
+
+        // Show error with retry
+        const progressArea = document.getElementById('pipelineProgress');
+        progressArea.innerHTML += `
+            <div class="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
+                <p class="text-red-400 text-sm">${DOMUtils.escapeHtml(error.message)}</p>
+                <button onclick="retryPipeline()" class="mt-2 px-3 py-1 text-sm bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded transition-all">
+                    Retry
+                </button>
+            </div>
+        `;
+
+        showToast(STRINGS.pipeline.failed, 'error');
+    }
+}
+
+/**
+ * Update a step's display state
+ */
+function updateStepDisplay(step, status, summary) {
+    const stepEl = document.getElementById(`pipelineStep_${step}`);
+    const summaryEl = document.getElementById(`pipelineStepSummary_${step}`);
+    if (!stepEl) return;
+
+    const iconContainer = stepEl.querySelector('span:first-child');
+    const labelEl = stepEl.querySelector('span:nth-child(2)');
+
+    if (status === 'success') {
+        iconContainer.innerHTML = ICONS.checkmark;
+        labelEl.classList.remove('text-dark-muted');
+        labelEl.classList.add('text-brand-green');
+    } else if (status === 'error') {
+        iconContainer.innerHTML = ICONS.error;
+        labelEl.classList.remove('text-dark-muted');
+        labelEl.classList.add('text-red-400');
+    }
+
+    if (summaryEl && summary) {
+        summaryEl.textContent = `— ${summary}`;
+    }
+}
+
+/**
+ * Retry the last failed pipeline request
+ */
+export function retryPipeline() {
+    // Use saved context (works even if modal was closed and reopened)
+    if (lastPipelineContext) {
+        const { postId, step, feedback, chainSteps } = lastPipelineContext;
+
+        // Restore context if needed
+        currentPipelinePostId = postId;
+        currentPipelineStep = step;
+
+        // Restore form state
+        document.getElementById('pipelineFeedback').value = feedback || '';
+        document.getElementById('chainEditor').checked = chainSteps.includes('editor');
+        document.getElementById('chainQa').checked = chainSteps.includes('qa');
+
+        // Re-run
+        submitPipeline();
+    }
+}
+
+/**
+ * Cancel the current pipeline request
+ */
+export function cancelPipeline() {
+    if (pipelineAbortController) {
+        pipelineAbortController.abort();
+        pipelineAbortController = null;
+    }
+}
+
+// ============================================================================
+// Toast Notification System
+// ============================================================================
+
+/**
+ * Show a toast notification
+ * @param {string} message - Message to display
+ * @param {string} type - 'success', 'error', or 'info'
+ */
+export function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
+    const colors = {
+        success: 'bg-brand-green/20 border-brand-green/30 text-brand-green',
+        error: 'bg-red-500/20 border-red-500/30 text-red-400',
+        info: 'bg-brand-blue/20 border-brand-blue/30 text-brand-blue'
+    };
+
+    const toast = document.createElement('div');
+    toast.className = `${colors[type]} border rounded-lg px-4 py-3 shadow-lg flex items-center justify-between space-x-3`;
+    toast.style.cssText = 'opacity: 0; transform: translateX(20px); transition: opacity 0.3s, transform 0.3s;';
+    toast.innerHTML = `
+        <span class="text-sm">${DOMUtils.escapeHtml(message)}</span>
+        <button onclick="this.parentElement.remove()" class="text-current opacity-60 hover:opacity-100">×</button>
+    `;
+
+    container.appendChild(toast);
+
+    // Trigger animation
+    requestAnimationFrame(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateX(0)';
+    });
+
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+        if (toast.parentElement) {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(20px)';
+            setTimeout(() => toast.remove(), 300);
+        }
+    }, 5000);
+}
+
+// ============================================================================
+// Setup Pipeline Modal Listeners
+// ============================================================================
+
+function setupPipelineModalListeners() {
+    const modal = document.getElementById('pipelineModal');
+    if (!modal || modal.dataset.listenersAttached) return;
+
+    // Close on backdrop click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closePipelineModal();
+        }
+    });
+
+    // Close on Escape key, submit on Enter (when not in textarea)
+    document.addEventListener('keydown', (e) => {
+        if (modal.classList.contains('hidden')) return;
+
+        if (e.key === 'Escape') {
+            closePipelineModal();
+        } else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            const submitBtn = document.getElementById('pipelineSubmitBtn');
+            if (submitBtn && !submitBtn.classList.contains('hidden') && !submitBtn.disabled) {
+                submitPipeline();
+            }
+        }
+    });
+
+    modal.dataset.listenersAttached = 'true';
 }
 
 // Expose functions globally for onclick handlers
@@ -609,3 +1081,9 @@ window.saveModelSetting = saveModelSetting;
 window.saveTemperature = saveTemperature;
 window.saveMinHours = saveMinHours;
 window.toggleEditorMode = toggleEditorMode;
+window.openPipelineModal = openPipelineModal;
+window.closePipelineModal = closePipelineModal;
+window.submitPipeline = submitPipeline;
+window.retryPipeline = retryPipeline;
+window.cancelPipeline = cancelPipeline;
+window.showToast = showToast;

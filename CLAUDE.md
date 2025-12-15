@@ -344,3 +344,114 @@ Before writing any test: **"If I completely broke this function, would this test
 ### Integration Tests Are Critical
 
 Always run `npm run test:integration` before committing Supabase changes. Unit tests mock Supabase and won't catch incorrect column names.
+
+---
+
+## Open GitHub Issues
+
+| # | Title | Status |
+|---|-------|--------|
+| 106 | Pipeline Controls (admin buttons) | Complete |
+| 116 | Version Management (diff, restore) | Planned |
+| 110 | Update prompts (Roger-first) | Separate task |
+| 104 | Refactor to TypeScript | Future |
+
+---
+
+## Issue #106: Pipeline Controls
+
+### User Stories
+
+**Quick Revision**
+- As admin, I want to click a pipeline button (W/E/Q) on any post to quickly rerun that step without feedback
+- As admin, I want the modal to show which step I selected and the post title so I know what I'm revising
+- As admin, I want to submit immediately without typing feedback for quick iterations
+
+**Detailed Feedback**
+- As admin, I want to provide specific feedback in a textarea before running a pipeline step
+- As admin, I want my feedback passed to the AI so it knows exactly what to fix
+- As admin, I want to see a summary of what the AI changed after each step completes
+
+**Chaining Steps**
+- As admin, I want optional checkboxes to chain additional steps (e.g., Writer → Editor → QA)
+- As admin, I want chaining checkboxes unchecked by default so I don't accidentally run extra steps
+- As admin, I want chaining hidden when I select QA (since QA is the final step)
+
+**Background Processing**
+- As admin, I want to close the modal while processing continues in the background
+- As admin, I want a toast notification when background processing completes
+- As admin, I want the toast to show the new version number so I know the update saved
+
+**Cancellation**
+- As admin, I want a Cancel button that stops the pipeline if I made a mistake
+- As admin, I want Cancel to be separate from Close (Close = keep running, Cancel = stop everything)
+- As admin, I want Cancel only visible during processing (not before submit)
+
+**Error Handling**
+- As admin, I want to see error details in the modal if a pipeline step fails
+- As admin, I want a Retry button that re-runs with the same settings after an error
+- As admin, I want retry to work even if I briefly closed the modal
+
+**Safety**
+- As admin, I want step progress visible so I know the pipeline is running
+- As admin, I want clear visual feedback (spinners, checkmarks) for each step's status
+- As admin, I want the UI to prevent double-submission while processing
+
+### Requirements
+- 3 buttons (Writer, Editor, QA) in both row AND expanded view
+- Optional feedback textarea
+- Chaining checkboxes (unchecked by default)
+- Step status + brief AI summary during progress
+- Toast notification if modal closed before completion
+- Manual retry on errors
+
+### Architecture
+- **Backend:** New `revise-seahawks-post` edge function
+- **UI:** Reuse existing modal/button patterns from stats dashboard
+
+### Files to Modify
+- `stats/index.html` - Pipeline modal HTML, toast container
+- `stats/js/football-blog.js` - Buttons, modal logic, toast system
+- `supabase/functions/revise-seahawks-post/index.ts` - NEW
+
+### Edge Function API
+```
+POST /revise-seahawks-post
+{
+  "post_id": 67,
+  "step": "writer",           // writer | editor | qa
+  "feedback": "Make it more chaotic",
+  "chain_steps": ["editor"]   // optional
+}
+```
+
+### Implementation (Complete)
+
+**Files Modified:**
+- `stats/index.html` - Pipeline modal, toast container
+- `stats/js/football-blog.js` - Pipeline buttons, modal logic, toast system
+- `stats/config.js` - UI strings extracted to config
+- `supabase/functions/revise-seahawks-post/index.ts` - NEW edge function
+- `tests/stats/football-blog.test.js` - Pipeline and toast tests
+
+**Key Functions:**
+- `openPipelineModal(postId, step)` - Opens modal with step pre-selected
+- `submitPipeline()` - Sends request with optional chaining
+- `cancelPipeline()` - Aborts active request
+- `showToast(message, type)` - Toast notification system
+- `createPipelineButtonsHtml(postId, isMobile)` - DRY helper for buttons
+
+---
+
+## Issue #116: Version Management
+
+### Requirements
+- Version badge in collapsed row
+- Version dropdown in expanded view
+- Side-by-side diff with jsdiff library
+- Restore with confirmation (creates new version)
+
+### Implementation
+- B1: Version display (badge + dropdown)
+- B2: History fetch + diff display
+- B3: Restore with confirmation

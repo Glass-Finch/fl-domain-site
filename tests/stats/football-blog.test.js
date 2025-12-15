@@ -67,8 +67,14 @@ vi.mock('../../shared/utils.js', () => ({
 }));
 
 vi.mock('../../js/supabase-config.js', () => ({
-    default: { supabaseKey: 'mock-key', supabaseUrl: 'https://test.supabase.co' }
+    default: { supabaseKey: 'mock-key', supabaseUrl: 'https://test.supabase.co' },
+    DASHBOARD_CONFIG: {} // Base config that stats/config.js spreads
 }));
+
+// stats/config.js imports naturally - no mock needed since we mock its dependency (supabase-config.js)
+// Import config strings for test assertions (avoids hard-coding strings in tests)
+import DASHBOARD_CONFIG from '../../stats/config.js';
+const STRINGS = DASHBOARD_CONFIG.strings;
 
 // Setup DOM
 function setupDOM() {
@@ -153,17 +159,18 @@ describe('Football Blog Module', () => {
     describe('Delete Post', () => {
         it('shows confirmation dialog', async () => {
             await footballBlog.deletePost(1);
-            expect(global.confirm).toHaveBeenCalledWith(
-                'Are you sure you want to delete this post? This cannot be undone.'
-            );
+            expect(global.confirm).toHaveBeenCalledWith(STRINGS.blog.deleteConfirm);
         });
 
         it('does not delete when cancelled', async () => {
             global.confirm = vi.fn(() => false);
+            const fromSpy = vi.spyOn(stateModule.state.supabase, 'from');
+
             await footballBlog.deletePost(1);
 
-            // Supabase delete should not be called
+            // Confirm was called but Supabase was NOT called
             expect(global.confirm).toHaveBeenCalled();
+            expect(fromSpy).not.toHaveBeenCalled();
         });
     });
 
@@ -189,6 +196,105 @@ describe('Football Blog Module', () => {
                 expect.stringContaining('generate-seahawks-post?force=true'),
                 expect.any(Object)
             );
+        });
+    });
+
+    describe('Pipeline Modal', () => {
+        beforeEach(() => {
+            // Add pipeline modal elements to DOM
+            document.body.innerHTML += `
+                <div id="pipelineModal" class="hidden">
+                    <span id="pipelineCurrentStep"></span>
+                    <span id="pipelinePostTitle"></span>
+                    <textarea id="pipelineFeedback"></textarea>
+                    <input type="checkbox" id="chainEditor">
+                    <input type="checkbox" id="chainQa">
+                    <div id="chainingSection"></div>
+                    <div id="chainEditorContainer"></div>
+                    <div id="chainQaContainer"></div>
+                    <div id="pipelineProgress" class="hidden">
+                        <div id="pipelineProgressSteps"></div>
+                    </div>
+                    <button id="pipelineSubmitBtn"></button>
+                    <button id="pipelineCancelProcessingBtn" class="hidden"></button>
+                    <button id="pipelineCloseBtn"></button>
+                </div>
+                <div id="toastContainer"></div>
+            `;
+        });
+
+        it('opens modal with correct step pre-selected', async () => {
+            await footballBlog.loadFootballBlogData();
+            footballBlog.openPipelineModal(1, 'editor');
+
+            const modal = document.getElementById('pipelineModal');
+            const stepLabel = document.getElementById('pipelineCurrentStep');
+
+            expect(modal.classList.contains('hidden')).toBe(false);
+            expect(stepLabel.textContent).toBe('Editor');
+        });
+
+        it('hides chaining options when QA selected', async () => {
+            await footballBlog.loadFootballBlogData();
+            footballBlog.openPipelineModal(1, 'qa');
+
+            const chainingSection = document.getElementById('chainingSection');
+            expect(chainingSection.classList.contains('hidden')).toBe(true);
+        });
+
+        it('closes modal and clears state', async () => {
+            await footballBlog.loadFootballBlogData();
+            footballBlog.openPipelineModal(1, 'writer');
+            footballBlog.closePipelineModal();
+
+            const modal = document.getElementById('pipelineModal');
+            expect(modal.classList.contains('hidden')).toBe(true);
+        });
+    });
+
+    describe('Toast System', () => {
+        beforeEach(() => {
+            if (!document.getElementById('toastContainer')) {
+                document.body.innerHTML += '<div id="toastContainer"></div>';
+            }
+        });
+
+        it('shows toast with correct message', () => {
+            footballBlog.showToast('Test message', 'success');
+
+            const container = document.getElementById('toastContainer');
+            expect(container.children.length).toBe(1);
+            expect(container.innerHTML).toContain('Test message');
+        });
+
+        it('applies correct styling for error type', () => {
+            footballBlog.showToast('Error message', 'error');
+
+            const container = document.getElementById('toastContainer');
+            const toast = container.children[0];
+            expect(toast.className).toContain('text-red-400');
+        });
+    });
+
+    describe('createPipelineButtonsHtml', () => {
+        it('generates mobile buttons with full step labels', () => {
+            const html = footballBlog.createPipelineButtonsHtml(1, true);
+
+            expect(html).toContain('Writer');
+            expect(html).toContain('Editor');
+            expect(html).toContain('QA');
+            expect(html).toContain('openPipelineModal(1,');
+        });
+
+        it('generates desktop buttons with abbreviated labels', () => {
+            const html = footballBlog.createPipelineButtonsHtml(1, false);
+
+            // Desktop uses W/E/Q instead of full names in button text
+            expect(html).toMatch(/>\s*W\s*</);
+            expect(html).toMatch(/>\s*E\s*</);
+            expect(html).toMatch(/>\s*Q\s*</);
+            // Should NOT have full labels (Writer/Editor are in title attr, not button text)
+            expect(html).not.toMatch(/>\s*Writer\s*</);
         });
     });
 });

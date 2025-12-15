@@ -2195,7 +2195,13 @@ https://www.domesticshelters.org/"></textarea>
                         </div>
 
                         <div class="flex items-center justify-between mt-6 pt-4 border-t border-dark-border">
-                            <a id="viewOnSiteLink" href="#" target="_blank" class="text-brand-blue hover:underline text-sm">View on site →</a>
+                            <div class="flex items-center space-x-2">
+                                <a id="viewOnSiteLink" href="#" target="_blank" class="text-brand-blue hover:underline text-sm">View on site →</a>
+                                <span class="text-dark-muted">|</span>
+                                <button id="editModalWriterBtn" class="px-2 py-1 text-xs bg-brand-purple/20 text-brand-purple hover:bg-brand-purple/30 rounded transition-all" title="Send to Writer">Writer</button>
+                                <button id="editModalEditorBtn" class="px-2 py-1 text-xs bg-brand-blue/20 text-brand-blue hover:bg-brand-blue/30 rounded transition-all" title="Send to Editor">Editor</button>
+                                <button id="editModalQaBtn" class="px-2 py-1 text-xs bg-brand-green/20 text-brand-green hover:bg-brand-green/30 rounded transition-all" title="Send to QA">QA</button>
+                            </div>
                             <div class="flex space-x-3">
                                 <button onclick="closeEditModal()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white rounded-lg transition-colors">Cancel</button>
                                 <button onclick="savePost()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg transition-colors">Save Changes</button>
@@ -2203,6 +2209,55 @@ https://www.domesticshelters.org/"></textarea>
                         </div>
                     </div>
                 </div>
+
+                <!-- Pipeline Modal -->
+                <div id="pipelineModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-start justify-center pt-10 overflow-y-auto">
+                    <div class="bg-dark-surface border border-dark-border rounded-xl max-w-lg w-full mx-4 p-6 my-10">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-lg font-semibold text-white">Send to <span id="pipelineCurrentStep" class="text-brand-purple">Writer</span></h3>
+                                <p id="pipelinePostTitle" class="text-sm text-dark-muted truncate"></p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <!-- Feedback textarea -->
+                            <div>
+                                <label class="block text-sm text-dark-muted mb-1">Feedback (optional)</label>
+                                <textarea id="pipelineFeedback" rows="3" placeholder="Add instructions for the AI..." class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text placeholder-dark-muted focus:border-brand-purple focus:outline-none resize-none"></textarea>
+                            </div>
+
+                            <!-- Chaining options -->
+                            <div id="chainingSection" class="space-y-2">
+                                <label class="block text-sm text-dark-muted mb-1">Continue to:</label>
+                                <div id="chainEditorContainer" class="flex items-center space-x-2">
+                                    <input type="checkbox" id="chainEditor" class="w-4 h-4 rounded border-dark-border bg-dark-elevated text-brand-purple focus:ring-brand-purple">
+                                    <label for="chainEditor" class="text-sm text-dark-text">Editor</label>
+                                </div>
+                                <div id="chainQaContainer" class="flex items-center space-x-2">
+                                    <input type="checkbox" id="chainQa" class="w-4 h-4 rounded border-dark-border bg-dark-elevated text-brand-purple focus:ring-brand-purple">
+                                    <label for="chainQa" class="text-sm text-dark-text">QA</label>
+                                </div>
+                            </div>
+
+                            <!-- Progress area (hidden until submit) -->
+                            <div id="pipelineProgress" class="hidden border-t border-dark-border pt-4 mt-4">
+                                <div id="pipelineProgressSteps" class="space-y-1">
+                                    <!-- Steps will be populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-dark-border">
+                            <button id="pipelineCancelProcessingBtn" onclick="cancelPipeline()" class="hidden px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors">Cancel</button>
+                            <button id="pipelineCloseBtn" onclick="closePipelineModal()" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-white rounded-lg transition-colors">Close</button>
+                            <button id="pipelineSubmitBtn" onclick="submitPipeline()" class="px-4 py-2 bg-brand-purple hover:bg-purple-600 text-white font-medium rounded-lg transition-colors">Submit</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Toast Container -->
+                <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
             </main>
         </div>
     </div>
