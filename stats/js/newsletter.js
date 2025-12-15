@@ -81,12 +81,30 @@ function setButtonLoading(selector, loadingText) {
 }
 
 /**
+ * Throw an error if response is not ok
+ * @param {Response} response - Fetch response
+ * @param {string} [context] - Optional context for error message
+ */
+async function throwIfNotOk(response, context = '') {
+    if (!response.ok) {
+        let errorMsg = `HTTP ${response.status}`;
+        try {
+            const error = await response.json();
+            errorMsg = error.message || error.error || errorMsg;
+        } catch {
+            // Response wasn't JSON, use status code
+        }
+        throw new Error(context ? `${context}: ${errorMsg}` : errorMsg);
+    }
+}
+
+/**
  * Safely format a date string, returning fallback if invalid
  * @param {string|null} dateString - ISO date string
  * @param {boolean} includeTime - Include time in output
  * @returns {string}
  */
-function formatDate(dateString, includeTime = false) {
+export function formatDate(dateString, includeTime = false) {
     if (!dateString) return STRINGS.notAvailable;
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return STRINGS.notAvailable;
@@ -132,7 +150,7 @@ async function loadConfig() {
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config&select=setting_value`,
             { headers: getSupabaseHeaders() }
         );
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        await throwIfNotOk(response);
         const data = await response.json();
         if (data.length > 0) {
             newsletterConfig = data[0].setting_value;
@@ -187,14 +205,7 @@ export async function saveNewsletterSetting(key, value) {
  * Save all newsletter settings at once
  */
 export async function saveAllNewsletterSettings() {
-    const saveBtn = document.querySelector('button[onclick="saveAllNewsletterSettings()"]');
-    const originalText = saveBtn?.textContent || STRINGS.saveSettings;
-
-    // Show loading state
-    if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = STRINGS.savingSettings;
-    }
+    const { restore } = setButtonLoading('button[onclick="saveAllNewsletterSettings()"]', STRINGS.savingSettings);
 
     // Collect all values from form
     for (const [elementId, configKey] of Object.entries(SETTINGS_FIELD_MAP)) {
@@ -221,22 +232,14 @@ export async function saveAllNewsletterSettings() {
             }
         );
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            console.error('Save response error:', response.status, errorText);
-            throw new Error(`HTTP ${response.status}: ${errorText}`);
-        }
+        await throwIfNotOk(response, 'Save failed');
 
         showToast(STRINGS.saved, 'success');
     } catch (error) {
         console.error('Failed to save newsletter settings:', error);
         showToast(STRINGS.saveFailed + ': ' + error.message, 'error');
     } finally {
-        // Restore button state
-        if (saveBtn) {
-            saveBtn.disabled = false;
-            saveBtn.textContent = originalText;
-        }
+        restore();
     }
 }
 
@@ -254,9 +257,7 @@ async function loadSubscribers() {
             `${SUPABASE_URL}/rest/v1/newsletter_subscribers?is_active=eq.true&order=added_at.desc`,
             { headers: getSupabaseHeaders() }
         );
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         subscribers = await response.json();
         renderSubscribers();
     } catch (error) {
@@ -336,14 +337,7 @@ export async function addSubscriber() {
             }
         );
 
-        if (!response.ok) {
-            let errorMsg = `HTTP ${response.status}`;
-            try {
-                const error = await response.json();
-                errorMsg = error.message || errorMsg;
-            } catch (e) { /* Non-JSON error response */ }
-            throw new Error(errorMsg);
-        }
+        await throwIfNotOk(response);
 
         emailInput.value = '';
         nameInput.value = '';
@@ -373,9 +367,7 @@ export async function removeSubscriber(id) {
                 body: JSON.stringify({ is_active: false })
             }
         );
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         await loadSubscribers();
     } catch (error) {
         console.error('Failed to remove subscriber:', error);
@@ -471,9 +463,7 @@ async function loadSendHistory() {
             `${SUPABASE_URL}/rest/v1/newsletter_sends?select=*,blog_posts(title)&order=created_at.desc&limit=10`,
             { headers: getSupabaseHeaders() }
         );
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         sendHistory = await response.json();
         renderSendHistory();
     } catch (error) {
@@ -636,9 +626,7 @@ async function loadRecentOpens() {
             `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc&limit=20`,
             { headers: getSupabaseHeaders() }
         );
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         recentOpens = await response.json();
         renderRecentOpens();
     } catch (error) {
@@ -689,9 +677,7 @@ async function loadRecentClicks() {
             `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc&limit=20`,
             { headers: getSupabaseHeaders() }
         );
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         recentClicks = await response.json();
         renderRecentClicks();
     } catch (error) {
@@ -860,9 +846,7 @@ async function updatePreviewContent() {
                 }
             );
 
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
+            await throwIfNotOk(response);
             const result = await response.json();
             if (result.summary) {
                 cachedSummary = result.summary;
@@ -897,9 +881,7 @@ async function updatePreviewContent() {
             }
         );
 
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         const result = await response.json();
         if (result.processed_html) {
             cachedPreviewHtml = result.processed_html;
@@ -1027,9 +1009,7 @@ export async function regenerateSummary() {
             }
         );
 
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         const result = await response.json();
         if (result.summary) {
             cachedSummary = result.summary;
@@ -1134,9 +1114,7 @@ async function sendNewsletterRequest(testOnly) {
             }
         );
 
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        await throwIfNotOk(response);
         const result = await response.json();
 
         if (result.status === 'sent' || result.status === 'test_sent' || result.status === 'scheduled') {
@@ -1154,6 +1132,67 @@ async function sendNewsletterRequest(testOnly) {
         if (activeBtn) {
             activeBtn.disabled = false;
             activeBtn.textContent = originalText;
+        }
+    }
+}
+
+/**
+ * Process queued notification batches manually
+ * Calls the process-notification-batches edge function
+ */
+export async function processNotificationBatches() {
+    const btn = document.getElementById('processNotificationsBtn');
+    const status = document.getElementById('notificationQueueStatus');
+    const originalText = btn?.textContent || STRINGS.processNotifications;
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = STRINGS.processingBatches;
+    }
+    if (status) {
+        status.textContent = '';
+    }
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/functions/v1/process-notification-batches`,
+            {
+                method: 'POST',
+                headers: getSupabaseHeaders(true),
+                body: JSON.stringify({})
+            }
+        );
+
+        await throwIfNotOk(response);
+
+        const result = await response.json();
+
+        if (result.status === 'ok') {
+            const msg = result.processed === 0
+                ? STRINGS.noQueuedNotifications
+                : STRINGS.processedEvents.replace('{processed}', result.processed).replace('{batches}', result.batches_sent);
+            showToast(msg, 'success');
+            if (status) {
+                status.textContent = msg;
+            }
+        } else if (result.status === 'skipped') {
+            showToast(result.reason || STRINGS.skipped, 'info');
+            if (status) {
+                status.textContent = result.reason || STRINGS.skipped;
+            }
+        } else {
+            throw new Error(result.error || STRINGS.unknownError);
+        }
+    } catch (error) {
+        console.error('Failed to process notification batches:', error);
+        showToast(STRINGS.processFailedPrefix + error.message, 'error');
+        if (status) {
+            status.textContent = 'Error: ' + error.message;
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = originalText;
         }
     }
 }

@@ -13,8 +13,8 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { sendNotification, type SendDetails } from '../_shared/notification-utils.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { EVENT_TYPES } from '../_shared/constants.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -92,21 +92,21 @@ serve(async (req) => {
         const shouldNotify = config.use_resend_for_notifications && config.notification_email && RESEND_API_KEY
 
         if (shouldNotify) {
-            // Get send details for notification
-            const { data: sendDetails } = await supabase
-                .from('newsletter_sends')
-                .select('subject, sent_at, recipient_count, post_id, blog_posts(title)')
-                .eq('id', sendId)
-                .single()
+            // Queue the open event for batch processing
+            // The process-notification-batches cron job will send aggregated notifications
+            const { error: queueError } = await supabase
+                .from('notification_queue')
+                .insert({
+                    event_type: EVENT_TYPES.OPEN,
+                    email: email,
+                    send_id: sendId
+                })
 
-            await sendNotification(
-                RESEND_API_KEY!,
-                config.notification_email,
-                'open',
-                [email],
-                config.from_email,
-                sendDetails as SendDetails | null
-            )
+            if (queueError) {
+                console.error('Failed to queue open notification:', queueError)
+            } else {
+                console.log('Open notification queued for batch processing')
+            }
         }
 
         return gifResponse()

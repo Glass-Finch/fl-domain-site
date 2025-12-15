@@ -8,10 +8,28 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildEmailHtml } from '../_shared/email-utils.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { SEND_STATUS } from '../_shared/constants.ts'
 
 const SENDGRID_API_KEY = Deno.env.get('SENDGRID_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+
+/**
+ * Decode HTML entities in text (for email subjects)
+ * Handles common entities like &nbsp;, &amp;, &lt;, &gt;, &quot;, &#39;
+ */
+function decodeHtmlEntities(text: string): string {
+    return text
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, code) => String.fromCharCode(parseInt(code, 16)))
+}
 
 interface SendRequest {
     post_id: number
@@ -164,11 +182,11 @@ serve(async (req) => {
                 .insert({
                     post_id: post_id,
                     format: format,
-                    subject: subject,
+                    subject: decodeHtmlEntities(subject),
                     recipient_count: recipients.length,
                     recipients: recipientEmails,
                     scheduled_for: scheduled_for || null,
-                    status: 'pending'
+                    status: SEND_STATUS.PENDING
                 })
                 .select('id')
                 .single()
@@ -211,7 +229,7 @@ serve(async (req) => {
                 name: config.from_name || 'Newsletter'
             },
             reply_to: config.reply_to ? { email: config.reply_to } : undefined,
-            subject: subject,
+            subject: decodeHtmlEntities(subject),
             content: [{ type: 'text/html', value: htmlContent }],
             tracking_settings: {
                 click_tracking: { enable: true },
@@ -245,7 +263,7 @@ serve(async (req) => {
             if (sendId) {
                 await supabase
                     .from('newsletter_sends')
-                    .update({ status: 'failed' })
+                    .update({ status: SEND_STATUS.FAILED })
                     .eq('id', sendId)
             }
             throw new Error(`SendGrid error: ${error}`)
@@ -270,7 +288,7 @@ serve(async (req) => {
                 .from('newsletter_sends')
                 .update({
                     sent_at: scheduled_for ? null : new Date().toISOString(),
-                    status: scheduled_for ? 'scheduled' : 'sent'
+                    status: scheduled_for ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT
                 })
                 .eq('id', sendId)
 
@@ -281,7 +299,7 @@ serve(async (req) => {
 
         return new Response(
             JSON.stringify({
-                status: test_only ? 'test_sent' : (scheduled_for ? 'scheduled' : 'sent'),
+                status: test_only ? SEND_STATUS.TEST_SENT : (scheduled_for ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT),
                 recipient_count: recipients.length,
                 rate_limited_count: rateLimitedCount
             }),

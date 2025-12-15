@@ -112,7 +112,15 @@ const DASHBOARD_CONFIG = {
             failedLoadDetails: 'Failed to load details',
             scheduledPrefix: 'Scheduled: ',
             openedCount: 'Opened {count}x',
-            notOpened: 'Not opened'
+            notOpened: 'Not opened',
+            // Notification batching
+            processNotifications: 'Process Queued Notifications',
+            processingBatches: 'Processing...',
+            noQueuedNotifications: 'No queued notifications',
+            processedEvents: 'Processed {processed} events, sent {batches} batch(es)',
+            skipped: 'Skipped',
+            unknownError: 'Unknown error',
+            processFailedPrefix: 'Failed to process: '
         }
     }
 };

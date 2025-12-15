@@ -189,8 +189,9 @@ Ideas identified but need review before implementing:
 | `newsletter_subscribers` | Email list subscribers |
 | `newsletter_sends` | Email send history with tracking stats |
 | `newsletter_summaries` | Cached AI summaries for posts |
-| `newsletter_opens` | Individual open events (SendGrid webhook) |
+| `newsletter_opens` | Individual open events (custom tracking pixel) |
 | `newsletter_clicks` | Individual click events (SendGrid webhook) |
+| `notification_queue` | Queued open/click events for batch notification emails |
 
 ### Edge Functions
 
@@ -206,6 +207,7 @@ Ideas identified but need review before implementing:
 | `preview-newsletter-content` | On demand | Server-side HTML processing |
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
 | `track-open` | Email pixel | Custom open tracking |
+| `process-notification-batches` | Cron (15 min) / Manual | Batch notification emails for opens/clicks |
 
 ### Key Files
 
@@ -309,6 +311,48 @@ npx supabase functions logs <function-name>
 
 Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
 
+**Logging Policy:**
+- Edge functions may log email addresses for debugging (acceptable risk for this project)
+- Webhook signature verification must fail closed (reject if key not configured)
+
+### Running Raw SQL (Cron Jobs, Schema Changes)
+
+There is NO `supabase db query` command. SQL must be run via migrations:
+
+```bash
+# 1. Create a migration file
+# File: supabase/migrations/YYYYMMDD_description.sql
+
+# 2. Push to remote database
+npx supabase db push
+
+# If you get "Remote migration versions not found" error:
+npx supabase migration repair --status reverted <migration_ids>
+```
+
+**For cron jobs (pg_cron):**
+1. Create migration file with the cron SQL
+2. Push via `npx supabase db push`
+3. Extensions like `pg_cron` and `pg_net` are already enabled
+
+Example cron migration:
+```sql
+-- Enable extensions (safe to run multiple times)
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+
+-- Create function to invoke edge function
+CREATE OR REPLACE FUNCTION my_cron_function() RETURNS void ...
+
+-- Schedule the job
+SELECT cron.schedule('job-name', '*/15 * * * *', $$SELECT my_cron_function()$$);
+```
+
+**DO NOT:**
+- Try to use `supabase db query` (doesn't exist)
+- Put SQL files in `/cron/` and expect them to run automatically
+- Expect a CLI command to "deploy" cron jobs
+
 ---
 
 ## Code Style
@@ -401,11 +445,11 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 123 | Batch notification emails to prevent spam | Open |
+| 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
 | 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
-| 110 | Update prompts (Roger-first) | Separate task |
-| 104 | Refactor to TypeScript | Future |
+| 110 | Implement Roger-first principle across AI pipeline | Open |
+| 104 | Refactor codebase to TypeScript | Future |
 
 ---
 
@@ -645,3 +689,4 @@ Each recipient gets unique URL via SendGrid substitution tags (`{{TRACKING_EMAIL
 - Gmail caches images (repeated opens not tracked)
 - Apple Mail may pre-load (false positives)
 - ~40-60% accuracy typical
+

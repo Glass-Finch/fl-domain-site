@@ -98,6 +98,10 @@ Custom tracking pixel for newsletter opens (replaces SendGrid open tracking).
 
 Handles SendGrid events (clicks, bounces, unsubscribes).
 
+### process-notification-batches
+
+Sends batched notification emails for opens/clicks (runs every 15 min via pg_cron, or manually via "Process Now" button in admin dashboard).
+
 ## Database Schema
 
 ### Tables
@@ -137,6 +141,11 @@ id, post_id, summary_text, generated_at
 **newsletter_opens** / **newsletter_clicks** - Tracking events
 ```sql
 id, email, send_id, opened_at/clicked_at, user_agent, ip_address, sg_event_id, sg_timestamp
+```
+
+**notification_queue** - Queued events for batch notifications
+```sql
+id, event_type ('open'|'click'), email, send_id, url, created_at
 ```
 
 ### SQL Files

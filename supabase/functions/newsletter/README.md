@@ -39,6 +39,7 @@ Email newsletter for WordPress blog posts via SendGrid.
 | `preview-newsletter-content` | Server-side HTML processing |
 | `track-open` | Custom 1x1 pixel for open tracking |
 | `newsletter-webhook` | Handles SendGrid events |
+| `process-notification-batches` | Batched notification emails (cron/manual) |
 
 ## Database Tables
 
@@ -49,6 +50,7 @@ Email newsletter for WordPress blog posts via SendGrid.
 | `newsletter_summaries` | Cached AI summaries |
 | `newsletter_opens` | Individual open events |
 | `newsletter_clicks` | Individual click events |
+| `notification_queue` | Queued events for batch notifications |
 
 ## Config
 
@@ -73,8 +75,9 @@ SendGrid's open tracking was unreliable, so we use a custom tracking pixel:
 
 1. Each email includes a unique tracking pixel URL
 2. URL contains `send_id` + encoded `email`
-3. `track-open` function logs the open and sends notification via Resend
-4. Pixel returns 1x1 transparent GIF
+3. `track-open` function logs the open and queues notification
+4. `process-notification-batches` sends aggregated emails every 15 min (or via "Process Now" button)
+5. Pixel returns 1x1 transparent GIF
 
 **Limitations:**
 - Gmail caches images (repeated opens not tracked)

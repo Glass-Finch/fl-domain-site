@@ -346,8 +346,9 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | `newsletter_subscribers` | Email list subscribers (email, name, is_active) |
 | `newsletter_sends` | Send history with tracking stats (opens, clicks, recipient_count) |
 | `newsletter_summaries` | Cached AI summaries per post |
-| `newsletter_opens` | Individual open events from SendGrid webhook |
+| `newsletter_opens` | Individual open events from custom tracking pixel |
 | `newsletter_clicks` | Individual click events from SendGrid webhook |
+| `notification_queue` | Queued open/click events for batch notification emails |
 
 ## Edge Functions
 
@@ -364,4 +365,5 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | `generate-newsletter-summary` | API call | Gemini 3.5 Pro AI excerpt generation |
 | `preview-newsletter-content` | API call | Server-side HTML processing for email |
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
-| `track-open` | Email pixel | Custom open tracking with notifications |
+| `track-open` | Email pixel | Custom open tracking |
+| `process-notification-batches` | Cron (15 min) / Manual | Batch notification emails for opens/clicks |
