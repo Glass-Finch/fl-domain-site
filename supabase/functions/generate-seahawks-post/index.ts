@@ -16,6 +16,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { callGemini } from '../_shared/gemini-utils.ts'
 
 // Helper: Get next category from database (data-driven selection based on deficit)
 async function getNextCategory(supabase: any, lastCategory?: string): Promise<string> {
@@ -207,63 +208,6 @@ async function callClaude(
 
     const data = await response.json()
     return data.content[0].text
-}
-
-// Helper: Call Gemini API
-async function callGemini(
-    apiKey: string,
-    systemPrompt: string,
-    userPrompt: string,
-    model: string = 'gemini-3-pro-preview',
-    temperature: number = 0.75,
-    maxTokens: number = 3000
-): Promise<string> {
-    const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-                system_instruction: {
-                    parts: [{ text: systemPrompt }]
-                },
-                contents: [
-                    {
-                        parts: [{ text: userPrompt }]
-                    }
-                ],
-                generationConfig: {
-                    temperature: temperature,
-                    maxOutputTokens: maxTokens
-                }
-            })
-        }
-    )
-
-    if (!response.ok) {
-        const error = await response.text()
-        throw new Error(`Gemini API error: ${response.status} - ${error}`)
-    }
-
-    const data = await response.json()
-
-    // Debug: log the response structure
-    console.log('Gemini API response:', JSON.stringify(data, null, 2).substring(0, 500))
-
-    // Handle various response structures
-    if (!data.candidates || data.candidates.length === 0) {
-        throw new Error(`Gemini returned no candidates: ${JSON.stringify(data)}`)
-    }
-
-    const candidate = data.candidates[0]
-    if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
-        throw new Error(`Gemini candidate has no content: ${JSON.stringify(candidate)}`)
-    }
-
-    return candidate.content.parts[0].text
 }
 
 // Helper: Search Tavily with optional domain filtering

@@ -33,6 +33,14 @@ serve(async (req) => {
             throw new Error('Missing required fields: post_id, format')
         }
 
+        // Input validation (matches send-newsletter)
+        if (typeof post_id !== 'number' || post_id <= 0) {
+            throw new Error('Invalid post_id: must be a positive number')
+        }
+        if (format !== 'full' && format !== 'summary') {
+            throw new Error('Invalid format: must be "full" or "summary"')
+        }
+
         // Get post content (include url for "Read More" link, published_at for date display)
         const { data: post, error: postError } = await supabase
             .from('blog_posts')

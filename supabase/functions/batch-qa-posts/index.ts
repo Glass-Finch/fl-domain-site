@@ -15,6 +15,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { callGemini } from '../_shared/gemini-utils.ts'
 
 // Types
 interface Post {
@@ -48,51 +49,6 @@ interface BlogConfig {
         }
         temperature: number
     }
-}
-
-// Helper: Call Gemini API for QA
-async function callGeminiForQA(
-    apiKey: string,
-    systemPrompt: string,
-    userPrompt: string,
-    model: string,
-    temperature: number
-): Promise<string> {
-    const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-                system_instruction: {
-                    parts: [{ text: systemPrompt }]
-                },
-                contents: [
-                    {
-                        parts: [{ text: userPrompt }]
-                    }
-                ],
-                generationConfig: {
-                    temperature: temperature,
-                    maxOutputTokens: 3000
-                }
-            })
-        }
-    )
-
-    if (!response.ok) {
-        const error = await response.text()
-        throw new Error(`Gemini API error: ${response.status} - ${error}`)
-    }
-
-    const data = await response.json()
-    if (!data.candidates || data.candidates.length === 0) {
-        throw new Error('Gemini returned no candidates')
-    }
-    return data.candidates[0].content.parts[0].text
 }
 
 // Helper: Call Claude API for revision
@@ -168,12 +124,13 @@ ${post.content}
 
 Check against the strict ruleset. Be thorough.`
 
-    const response = await callGeminiForQA(
+    const response = await callGemini(
         googleKey,
         systemPrompt,
         userPrompt,
         qaModel,
-        config.generation.temperature
+        config.generation.temperature,
+        3000
     )
 
     try {
