@@ -259,6 +259,11 @@ export async function buildEmailHtml(
         config.country
     ].filter(Boolean).join('<br>')
 
+    // URLs from config with fallbacks
+    const bannerImageUrl = config.banner_image_url || 'https://summersavefile.com/assets/images/summer_save_file_banner.png'
+    const bannerLinkUrl = config.banner_link_url || 'https://www.summersavefile.com/updates'
+    const unsubscribeUrl = config.unsubscribe_url || 'https://www.summersavefile.com/updates'
+
     // Using hybrid email approach for maximum compatibility
     return `
 <!DOCTYPE html>
@@ -399,8 +404,8 @@ export async function buildEmailHtml(
                     <!-- Banner -->
                     <tr>
                         <td style="padding: 0; background-color: #CAC4F8;">
-                            <a href="https://www.summersavefile.com/updates" style="display: block;">
-                                <img src="https://summersavefile.com/assets/images/summer_save_file_banner.png"
+                            <a href="${bannerLinkUrl}" style="display: block;">
+                                <img src="${bannerImageUrl}"
                                      alt="${escapeHtml(config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn and your story will continue.')}"
                                      width="600"
                                      style="display: block; width: 100%; max-width: 600px; height: auto;">
@@ -442,7 +447,7 @@ export async function buildEmailHtml(
                                     <td align="center" class="footer-text" style="font-size: 13px; color: #6b7280; line-height: 1.5;">
                                         <p style="margin: 0 0 8px 0; font-weight: 600;">${config.from_name || 'Newsletter'}</p>
                                         <p style="margin: 0 0 16px 0;">${address}</p>
-                                        <p style="margin: 0;"><a href="https://www.summersavefile.com/updates" style="color: #6b7280;">Unsubscribe</a></p>
+                                        <p style="margin: 0;"><a href="${unsubscribeUrl}" style="color: #6b7280;">Unsubscribe</a></p>
                                     </td>
                                 </tr>
                             </table>

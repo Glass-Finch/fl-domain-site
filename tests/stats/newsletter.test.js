@@ -492,4 +492,205 @@ describe('Newsletter Module', () => {
             expect(panel.classList.contains('hidden')).toBe(true);
         });
     });
+
+    describe('removeSubscriber', () => {
+        it('shows confirmation dialog before removing', async () => {
+            window.confirm = vi.fn(() => false);
+
+            await newsletter.removeSubscriber('1');
+
+            expect(window.confirm).toHaveBeenCalledWith(STRINGS.removeConfirm);
+        });
+
+        it('does not call API if user cancels confirmation', async () => {
+            global.fetch = vi.fn();
+            window.confirm = vi.fn(() => false);
+
+            await newsletter.removeSubscriber('1');
+
+            // fetch should not have been called since user cancelled
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('closeNewsletterPreview', () => {
+        it('hides modal and clears preview state', async () => {
+            const modal = document.getElementById('newsletterPreviewModal');
+
+            // First open the preview to set state
+            global.fetch = vi.fn((url) => {
+                if (url.includes('blog_posts')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_POSTS) });
+                }
+                if (url.includes('preview-newsletter-content')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve({ processed_html: '<p>Test</p>' }) });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+            });
+
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            // Open preview to show modal
+            await newsletter.openNewsletterPreview(1);
+            expect(modal.classList.contains('hidden')).toBe(false);
+
+            // Close preview
+            newsletter.closeNewsletterPreview();
+            expect(modal.classList.contains('hidden')).toBe(true);
+        });
+    });
+
+    describe('setPreviewTheme', () => {
+        beforeEach(() => {
+            document.body.innerHTML += `
+                <button id="previewLightBtn" class="bg-brand-purple text-white"></button>
+                <button id="previewDarkBtn" class="bg-dark-elevated text-dark-muted"></button>
+            `;
+        });
+
+        it('applies dark theme button styles when theme is dark', () => {
+            const darkBtn = document.getElementById('previewDarkBtn');
+            const lightBtn = document.getElementById('previewLightBtn');
+
+            newsletter.setPreviewTheme('dark');
+
+            expect(darkBtn.classList.contains('bg-brand-purple')).toBe(true);
+            expect(darkBtn.classList.contains('text-white')).toBe(true);
+            expect(lightBtn.classList.contains('bg-dark-elevated')).toBe(true);
+        });
+
+        it('applies light theme button styles when theme is light', () => {
+            // First set to dark
+            newsletter.setPreviewTheme('dark');
+
+            // Then set back to light
+            newsletter.setPreviewTheme('light');
+
+            const lightBtn = document.getElementById('previewLightBtn');
+            const darkBtn = document.getElementById('previewDarkBtn');
+
+            expect(lightBtn.classList.contains('bg-brand-purple')).toBe(true);
+            expect(darkBtn.classList.contains('bg-dark-elevated')).toBe(true);
+        });
+    });
+
+    describe('sendNewsletter', () => {
+        it('shows no recipients warning when subscriber list is empty', async () => {
+            // Mock empty subscribers
+            global.fetch = vi.fn((url) => {
+                if (url.includes('newsletter_subscribers')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.init();
+            await newsletter.sendNewsletter();
+
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.noRecipients, 'warning');
+        });
+
+        it('shows confirmation dialog with subscriber count', async () => {
+            // Mock with subscribers
+            global.fetch = vi.fn((url) => {
+                if (url.includes('newsletter_subscribers')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_SUBSCRIBERS) });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            window.confirm = vi.fn(() => false);
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            await newsletter.init();
+            await newsletter.sendNewsletter();
+
+            expect(window.confirm).toHaveBeenCalledWith(STRINGS.sendConfirm.replace('{count}', '2'));
+        });
+    });
+
+    describe('saveAllNewsletterSettings', () => {
+        beforeEach(() => {
+            document.body.innerHTML += `
+                <input id="newsletterFromName" value="Test Name" />
+                <input id="newsletterFromEmail" value="test@example.com" />
+                <input id="newsletterReplyTo" value="reply@example.com" />
+                <input id="newsletterTestEmail" value="testonly@example.com" />
+                <input id="newsletterNotificationEmail" value="notify@example.com" />
+                <input id="newsletterSubjectPrefix" value="News:" />
+                <input id="newsletterPreheader" value="Preview text" />
+                <textarea id="newsletterDefaultIntro">Default intro</textarea>
+                <input id="newsletterMinWords" type="number" value="500" />
+                <input id="newsletterMaxWords" type="number" value="750" />
+                <textarea id="newsletterSummaryPrompt">Summary prompt</textarea>
+                <input id="newsletterUseResendNotify" type="checkbox" checked />
+                <button onclick="saveAllNewsletterSettings()">Save Settings</button>
+            `;
+        });
+
+        it('collects all form field values and sends to API', async () => {
+            global.fetch = vi.fn((url, options) => {
+                if (url.includes('app_settings') && options?.method === 'PATCH') {
+                    return Promise.resolve({ ok: true });
+                }
+                if (url.includes('app_settings')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([{ setting_value: {} }]) });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            // Explicitly set checkbox checked (HTML attribute doesn't always set property)
+            const checkbox = document.getElementById('newsletterUseResendNotify');
+            if (checkbox) checkbox.checked = true;
+
+            await newsletter.saveAllNewsletterSettings();
+
+            // Find the PATCH call
+            const patchCall = global.fetch.mock.calls.find(
+                ([url, opts]) => url.includes('app_settings') && opts?.method === 'PATCH'
+            );
+            expect(patchCall).toBeTruthy();
+
+            // Verify body contains collected values
+            const body = JSON.parse(patchCall[1].body);
+            expect(body.setting_value.from_name).toBe('Test Name');
+            expect(body.setting_value.from_email).toBe('test@example.com');
+            expect(body.setting_value.summary_min_words).toBe(500);
+            expect(body.setting_value.use_resend_for_notifications).toBe(true);
+        });
+
+        it('shows success toast after saving', async () => {
+            global.fetch = vi.fn((url, options) => {
+                if (url.includes('app_settings') && options?.method === 'PATCH') {
+                    return Promise.resolve({ ok: true });
+                }
+                if (url.includes('app_settings')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([{ setting_value: {} }]) });
+                }
+                return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+            });
+
+            vi.resetModules();
+            window.showToast = vi.fn();
+            newsletter = await import('../../stats/js/newsletter.js');
+            await newsletter.init();
+
+            await newsletter.saveAllNewsletterSettings();
+
+            expect(window.showToast).toHaveBeenCalledWith(STRINGS.saved, 'success');
+        });
+    });
 });

@@ -7,6 +7,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
+import { callGemini } from '../_shared/gemini-utils.ts'
 
 const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -125,61 +126,6 @@ Extract the best ${minWords}-${maxWords} word contiguous section. Output only th
         )
     }
 })
-
-/**
- * Call Gemini API (same pattern as generate-seahawks-post)
- */
-async function callGemini(
-    apiKey: string,
-    systemPrompt: string,
-    userPrompt: string,
-    model: string = 'gemini-3-pro-preview',
-    temperature: number = 0.3,
-    maxTokens: number = 2000
-): Promise<string> {
-    const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-                system_instruction: {
-                    parts: [{ text: systemPrompt }]
-                },
-                contents: [
-                    {
-                        parts: [{ text: userPrompt }]
-                    }
-                ],
-                generationConfig: {
-                    temperature: temperature,
-                    maxOutputTokens: maxTokens
-                }
-            })
-        }
-    )
-
-    if (!response.ok) {
-        const error = await response.text()
-        throw new Error(`Gemini API error: ${response.status} - ${error}`)
-    }
-
-    const data = await response.json()
-
-    if (!data.candidates || data.candidates.length === 0) {
-        throw new Error(`Gemini returned no candidates: ${JSON.stringify(data)}`)
-    }
-
-    const candidate = data.candidates[0]
-    if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
-        throw new Error(`Gemini candidate has no content: ${JSON.stringify(candidate)}`)
-    }
-
-    return candidate.content.parts[0].text
-}
 
 /**
  * Strip HTML tags from content for AI processing

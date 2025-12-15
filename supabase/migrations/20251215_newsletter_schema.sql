@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   email TEXT UNIQUE NOT NULL,
   name TEXT,
   added_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  is_active BOOLEAN DEFAULT TRUE
+  is_active BOOLEAN DEFAULT TRUE,
+  last_email_sent_at TIMESTAMP WITH TIME ZONE  -- For rate limiting (1 email/hour)
 );
 
 -- Newsletter send history
@@ -27,6 +28,8 @@ CREATE TABLE IF NOT EXISTS newsletter_sends (
   opens INTEGER DEFAULT 0,
   clicks INTEGER DEFAULT 0,
   sendgrid_batch_id TEXT,
+  html_content TEXT,  -- Full HTML content sent to recipients for debugging
+  recipients JSONB DEFAULT '[]'::jsonb,  -- Array of recipient emails at time of send
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -74,6 +77,7 @@ CREATE TABLE IF NOT EXISTS newsletter_clicks (
 -- Subscriber indexes
 CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_email ON newsletter_subscribers(email);
 CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_active ON newsletter_subscribers(is_active);
+CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_last_sent ON newsletter_subscribers(last_email_sent_at);
 
 -- Send history indexes
 CREATE INDEX IF NOT EXISTS idx_newsletter_sends_post_id ON newsletter_sends(post_id);

@@ -401,12 +401,9 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 121 | Email Newsletter for WordPress Blog | Complete |
-| 127 | Newsletter Open Tracking Fix | Complete |
-| 133 | Custom Open Tracking Pixel | Complete |
-| 106 | Pipeline Controls (admin buttons) | Complete |
-| 116 | Version Management (diff, restore) | Complete |
+| 123 | Batch notification emails to prevent spam | Open |
 | 118 | Auto-save for edit modal | Planned |
+| 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Update prompts (Roger-first) | Separate task |
 | 104 | Refactor to TypeScript | Future |
 
