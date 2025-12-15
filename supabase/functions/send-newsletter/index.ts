@@ -216,7 +216,11 @@ serve(async (req) => {
 
         // Add scheduling if specified (convert to UNIX timestamp in seconds)
         if (scheduled_for && !test_only) {
-            const scheduledTime = Math.round(new Date(scheduled_for).getTime() / 1000)
+            const scheduledDate = new Date(scheduled_for)
+            if (isNaN(scheduledDate.getTime())) {
+                throw new Error('Invalid scheduled_for date format')
+            }
+            const scheduledTime = Math.round(scheduledDate.getTime() / 1000)
             sendgridPayload.send_at = scheduledTime
         }
 

@@ -111,8 +111,9 @@ let recentClicks = [];
  * Initialize newsletter module
  */
 export async function init() {
+    // Load config first - other functions depend on newsletterConfig
+    await loadConfig();
     await Promise.all([
-        loadConfig(),
         loadSubscribers(),
         loadPosts(),
         loadSendHistory(),
@@ -1051,8 +1052,8 @@ export async function sendNewsletter() {
  * Send newsletter request to edge function
  */
 async function sendNewsletterRequest(testOnly) {
-    const subject = document.getElementById('newsletterSubject').value;
-    const scheduleInput = document.getElementById('newsletterSchedule').value;
+    const subject = document.getElementById('newsletterSubject')?.value || '';
+    const scheduleInput = document.getElementById('newsletterSchedule')?.value || '';
     const introText = document.getElementById('newsletterIntro')?.value || '';
 
     if (!subject) {
