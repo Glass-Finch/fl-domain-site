@@ -205,14 +205,7 @@ export async function saveNewsletterSetting(key, value) {
  * Save all newsletter settings at once
  */
 export async function saveAllNewsletterSettings() {
-    const saveBtn = document.querySelector('button[onclick="saveAllNewsletterSettings()"]');
-    const originalText = saveBtn?.textContent || STRINGS.saveSettings;
-
-    // Show loading state
-    if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = STRINGS.savingSettings;
-    }
+    const { restore } = setButtonLoading('button[onclick="saveAllNewsletterSettings()"]', STRINGS.savingSettings);
 
     // Collect all values from form
     for (const [elementId, configKey] of Object.entries(SETTINGS_FIELD_MAP)) {
@@ -246,11 +239,7 @@ export async function saveAllNewsletterSettings() {
         console.error('Failed to save newsletter settings:', error);
         showToast(STRINGS.saveFailed + ': ' + error.message, 'error');
     } finally {
-        // Restore button state
-        if (saveBtn) {
-            saveBtn.disabled = false;
-            saveBtn.textContent = originalText;
-        }
+        restore();
     }
 }
 
