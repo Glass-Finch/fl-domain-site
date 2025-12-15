@@ -5,6 +5,9 @@ import { state, updateDateInputsForPeriod } from './utils.js';
 import { loadAnalyticsData } from './analytics.js';
 import DASHBOARD_CONFIG from '../config.js';
 
+// Track which sections have been initialized (for lazy loading)
+const initializedSections = new Set();
+
 export function setupNavigation() {
     // Sidebar navigation
     document.querySelectorAll('.sidebar-item').forEach(item => {
@@ -96,6 +99,14 @@ export function switchSection(section) {
     if (section === 'football-blog') {
         import('./football-blog.js').then(module => {
             module.loadFootballBlogData();
+        });
+    }
+
+    // Lazy-load visitor logs when switching to visitor-logs section (first time only)
+    if (section === 'visitor-logs' && !initializedSections.has('visitor-logs')) {
+        initializedSections.add('visitor-logs');
+        import('./visitor-logs.js').then(module => {
+            module.initializeVisitorLogs();
         });
     }
 
