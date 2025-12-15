@@ -6,7 +6,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { processWordPressContent } from '../_shared/email-utils.ts'
+import { processWordPressContent, buildEmailHtml } from '../_shared/email-utils.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
@@ -14,6 +14,7 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 interface PreviewRequest {
     post_id: number
     format: 'full' | 'summary'
+    intro_text?: string
 }
 
 const corsHeaders = {
@@ -32,16 +33,18 @@ serve(async (req) => {
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
         const body: PreviewRequest = await req.json()
-        const { post_id, format } = body
+        const { post_id, format, intro_text } = body
+
+        console.log('preview-newsletter-content: Received request with post_id:', post_id, 'format:', format, 'intro_text length:', intro_text?.length || 0)
 
         if (!post_id || !format) {
             throw new Error('Missing required fields: post_id, format')
         }
 
-        // Get post content
+        // Get post content (include url for "Read More" link)
         const { data: post, error: postError } = await supabase
             .from('blog_posts')
-            .select('title, content')
+            .select('title, content, url')
             .eq('post_id', post_id)
             .single()
 
@@ -49,9 +52,19 @@ serve(async (req) => {
             throw new Error(`Post not found: ${post_id}`)
         }
 
-        let htmlContent: string
+        // Get newsletter config for email template (footer, sender info)
+        const { data: configData } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'newsletter_config')
+            .single()
 
-        if (format === 'summary') {
+        const config = configData?.setting_value || {}
+
+        let htmlContent: string
+        const isSummary = format === 'summary'
+
+        if (isSummary) {
             // Get cached summary
             const { data: summaryData } = await supabase
                 .from('newsletter_summaries')
@@ -60,14 +73,14 @@ serve(async (req) => {
                 .single()
 
             if (summaryData?.summary_text) {
-                // Process summary for email-safe styling (same as full content)
-                htmlContent = processWordPressContent(summaryData.summary_text)
+                // Use full email template for preview (matches what's actually sent)
+                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text)
             } else {
                 throw new Error('No cached summary found. Generate summary first.')
             }
         } else {
-            // Process full content for email
-            htmlContent = processWordPressContent(post.content)
+            // Use full email template for preview (matches what's actually sent)
+            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text)
         }
 
         return new Response(

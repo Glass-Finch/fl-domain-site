@@ -6,7 +6,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { processWordPressContent } from '../_shared/email-utils.ts'
+import { buildEmailHtml } from '../_shared/email-utils.ts'
 
 const SENDGRID_API_KEY = Deno.env.get('SENDGRID_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -16,6 +16,7 @@ interface SendRequest {
     post_id: number
     format: 'full' | 'summary'
     subject: string
+    intro_text?: string
     test_only?: boolean
     test_email?: string
     scheduled_for?: string // ISO date string
@@ -41,7 +42,7 @@ serve(async (req) => {
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
         const body: SendRequest = await req.json()
-        const { post_id, format, subject, test_only, test_email, scheduled_for } = body
+        const { post_id, format, subject, intro_text, test_only, test_email, scheduled_for } = body
 
         if (!post_id || !format || !subject) {
             throw new Error('Missing required fields: post_id, format, subject')
@@ -59,7 +60,7 @@ serve(async (req) => {
         // Get post content
         const { data: post, error: postError } = await supabase
             .from('blog_posts')
-            .select('title, content, permalink')
+            .select('title, content, url')
             .eq('post_id', post_id)
             .single()
 
@@ -78,29 +79,65 @@ serve(async (req) => {
                 .single()
 
             if (summaryData?.summary_text) {
-                htmlContent = buildEmailHtml(summaryData.summary_text, post.permalink, config, true)
+                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text)
             } else {
                 throw new Error('No cached summary found. Generate summary first.')
             }
         } else {
-            htmlContent = buildEmailHtml(post.content, post.permalink, config, false)
+            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text)
         }
 
-        // Get recipients
+        // Get recipients with rate limit filtering
+        // Rate limit: no email address can receive more than 1 email per hour
+        const rateLimitMinutes = config.rate_limit_minutes || 60
+        const cutoffTime = new Date(Date.now() - rateLimitMinutes * 60 * 1000).toISOString()
+
         let recipients: { email: string; name?: string }[]
+        let rateLimitedCount = 0
+
         if (test_only && test_email) {
+            // For test sends, check if test email was recently sent to
+            const { data: testSubscriber } = await supabase
+                .from('newsletter_subscribers')
+                .select('email, name, last_email_sent_at')
+                .eq('email', test_email)
+                .single()
+
+            if (testSubscriber?.last_email_sent_at && testSubscriber.last_email_sent_at > cutoffTime) {
+                const lastSentAt = new Date(testSubscriber.last_email_sent_at)
+                const minutesAgo = Math.round((Date.now() - lastSentAt.getTime()) / 60000)
+                console.error(`Rate limit: ${test_email} was sent to ${minutesAgo} minutes ago`)
+                throw new Error(`Rate limit: ${test_email} received an email ${minutesAgo} minutes ago. Wait ${rateLimitMinutes - minutesAgo} more minutes.`)
+            }
             recipients = [{ email: test_email }]
         } else {
-            const { data: subscribers } = await supabase
+            // For production sends, filter out recently-emailed subscribers
+            const { data: allSubscribers } = await supabase
                 .from('newsletter_subscribers')
-                .select('email, name')
+                .select('email, name, last_email_sent_at')
                 .eq('is_active', true)
 
-            recipients = subscribers || []
+            const eligibleRecipients: { email: string; name?: string }[] = []
+            const rateLimitedEmails: string[] = []
+
+            for (const sub of allSubscribers || []) {
+                if (sub.last_email_sent_at && sub.last_email_sent_at > cutoffTime) {
+                    rateLimitedEmails.push(sub.email)
+                } else {
+                    eligibleRecipients.push({ email: sub.email, name: sub.name })
+                }
+            }
+
+            if (rateLimitedEmails.length > 0) {
+                console.error(`Rate limit: ${rateLimitedEmails.length} subscribers skipped (received email within ${rateLimitMinutes} minutes): ${rateLimitedEmails.join(', ')}`)
+                rateLimitedCount = rateLimitedEmails.length
+            }
+
+            recipients = eligibleRecipients
         }
 
         if (recipients.length === 0) {
-            throw new Error('No recipients to send to')
+            throw new Error(`No eligible recipients. ${rateLimitedCount > 0 ? `${rateLimitedCount} subscribers were rate-limited.` : ''}`)
         }
 
         // Build SendGrid request
@@ -142,6 +179,19 @@ serve(async (req) => {
             throw new Error(`SendGrid error: ${error}`)
         }
 
+        // Update last_email_sent_at for all recipients (for rate limiting)
+        // Do this for both test and production sends
+        const recipientEmails = recipients.map(r => r.email)
+        const { error: updateError } = await supabase
+            .from('newsletter_subscribers')
+            .update({ last_email_sent_at: new Date().toISOString() })
+            .in('email', recipientEmails)
+
+        if (updateError) {
+            console.error('Failed to update last_email_sent_at:', updateError)
+            // Don't fail - email was sent, rate limit tracking is secondary
+        }
+
         // Record send in database (unless test)
         if (!test_only) {
             const { error: insertError } = await supabase.from('newsletter_sends').insert({
@@ -163,7 +213,8 @@ serve(async (req) => {
         return new Response(
             JSON.stringify({
                 status: test_only ? 'test_sent' : (scheduled_for ? 'scheduled' : 'sent'),
-                recipient_count: recipients.length
+                recipient_count: recipients.length,
+                rate_limited_count: rateLimitedCount
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
@@ -176,201 +227,3 @@ serve(async (req) => {
         )
     }
 })
-
-/**
- * Build email HTML with proper formatting and footer
- * Handles WordPress content: figures, images, videos, captions
- */
-function buildEmailHtml(
-    content: string,
-    permalink: string | null,
-    config: any,
-    isSummary: boolean
-): string {
-    // Process WordPress content for email compatibility
-    const processedContent = processWordPressContent(content)
-
-    const readMoreLink = permalink
-        ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 32px;">
-            <tr>
-                <td style="background-color: #4F46E5; border-radius: 6px; padding: 12px 24px;">
-                    <a href="${permalink}" style="color: #ffffff; text-decoration: none; font-weight: 600; display: inline-block;">Read the full post &rarr;</a>
-                </td>
-            </tr>
-        </table>`
-        : ''
-
-    const address = [
-        config.company_address,
-        config.company_address_2,
-        [config.city, config.state, config.zip].filter(Boolean).join(', '),
-        config.country
-    ].filter(Boolean).join('<br>')
-
-    // Using hybrid email approach for maximum compatibility
-    return `
-<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="x-apple-disable-message-reformatting">
-    <meta name="color-scheme" content="light dark">
-    <meta name="supported-color-schemes" content="light dark">
-    <title>Newsletter</title>
-    <!--[if mso]>
-    <noscript>
-        <xml>
-            <o:OfficeDocumentSettings>
-                <o:PixelsPerInch>96</o:PixelsPerInch>
-            </o:OfficeDocumentSettings>
-        </xml>
-    </noscript>
-    <![endif]-->
-    <style>
-        :root {
-            color-scheme: light dark;
-            supported-color-schemes: light dark;
-        }
-        body {
-            margin: 0 !important;
-            padding: 0 !important;
-            -webkit-text-size-adjust: 100%;
-            -ms-text-size-adjust: 100%;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f4f4f5;
-        }
-        table {
-            border-spacing: 0;
-            border-collapse: collapse;
-            mso-table-lspace: 0pt;
-            mso-table-rspace: 0pt;
-        }
-        td {
-            padding: 0;
-        }
-        img {
-            border: 0;
-            height: auto;
-            line-height: 100%;
-            outline: none;
-            text-decoration: none;
-            -ms-interpolation-mode: bicubic;
-            max-width: 100% !important;
-        }
-        a {
-            color: #4F46E5;
-            text-decoration: underline;
-        }
-        /* Content styles */
-        .email-content p {
-            margin: 0 0 16px 0;
-            line-height: 1.6;
-            font-size: 16px;
-            color: #1f2937;
-        }
-        .email-content h1, .email-content h2, .email-content h3 {
-            margin: 24px 0 12px 0;
-            color: #111827;
-            line-height: 1.3;
-        }
-        .email-content h1 { font-size: 28px; }
-        .email-content h2 { font-size: 22px; }
-        .email-content h3 { font-size: 18px; }
-        /* Figure/image with caption */
-        .email-content figure {
-            margin: 24px 0;
-            padding: 0;
-        }
-        .email-content figcaption {
-            font-size: 14px;
-            color: #6b7280;
-            text-align: center;
-            margin-top: 8px;
-            font-style: italic;
-        }
-        /* Blockquote */
-        .email-content blockquote {
-            margin: 24px 0;
-            padding: 16px 24px;
-            border-left: 4px solid #4F46E5;
-            background-color: #f9fafb;
-            font-style: italic;
-        }
-        /* Video placeholder */
-        .video-placeholder {
-            background: linear-gradient(135deg, #1f2937 0%, #374151 100%);
-            border-radius: 8px;
-            padding: 40px 20px;
-            text-align: center;
-            margin: 24px 0;
-        }
-        .video-placeholder a {
-            color: #ffffff;
-            font-weight: 600;
-        }
-        /* Dark mode */
-        @media (prefers-color-scheme: dark) {
-            body, .email-wrapper { background-color: #1f2937 !important; }
-            .email-container { background-color: #111827 !important; }
-            .email-content p, .email-content li { color: #e5e7eb !important; }
-            .email-content h1, .email-content h2, .email-content h3 { color: #f9fafb !important; }
-            .email-content blockquote { background-color: #1f2937 !important; }
-            .email-content figcaption { color: #9ca3af !important; }
-            .footer-text { color: #9ca3af !important; }
-        }
-        /* Responsive */
-        @media only screen and (max-width: 600px) {
-            .email-container { width: 100% !important; padding: 16px !important; }
-            .email-content { padding: 24px 16px !important; }
-            .email-content p { font-size: 15px !important; }
-        }
-    </style>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f4f4f5;">
-    <table role="presentation" class="email-wrapper" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f5;">
-        <tr>
-            <td align="center" style="padding: 24px 16px;">
-                <!--[if mso]>
-                <table role="presentation" align="center" style="width:600px;">
-                <tr>
-                <td>
-                <![endif]-->
-                <table role="presentation" class="email-container" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                    <!-- Content -->
-                    <tr>
-                        <td class="email-content" style="padding: 32px;">
-                            ${processedContent}
-                            ${isSummary ? readMoreLink : ''}
-                        </td>
-                    </tr>
-                    <!-- Footer -->
-                    <tr>
-                        <td style="padding: 24px 32px; background-color: #f9fafb; border-top: 1px solid #e5e7eb;">
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                                <tr>
-                                    <td align="center" class="footer-text" style="font-size: 13px; color: #6b7280; line-height: 1.5;">
-                                        <p style="margin: 0 0 8px 0; font-weight: 600;">${config.from_name || 'Newsletter'}</p>
-                                        <p style="margin: 0 0 16px 0;">${address}</p>
-                                        <p style="margin: 0;"><a href="{{{unsubscribe}}}" style="color: #6b7280;">Unsubscribe</a></p>
-                                    </td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-                </table>
-                <!--[if mso]>
-                </td>
-                </tr>
-                </table>
-                <![endif]-->
-            </td>
-        </tr>
-    </table>
-</body>
-</html>
-`.trim()
-}
-
-// processWordPressContent is imported from ../\_shared/email-utils.ts
