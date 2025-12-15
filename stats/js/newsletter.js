@@ -493,19 +493,104 @@ function renderSendHistory() {
         const clicksCount = send.clicks || 0;
         const openRate = send.recipient_count > 0 ? Math.round((opensCount / send.recipient_count) * 100) : 0;
         return `
-            <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
-                <div class="flex-1 min-w-0">
-                    <div class="text-sm text-dark-text truncate">${escapeHtml(send.subject)}</div>
-                    <div class="text-xs text-dark-muted">${date} · ${send.recipient_count} ${STRINGS.recipients}</div>
+            <div class="send-history-item" data-send-id="${send.id}">
+                <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg cursor-pointer hover:bg-dark-border transition-colors" onclick="toggleSendDetails('${send.id}')">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-sm text-dark-text truncate">${escapeHtml(send.subject)}</div>
+                        <div class="text-xs text-dark-muted">${date} · ${send.recipient_count} ${STRINGS.recipients}</div>
+                    </div>
+                    <div class="flex items-center space-x-4 text-xs">
+                        <span class="${statusColor}">${send.status}</span>
+                        <span class="text-dark-muted">${opensCount} ${STRINGS.opens} (${openRate}%)</span>
+                        <span class="text-dark-muted">${clicksCount} ${STRINGS.clicks}</span>
+                        <svg class="w-4 h-4 text-dark-muted transform transition-transform send-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </div>
                 </div>
-                <div class="flex items-center space-x-4 text-xs">
-                    <span class="${statusColor}">${send.status}</span>
-                    <span class="text-dark-muted">${opensCount} ${STRINGS.opens} (${openRate}%)</span>
-                    <span class="text-dark-muted">${clicksCount} ${STRINGS.clicks}</span>
+                <div id="send-details-${send.id}" class="hidden mt-2 ml-3 pl-3 border-l-2 border-dark-border">
+                    <div class="text-xs text-dark-muted py-2">Loading...</div>
                 </div>
             </div>
         `;
     }).join('');
+}
+
+/**
+ * Toggle send details (recipient list with open status)
+ */
+async function toggleSendDetails(sendId) {
+    const detailsDiv = document.getElementById(`send-details-${sendId}`);
+    const item = detailsDiv?.closest('.send-history-item');
+    const chevron = item?.querySelector('.send-chevron');
+
+    if (!detailsDiv) return;
+
+    // Toggle visibility
+    const isHidden = detailsDiv.classList.contains('hidden');
+    detailsDiv.classList.toggle('hidden');
+    chevron?.classList.toggle('rotate-180');
+
+    // If expanding and not yet loaded, fetch the data
+    if (isHidden && detailsDiv.dataset.loaded !== 'true') {
+        await loadSendDetails(sendId, detailsDiv);
+    }
+}
+window.toggleSendDetails = toggleSendDetails;
+
+/**
+ * Load recipient details for a send
+ */
+async function loadSendDetails(sendId, detailsDiv) {
+    try {
+        // Fetch the send record (for recipients list) and opens for this send
+        const [sendResponse, opensResponse] = await Promise.all([
+            fetch(`${SUPABASE_URL}/rest/v1/newsletter_sends?id=eq.${sendId}&select=recipients`, { headers: getSupabaseHeaders() }),
+            fetch(`${SUPABASE_URL}/rest/v1/newsletter_opens?send_id=eq.${sendId}&select=email,opened_at`, { headers: getSupabaseHeaders() })
+        ]);
+
+        if (!sendResponse.ok || !opensResponse.ok) {
+            throw new Error('Failed to fetch details');
+        }
+
+        const [sendData] = await sendResponse.json();
+        const opens = await opensResponse.json();
+
+        const recipients = sendData?.recipients || [];
+        const openedEmails = new Set(opens.map(o => o.email));
+        const openTimes = Object.fromEntries(opens.map(o => [o.email, o.opened_at]));
+
+        if (recipients.length === 0) {
+            detailsDiv.innerHTML = `<div class="text-xs text-dark-muted py-2">No recipient data (older send)</div>`;
+        } else {
+            // Sort: opened first, then not opened
+            const sorted = [...recipients].sort((a, b) => {
+                const aOpened = openedEmails.has(a);
+                const bOpened = openedEmails.has(b);
+                if (aOpened && !bOpened) return -1;
+                if (!aOpened && bOpened) return 1;
+                return a.localeCompare(b);
+            });
+
+            detailsDiv.innerHTML = sorted.map(email => {
+                const opened = openedEmails.has(email);
+                const openTime = openTimes[email] ? formatDate(openTimes[email], true) : '';
+                return `
+                    <div class="flex items-center justify-between py-1 text-xs">
+                        <span class="text-dark-text truncate">${escapeHtml(email)}</span>
+                        <span class="${opened ? 'text-brand-green' : 'text-dark-muted'}">
+                            ${opened ? `✓ Opened ${openTime}` : '— Not opened'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        detailsDiv.dataset.loaded = 'true';
+    } catch (error) {
+        console.error('Failed to load send details:', error);
+        detailsDiv.innerHTML = `<div class="text-xs text-red-500 py-2">Failed to load details</div>`;
+    }
 }
 
 /**

@@ -144,6 +144,9 @@ serve(async (req) => {
         // For non-test sends, create send record FIRST to get sendId for tracking pixel
         let sendId: string | undefined
         if (!test_only) {
+            // Store recipient emails for tracking who opened/didn't open
+            const recipientEmails = recipients.map(r => r.email)
+
             const { data: sendRecord, error: sendError } = await supabase
                 .from('newsletter_sends')
                 .insert({
@@ -151,6 +154,7 @@ serve(async (req) => {
                     format: format,
                     subject: subject,
                     recipient_count: recipients.length,
+                    recipients: recipientEmails,
                     scheduled_for: scheduled_for || null,
                     status: 'pending'
                 })
