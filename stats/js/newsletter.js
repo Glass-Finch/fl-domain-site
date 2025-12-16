@@ -902,17 +902,23 @@ async function updatePreviewContent() {
 function applyPreviewTheme(container) {
     if (!cachedPreviewHtml) return;
 
+    // Use #newsletterPreviewContent scoping to avoid affecting page body (#183)
+    const scope = '#newsletterPreviewContent';
+
     if (currentPreviewTheme === 'dark') {
-        // Inject dark mode styles that override the media query
+        // Inject dark mode styles scoped to preview container only
         const darkModeStyles = `
 <style id="dark-mode-override">
-    body, .email-wrapper { background-color: #1f2937 !important; }
-    .email-container { background-color: #111827 !important; }
-    .email-content p, .email-content li { color: #e5e7eb !important; }
-    .email-content h1, .email-content h2, .email-content h3 { color: #f9fafb !important; }
-    .email-content blockquote { background-color: #1f2937 !important; }
-    .email-content figcaption { color: #9ca3af !important; }
-    .footer-text { color: #9ca3af !important; }
+    ${scope}, ${scope} .email-wrapper { background-color: #1f2937 !important; }
+    ${scope} .email-container { background-color: #111827 !important; }
+    ${scope} .email-content p, ${scope} .email-content li { color: #e5e7eb !important; }
+    ${scope} .email-content h1, ${scope} .email-content h2, ${scope} .email-content h3 { color: #f9fafb !important; }
+    ${scope} .email-content blockquote { background-color: #1f2937 !important; }
+    ${scope} .email-content figcaption { color: #9ca3af !important; }
+    ${scope} .footer-text { color: #9ca3af !important; }
+    /* Intro text fix (#184) - override hardcoded gray color */
+    ${scope} [style*="color: #4b5563"] { color: #d1d5db !important; }
+    ${scope} [style*="color: #9ca3af"] { color: #9ca3af !important; }
 </style>`;
         // Insert dark mode styles after <head>
         const htmlWithDark = cachedPreviewHtml.replace('</head>', darkModeStyles + '</head>');
@@ -925,16 +931,16 @@ function applyPreviewTheme(container) {
             previewContainer.classList.add('bg-gray-800');
         }
     } else {
-        // Inject light mode styles to override any inherited dark styles
+        // Inject light mode styles scoped to preview container only
         const lightModeStyles = `
 <style id="light-mode-override">
-    body, .email-wrapper { background-color: #ffffff !important; }
-    .email-container { background-color: #ffffff !important; }
-    .email-content p, .email-content li { color: #1f2937 !important; }
-    .email-content h1, .email-content h2, .email-content h3 { color: #111827 !important; }
-    .email-content blockquote { background-color: #f3f4f6 !important; }
-    .email-content figcaption { color: #6b7280 !important; }
-    .footer-text { color: #6b7280 !important; }
+    ${scope}, ${scope} .email-wrapper { background-color: #ffffff !important; }
+    ${scope} .email-container { background-color: #ffffff !important; }
+    ${scope} .email-content p, ${scope} .email-content li { color: #1f2937 !important; }
+    ${scope} .email-content h1, ${scope} .email-content h2, ${scope} .email-content h3 { color: #111827 !important; }
+    ${scope} .email-content blockquote { background-color: #f3f4f6 !important; }
+    ${scope} .email-content figcaption { color: #6b7280 !important; }
+    ${scope} .footer-text { color: #6b7280 !important; }
 </style>`;
         const htmlWithLight = cachedPreviewHtml.replace('</head>', lightModeStyles + '</head>');
         container.innerHTML = htmlWithLight;
