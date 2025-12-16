@@ -44,10 +44,10 @@ $$;
 SELECT cron.unschedule('process-notification-batches')
 WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'process-notification-batches');
 
--- Schedule: Every 15 minutes
+-- Schedule: Every hour (at minute 0)
 SELECT cron.schedule(
     'process-notification-batches',
-    '*/15 * * * *',
+    '0 * * * *',
     $$SELECT invoke_notification_batch_processor()$$
 );
 

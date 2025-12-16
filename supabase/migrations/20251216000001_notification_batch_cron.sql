@@ -49,9 +49,9 @@ EXCEPTION
 END;
 $$;
 
--- Schedule: Every 15 minutes
+-- Schedule: Every hour (at minute 0)
 SELECT cron.schedule(
     'process-notification-batches',
-    '*/15 * * * *',
+    '0 * * * *',
     $$SELECT invoke_notification_batch_processor()$$
 );

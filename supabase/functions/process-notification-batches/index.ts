@@ -9,7 +9,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { sendNotification, type SendDetails, type ClickInfo } from '../_shared/notification-utils.ts'
+import { sendDigest, type SendDetails, type DigestItem } from '../_shared/notification-utils.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 import { EVENT_TYPES, type EventType } from '../_shared/constants.ts'
 
@@ -23,14 +23,12 @@ interface QueuedEvent {
     email: string
     send_id: string
     url: string | null
+    event_time: string | null  // When the event actually happened
     created_at: string
 }
 
-interface BatchGroup {
-    send_id: string
-    opens: string[]
-    clicks: ClickInfo[]
-}
+// Cache for send details to avoid duplicate queries
+const sendDetailsCache = new Map<string, SendDetails | null>()
 
 serve(async (req) => {
     // Handle CORS preflight
@@ -77,86 +75,53 @@ serve(async (req) => {
 
         console.log(`Processing ${events.length} queued events`)
 
-        // Group events by send_id
-        const groups = new Map<string, BatchGroup>()
+        // Build digest items with send details
+        const digestItems: DigestItem[] = []
+        const processedIds: string[] = []
 
         for (const event of events as QueuedEvent[]) {
             const sendId = event.send_id || 'unknown'
 
-            if (!groups.has(sendId)) {
-                groups.set(sendId, { send_id: sendId, opens: [], clicks: [] })
-            }
-
-            const group = groups.get(sendId)!
-
-            if (event.event_type === EVENT_TYPES.OPEN) {
-                group.opens.push(event.email)
-            } else if (event.event_type === EVENT_TYPES.CLICK) {
-                group.clicks.push({ email: event.email, url: event.url || undefined })
-            }
-        }
-
-        console.log(`Grouped into ${groups.size} batches`)
-
-        // Process each group
-        let batchesSent = 0
-        const processedIds: string[] = []
-
-        for (const [sendId, group] of groups) {
-            // Get send details
+            // Get send details (cached)
             let sendDetails: SendDetails | null = null
-            if (sendId !== 'unknown') {
+            if (sendId !== 'unknown' && !sendDetailsCache.has(sendId)) {
                 const { data } = await supabase
                     .from('newsletter_sends')
                     .select('subject, sent_at, recipient_count, post_id, blog_posts(title)')
                     .eq('id', sendId)
                     .single()
-                sendDetails = data as SendDetails | null
+                sendDetailsCache.set(sendId, data as SendDetails | null)
             }
+            sendDetails = sendDetailsCache.get(sendId) || null
 
-            // Send opens notification if any
-            if (group.opens.length > 0) {
-                const result = await sendNotification(
-                    RESEND_API_KEY!,
-                    notificationEmail,
-                    'open',
-                    group.opens,
-                    fromEmail,
-                    sendDetails
-                )
-                if (result.success) {
-                    console.log(`Sent opens batch for ${sendId}: ${group.opens.length} opens`)
-                    batchesSent++
-                } else {
-                    console.error(`Failed to send opens batch:`, result.error)
-                }
-            }
+            digestItems.push({
+                email: event.email,
+                eventType: event.event_type === EVENT_TYPES.OPEN ? 'open' : 'click',
+                eventTime: event.event_time || event.created_at,  // Fall back to created_at if no event_time
+                url: event.url || undefined,
+                sendDetails
+            })
 
-            // Send clicks notification if any
-            if (group.clicks.length > 0) {
-                const result = await sendNotification(
-                    RESEND_API_KEY!,
-                    notificationEmail,
-                    'click',
-                    group.clicks.map(c => c.email),
-                    fromEmail,
-                    sendDetails,
-                    group.clicks
-                )
-                if (result.success) {
-                    console.log(`Sent clicks batch for ${sendId}: ${group.clicks.length} clicks`)
-                    batchesSent++
-                } else {
-                    console.error(`Failed to send clicks batch:`, result.error)
-                }
-            }
+            processedIds.push(event.id)
+        }
 
-            // Collect IDs for deletion
-            processedIds.push(...events
-                .filter((e: QueuedEvent) => (e.send_id || 'unknown') === sendId)
-                .map((e: QueuedEvent) => e.id)
+        // Send ONE consolidated digest email
+        const result = await sendDigest(
+            RESEND_API_KEY!,
+            notificationEmail,
+            digestItems,
+            fromEmail
+        )
+
+        if (!result.success) {
+            console.error('Failed to send digest:', result.error)
+            return new Response(
+                JSON.stringify({ status: 'error', error: result.error }),
+                { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
             )
         }
+
+        console.log(`Sent digest with ${digestItems.length} events`)
 
         // Delete processed events
         if (processedIds.length > 0) {
@@ -176,7 +141,7 @@ serve(async (req) => {
             JSON.stringify({
                 status: 'ok',
                 processed: events.length,
-                batches_sent: batchesSent
+                digest_sent: true
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )

@@ -206,7 +206,10 @@ serve(async (req) => {
                     event_type: EVENT_TYPES.CLICK as const,
                     email: e.email,
                     send_id: recentSendId,
-                    url: e.url || null
+                    url: e.url || null,
+                    event_time: e.timestamp
+                        ? new Date(e.timestamp * 1000).toISOString()
+                        : new Date().toISOString()
                 }))
 
                 const { error: queueError } = await supabase

@@ -207,7 +207,7 @@ Ideas identified but need review before implementing:
 | `preview-newsletter-content` | On demand | Server-side HTML processing |
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
 | `track-open` | Email pixel | Custom open tracking |
-| `process-notification-batches` | Cron (15 min) / Manual | Batch notification emails for opens/clicks |
+| `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 
 ### Key Files
 

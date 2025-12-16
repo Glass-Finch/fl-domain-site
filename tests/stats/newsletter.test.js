@@ -628,7 +628,7 @@ describe('Newsletter Module', () => {
         it('disables button and shows loading text while processing', async () => {
             // Mock slow API response
             global.fetch = vi.fn(() => new Promise(resolve => setTimeout(() => {
-                resolve({ ok: true, json: () => Promise.resolve({ status: 'ok', processed: 0, batches_sent: 0 }) });
+                resolve({ ok: true, json: () => Promise.resolve({ status: 'ok', processed: 0, digest_sent: true }) });
             }, 50)));
 
             vi.resetModules();
@@ -651,7 +651,7 @@ describe('Newsletter Module', () => {
         it('shows success message when events are processed', async () => {
             global.fetch = vi.fn(() => Promise.resolve({
                 ok: true,
-                json: () => Promise.resolve({ status: 'ok', processed: 5, batches_sent: 2 })
+                json: () => Promise.resolve({ status: 'ok', processed: 5, digest_sent: true })
             }));
 
             vi.resetModules();
@@ -673,7 +673,7 @@ describe('Newsletter Module', () => {
         it('shows no queued notifications message when queue is empty', async () => {
             global.fetch = vi.fn(() => Promise.resolve({
                 ok: true,
-                json: () => Promise.resolve({ status: 'ok', processed: 0, batches_sent: 0 })
+                json: () => Promise.resolve({ status: 'ok', processed: 0, digest_sent: true })
             }));
 
             vi.resetModules();

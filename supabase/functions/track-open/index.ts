@@ -99,7 +99,8 @@ serve(async (req) => {
                 .insert({
                     event_type: EVENT_TYPES.OPEN,
                     email: email,
-                    send_id: sendId
+                    send_id: sendId,
+                    event_time: new Date().toISOString()
                 })
 
             if (queueError) {

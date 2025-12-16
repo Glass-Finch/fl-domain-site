@@ -1170,7 +1170,7 @@ export async function processNotificationBatches() {
         if (result.status === 'ok') {
             const msg = result.processed === 0
                 ? STRINGS.noQueuedNotifications
-                : STRINGS.processedEvents.replace('{processed}', result.processed).replace('{batches}', result.batches_sent);
+                : STRINGS.processedEvents.replace('{processed}', result.processed);
             showToast(msg, 'success');
             if (status) {
                 status.textContent = msg;
