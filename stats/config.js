@@ -117,7 +117,7 @@ const DASHBOARD_CONFIG = {
             processNotifications: 'Process Queued Notifications',
             processingBatches: 'Processing...',
             noQueuedNotifications: 'No queued notifications',
-            processedEvents: 'Processed {processed} events, sent {batches} batch(es)',
+            processedEvents: 'Processed {processed} events, digest sent',
             skipped: 'Skipped',
             unknownError: 'Unknown error',
             processFailedPrefix: 'Failed to process: '

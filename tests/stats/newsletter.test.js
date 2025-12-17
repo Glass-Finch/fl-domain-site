@@ -628,7 +628,7 @@ describe('Newsletter Module', () => {
         it('disables button and shows loading text while processing', async () => {
             // Mock slow API response
             global.fetch = vi.fn(() => new Promise(resolve => setTimeout(() => {
-                resolve({ ok: true, json: () => Promise.resolve({ status: 'ok', processed: 0, batches_sent: 0 }) });
+                resolve({ ok: true, json: () => Promise.resolve({ status: 'ok', processed: 0, digest_sent: true }) });
             }, 50)));
 
             vi.resetModules();
@@ -651,7 +651,7 @@ describe('Newsletter Module', () => {
         it('shows success message when events are processed', async () => {
             global.fetch = vi.fn(() => Promise.resolve({
                 ok: true,
-                json: () => Promise.resolve({ status: 'ok', processed: 5, batches_sent: 2 })
+                json: () => Promise.resolve({ status: 'ok', processed: 5, digest_sent: true })
             }));
 
             vi.resetModules();
@@ -660,20 +660,19 @@ describe('Newsletter Module', () => {
 
             await newsletter.processNotificationBatches();
 
-            // Verify toast was called with processed count
-            expect(window.showToast).toHaveBeenCalledWith(
-                expect.stringContaining('5'),
-                'success'
-            );
-            // Status element should also show the message
+            // Verify toast was called with the exact processed message template
+            // Using the actual STRINGS template prevents false positives like "5 errors"
+            const expectedMessage = STRINGS.processedEvents.replace('{processed}', '5');
+            expect(window.showToast).toHaveBeenCalledWith(expectedMessage, 'success');
+            // Status element should also show the same message
             const status = document.getElementById('notificationQueueStatus');
-            expect(status.textContent).toContain('5');
+            expect(status.textContent).toBe(expectedMessage);
         });
 
         it('shows no queued notifications message when queue is empty', async () => {
             global.fetch = vi.fn(() => Promise.resolve({
                 ok: true,
-                json: () => Promise.resolve({ status: 'ok', processed: 0, batches_sent: 0 })
+                json: () => Promise.resolve({ status: 'ok', processed: 0, digest_sent: true })
             }));
 
             vi.resetModules();
@@ -833,8 +832,10 @@ describe('Newsletter Module', () => {
 
             await newsletter.sendNewsletter();
 
-            // Confirm dialog should have been shown with subscriber count
-            expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('2'));
+            // Confirm dialog should have been shown with exact confirmation message
+            // Using the actual STRINGS template prevents false positives
+            const expectedConfirm = STRINGS.sendConfirm.replace('{count}', '2');
+            expect(window.confirm).toHaveBeenCalledWith(expectedConfirm);
         });
     });
 
@@ -930,6 +931,58 @@ describe('Newsletter Module', () => {
             await newsletter.saveAllNewsletterSettings();
 
             expect(window.showToast).toHaveBeenCalledWith(STRINGS.saved, 'success');
+        });
+    });
+
+    describe('parseUtmContent', () => {
+        it('returns display label for known utm_content values', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            expect(newsletter.parseUtmContent(
+                'https://example.com/updates?utm_content=banner'
+            )).toBe('Banner');
+
+            expect(newsletter.parseUtmContent(
+                'https://example.com/page?utm_content=read_more'
+            )).toBe('Read More');
+
+            expect(newsletter.parseUtmContent(
+                'https://example.com/page?utm_content=inline'
+            )).toBe('Link');
+        });
+
+        it('returns utm_content value as-is for unknown values', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            expect(newsletter.parseUtmContent(
+                'https://example.com/page?utm_content=custom_button'
+            )).toBe('custom_button');
+        });
+
+        it('returns null when url has no utm_content parameter', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            expect(newsletter.parseUtmContent(
+                'https://example.com/page?utm_source=newsletter'
+            )).toBeNull();
+        });
+
+        it('returns null for invalid URL', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            expect(newsletter.parseUtmContent('not-a-valid-url')).toBeNull();
+        });
+
+        it('returns null for null/undefined input', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            expect(newsletter.parseUtmContent(null)).toBeNull();
+            expect(newsletter.parseUtmContent(undefined)).toBeNull();
         });
     });
 });

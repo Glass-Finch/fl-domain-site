@@ -63,6 +63,8 @@ serve(async (req) => {
 
         let htmlContent: string
         const isSummary = format === 'summary'
+        // Extract post slug from URL for UTM campaign tracking (preview shows how links will look)
+        const postSlug = post.url?.split('/').filter(Boolean).pop() || `post-${post_id}`
 
         if (isSummary) {
             // Get cached summary
@@ -74,15 +76,15 @@ serve(async (req) => {
 
             if (summaryData?.summary_text) {
                 // Use full email template for preview (matches what's actually sent)
-                // Pass undefined for sendId (no tracking in preview), but include published_at
-                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text, undefined, post.published_at)
+                // Pass undefined for sendId (no tracking in preview), but include published_at and postSlug
+                htmlContent = await buildEmailHtml(summaryData.summary_text, post.url, config, true, intro_text, undefined, post.published_at, postSlug)
             } else {
                 throw new Error('No cached summary found. Generate summary first.')
             }
         } else {
             // Use full email template for preview (matches what's actually sent)
-            // Pass undefined for sendId (no tracking in preview), but include published_at
-            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text, undefined, post.published_at)
+            // Pass undefined for sendId (no tracking in preview), but include published_at and postSlug
+            htmlContent = await buildEmailHtml(post.content, post.url, config, false, intro_text, undefined, post.published_at, postSlug)
         }
 
         return new Response(

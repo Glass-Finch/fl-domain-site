@@ -16,6 +16,24 @@ function escapeHtml(text: string): string {
 }
 
 /**
+ * Build UTM parameters for newsletter link tracking
+ * @param campaign - Post slug (identifies which email)
+ * @param content - Element type (banner, read_more, inline, etc.)
+ */
+function buildUtmParams(campaign: string, content: string): string {
+    return `utm_source=newsletter&utm_medium=email&utm_campaign=${encodeURIComponent(campaign)}&utm_content=${content}`
+}
+
+/**
+ * Append UTM parameters to URL for click tracking
+ */
+function addUtmTracking(url: string, campaign: string, content: string): string {
+    if (!url) return url
+    const separator = url.includes('?') ? '&' : '?'
+    return `${url}${separator}${buildUtmParams(campaign, content)}`
+}
+
+/**
  * Fetch VideoPress thumbnail via WordPress oEmbed API
  */
 async function fetchVideoPressThumb(videoId: string): Promise<{ url: string; title: string } | null> {
@@ -41,7 +59,7 @@ async function fetchVideoPressThumb(videoId: string): Promise<{ url: string; tit
  * - Converts video embeds to links with thumbnails
  * - Ensures figures/captions render properly
  */
-export async function processWordPressContent(content: string): Promise<string> {
+export async function processWordPressContent(content: string, postSlug: string = ''): Promise<string> {
     let processed = content
 
     // Pre-fetch VideoPress thumbnails (async operation before sync replacements)
@@ -89,7 +107,9 @@ export async function processWordPressContent(content: string): Promise<string> 
             const youtubeMatch = src.match(/youtube\.com\/embed\/([^?&"]+)/)
             if (youtubeMatch) {
                 const videoId = youtubeMatch[1]
-                const videoUrl = `https://www.youtube.com/watch?v=${videoId}`
+                const videoUrl = postSlug
+                    ? addUtmTracking(`https://www.youtube.com/watch?v=${videoId}`, postSlug, 'video_youtube')
+                    : `https://www.youtube.com/watch?v=${videoId}`
                 const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
                 // Simple clickable thumbnail - no overlay (email clients don't support position:absolute well)
                 return `<div style="margin: 24px 0; text-align: center;">
@@ -111,7 +131,9 @@ export async function processWordPressContent(content: string): Promise<string> 
             const youtubeMatch = src.match(/youtube\.com\/embed\/([^?&"]+)/)
             if (youtubeMatch) {
                 const videoId = youtubeMatch[1]
-                const videoUrl = `https://www.youtube.com/watch?v=${videoId}`
+                const videoUrl = postSlug
+                    ? addUtmTracking(`https://www.youtube.com/watch?v=${videoId}`, postSlug, 'video_youtube')
+                    : `https://www.youtube.com/watch?v=${videoId}`
                 const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
                 // Simple clickable thumbnail - no overlay (email clients don't support position:absolute well)
                 return `<div style="margin: 24px 0; text-align: center;">
@@ -124,7 +146,10 @@ export async function processWordPressContent(content: string): Promise<string> 
             // Vimeo
             const vimeoMatch = src.match(/player\.vimeo\.com\/video\/([^?&"]+)/)
             if (vimeoMatch) {
-                const videoUrl = `https://vimeo.com/${vimeoMatch[1]}`
+                const vimeoId = vimeoMatch[1]
+                const videoUrl = postSlug
+                    ? addUtmTracking(`https://vimeo.com/${vimeoId}`, postSlug, 'video_vimeo')
+                    : `https://vimeo.com/${vimeoId}`
                 return `<div class="video-placeholder">
                     <p style="color: #fff; margin: 0 0 12px 0;">🎬 Vimeo Video</p>
                     <a href="${videoUrl}" style="color: #fff;">Watch on Vimeo &rarr;</a>
@@ -135,7 +160,9 @@ export async function processWordPressContent(content: string): Promise<string> 
             const videopressMatch = src.match(/videopress\.com\/embed\/([^?&"]+)/)
             if (videopressMatch) {
                 const videoId = videopressMatch[1]
-                const videoUrl = `https://videopress.com/v/${videoId}`
+                const videoUrl = postSlug
+                    ? addUtmTracking(`https://videopress.com/v/${videoId}`, postSlug, 'video_videopress')
+                    : `https://videopress.com/v/${videoId}`
                 const thumb = videopressThumbs.get(videoId)
                 if (thumb) {
                     // Simple clickable thumbnail - no overlay (email clients don't support position:absolute)
@@ -153,7 +180,10 @@ export async function processWordPressContent(content: string): Promise<string> 
             }
 
             // Generic iframe fallback
-            const videoUrl = src.replace('/embed/', '/watch?v=')
+            const genericUrl = src.replace('/embed/', '/watch?v=')
+            const videoUrl = postSlug
+                ? addUtmTracking(genericUrl, postSlug, 'video_other')
+                : genericUrl
             return `<div class="video-placeholder">
                 <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
                 <a href="${videoUrl}" style="color: #fff;">Watch video &rarr;</a>
@@ -166,10 +196,13 @@ export async function processWordPressContent(content: string): Promise<string> 
         /<figure class="wp-block-video"[^>]*>.*?<video[^>]*src="([^"]*)"[^>]*>.*?<\/video>.*?<\/figure>/gis,
         (match, src) => {
             // Link directly to the video file
+            const videoUrl = postSlug
+                ? addUtmTracking(src, postSlug, 'video_selfhosted')
+                : src
             return `<div style="margin: 24px 0; text-align: center;">
                 <div class="video-placeholder">
                     <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
-                    <a href="${src}" style="color: #fff; font-weight: 600;">Watch video &rarr;</a>
+                    <a href="${videoUrl}" style="color: #fff; font-weight: 600;">Watch video &rarr;</a>
                 </div>
             </div>`
         }
@@ -200,6 +233,20 @@ export async function processWordPressContent(content: string): Promise<string> 
     // Remove empty divs with only whitespace
     processed = processed.replace(/<div[^>]*>\s*<\/div>/gi, '')
 
+    // Add UTM tracking to remaining inline links (if postSlug provided)
+    if (postSlug) {
+        processed = processed.replace(
+            /<a\s+href="([^"]+)"/gi,
+            (match, url) => {
+                // Skip if already has utm params, is mailto/tel, or is a tracking pixel
+                if (url.includes('utm_') || url.startsWith('mailto:') || url.startsWith('tel:') || url.includes('track-open')) {
+                    return match
+                }
+                return `<a href="${addUtmTracking(url, postSlug, 'inline')}"`
+            }
+        )
+    }
+
     return processed
 }
 
@@ -209,6 +256,7 @@ export async function processWordPressContent(content: string): Promise<string> 
  * Used by both send-newsletter and preview-newsletter-content
  *
  * @param sendId - Optional send_id for tracking pixel (omit for previews)
+ * @param postSlug - Optional post slug for UTM campaign tracking
  */
 export async function buildEmailHtml(
     content: string,
@@ -217,10 +265,11 @@ export async function buildEmailHtml(
     isSummary: boolean,
     introText?: string,
     sendId?: string,
-    publishedAt?: string
+    publishedAt?: string,
+    postSlug?: string
 ): Promise<string> {
     // Process WordPress content for email compatibility (async for VideoPress thumbnails)
-    const processedContent = await processWordPressContent(content)
+    const processedContent = await processWordPressContent(content, postSlug || '')
 
     // Format published date in Pacific Time
     let formattedDate = ''
@@ -242,11 +291,14 @@ export async function buildEmailHtml(
         }
     }
 
-    const readMoreLink = permalink
+    const readMoreUrl = permalink && postSlug
+        ? addUtmTracking(permalink, postSlug, 'read_more')
+        : permalink
+    const readMoreLink = readMoreUrl
         ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 32px;">
             <tr>
                 <td style="background-color: #4F46E5; border-radius: 6px; padding: 12px 24px;">
-                    <a href="${permalink}" style="color: #ffffff; text-decoration: none; font-weight: 600; display: inline-block;">Read the full post &rarr;</a>
+                    <a href="${readMoreUrl}" style="color: #ffffff; text-decoration: none; font-weight: 600; display: inline-block;">Read the full post &rarr;</a>
                 </td>
             </tr>
         </table>`
@@ -259,10 +311,12 @@ export async function buildEmailHtml(
         config.country
     ].filter(Boolean).join('<br>')
 
-    // URLs from config with fallbacks
+    // URLs from config with fallbacks (add UTM tracking if postSlug provided)
     const bannerImageUrl = config.banner_image_url || 'https://summersavefile.com/assets/images/summer_save_file_banner.png'
-    const bannerLinkUrl = config.banner_link_url || 'https://www.summersavefile.com/updates'
-    const unsubscribeUrl = config.unsubscribe_url || 'https://www.summersavefile.com/updates'
+    const bannerLinkBase = config.banner_link_url || 'https://www.summersavefile.com/updates'
+    const bannerLinkUrl = postSlug ? addUtmTracking(bannerLinkBase, postSlug, 'banner') : bannerLinkBase
+    const unsubscribeBase = config.unsubscribe_url || 'https://www.summersavefile.com/updates'
+    const unsubscribeUrl = postSlug ? addUtmTracking(unsubscribeBase, postSlug, 'unsubscribe') : unsubscribeBase
 
     // Using hybrid email approach for maximum compatibility
     return `

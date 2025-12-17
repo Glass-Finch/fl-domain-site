@@ -366,4 +366,4 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 | `preview-newsletter-content` | API call | Server-side HTML processing for email |
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
 | `track-open` | Email pixel | Custom open tracking |
-| `process-notification-batches` | Cron (15 min) / Manual | Batch notification emails for opens/clicks |
+| `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |

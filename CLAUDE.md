@@ -207,7 +207,7 @@ Ideas identified but need review before implementing:
 | `preview-newsletter-content` | On demand | Server-side HTML processing |
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
 | `track-open` | Email pixel | Custom open tracking |
-| `process-notification-batches` | Cron (15 min) / Manual | Batch notification emails for opens/clicks |
+| `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 
 ### Key Files
 
@@ -307,6 +307,10 @@ npx supabase functions deploy
 
 # View function logs
 npx supabase functions logs <function-name>
+
+# IMPORTANT: Webhook functions need --no-verify-jwt (SendGrid doesn't send JWT)
+npx supabase functions deploy newsletter-webhook --no-verify-jwt
+npx supabase functions deploy track-open --no-verify-jwt
 ```
 
 Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
@@ -314,6 +318,12 @@ Functions are in `supabase/functions/`. Each function needs its own directory wi
 **Logging Policy:**
 - Edge functions may log email addresses for debugging (acceptable risk for this project)
 - Webhook signature verification must fail closed (reject if key not configured)
+
+**Tracking Pixel URL Format:**
+```
+https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s={send_id}&e={base64_email}
+```
+Each recipient gets unique URL via SendGrid substitution tags (`{{TRACKING_EMAIL}}`).
 
 ### Running Raw SQL (Cron Jobs, Schema Changes)
 
@@ -344,8 +354,8 @@ CREATE EXTENSION IF NOT EXISTS pg_net;
 -- Create function to invoke edge function
 CREATE OR REPLACE FUNCTION my_cron_function() RETURNS void ...
 
--- Schedule the job
-SELECT cron.schedule('job-name', '*/15 * * * *', $$SELECT my_cron_function()$$);
+-- Schedule the job (hourly at minute 0)
+SELECT cron.schedule('job-name', '0 * * * *', $$SELECT my_cron_function()$$);
 ```
 
 **DO NOT:**
@@ -445,137 +455,13 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
+| 194 | Newsletter dashboard: Full activity log (opens/clicks history) | Enhancement |
+| 185 | Enhancement: Configurable notification batch interval | Enhancement |
 | 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
 | 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Implement Roger-first principle across AI pipeline | Open |
 | 104 | Refactor codebase to TypeScript | Future |
-
----
-
-## Issue #106: Pipeline Controls
-
-### User Stories
-
-**Quick Revision**
-- As admin, I want to click a pipeline button (W/E/Q) on any post to quickly rerun that step without feedback
-- As admin, I want the modal to show which step I selected and the post title so I know what I'm revising
-- As admin, I want to submit immediately without typing feedback for quick iterations
-
-**Detailed Feedback**
-- As admin, I want to provide specific feedback in a textarea before running a pipeline step
-- As admin, I want my feedback passed to the AI so it knows exactly what to fix
-- As admin, I want to see a summary of what the AI changed after each step completes
-
-**Chaining Steps**
-- As admin, I want optional checkboxes to chain additional steps (e.g., Writer → Editor → QA)
-- As admin, I want chaining checkboxes unchecked by default so I don't accidentally run extra steps
-- As admin, I want chaining hidden when I select QA (since QA is the final step)
-
-**Background Processing**
-- As admin, I want to close the modal while processing continues in the background
-- As admin, I want a toast notification when background processing completes
-- As admin, I want the toast to show the new version number so I know the update saved
-
-**Cancellation**
-- As admin, I want a Cancel button that stops the pipeline if I made a mistake
-- As admin, I want Cancel to be separate from Close (Close = keep running, Cancel = stop everything)
-- As admin, I want Cancel only visible during processing (not before submit)
-
-**Error Handling**
-- As admin, I want to see error details in the modal if a pipeline step fails
-- As admin, I want a Retry button that re-runs with the same settings after an error
-- As admin, I want retry to work even if I briefly closed the modal
-
-**Safety**
-- As admin, I want step progress visible so I know the pipeline is running
-- As admin, I want clear visual feedback (spinners, checkmarks) for each step's status
-- As admin, I want the UI to prevent double-submission while processing
-
-### Requirements
-- 3 buttons (Writer, Editor, QA) in both row AND expanded view
-- Optional feedback textarea
-- Chaining checkboxes (unchecked by default)
-- Step status + brief AI summary during progress
-- Toast notification if modal closed before completion
-- Manual retry on errors
-
-### Architecture
-- **Backend:** New `revise-seahawks-post` edge function
-- **UI:** Reuse existing modal/button patterns from stats dashboard
-
-### Files to Modify
-- `stats/index.html` - Pipeline modal HTML, toast container
-- `stats/js/football-blog.js` - Buttons, modal logic, toast system
-- `supabase/functions/revise-seahawks-post/index.ts` - NEW
-
-### Edge Function API
-```
-POST /revise-seahawks-post
-{
-  "post_id": 67,
-  "step": "writer",           // writer | editor | qa
-  "feedback": "Make it more chaotic",
-  "chain_steps": ["editor"]   // optional
-}
-```
-
-### Implementation (Complete)
-
-**Files Modified:**
-- `stats/index.html` - Pipeline modal, toast container
-- `stats/js/football-blog.js` - Pipeline buttons, modal logic, toast system
-- `stats/config.js` - UI strings extracted to config
-- `supabase/functions/revise-seahawks-post/index.ts` - NEW edge function
-- `tests/stats/football-blog.test.js` - Pipeline and toast tests
-
-**Key Functions:**
-- `openPipelineModal(postId, step)` - Opens modal with step pre-selected
-- `submitPipeline()` - Sends request with optional chaining
-- `cancelPipeline()` - Aborts active request
-- `showToast(message, type)` - Toast notification system
-- `createPipelineButtonsHtml(postId, isMobile)` - DRY helper for buttons
-
----
-
-## Issue #116: Version Management
-
-### User Stories
-
-**Version Display**
-- As admin, I want to see a version badge in the post row so I can quickly identify post versions
-- As admin, I want a version dropdown in the edit modal showing all historical versions with timestamps
-- As admin, I want the dropdown disabled when a post has no history (only v1)
-- As admin, I want duplicate/unchanged versions grayed out with "(Duplicate)" label so I can identify meaningful changes
-
-**Version Comparison**
-- As admin, I want to select an older version from the dropdown to compare it with current
-- As admin, I want side-by-side diff panels showing old version (left) vs current (right)
-- As admin, I want all three fields (title, preview, content) compared with changes highlighted
-- As admin, I want deletions shown in red and additions shown in green
-
-**Restore**
-- As admin, I want a Restore button that appears when viewing an older version
-- As admin, I want a confirmation dialog before restoring to prevent accidents
-- As admin, I want restore to create a new version (not delete history) so I can always undo
-- As admin, I want to stay in the modal after restore with the dropdown updated
-- As admin, I want a toast confirmation after successful restore
-
-### Implementation (Complete)
-
-**Files Modified:**
-- `stats/index.html` - jsdiff library, version dropdown, diff container
-- `stats/js/football-blog.js` - Version history functions
-- `stats/config.js` - UI strings for version management
-- `tests/stats/football-blog.test.js` - Version management tests
-
-**Key Functions:**
-- `fetchVersionHistory(postId)` - Fetches and filters meaningful versions
-- `populateVersionDropdown(history)` - Populates dropdown with versions
-- `onVersionSelect(version)` - Handles dropdown selection
-- `showVersionDiff(oldVersion)` - Generates side-by-side diff
-- `clearVersionDiff()` - Clears diff display
-- `restoreVersion()` - Restores post to selected version
 
 ---
 
@@ -601,92 +487,42 @@ Send WordPress blog posts to mailing list subscribers via SendGrid. Two formats:
 - **Two Formats** - Toggle between Full HTML and AI Summary per send
 - **AI Summaries** - Gemini 3.5 Pro extracts 500-750 word contiguous section, minimal edits
 - **Scheduling** - Date/time picker for delayed sends
-- **Tracking** - SendGrid open/click tracking, Resend notification on opens
-
-### Database Tables
-
-| Table | Purpose |
-|-------|---------|
-| `newsletter_subscribers` | email, name, is_active |
-| `newsletter_sends` | post_id, format, subject, scheduled_for, sent_at, opens, clicks, recipient_count |
-| `newsletter_summaries` | cached AI summaries (post_id, summary_html) |
-| `newsletter_opens` | individual open events (email, send_id, sg_event_id) |
-| `newsletter_clicks` | individual click events (email, send_id, url, sg_event_id) |
+- **Tracking** - Custom open pixel + SendGrid click tracking, Resend digest notifications
+- **UTM Tracking** - All links tagged with utm_source, utm_medium, utm_campaign, utm_content
 
 ### Config Storage
 
 `app_settings` key: `newsletter_config` - all sender details, AI prompt, word counts configurable in dashboard
 
-### Implementation (Complete)
+### Key Files
 
-**Files Created:**
-- `stats/js/newsletter.js` - Dashboard Newsletter tab module
-- `supabase/functions/send-newsletter/` - SendGrid integration
-- `supabase/functions/generate-newsletter-summary/` - Gemini 3.5 Pro excerpts
-- `supabase/functions/preview-newsletter-content/` - Server-side HTML processing for email
-- `supabase/functions/newsletter-webhook/` - SendGrid events + Resend notifications
-- `tests/stats/newsletter.test.js` - Unit tests
+| File | Purpose |
+|------|---------|
+| `stats/js/newsletter.js` | Dashboard Newsletter tab |
+| `supabase/functions/send-newsletter/` | SendGrid email sending |
+| `supabase/functions/generate-newsletter-summary/` | Gemini AI excerpts |
+| `supabase/functions/preview-newsletter-content/` | Server-side HTML processing |
+| `supabase/functions/newsletter-webhook/` | SendGrid click/bounce events |
+| `supabase/functions/track-open/` | Custom open tracking pixel |
+| `supabase/functions/process-notification-batches/` | Hourly digest emails |
+| `supabase/functions/_shared/email-utils.ts` | Email HTML builder with UTM |
+| `supabase/functions/_shared/notification-utils.ts` | Digest email formatting |
 
-**Key Functions (newsletter.js):**
-- `init()` - Loads subscribers, posts, config, and history
-- `addSubscriber()` / `removeSubscriber(id)` - Subscriber CRUD with validation
-- `openNewsletterPreview(postId)` - Opens preview modal for a post
-- `setPreviewFormat(format)` - Toggles Full HTML vs AI Summary
-- `regenerateSummary()` - Force regenerates AI summary (with loading state)
-- `sendNewsletter()` / `sendTestNewsletter()` - Bulk/test email sending
-- `toggleNewsletterSettings()` - Shows/hides settings panel
-- `saveNewsletterSetting(key)` - Persists config changes
+### UTM Parameters
 
-**Edge Functions:**
-- `send-newsletter` - Sends via SendGrid, validates schedule, stores send record
-- `generate-newsletter-summary` - Gemini 3.5 Pro generates 500-750 word excerpt
-- `preview-newsletter-content` - Processes WordPress HTML for email compatibility
-- `newsletter-webhook` - Handles SendGrid events (opens, clicks, bounces, unsubscribes)
-
-**UI Strings:**
-All UI strings in `stats/config.js` under `strings.newsletter` (no hardcoded text)
+All newsletter links include:
+- `utm_source=newsletter`
+- `utm_medium=email`
+- `utm_campaign={post_slug}`
+- `utm_content={element_type}` - banner, read_more, unsubscribe, video_*, inline
 
 ---
 
-## Issue #133: Custom Open Tracking Pixel
+## Completed Features
 
-### Problem
-
-SendGrid's open tracking is unreliable - events aren't reaching our webhook. Click tracking works fine.
-
-### Solution
-
-Implement our own tracking pixel for **opens only**. Keep SendGrid for clicks.
-
-### Architecture
-
-1. `send-newsletter` creates `newsletter_sends` record FIRST (status='pending')
-2. Email HTML includes tracking pixel with `send_id` + encoded `email`
-3. After SendGrid send, update status to 'sent'
-4. When recipient opens email, their client loads tracking pixel
-5. `track-open` function logs open + sends notification
-
-### Tracking Pixel URL
-
-```
-https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s={send_id}&e={base64_email}
-```
-
-Each recipient gets unique URL via SendGrid substitution tags (`{{TRACKING_EMAIL}}`).
-
-### Files
-
-| File | Action |
-|------|--------|
-| `supabase/functions/track-open/index.ts` | CREATE - Return 1x1 GIF, log open, notify |
-| `supabase/functions/_shared/notification-utils.ts` | CREATE - Shared sendNotification() |
-| `supabase/functions/_shared/email-utils.ts` | MODIFY - Add tracking pixel |
-| `supabase/functions/send-newsletter/index.ts` | MODIFY - Create send record first |
-| `supabase/functions/newsletter-webhook/index.ts` | MODIFY - Use shared notification utils |
-
-### Limitations
-
-- Gmail caches images (repeated opens not tracked)
-- Apple Mail may pre-load (false positives)
-- ~40-60% accuracy typical
-
+- **#106 Pipeline Controls** - W/E/Q buttons for post revision with chaining
+- **#116 Version Management** - Version dropdown, diff view, restore functionality
+- **#133 Custom Open Tracking** - 1x1 tracking pixel for email opens
+- **#191 Webhook JWT Fix** - Deploy with `--no-verify-jwt`
+- **#193 UTM Tracking** - Full UTM params on all newsletter links
+- **#195 SendGrid Domain Auth** - summersavefile.com authenticated via CLI

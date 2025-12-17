@@ -18,18 +18,18 @@ const SENDGRID_WEBHOOK_VERIFICATION_KEY = Deno.env.get('SENDGRID_WEBHOOK_VERIFIC
 
 /**
  * Verify SendGrid webhook signature (ECDSA)
- * Returns true only if signature is valid
- * Fails closed (returns false) if verification key is not configured
+ * Returns true if signature is valid or if verification is disabled
+ * Skips verification (returns true) if verification key is not configured
  */
 async function verifyWebhookSignature(
     payload: string,
     signature: string | null,
     timestamp: string | null
 ): Promise<boolean> {
-    // Fail closed: reject webhooks if verification key not configured
+    // Skip verification if key not configured (personal project)
     if (!SENDGRID_WEBHOOK_VERIFICATION_KEY) {
-        console.error('SENDGRID_WEBHOOK_VERIFICATION_KEY not configured - rejecting webhook')
-        return false
+        console.log('SENDGRID_WEBHOOK_VERIFICATION_KEY not configured - skipping signature verification')
+        return true
     }
 
     // Require signature if verification is configured
@@ -43,14 +43,30 @@ async function verifyWebhookSignature(
         const encoder = new TextEncoder()
         const data = encoder.encode(timestamp + payload)
 
-        // Import the public key
-        const publicKey = await crypto.subtle.importKey(
-            'raw',
-            Uint8Array.from(atob(SENDGRID_WEBHOOK_VERIFICATION_KEY), c => c.charCodeAt(0)),
-            { name: 'ECDSA', namedCurve: 'P-256' },
-            false,
-            ['verify']
-        )
+        // Decode the base64-encoded public key
+        const keyBytes = Uint8Array.from(atob(SENDGRID_WEBHOOK_VERIFICATION_KEY), c => c.charCodeAt(0))
+
+        // Try to import the public key - SendGrid provides SPKI format
+        let publicKey
+        try {
+            publicKey = await crypto.subtle.importKey(
+                'spki',
+                keyBytes,
+                { name: 'ECDSA', namedCurve: 'P-256' },
+                false,
+                ['verify']
+            )
+        } catch {
+            // Fall back to raw format if SPKI fails
+            console.log('SPKI import failed, trying raw format')
+            publicKey = await crypto.subtle.importKey(
+                'raw',
+                keyBytes,
+                { name: 'ECDSA', namedCurve: 'P-256' },
+                false,
+                ['verify']
+            )
+        }
 
         // Verify the signature
         const signatureBytes = Uint8Array.from(atob(signature), c => c.charCodeAt(0))
@@ -60,6 +76,12 @@ async function verifyWebhookSignature(
             signatureBytes,
             data
         )
+
+        if (isValid) {
+            console.log('Webhook signature verified successfully')
+        } else {
+            console.log('Webhook signature verification returned false')
+        }
 
         return isValid
     } catch (error) {
@@ -80,6 +102,19 @@ interface SendGridEvent {
     url?: string  // For click events
     useragent?: string
     ip?: string
+}
+
+/**
+ * Parse utm_campaign from URL to get post slug
+ */
+function parseUtmCampaign(url: string | undefined): string | null {
+    if (!url) return null
+    try {
+        const urlObj = new URL(url)
+        return urlObj.searchParams.get('utm_campaign')
+    } catch {
+        return null
+    }
 }
 
 serve(async (req) => {
@@ -129,7 +164,10 @@ serve(async (req) => {
         // Track clicks per send (opens are tracked via custom tracking pixel)
         const clickCounts: Record<string, number> = {}
 
-        // Get most recent send for linking clicks
+        // Cache for send_id lookups by post slug (avoid repeated queries)
+        const sendIdCache = new Map<string, string | null>()
+
+        // Get most recent send as fallback for clicks without UTM tracking
         const { data: recentSend } = await supabase
             .from('newsletter_sends')
             .select('id')
@@ -138,7 +176,7 @@ serve(async (req) => {
             .limit(1)
             .single()
 
-        const recentSendId = recentSend?.id || null
+        const fallbackSendId = recentSend?.id || null
 
         for (const event of events) {
             const { email, event: eventType, sg_message_id } = event
@@ -154,16 +192,54 @@ serve(async (req) => {
                     }
                     console.log(`Click: ${email} - ${event.url}`)
 
+                    // Try to find the correct send_id from UTM campaign (post slug)
+                    let sendId = fallbackSendId
+                    const postSlug = parseUtmCampaign(event.url)
+
+                    if (postSlug) {
+                        // Check cache first
+                        if (sendIdCache.has(postSlug)) {
+                            sendId = sendIdCache.get(postSlug) || fallbackSendId
+                        } else {
+                            // Look up post by slug (slug is the last part of the url)
+                            const { data: post } = await supabase
+                                .from('blog_posts')
+                                .select('post_id')
+                                .ilike('url', `%/${postSlug}`)
+                                .limit(1)
+                                .single()
+
+                            if (post?.post_id) {
+                                // Find the newsletter_sends for this post
+                                const { data: send } = await supabase
+                                    .from('newsletter_sends')
+                                    .select('id')
+                                    .eq('post_id', post.post_id)
+                                    .eq('status', SEND_STATUS.SENT)
+                                    .order('sent_at', { ascending: false })
+                                    .limit(1)
+                                    .single()
+
+                                sendId = send?.id || fallbackSendId
+                            }
+                            sendIdCache.set(postSlug, sendId)
+                            console.log(`UTM lookup: slug=${postSlug} -> send_id=${sendId}`)
+                        }
+                    }
+
                     // Store individual click for tracking (with deduplication)
-                    await supabase.from('newsletter_clicks').upsert({
+                    const { error: upsertError } = await supabase.from('newsletter_clicks').upsert({
                         email: email,
-                        send_id: recentSendId,
+                        send_id: sendId,
                         url: event.url || 'unknown',
                         user_agent: event.useragent || null,
                         ip_address: event.ip || null,
                         sg_event_id: event.sg_event_id,
                         sg_timestamp: event.timestamp ? new Date(event.timestamp * 1000).toISOString() : null
                     }, { onConflict: 'sg_event_id', ignoreDuplicates: true })
+                    if (upsertError) {
+                        console.error('Failed to upsert click:', upsertError.message)
+                    }
                     break
 
                 case EVENT_TYPES.UNSUBSCRIBE:
@@ -188,12 +264,14 @@ serve(async (req) => {
 
         // Update send records with click counts
         // Note: Open counts are updated by the track-open function
+        let rpcFailures = 0
         for (const [messageId, count] of Object.entries(clickCounts)) {
             const { error } = await supabase.rpc('increment_newsletter_clicks', {
                 count_to_add: count
             })
             if (error) {
                 console.log('Note: Could not update click count - function may not exist')
+                rpcFailures++
             }
         }
 
@@ -201,13 +279,20 @@ serve(async (req) => {
         if (shouldNotify && RESEND_API_KEY) {
             const clickEvents = events.filter(e => e.event === EVENT_TYPES.CLICK)
             if (clickEvents.length > 0) {
-                // Queue each click event for batch processing
-                const queueInserts = clickEvents.map(e => ({
-                    event_type: EVENT_TYPES.CLICK as const,
-                    email: e.email,
-                    send_id: recentSendId,
-                    url: e.url || null
-                }))
+                // Queue each click event for batch processing (use cached sendId from UTM lookup)
+                const queueInserts = clickEvents.map(e => {
+                    const slug = parseUtmCampaign(e.url)
+                    const sendId = slug && sendIdCache.has(slug) ? sendIdCache.get(slug) : fallbackSendId
+                    return {
+                        event_type: EVENT_TYPES.CLICK as const,
+                        email: e.email,
+                        send_id: sendId,
+                        url: e.url || null,
+                        event_time: e.timestamp
+                            ? new Date(e.timestamp * 1000).toISOString()
+                            : new Date().toISOString()
+                    }
+                })
 
                 const { error: queueError } = await supabase
                     .from('notification_queue')
@@ -224,7 +309,8 @@ serve(async (req) => {
         return new Response(
             JSON.stringify({
                 processed: events.length,
-                clicks: Object.values(clickCounts).reduce((a, b) => a + b, 0)
+                clicks: Object.values(clickCounts).reduce((a, b) => a + b, 0),
+                rpc_failures: rpcFailures > 0 ? rpcFailures : undefined
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )

@@ -243,8 +243,6 @@ export async function saveAllNewsletterSettings() {
     }
 }
 
-// Use global showToast from football-blog.js instead of custom notification
-
 /**
  * Load subscribers from database
  */
@@ -687,6 +685,38 @@ async function loadRecentClicks() {
 }
 
 /**
+ * Parse UTM content from URL and return display label
+ * NOTE: This function is duplicated in supabase/functions/_shared/notification-utils.ts
+ * for edge function use. Keep both in sync when modifying.
+ * @param {string} url - Full URL with potential UTM params
+ * @returns {string | null} - Human-readable label or null if no utm_content
+ */
+export function parseUtmContent(url) {
+    if (!url) return null;
+    try {
+        const urlObj = new URL(url);
+        const utmContent = urlObj.searchParams.get('utm_content');
+        if (utmContent) {
+            const labels = {
+                'banner': 'Banner',
+                'read_more': 'Read More',
+                'unsubscribe': 'Unsubscribe',
+                'video_youtube': 'YouTube',
+                'video_vimeo': 'Vimeo',
+                'video_videopress': 'VideoPress',
+                'video_selfhosted': 'Video',
+                'video_other': 'Video',
+                'inline': 'Link'
+            };
+            return labels[utmContent] || utmContent;
+        }
+    } catch (e) {
+        // Invalid URL, ignore
+    }
+    return null;
+}
+
+/**
  * Render recent clicks
  */
 function renderRecentClicks() {
@@ -701,19 +731,29 @@ function renderRecentClicks() {
 
     list.innerHTML = recentClicks.map(click => {
         const date = formatDate(click.clicked_at, true);
-        // Extract just the path from the full URL for display
-        let displayUrl = click.url;
-        try {
-            const urlObj = new URL(click.url);
-            displayUrl = urlObj.pathname + urlObj.search;
-        } catch (e) {
-            // Keep original if not a valid URL
+        const utmLabel = parseUtmContent(click.url);
+
+        // If UTM tracking present, show badge; otherwise show URL
+        let displayContent;
+        if (utmLabel) {
+            displayContent = `<span class="inline-block px-2 py-0.5 text-xs font-medium bg-brand-purple/20 text-brand-purple rounded">${utmLabel}</span>`;
+        } else {
+            // Extract just the path from the full URL for display
+            let displayUrl = click.url;
+            try {
+                const urlObj = new URL(click.url);
+                displayUrl = urlObj.pathname + urlObj.search;
+            } catch (e) {
+                // Keep original if not a valid URL
+            }
+            displayContent = `<span class="text-xs text-brand-purple truncate" title="${escapeHtml(click.url)}">${escapeHtml(displayUrl)}</span>`;
         }
+
         return `
             <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
                 <div class="flex-1 min-w-0">
                     <div class="text-sm text-dark-text">${escapeHtml(click.email)}</div>
-                    <div class="text-xs text-brand-purple truncate" title="${escapeHtml(click.url)}">${escapeHtml(displayUrl)}</div>
+                    <div class="mt-1">${displayContent}</div>
                 </div>
                 <div class="text-xs text-dark-muted">
                     ${date}
@@ -902,17 +942,23 @@ async function updatePreviewContent() {
 function applyPreviewTheme(container) {
     if (!cachedPreviewHtml) return;
 
+    // Use #newsletterPreviewContent scoping to avoid affecting page body (#183)
+    const scope = '#newsletterPreviewContent';
+
     if (currentPreviewTheme === 'dark') {
-        // Inject dark mode styles that override the media query
+        // Inject dark mode styles scoped to preview container only
         const darkModeStyles = `
 <style id="dark-mode-override">
-    body, .email-wrapper { background-color: #1f2937 !important; }
-    .email-container { background-color: #111827 !important; }
-    .email-content p, .email-content li { color: #e5e7eb !important; }
-    .email-content h1, .email-content h2, .email-content h3 { color: #f9fafb !important; }
-    .email-content blockquote { background-color: #1f2937 !important; }
-    .email-content figcaption { color: #9ca3af !important; }
-    .footer-text { color: #9ca3af !important; }
+    ${scope}, ${scope} .email-wrapper { background-color: #1f2937 !important; }
+    ${scope} .email-container { background-color: #111827 !important; }
+    ${scope} .email-content p, ${scope} .email-content li { color: #e5e7eb !important; }
+    ${scope} .email-content h1, ${scope} .email-content h2, ${scope} .email-content h3 { color: #f9fafb !important; }
+    ${scope} .email-content blockquote { background-color: #1f2937 !important; }
+    ${scope} .email-content figcaption { color: #9ca3af !important; }
+    ${scope} .footer-text { color: #9ca3af !important; }
+    /* Intro text fix (#184) - override hardcoded gray color */
+    ${scope} [style*="color: #4b5563"] { color: #d1d5db !important; }
+    ${scope} [style*="color: #9ca3af"] { color: #9ca3af !important; }
 </style>`;
         // Insert dark mode styles after <head>
         const htmlWithDark = cachedPreviewHtml.replace('</head>', darkModeStyles + '</head>');
@@ -925,16 +971,16 @@ function applyPreviewTheme(container) {
             previewContainer.classList.add('bg-gray-800');
         }
     } else {
-        // Inject light mode styles to override any inherited dark styles
+        // Inject light mode styles scoped to preview container only
         const lightModeStyles = `
 <style id="light-mode-override">
-    body, .email-wrapper { background-color: #ffffff !important; }
-    .email-container { background-color: #ffffff !important; }
-    .email-content p, .email-content li { color: #1f2937 !important; }
-    .email-content h1, .email-content h2, .email-content h3 { color: #111827 !important; }
-    .email-content blockquote { background-color: #f3f4f6 !important; }
-    .email-content figcaption { color: #6b7280 !important; }
-    .footer-text { color: #6b7280 !important; }
+    ${scope}, ${scope} .email-wrapper { background-color: #ffffff !important; }
+    ${scope} .email-container { background-color: #ffffff !important; }
+    ${scope} .email-content p, ${scope} .email-content li { color: #1f2937 !important; }
+    ${scope} .email-content h1, ${scope} .email-content h2, ${scope} .email-content h3 { color: #111827 !important; }
+    ${scope} .email-content blockquote { background-color: #f3f4f6 !important; }
+    ${scope} .email-content figcaption { color: #6b7280 !important; }
+    ${scope} .footer-text { color: #6b7280 !important; }
 </style>`;
         const htmlWithLight = cachedPreviewHtml.replace('</head>', lightModeStyles + '</head>');
         container.innerHTML = htmlWithLight;
@@ -1170,7 +1216,7 @@ export async function processNotificationBatches() {
         if (result.status === 'ok') {
             const msg = result.processed === 0
                 ? STRINGS.noQueuedNotifications
-                : STRINGS.processedEvents.replace('{processed}', result.processed).replace('{batches}', result.batches_sent);
+                : STRINGS.processedEvents.replace('{processed}', result.processed);
             showToast(msg, 'success');
             if (status) {
                 status.textContent = msg;
@@ -1187,7 +1233,7 @@ export async function processNotificationBatches() {
         console.error('Failed to process notification batches:', error);
         showToast(STRINGS.processFailedPrefix + error.message, 'error');
         if (status) {
-            status.textContent = 'Error: ' + error.message;
+            status.textContent = STRINGS.processFailedPrefix + error.message;
         }
     } finally {
         if (btn) {
