@@ -75,21 +75,32 @@ serve(async (req) => {
 
         console.log(`Processing ${events.length} queued events`)
 
+        // Filter to only open and click events (skip bounces, unsubscribes, etc.)
+        const validEvents = (events as QueuedEvent[]).filter(
+            e => e.event_type === EVENT_TYPES.OPEN || e.event_type === EVENT_TYPES.CLICK
+        )
+        if (validEvents.length < events.length) {
+            console.log(`Skipped ${events.length - validEvents.length} non-open/click events`)
+        }
+
         // Build digest items with send details
         const digestItems: DigestItem[] = []
         const processedIds: string[] = []
 
-        for (const event of events as QueuedEvent[]) {
+        for (const event of validEvents) {
             const sendId = event.send_id || 'unknown'
 
             // Get send details (cached)
             let sendDetails: SendDetails | null = null
             if (sendId !== 'unknown' && !sendDetailsCache.has(sendId)) {
-                const { data } = await supabase
+                const { data, error } = await supabase
                     .from('newsletter_sends')
                     .select('subject, sent_at, recipient_count, post_id, blog_posts(title)')
                     .eq('id', sendId)
                     .single()
+                if (error) {
+                    console.warn(`Failed to fetch send details for ${sendId}:`, error.message)
+                }
                 sendDetailsCache.set(sendId, data as SendDetails | null)
             }
             sendDetails = sendDetailsCache.get(sendId) || null
@@ -124,6 +135,7 @@ serve(async (req) => {
         console.log(`Sent digest with ${digestItems.length} events`)
 
         // Delete processed events
+        let deletionFailed = false
         if (processedIds.length > 0) {
             const { error: deleteError } = await supabase
                 .from('notification_queue')
@@ -132,6 +144,7 @@ serve(async (req) => {
 
             if (deleteError) {
                 console.error('Failed to delete processed events:', deleteError)
+                deletionFailed = true
             } else {
                 console.log(`Deleted ${processedIds.length} processed events`)
             }
@@ -141,7 +154,8 @@ serve(async (req) => {
             JSON.stringify({
                 status: 'ok',
                 processed: events.length,
-                digest_sent: true
+                digest_sent: true,
+                deletion_failed: deletionFailed
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )

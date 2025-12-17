@@ -42,12 +42,12 @@ serve(async (req) => {
 
     try {
         const url = new URL(req.url)
-        const sendId = url.searchParams.get('s')
-        const encodedEmail = url.searchParams.get('e')
+        const sendId = url.searchParams.get('s')?.trim()
+        const encodedEmail = url.searchParams.get('e')?.trim()
 
-        // Validate params
+        // Validate params (trim handles whitespace-only values)
         if (!sendId || !encodedEmail) {
-            console.log('Missing params:', { sendId: !!sendId, encodedEmail: !!encodedEmail })
+            console.log('Missing or empty params:', { sendId: !!sendId, encodedEmail: !!encodedEmail })
             return gifResponse()
         }
 

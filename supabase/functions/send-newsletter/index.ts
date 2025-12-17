@@ -202,7 +202,9 @@ serve(async (req) => {
 
         // Build email HTML with tracking pixel (if sendId available)
         const isSummary = format === 'summary'
-        const htmlContent = await buildEmailHtml(emailContent, post.url, config, isSummary, intro_text, sendId, post.published_at)
+        // Extract post slug from URL for UTM campaign tracking
+        const postSlug = post.url?.split('/').filter(Boolean).pop() || `post-${post_id}`
+        const htmlContent = await buildEmailHtml(emailContent, post.url, config, isSummary, intro_text, sendId, post.published_at, postSlug)
 
         // Save HTML content to send record for debugging
         if (sendId) {

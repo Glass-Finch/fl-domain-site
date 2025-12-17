@@ -3,6 +3,8 @@
  * Used by track-open and newsletter-webhook edge functions
  */
 
+import { NOTIFICATION_DEFAULTS } from './constants.ts'
+
 export interface SendDetails {
     subject: string
     sent_at: string
@@ -42,7 +44,7 @@ function formatTimeSince(sentAt: string): string {
 }
 
 /**
- * Format date for display in Pacific Time (e.g., "Dec 4, 2025 at 9:45 AM PT")
+ * Format date for display in Pacific Time (e.g., "Dec 4, 2025 at 9:45:30 AM PT")
  */
 function formatDateTime(dateStr: string): string {
     const date = new Date(dateStr)
@@ -54,9 +56,93 @@ function formatDateTime(dateStr: string): string {
     }) + ' at ' + date.toLocaleTimeString('en-US', {
         hour: 'numeric',
         minute: '2-digit',
+        second: '2-digit',
         hour12: true,
         timeZone: 'America/Los_Angeles'
     }) + ' PT'
+}
+
+/**
+ * Format time only in Pacific Time (e.g., "4:07:30 AM PT")
+ */
+function formatTimeOnly(dateStr: string): string {
+    const date = new Date(dateStr)
+    return date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+        timeZone: 'America/Los_Angeles'
+    }) + ' PT'
+}
+
+/**
+ * Parse utm_content from URL and return a human-readable label
+ * NOTE: This function is duplicated in stats/js/newsletter.js for frontend use.
+ * Keep both in sync when modifying.
+ */
+function parseUtmContent(url: string | undefined): string | null {
+    if (!url) return null
+    try {
+        const urlObj = new URL(url)
+        const utmContent = urlObj.searchParams.get('utm_content')
+        if (utmContent) {
+            const labels: Record<string, string> = {
+                'banner': 'Banner',
+                'read_more': 'Read More',
+                'unsubscribe': 'Unsubscribe',
+                'video_youtube': 'YouTube',
+                'video_vimeo': 'Vimeo',
+                'video_videopress': 'VideoPress',
+                'video_selfhosted': 'Video',
+                'video_other': 'Video',
+                'inline': 'Link'
+            }
+            return labels[utmContent] || utmContent
+        }
+    } catch {
+        // Invalid URL, return null
+    }
+    return null
+}
+
+/**
+ * Send email via Resend API (shared helper to avoid code duplication)
+ */
+async function sendViaResend(
+    apiKey: string,
+    payload: { from: string; to: string; subject: string; html: string },
+    logPrefix: string
+): Promise<{ success: boolean; error?: string; response?: any }> {
+    try {
+        const response = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        })
+
+        const responseText = await response.text()
+        let responseData
+        try {
+            responseData = JSON.parse(responseText)
+        } catch {
+            responseData = responseText
+        }
+
+        if (!response.ok) {
+            console.error(`Resend ${logPrefix} error:`, responseText)
+            return { success: false, error: responseText }
+        } else {
+            console.log(`${logPrefix} sent to`, payload.to)
+            return { success: true, response: responseData }
+        }
+    } catch (error) {
+        console.error(`Failed to send ${logPrefix}:`, error)
+        return { success: false, error: String(error) }
+    }
 }
 
 /**
@@ -150,40 +236,12 @@ export async function sendNotification(
 </html>
 `.trim()
 
-    try {
-        const response = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${apiKey}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                from: `Mail Bot <${fromEmail || 'noreply@summersavefile.com'}>`,
-                to: toEmail,
-                subject: subjectLine,
-                html: emailHtml
-            })
-        })
-
-        const responseText = await response.text()
-        let responseData
-        try {
-            responseData = JSON.parse(responseText)
-        } catch {
-            responseData = responseText
-        }
-
-        if (!response.ok) {
-            console.error('Resend notification error:', responseText)
-            return { success: false, error: responseText }
-        } else {
-            console.log(`${eventType} notification sent to`, toEmail)
-            return { success: true, response: responseData }
-        }
-    } catch (error) {
-        console.error('Failed to send notification:', error)
-        return { success: false, error: String(error) }
-    }
+    return sendViaResend(apiKey, {
+        from: `${NOTIFICATION_DEFAULTS.FROM_NAME} <${fromEmail || NOTIFICATION_DEFAULTS.FROM_EMAIL}>`,
+        to: toEmail,
+        subject: subjectLine,
+        html: emailHtml
+    }, `${eventType} notification`)
 }
 
 /**
@@ -206,29 +264,46 @@ export async function sendDigest(
 
     const subjectLine = `Summer Save File: ${opens.length} open${opens.length !== 1 ? 's' : ''}${clicks.length > 0 ? `, ${clicks.length} click${clicks.length !== 1 ? 's' : ''}` : ''}`
 
-    // Build items HTML grouped by newsletter (priority: newsletter → who → time)
-    interface OpenItem { email: string; time?: string }
-    interface ClickItem { email: string; url?: string; time?: string }
-    const sendGroups = new Map<string, { details: SendDetails | null; opens: OpenItem[]; clicks: ClickItem[] }>()
+    // Build items HTML grouped by newsletter → email → events (no repeating emails)
+    interface EventItem { type: 'open' | 'click'; time?: string; url?: string }
+    interface EmailGroup { events: EventItem[] }
+    interface NewsletterGroup { details: SendDetails | null; emails: Map<string, EmailGroup> }
+    const sendGroups = new Map<string, NewsletterGroup>()
 
     for (const item of items) {
         const key = item.sendDetails?.subject || 'Unknown Newsletter'
         if (!sendGroups.has(key)) {
-            sendGroups.set(key, { details: item.sendDetails || null, opens: [], clicks: [] })
+            sendGroups.set(key, { details: item.sendDetails || null, emails: new Map() })
         }
-        const group = sendGroups.get(key)!
-        if (item.eventType === 'open') {
-            group.opens.push({ email: item.email, time: item.eventTime })
-        } else {
-            group.clicks.push({ email: item.email, url: item.url, time: item.eventTime })
+        const newsletter = sendGroups.get(key)!
+
+        if (!newsletter.emails.has(item.email)) {
+            newsletter.emails.set(item.email, { events: [] })
+        }
+        const emailGroup = newsletter.emails.get(item.email)!
+
+        emailGroup.events.push({
+            type: item.eventType,
+            time: item.eventTime,
+            url: item.eventType === 'click' ? item.url : undefined
+        })
+    }
+
+    // Sort events by time within each email group
+    for (const [, newsletter] of sendGroups) {
+        for (const [, emailGroup] of newsletter.emails) {
+            emailGroup.events.sort((a, b) => {
+                if (!a.time || !b.time) return 0
+                return new Date(a.time).getTime() - new Date(b.time).getTime()
+            })
         }
     }
 
     // Build newsletter sections
     let sectionsHtml = ''
-    for (const [subject, group] of sendGroups) {
-        const sentDate = group.details?.sent_at ? formatDateTime(group.details.sent_at) : null
-        const recipientCount = group.details?.recipient_count || '?'
+    for (const [subject, newsletter] of sendGroups) {
+        const sentDate = newsletter.details?.sent_at ? formatDateTime(newsletter.details.sent_at) : null
+        const recipientCount = newsletter.details?.recipient_count || '?'
 
         sectionsHtml += `
                                     <tr>
@@ -237,38 +312,26 @@ export async function sendDigest(
                                             ${sentDate ? `<p style="margin: 0 0 16px 0; font-size: 13px; color: #6b7280;">Sent ${sentDate} to ${recipientCount} subscribers</p>` : ''}
         `
 
-        // Only show labels if we have both opens AND clicks (otherwise redundant with summary)
-        const showLabels = group.opens.length > 0 && group.clicks.length > 0
+        // List each email with their events nested below
+        for (const [email, emailGroup] of newsletter.emails) {
+            sectionsHtml += `
+                                            <p style="margin: 16px 0 8px 0; font-size: 14px; font-weight: 600; color: #374151;">${email}</p>
+            `
 
-        if (group.opens.length > 0) {
-            if (showLabels) {
-                sectionsHtml += `
-                                            <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px;">Opens</p>
-                `
-            }
-            for (const open of group.opens) {
-                const timeStr = open.time ? formatDateTime(open.time) : ''
-                sectionsHtml += `
-                                            <p style="margin: 0 0 4px 0; font-size: 14px; color: #374151;">${open.email}${timeStr ? ` <span style="color: #9ca3af;">• ${timeStr}</span>` : ''}</p>
-                `
-            }
-        }
+            for (const event of emailGroup.events) {
+                const timeStr = event.time ? formatTimeOnly(event.time) : ''
 
-        if (group.clicks.length > 0) {
-            if (showLabels) {
-                sectionsHtml += `
-                                            <p style="margin: 16px 0 8px 0; font-size: 12px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px;">Clicks</p>
-                `
-            }
-            for (const click of group.clicks) {
-                const timeStr = click.time ? formatDateTime(click.time) : ''
-                const urlDisplay = click.url ? click.url.replace(/^https?:\/\//, '').substring(0, 50) + (click.url.length > 50 ? '...' : '') : ''
-                sectionsHtml += `
-                                            <p style="margin: 0 0 4px 0; font-size: 14px; color: #374151;">
-                                                ${click.email}${timeStr ? ` <span style="color: #9ca3af;">• ${timeStr}</span>` : ''}
-                                                ${click.url ? `<br><a href="${click.url}" style="color: #4F46E5; font-size: 13px;">→ ${urlDisplay}</a>` : ''}
-                                            </p>
-                `
+                if (event.type === 'open') {
+                    sectionsHtml += `
+                                            <p style="margin: 0 0 4px 0; padding-left: 16px; font-size: 13px; color: #6b7280;">• ${timeStr} <span style="color: #9ca3af;">(open)</span></p>
+                    `
+                } else {
+                    // Parse UTM content for click label
+                    const clickLabel = parseUtmContent(event.url) || 'click'
+                    sectionsHtml += `
+                                            <p style="margin: 0 0 4px 0; padding-left: 16px; font-size: 13px; color: #6b7280;">• ${timeStr} — <span style="color: #4F46E5; font-weight: 500;">${clickLabel}</span></p>
+                    `
+                }
             }
         }
 
@@ -278,8 +341,8 @@ export async function sendDigest(
         `
     }
 
-    // Use same banner as newsletter emails
-    const bannerImageUrl = bannerUrl || 'https://summersavefile.com/assets/images/summer_save_file_banner.png'
+    // Use same banner as newsletter emails (defaults from constants)
+    const bannerImageUrl = bannerUrl || NOTIFICATION_DEFAULTS.BANNER_URL
 
     const emailHtml = `
 <!DOCTYPE html>
@@ -323,7 +386,7 @@ export async function sendDigest(
                     <!-- Banner -->
                     <tr>
                         <td style="padding: 0; background-color: #CAC4F8;">
-                            <a href="https://www.summersavefile.com/updates" style="display: block;">
+                            <a href="${NOTIFICATION_DEFAULTS.BANNER_LINK}" style="display: block;">
                                 <img src="${bannerImageUrl}" alt="Summer Save File" width="600" style="display: block; width: 100%; max-width: 600px; height: auto;">
                             </a>
                         </td>
@@ -342,7 +405,7 @@ export async function sendDigest(
                     <tr>
                         <td style="padding: 24px 32px; background-color: #f9fafb; border-top: 1px solid #e5e7eb;">
                             <p class="muted-text" style="margin: 0; font-size: 13px; color: #6b7280; text-align: center;">
-                                This is an admin notification from your newsletter system.
+                                ${NOTIFICATION_DEFAULTS.FOOTER_TEXT}
                             </p>
                         </td>
                     </tr>
@@ -354,38 +417,10 @@ export async function sendDigest(
 </html>
 `.trim()
 
-    try {
-        const response = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${apiKey}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                from: `Mail Bot <${fromEmail || 'noreply@summersavefile.com'}>`,
-                to: toEmail,
-                subject: subjectLine,
-                html: emailHtml
-            })
-        })
-
-        const responseText = await response.text()
-        let responseData
-        try {
-            responseData = JSON.parse(responseText)
-        } catch {
-            responseData = responseText
-        }
-
-        if (!response.ok) {
-            console.error('Resend digest error:', responseText)
-            return { success: false, error: responseText }
-        } else {
-            console.log('Digest notification sent to', toEmail)
-            return { success: true, response: responseData }
-        }
-    } catch (error) {
-        console.error('Failed to send digest:', error)
-        return { success: false, error: String(error) }
-    }
+    return sendViaResend(apiKey, {
+        from: `${NOTIFICATION_DEFAULTS.FROM_NAME} <${fromEmail || NOTIFICATION_DEFAULTS.FROM_EMAIL}>`,
+        to: toEmail,
+        subject: subjectLine,
+        html: emailHtml
+    }, 'Digest notification')
 }

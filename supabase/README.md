@@ -100,7 +100,7 @@ Handles SendGrid events (clicks, bounces, unsubscribes).
 
 ### process-notification-batches
 
-Sends batched notification emails for opens/clicks (runs every 15 min via pg_cron, or manually via "Process Now" button in admin dashboard).
+Sends batched notification emails for opens/clicks (runs hourly via pg_cron, or manually via "Process Now" button in admin dashboard).
 
 ## Database Schema
 

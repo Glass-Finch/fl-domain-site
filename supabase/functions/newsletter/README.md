@@ -76,7 +76,7 @@ SendGrid's open tracking was unreliable, so we use a custom tracking pixel:
 1. Each email includes a unique tracking pixel URL
 2. URL contains `send_id` + encoded `email`
 3. `track-open` function logs the open and queues notification
-4. `process-notification-batches` sends aggregated emails every 15 min (or via "Process Now" button)
+4. `process-notification-batches` sends aggregated emails hourly (or via "Process Now" button)
 5. Pixel returns 1x1 transparent GIF
 
 **Limitations:**

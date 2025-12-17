@@ -243,8 +243,6 @@ export async function saveAllNewsletterSettings() {
     }
 }
 
-// Use global showToast from football-blog.js instead of custom notification
-
 /**
  * Load subscribers from database
  */
@@ -687,6 +685,38 @@ async function loadRecentClicks() {
 }
 
 /**
+ * Parse UTM content from URL and return display label
+ * NOTE: This function is duplicated in supabase/functions/_shared/notification-utils.ts
+ * for edge function use. Keep both in sync when modifying.
+ * @param {string} url - Full URL with potential UTM params
+ * @returns {string | null} - Human-readable label or null if no utm_content
+ */
+export function parseUtmContent(url) {
+    if (!url) return null;
+    try {
+        const urlObj = new URL(url);
+        const utmContent = urlObj.searchParams.get('utm_content');
+        if (utmContent) {
+            const labels = {
+                'banner': 'Banner',
+                'read_more': 'Read More',
+                'unsubscribe': 'Unsubscribe',
+                'video_youtube': 'YouTube',
+                'video_vimeo': 'Vimeo',
+                'video_videopress': 'VideoPress',
+                'video_selfhosted': 'Video',
+                'video_other': 'Video',
+                'inline': 'Link'
+            };
+            return labels[utmContent] || utmContent;
+        }
+    } catch (e) {
+        // Invalid URL, ignore
+    }
+    return null;
+}
+
+/**
  * Render recent clicks
  */
 function renderRecentClicks() {
@@ -701,19 +731,29 @@ function renderRecentClicks() {
 
     list.innerHTML = recentClicks.map(click => {
         const date = formatDate(click.clicked_at, true);
-        // Extract just the path from the full URL for display
-        let displayUrl = click.url;
-        try {
-            const urlObj = new URL(click.url);
-            displayUrl = urlObj.pathname + urlObj.search;
-        } catch (e) {
-            // Keep original if not a valid URL
+        const utmLabel = parseUtmContent(click.url);
+
+        // If UTM tracking present, show badge; otherwise show URL
+        let displayContent;
+        if (utmLabel) {
+            displayContent = `<span class="inline-block px-2 py-0.5 text-xs font-medium bg-brand-purple/20 text-brand-purple rounded">${utmLabel}</span>`;
+        } else {
+            // Extract just the path from the full URL for display
+            let displayUrl = click.url;
+            try {
+                const urlObj = new URL(click.url);
+                displayUrl = urlObj.pathname + urlObj.search;
+            } catch (e) {
+                // Keep original if not a valid URL
+            }
+            displayContent = `<span class="text-xs text-brand-purple truncate" title="${escapeHtml(click.url)}">${escapeHtml(displayUrl)}</span>`;
         }
+
         return `
             <div class="flex items-center justify-between py-2 px-3 bg-dark-elevated rounded-lg">
                 <div class="flex-1 min-w-0">
                     <div class="text-sm text-dark-text">${escapeHtml(click.email)}</div>
-                    <div class="text-xs text-brand-purple truncate" title="${escapeHtml(click.url)}">${escapeHtml(displayUrl)}</div>
+                    <div class="mt-1">${displayContent}</div>
                 </div>
                 <div class="text-xs text-dark-muted">
                     ${date}
@@ -1193,7 +1233,7 @@ export async function processNotificationBatches() {
         console.error('Failed to process notification batches:', error);
         showToast(STRINGS.processFailedPrefix + error.message, 'error');
         if (status) {
-            status.textContent = 'Error: ' + error.message;
+            status.textContent = STRINGS.processFailedPrefix + error.message;
         }
     } finally {
         if (btn) {
