@@ -137,7 +137,8 @@ export async function init() {
         loadPosts(),
         loadSendHistory(),
         loadRecentOpens(),
-        loadRecentClicks()
+        loadRecentClicks(),
+        loadActivityLog()
     ]);
 }
 
@@ -736,7 +737,7 @@ function renderRecentClicks() {
         // If UTM tracking present, show badge; otherwise show URL
         let displayContent;
         if (utmLabel) {
-            displayContent = `<span class="inline-block px-2 py-0.5 text-xs font-medium bg-brand-purple/20 text-brand-purple rounded">${utmLabel}</span>`;
+            displayContent = `<span class="inline-block px-2 py-0.5 text-xs font-medium bg-brand-purple/20 text-brand-purple rounded">${escapeHtml(utmLabel)}</span>`;
         } else {
             // Extract just the path from the full URL for display
             let displayUrl = click.url;
@@ -761,6 +762,303 @@ function renderRecentClicks() {
             </div>
         `;
     }).join('');
+}
+
+// ============================================================================
+// ACTIVITY LOG
+// ============================================================================
+
+/** Activity log state */
+let activityLogData = [];
+let activityLogAllEvents = []; // All events before pagination
+let activityLogPage = 0;
+let activityLogTotalCount = 0;
+const ACTIVITY_LOG_PAGE_SIZE = 50;
+let activitySearchTimeout = null;
+let activitySortColumn = 'timestamp'; // 'type', 'email', 'timestamp'
+let activitySortDirection = 'desc'; // 'asc' or 'desc'
+
+/**
+ * Debounce activity log email search
+ */
+export function debounceActivitySearch() {
+    if (activitySearchTimeout) clearTimeout(activitySearchTimeout);
+    activitySearchTimeout = setTimeout(() => loadActivityLog(), 300);
+}
+
+/**
+ * Sort activity log by column
+ * @param {string} column - 'type', 'email', or 'timestamp'
+ */
+export function sortActivityLog(column) {
+    // Toggle direction if same column, else default to desc for timestamp, asc for others
+    if (activitySortColumn === column) {
+        activitySortDirection = activitySortDirection === 'asc' ? 'desc' : 'asc';
+    } else {
+        activitySortColumn = column;
+        activitySortDirection = column === 'timestamp' ? 'desc' : 'asc';
+    }
+
+    // Reset to first page when sorting changes
+    activityLogPage = 0;
+
+    // Re-sort and render (no need to re-fetch)
+    applyActivitySort();
+}
+
+/**
+ * Apply current sort to activity log data and render
+ */
+function applyActivitySort() {
+    // Sort all events
+    const sorted = [...activityLogAllEvents].sort((a, b) => {
+        let cmp = 0;
+        if (activitySortColumn === 'timestamp') {
+            cmp = new Date(a.timestamp) - new Date(b.timestamp);
+        } else if (activitySortColumn === 'email') {
+            cmp = (a.email || '').localeCompare(b.email || '');
+        } else if (activitySortColumn === 'type') {
+            cmp = (a.type || '').localeCompare(b.type || '');
+        }
+        return activitySortDirection === 'asc' ? cmp : -cmp;
+    });
+
+    activityLogTotalCount = sorted.length;
+
+    // Paginate
+    const start = activityLogPage * ACTIVITY_LOG_PAGE_SIZE;
+    activityLogData = sorted.slice(start, start + ACTIVITY_LOG_PAGE_SIZE);
+
+    renderActivityLog();
+    updateActivityPagination();
+    updateActivitySortIndicators();
+}
+
+/**
+ * Update sort indicator icons in column headers
+ */
+function updateActivitySortIndicators() {
+    const columns = ['type', 'email', 'timestamp'];
+    columns.forEach(col => {
+        const el = document.getElementById(`activitySort${col.charAt(0).toUpperCase() + col.slice(1)}`);
+        if (el) {
+            if (activitySortColumn === col) {
+                el.textContent = activitySortDirection === 'asc' ? '↑' : '↓';
+                el.classList.remove('opacity-50');
+            } else {
+                el.textContent = '';
+                el.classList.add('opacity-50');
+            }
+        }
+    });
+}
+
+/**
+ * Load activity log with filters
+ * @param {string} direction - 'prev' or 'next' for pagination, or omit to reload
+ */
+export async function loadActivityLog(direction) {
+    const resultsEl = document.getElementById('activityLogResults');
+    const paginationEl = document.getElementById('activityLogPagination');
+
+    // Handle pagination direction
+    if (direction === 'prev' && activityLogPage > 0) {
+        activityLogPage--;
+    } else if (direction === 'next') {
+        activityLogPage++;
+    } else if (!direction) {
+        activityLogPage = 0; // Reset to first page on filter change
+    }
+
+    if (resultsEl) resultsEl.innerHTML = createStatusHtml(STRINGS.loading);
+
+    // Get filter values
+    const dateRange = document.getElementById('activityLogDateRange')?.value || '7d';
+    const eventType = document.getElementById('activityLogType')?.value || 'all';
+    const emailSearch = document.getElementById('activityLogEmail')?.value?.trim() || '';
+
+    // Calculate date filter
+    let dateFilter = '';
+    const now = new Date();
+    if (dateRange === '24h') {
+        const yesterday = new Date(now - 24 * 60 * 60 * 1000);
+        dateFilter = yesterday.toISOString();
+    } else if (dateRange === '7d') {
+        const lastWeek = new Date(now - 7 * 24 * 60 * 60 * 1000);
+        dateFilter = lastWeek.toISOString();
+    } else if (dateRange === '30d') {
+        const lastMonth = new Date(now - 30 * 24 * 60 * 60 * 1000);
+        dateFilter = lastMonth.toISOString();
+    }
+    // 'all' = no date filter
+
+    try {
+        // Fetch opens and clicks in parallel if needed
+        const opensPromise = (eventType === 'all' || eventType === 'opens')
+            ? fetchActivityOpens(dateFilter, emailSearch)
+            : Promise.resolve([]);
+        const clicksPromise = (eventType === 'all' || eventType === 'clicks')
+            ? fetchActivityClicks(dateFilter, emailSearch)
+            : Promise.resolve([]);
+
+        const [opens, clicks] = await Promise.all([opensPromise, clicksPromise]);
+
+        // Merge events
+        activityLogAllEvents = [
+            ...opens.map(o => ({ ...o, type: 'open', timestamp: o.opened_at })),
+            ...clicks.map(c => ({ ...c, type: 'click', timestamp: c.clicked_at }))
+        ];
+
+        // Apply current sort and pagination
+        applyActivitySort();
+    } catch (error) {
+        console.error('Failed to load activity log:', error);
+        if (resultsEl) resultsEl.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+    }
+}
+
+/**
+ * Fetch opens for activity log
+ */
+async function fetchActivityOpens(dateFilter, emailSearch) {
+    let url = `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc`;
+    if (dateFilter) url += `&opened_at=gte.${dateFilter}`;
+    if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
+
+    const response = await fetch(url, { headers: getSupabaseHeaders() });
+    await throwIfNotOk(response);
+    return response.json();
+}
+
+/**
+ * Fetch clicks for activity log
+ */
+async function fetchActivityClicks(dateFilter, emailSearch) {
+    let url = `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc`;
+    if (dateFilter) url += `&clicked_at=gte.${dateFilter}`;
+    if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
+
+    const response = await fetch(url, { headers: getSupabaseHeaders() });
+    await throwIfNotOk(response);
+    return response.json();
+}
+
+/**
+ * Render activity log results
+ */
+function renderActivityLog() {
+    const resultsEl = document.getElementById('activityLogResults');
+    if (!resultsEl) return;
+
+    if (!activityLogData.length) {
+        resultsEl.innerHTML = createStatusHtml(STRINGS.noActivity || 'No activity found');
+        return;
+    }
+
+    resultsEl.innerHTML = activityLogData.map(event => {
+        const date = formatDate(event.timestamp, true);
+        const subject = event.newsletter_sends?.subject || STRINGS.unknownSubject;
+        const isOpen = event.type === 'open';
+
+        // Type badge
+        const typeBadge = isOpen
+            ? '<span class="inline-block w-14 text-center px-2 py-0.5 text-xs font-medium bg-green-500/20 text-green-400 rounded">Open</span>'
+            : '<span class="inline-block w-14 text-center px-2 py-0.5 text-xs font-medium bg-brand-purple/20 text-brand-purple rounded">Click</span>';
+
+        // Click details (UTM or URL)
+        let details = '';
+        if (!isOpen && event.url) {
+            const utmLabel = parseUtmContent(event.url);
+            if (utmLabel) {
+                details = `<span class="text-xs text-brand-purple">${escapeHtml(utmLabel)}</span>`;
+            } else {
+                let displayUrl = event.url;
+                try {
+                    const urlObj = new URL(event.url);
+                    displayUrl = urlObj.pathname.slice(0, 30) + (urlObj.pathname.length > 30 ? '...' : '');
+                } catch (e) { /* keep original */ }
+                details = `<span class="text-xs text-dark-muted truncate" title="${escapeHtml(event.url)}">${escapeHtml(displayUrl)}</span>`;
+            }
+        }
+
+        return `
+            <div class="flex items-center gap-3 py-2 px-3 bg-dark-elevated rounded hover:bg-dark-border/50 transition-colors">
+                ${typeBadge}
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm text-dark-text truncate">${escapeHtml(event.email)}</div>
+                    <div class="text-xs text-dark-muted truncate">${escapeHtml(subject)}${details ? ' · ' + details : ''}</div>
+                </div>
+                <div class="text-xs text-dark-muted whitespace-nowrap">
+                    ${date}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Update activity log pagination controls
+ */
+function updateActivityPagination() {
+    const paginationEl = document.getElementById('activityLogPagination');
+    const countEl = document.getElementById('activityLogCount');
+    const pageEl = document.getElementById('activityLogPage');
+    const prevBtn = document.getElementById('activityLogPrev');
+    const nextBtn = document.getElementById('activityLogNext');
+
+    if (!paginationEl) return;
+
+    const totalPages = Math.ceil(activityLogTotalCount / ACTIVITY_LOG_PAGE_SIZE);
+
+    if (activityLogTotalCount === 0) {
+        paginationEl.classList.add('hidden');
+        return;
+    }
+
+    paginationEl.classList.remove('hidden');
+
+    const start = activityLogPage * ACTIVITY_LOG_PAGE_SIZE + 1;
+    const end = Math.min((activityLogPage + 1) * ACTIVITY_LOG_PAGE_SIZE, activityLogTotalCount);
+
+    if (countEl) countEl.textContent = `${start}-${end} of ${activityLogTotalCount}`;
+    if (pageEl) pageEl.textContent = `Page ${activityLogPage + 1}/${totalPages}`;
+    if (prevBtn) prevBtn.disabled = activityLogPage === 0;
+    if (nextBtn) nextBtn.disabled = activityLogPage >= totalPages - 1;
+}
+
+/**
+ * Export activity log to CSV (all filtered data, not just current page)
+ */
+export function exportActivityLog() {
+    if (!activityLogAllEvents.length) {
+        showToast(STRINGS.noDataToExport || 'No data to export', 'warning');
+        return;
+    }
+
+    // Export ALL filtered events, not just current page
+    const headers = ['Type', 'Email', 'Subject', 'URL', 'Timestamp'];
+    const rows = activityLogAllEvents.map(event => [
+        event.type,
+        event.email,
+        event.newsletter_sends?.subject || '',
+        event.url || '',
+        event.timestamp
+    ]);
+
+    const csv = [
+        headers.join(','),
+        ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    ].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `newsletter-activity-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    showToast(STRINGS.exportedCsv || 'Exported to CSV', 'success');
 }
 
 /**

@@ -120,7 +120,11 @@ const DASHBOARD_CONFIG = {
             processedEvents: 'Processed {processed} events, digest sent',
             skipped: 'Skipped',
             unknownError: 'Unknown error',
-            processFailedPrefix: 'Failed to process: '
+            processFailedPrefix: 'Failed to process: ',
+            // Activity log
+            noActivity: 'No activity found',
+            noDataToExport: 'No data to export',
+            exportedCsv: 'Exported to CSV'
         }
     }
 };

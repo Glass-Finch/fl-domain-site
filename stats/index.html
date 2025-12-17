@@ -2240,6 +2240,71 @@ https://www.domesticshelters.org/"></textarea>
                             </div>
                         </div>
 
+                        <!-- Activity Log -->
+                        <div class="mt-6 border border-dark-border rounded-lg p-4">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="font-medium text-white">Activity Log</h4>
+                                <button onclick="exportActivityLog()" id="exportActivityLogBtn" class="text-xs px-2 py-1 bg-dark-elevated hover:bg-dark-border text-dark-muted rounded transition-colors">
+                                    Export CSV
+                                </button>
+                            </div>
+
+                            <!-- Filters -->
+                            <div class="flex flex-wrap gap-3 mb-4">
+                                <!-- Date Range -->
+                                <select id="activityLogDateRange" onchange="loadActivityLog()" class="px-3 py-1.5 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm focus:border-brand-purple focus:outline-none">
+                                    <option value="24h">Last 24 Hours</option>
+                                    <option value="7d" selected>Last 7 Days</option>
+                                    <option value="30d">Last 30 Days</option>
+                                    <option value="all">All Time</option>
+                                </select>
+
+                                <!-- Event Type -->
+                                <select id="activityLogType" onchange="loadActivityLog()" class="px-3 py-1.5 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm focus:border-brand-purple focus:outline-none">
+                                    <option value="all">All Events</option>
+                                    <option value="opens">Opens Only</option>
+                                    <option value="clicks">Clicks Only</option>
+                                </select>
+
+                                <!-- Email Search -->
+                                <input type="text" id="activityLogEmail" placeholder="Search email..."
+                                    onkeyup="debounceActivitySearch()"
+                                    class="flex-1 min-w-[150px] px-3 py-1.5 bg-dark-elevated border border-dark-border rounded-lg text-dark-text text-sm focus:border-brand-purple focus:outline-none placeholder-dark-muted">
+                            </div>
+
+                            <!-- Column Headers (Sortable) -->
+                            <div class="flex items-center gap-3 py-2 px-3 bg-dark-surface border-b border-dark-border text-xs text-dark-muted font-medium">
+                                <button onclick="sortActivityLog('type')" class="w-14 text-left hover:text-white transition-colors flex items-center gap-1">
+                                    Type <span id="activitySortType" class="opacity-50"></span>
+                                </button>
+                                <button onclick="sortActivityLog('email')" class="flex-1 text-left hover:text-white transition-colors flex items-center gap-1">
+                                    Email <span id="activitySortEmail" class="opacity-50"></span>
+                                </button>
+                                <button onclick="sortActivityLog('timestamp')" class="w-32 text-right hover:text-white transition-colors flex items-center justify-end gap-1">
+                                    <span id="activitySortTimestamp" class="opacity-50"></span> Time
+                                </button>
+                            </div>
+
+                            <!-- Results Table -->
+                            <div id="activityLogResults" class="space-y-1 max-h-96 overflow-y-auto">
+                                <!-- Activity will be loaded here -->
+                            </div>
+
+                            <!-- Pagination -->
+                            <div id="activityLogPagination" class="flex items-center justify-between mt-4 pt-4 border-t border-dark-border hidden">
+                                <span id="activityLogCount" class="text-sm text-dark-muted"></span>
+                                <div class="flex gap-2">
+                                    <button onclick="loadActivityLog('prev')" id="activityLogPrev" class="px-3 py-1 bg-dark-elevated hover:bg-dark-border text-dark-text rounded text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                        ← Prev
+                                    </button>
+                                    <span id="activityLogPage" class="px-3 py-1 text-sm text-dark-muted"></span>
+                                    <button onclick="loadActivityLog('next')" id="activityLogNext" class="px-3 py-1 bg-dark-elevated hover:bg-dark-border text-dark-text rounded text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                        Next →
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Process Notifications Button -->
                         <div class="mt-6">
                             <button onclick="processNotificationBatches()" id="processNotificationsBtn" class="px-4 py-2 bg-dark-elevated hover:bg-dark-border text-dark-text rounded-lg text-sm transition-colors border border-dark-border">
@@ -2684,6 +2749,11 @@ https://www.domesticshelters.org/"></textarea>
                 window.saveNewsletterSetting = newsletter.saveNewsletterSetting;
                 window.regenerateSummary = newsletter.regenerateSummary;
                 window.saveAllNewsletterSettings = newsletter.saveAllNewsletterSettings;
+                window.processNotificationBatches = newsletter.processNotificationBatches;
+                window.loadActivityLog = newsletter.loadActivityLog;
+                window.debounceActivitySearch = newsletter.debounceActivitySearch;
+                window.exportActivityLog = newsletter.exportActivityLog;
+                window.sortActivityLog = newsletter.sortActivityLog;
 
             } catch (error) {
                 console.error('Error loading dashboard modules:', error);

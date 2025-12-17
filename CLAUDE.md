@@ -325,6 +325,17 @@ https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s={send_id}&e={
 ```
 Each recipient gets unique URL via SendGrid substitution tags (`{{TRACKING_EMAIL}}`).
 
+### Database Schema (setup.sql)
+
+The `setup.sql` file at project root contains all database schema including:
+- Core analytics tables (visitor_sessions, click_events, page_views)
+- Quotes and banner tables
+- Blog tables (blog_posts, blog_comments)
+- Newsletter tables (subscribers, sends, opens, clicks, summaries, notification_queue)
+- Cron job setup (pg_cron, pg_net, hourly notification batch processor)
+
+Run `setup.sql` in Supabase SQL Editor for fresh project setup.
+
 ### Running Raw SQL (Cron Jobs, Schema Changes)
 
 There is NO `supabase db query` command. SQL must be run via migrations:
@@ -455,9 +466,6 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 194 | Newsletter dashboard: Full activity log (opens/clicks history) | Enhancement |
-| 185 | Enhancement: Configurable notification batch interval | Enhancement |
-| 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
 | 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Implement Roger-first principle across AI pipeline | Open |

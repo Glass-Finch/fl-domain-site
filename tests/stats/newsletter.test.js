@@ -985,4 +985,341 @@ describe('Newsletter Module', () => {
             expect(newsletter.parseUtmContent(undefined)).toBeNull();
         });
     });
+
+    describe('Activity Log', () => {
+        const MOCK_OPENS = [
+            { id: '1', email: 'alice@example.com', opened_at: '2025-12-15T10:00:00Z', newsletter_sends: { subject: 'Newsletter A' } },
+            { id: '2', email: 'bob@example.com', opened_at: '2025-12-15T09:00:00Z', newsletter_sends: { subject: 'Newsletter B' } }
+        ];
+
+        const MOCK_CLICKS = [
+            { id: '3', email: 'charlie@example.com', clicked_at: '2025-12-15T11:00:00Z', url: 'https://test.com?utm_content=banner', newsletter_sends: { subject: 'Newsletter A' } }
+        ];
+
+        function setupActivityLogDOM() {
+            document.body.innerHTML = `
+                <select id="activityLogDateRange"><option value="7d" selected>7d</option></select>
+                <select id="activityLogType"><option value="all" selected>All</option></select>
+                <input id="activityLogEmail" value="" />
+                <div id="activityLogResults"></div>
+                <div id="activityLogPagination" class="hidden">
+                    <span id="activityLogCount"></span>
+                    <span id="activityLogPage"></span>
+                    <button id="activityLogPrev"></button>
+                    <button id="activityLogNext"></button>
+                </div>
+                <span id="activitySortType"></span>
+                <span id="activitySortEmail"></span>
+                <span id="activitySortTimestamp"></span>
+            `;
+        }
+
+        describe('loadActivityLog', () => {
+            it('fetches opens and clicks and renders merged results', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+
+                let fetchCallCount = 0;
+                global.fetch = vi.fn((url) => {
+                    fetchCallCount++;
+                    if (url.includes('newsletter_opens')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_OPENS) });
+                    }
+                    if (url.includes('newsletter_clicks')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_CLICKS) });
+                    }
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Should fetch both opens and clicks
+                expect(fetchCallCount).toBeGreaterThanOrEqual(2);
+
+                // Results should be rendered
+                const resultsEl = document.getElementById('activityLogResults');
+                expect(resultsEl.innerHTML).toContain('alice@example.com');
+                expect(resultsEl.innerHTML).toContain('bob@example.com');
+                expect(resultsEl.innerHTML).toContain('charlie@example.com');
+            });
+
+            it('shows error message on fetch failure', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+
+                global.fetch = vi.fn(() => Promise.resolve({ ok: false, status: 500 }));
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                const resultsEl = document.getElementById('activityLogResults');
+                expect(resultsEl.innerHTML).toContain('Failed');
+            });
+
+            it('applies date range filter to query', async () => {
+                setupActivityLogDOM();
+                document.getElementById('activityLogDateRange').value = '24h';
+                vi.resetModules();
+
+                let capturedUrls = [];
+                global.fetch = vi.fn((url) => {
+                    capturedUrls.push(url);
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Should include date filter in URL
+                const opensUrl = capturedUrls.find(u => u.includes('newsletter_opens'));
+                expect(opensUrl).toContain('opened_at=gte.');
+            });
+
+            it('applies email search filter to query', async () => {
+                setupActivityLogDOM();
+                document.getElementById('activityLogEmail').value = 'test@';
+                vi.resetModules();
+
+                let capturedUrls = [];
+                global.fetch = vi.fn((url) => {
+                    capturedUrls.push(url);
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Should include email filter in URL
+                const opensUrl = capturedUrls.find(u => u.includes('newsletter_opens'));
+                expect(opensUrl).toContain('email=ilike');
+                expect(opensUrl).toContain('test%40'); // @ encoded
+            });
+
+            it('filters by event type when opens selected', async () => {
+                // Set up DOM with filter pre-set to 'opens'
+                document.body.innerHTML = `
+                    <select id="activityLogDateRange"><option value="7d" selected>7d</option></select>
+                    <select id="activityLogType">
+                        <option value="all">All</option>
+                        <option value="opens" selected>Opens Only</option>
+                        <option value="clicks">Clicks Only</option>
+                    </select>
+                    <input id="activityLogEmail" value="" />
+                    <div id="activityLogResults"></div>
+                    <div id="activityLogPagination" class="hidden">
+                        <span id="activityLogCount"></span>
+                        <span id="activityLogPage"></span>
+                        <button id="activityLogPrev"></button>
+                        <button id="activityLogNext"></button>
+                    </div>
+                    <span id="activitySortType"></span>
+                    <span id="activitySortEmail"></span>
+                    <span id="activitySortTimestamp"></span>
+                `;
+                vi.resetModules();
+
+                global.fetch = vi.fn((url) => {
+                    if (url.includes('newsletter_opens')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_OPENS) });
+                    }
+                    if (url.includes('newsletter_clicks')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_CLICKS) });
+                    }
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Results should only contain opens (alice, bob), not clicks (charlie)
+                const resultsEl = document.getElementById('activityLogResults');
+                expect(resultsEl.innerHTML).toContain('alice@example.com');
+                expect(resultsEl.innerHTML).toContain('bob@example.com');
+                expect(resultsEl.innerHTML).not.toContain('charlie@example.com');
+            });
+        });
+
+        describe('sortActivityLog', () => {
+            it('toggles sort direction when clicking same column', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+
+                global.fetch = vi.fn(() => Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve(MOCK_OPENS)
+                }));
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Default sort is timestamp desc
+                const timestampIndicator = document.getElementById('activitySortTimestamp');
+                expect(timestampIndicator.textContent).toBe('↓');
+
+                // Click timestamp again - should toggle to asc
+                newsletter.sortActivityLog('timestamp');
+                expect(timestampIndicator.textContent).toBe('↑');
+
+                // Click again - back to desc
+                newsletter.sortActivityLog('timestamp');
+                expect(timestampIndicator.textContent).toBe('↓');
+            });
+
+            it('sorts by email alphabetically', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+
+                // Only return opens data to avoid duplicates
+                global.fetch = vi.fn((url) => {
+                    if (url.includes('newsletter_opens')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_OPENS) });
+                    }
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Sort by email (default asc for non-timestamp)
+                newsletter.sortActivityLog('email');
+
+                const resultsEl = document.getElementById('activityLogResults');
+                // Get unique emails in order of appearance
+                const emailMatches = resultsEl.innerHTML.match(/[a-z]+@example\.com/g);
+
+                // alice should come before bob alphabetically (asc)
+                expect(emailMatches[0]).toBe('alice@example.com');
+                expect(emailMatches[1]).toBe('bob@example.com');
+            });
+
+            it('sorts by type grouping opens and clicks', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+
+                global.fetch = vi.fn((url) => {
+                    if (url.includes('newsletter_opens')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_OPENS) });
+                    }
+                    if (url.includes('newsletter_clicks')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_CLICKS) });
+                    }
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+
+                // Sort by type ascending (clicks come before opens alphabetically)
+                newsletter.sortActivityLog('type');
+
+                const resultsEl = document.getElementById('activityLogResults');
+                const typeMatches = resultsEl.innerHTML.match(/>Click<|>Open</g);
+
+                // Click should come first when sorted asc
+                expect(typeMatches[0]).toBe('>Click<');
+            });
+        });
+
+        describe('exportActivityLog', () => {
+            it('creates CSV with correct headers and data', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+
+                global.fetch = vi.fn((url) => {
+                    if (url.includes('newsletter_opens')) {
+                        return Promise.resolve({ ok: true, json: () => Promise.resolve(MOCK_OPENS) });
+                    }
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                // Mock URL.createObjectURL and document.createElement
+                const mockUrl = 'blob:test';
+                global.URL.createObjectURL = vi.fn(() => mockUrl);
+                global.URL.revokeObjectURL = vi.fn();
+
+                let downloadedHref = null;
+                let downloadedFilename = null;
+                const mockClick = vi.fn();
+                const originalCreateElement = document.createElement.bind(document);
+                document.createElement = vi.fn((tag) => {
+                    const el = originalCreateElement(tag);
+                    if (tag === 'a') {
+                        Object.defineProperty(el, 'href', {
+                            set: (v) => { downloadedHref = v; },
+                            get: () => downloadedHref
+                        });
+                        Object.defineProperty(el, 'download', {
+                            set: (v) => { downloadedFilename = v; },
+                            get: () => downloadedFilename
+                        });
+                        el.click = mockClick;
+                    }
+                    return el;
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+                newsletter.exportActivityLog();
+
+                // Verify CSV was created and download triggered
+                expect(global.URL.createObjectURL).toHaveBeenCalled();
+                expect(mockClick).toHaveBeenCalled();
+                expect(downloadedFilename).toContain('newsletter-activity-');
+                expect(downloadedFilename).toContain('.csv');
+            });
+
+            it('shows warning when no data to export', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+                window.showToast = vi.fn();
+
+                global.fetch = vi.fn(() => Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve([])
+                }));
+
+                newsletter = await import('../../stats/js/newsletter.js');
+                await newsletter.loadActivityLog();
+                newsletter.exportActivityLog();
+
+                expect(window.showToast).toHaveBeenCalledWith(
+                    expect.stringContaining('No data'),
+                    'warning'
+                );
+            });
+        });
+
+        describe('debounceActivitySearch', () => {
+            it('delays loadActivityLog call', async () => {
+                setupActivityLogDOM();
+                vi.resetModules();
+                vi.useFakeTimers();
+
+                let loadCount = 0;
+                global.fetch = vi.fn(() => {
+                    loadCount++;
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+                });
+
+                newsletter = await import('../../stats/js/newsletter.js');
+
+                // Multiple rapid calls should be debounced
+                newsletter.debounceActivitySearch();
+                newsletter.debounceActivitySearch();
+                newsletter.debounceActivitySearch();
+
+                // Before timer fires, no additional loads
+                expect(loadCount).toBe(0);
+
+                // After 300ms, should trigger one load
+                await vi.advanceTimersByTimeAsync(350);
+
+                // Only 2 fetches (opens + clicks) from single debounced call
+                expect(loadCount).toBe(2);
+
+                vi.useRealTimers();
+            });
+        });
+    });
 });
