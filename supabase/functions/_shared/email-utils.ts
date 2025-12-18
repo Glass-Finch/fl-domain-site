@@ -1,18 +1,36 @@
 /**
  * Shared Email Utilities
- * Used by send-newsletter and preview-newsletter-content edge functions
+ * Used by send-newsletter, preview-newsletter-content, notify-comment,
+ * and generate-newsletter-summary edge functions
  */
 
 /**
  * Escape HTML special characters to prevent XSS and broken markup
  */
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string | null): string {
+    if (!text) return ''
     return text
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;')
+}
+
+/**
+ * Strip HTML tags from content for plain text processing (e.g., AI input)
+ */
+export function stripHtml(html: string): string {
+    return html
+        .replace(/<[^>]*>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#039;/g, "'")
+        .replace(/\s+/g, ' ')
+        .trim()
 }
 
 /**

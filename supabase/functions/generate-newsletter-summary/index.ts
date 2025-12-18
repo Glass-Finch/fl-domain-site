@@ -8,6 +8,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 import { callGemini } from '../_shared/gemini-utils.ts'
+import { stripHtml } from '../_shared/email-utils.ts'
 
 const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -79,6 +80,8 @@ serve(async (req) => {
         const config = configData?.setting_value || {}
         const minWords = config.summary_min_words || 500
         const maxWords = config.summary_max_words || 750
+        const model = config.summary_model || 'gemini-2.5-pro-preview-05-06'
+        const temperature = config.summary_temperature ?? 0.3
 
         const systemPrompt = config.summary_prompt || `You are excerpting a blog post for an email newsletter. Extract the most compelling ${minWords}-${maxWords} words as a CONTIGUOUS section, preserving the author's voice exactly. Make minimal edits - only fix obvious typos. Include a hook that makes readers want to click through to read the full post.`
 
@@ -91,13 +94,13 @@ ${stripHtml(post.content)}
 
 Extract the best ${minWords}-${maxWords} word contiguous section. Output only the excerpt, no commentary.`
 
-        // Call Gemini 3 Pro (same as football blog)
+        // Call Gemini with configurable model and temperature
         const summary = await callGemini(
             GOOGLE_API_KEY,
             systemPrompt,
             userPrompt,
-            'gemini-3-pro-preview',
-            0.3,  // Low temperature for faithful excerpting
+            model,
+            temperature,
             2000
         )
 
@@ -126,22 +129,6 @@ Extract the best ${minWords}-${maxWords} word contiguous section. Output only th
         )
     }
 })
-
-/**
- * Strip HTML tags from content for AI processing
- */
-function stripHtml(html: string): string {
-    return html
-        .replace(/<[^>]*>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#039;/g, "'")
-        .replace(/\s+/g, ' ')
-        .trim()
-}
 
 /**
  * Format plain text as HTML paragraphs

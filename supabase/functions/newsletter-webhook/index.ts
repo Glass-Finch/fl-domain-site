@@ -26,10 +26,10 @@ async function verifyWebhookSignature(
     signature: string | null,
     timestamp: string | null
 ): Promise<boolean> {
-    // Skip verification if key not configured (personal project)
+    // Fail closed: reject requests if verification key not configured
     if (!SENDGRID_WEBHOOK_VERIFICATION_KEY) {
-        console.log('SENDGRID_WEBHOOK_VERIFICATION_KEY not configured - skipping signature verification')
-        return true
+        console.error('SECURITY: Webhook verification key not configured - rejecting request')
+        return false
     }
 
     // Require signature if verification is configured

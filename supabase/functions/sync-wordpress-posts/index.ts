@@ -44,7 +44,7 @@ serve(async (req) => {
 
   try {
     // Parse request body
-    const { rssUrl, jobId, timezone = 'PT' }: SyncRequest = await req.json()
+    const { rssUrl, jobId }: SyncRequest = await req.json()
 
     if (!rssUrl || !jobId) {
       return new Response(
