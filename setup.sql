@@ -789,6 +789,187 @@ WHERE active = TRUE
 ORDER BY created_at DESC;
 
 -- ============================================================================
+-- NEWSLETTER TABLES
+-- ============================================================================
+
+-- Newsletter subscribers
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  name TEXT,
+  added_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  is_active BOOLEAN DEFAULT TRUE,
+  last_email_sent_at TIMESTAMP WITH TIME ZONE  -- For rate limiting (1 email/hour)
+);
+
+-- Newsletter send history
+CREATE TABLE IF NOT EXISTS newsletter_sends (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  post_id INTEGER REFERENCES blog_posts(post_id),
+  format TEXT CHECK (format IN ('full', 'summary')),
+  subject TEXT NOT NULL,
+  recipient_count INTEGER DEFAULT 0,
+  scheduled_for TIMESTAMP WITH TIME ZONE,
+  sent_at TIMESTAMP WITH TIME ZONE,
+  status TEXT CHECK (status IN ('pending', 'scheduled', 'sent', 'failed')) DEFAULT 'pending',
+  opens INTEGER DEFAULT 0,
+  clicks INTEGER DEFAULT 0,
+  sendgrid_batch_id TEXT,
+  html_content TEXT,  -- Full HTML content sent to recipients for debugging
+  recipients JSONB DEFAULT '[]'::jsonb,  -- Array of recipient emails at time of send
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Cached AI summaries
+CREATE TABLE IF NOT EXISTS newsletter_summaries (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  post_id INTEGER UNIQUE REFERENCES blog_posts(post_id),
+  summary_text TEXT NOT NULL,
+  generated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Individual newsletter opens tracking
+CREATE TABLE IF NOT EXISTS newsletter_opens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  send_id UUID REFERENCES newsletter_sends(id),
+  opened_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  user_agent TEXT,
+  ip_address TEXT,
+  sg_event_id TEXT UNIQUE,  -- For deduplication
+  sg_timestamp TIMESTAMP WITH TIME ZONE  -- Original SendGrid timestamp
+);
+
+-- Individual newsletter click tracking
+CREATE TABLE IF NOT EXISTS newsletter_clicks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  send_id UUID REFERENCES newsletter_sends(id),
+  url TEXT NOT NULL,
+  clicked_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  user_agent TEXT,
+  ip_address TEXT,
+  sg_event_id TEXT UNIQUE,  -- For deduplication
+  sg_timestamp TIMESTAMP WITH TIME ZONE  -- Original SendGrid timestamp
+);
+
+-- Notification queue for batching open/click notifications
+CREATE TABLE IF NOT EXISTS notification_queue (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_type TEXT CHECK (event_type IN ('open', 'click')) NOT NULL,
+  email TEXT NOT NULL,
+  send_id UUID REFERENCES newsletter_sends(id),
+  url TEXT,  -- For click events only
+  event_time TIMESTAMP WITH TIME ZONE,  -- When the event actually occurred
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Newsletter indexes
+CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_email ON newsletter_subscribers(email);
+CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_active ON newsletter_subscribers(is_active);
+CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_last_sent ON newsletter_subscribers(last_email_sent_at);
+CREATE INDEX IF NOT EXISTS idx_newsletter_sends_post_id ON newsletter_sends(post_id);
+CREATE INDEX IF NOT EXISTS idx_newsletter_sends_status ON newsletter_sends(status);
+CREATE INDEX IF NOT EXISTS idx_newsletter_sends_scheduled ON newsletter_sends(scheduled_for);
+CREATE INDEX IF NOT EXISTS idx_newsletter_summaries_post_id ON newsletter_summaries(post_id);
+CREATE INDEX IF NOT EXISTS idx_newsletter_opens_send_id ON newsletter_opens(send_id);
+CREATE INDEX IF NOT EXISTS idx_newsletter_opens_email ON newsletter_opens(email);
+CREATE INDEX IF NOT EXISTS idx_newsletter_clicks_send_id ON newsletter_clicks(send_id);
+CREATE INDEX IF NOT EXISTS idx_newsletter_clicks_email ON newsletter_clicks(email);
+CREATE INDEX IF NOT EXISTS idx_newsletter_clicks_url ON newsletter_clicks(url);
+CREATE INDEX IF NOT EXISTS idx_notification_queue_created ON notification_queue(created_at);
+CREATE INDEX IF NOT EXISTS idx_notification_queue_send_id ON notification_queue(send_id);
+
+-- Newsletter RPC functions
+CREATE OR REPLACE FUNCTION increment_newsletter_opens(count_to_add INTEGER)
+RETURNS void AS $$
+BEGIN
+  UPDATE newsletter_sends
+  SET opens = COALESCE(opens, 0) + count_to_add
+  WHERE id = (
+    SELECT id FROM newsletter_sends
+    WHERE status = 'sent' AND sent_at IS NOT NULL
+    ORDER BY sent_at DESC
+    LIMIT 1
+  );
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION increment_newsletter_clicks(count_to_add INTEGER)
+RETURNS void AS $$
+BEGIN
+  UPDATE newsletter_sends
+  SET clicks = COALESCE(clicks, 0) + count_to_add
+  WHERE id = (
+    SELECT id FROM newsletter_sends
+    WHERE status = 'sent' AND sent_at IS NOT NULL
+    ORDER BY sent_at DESC
+    LIMIT 1
+  );
+END;
+$$ LANGUAGE plpgsql;
+
+-- ============================================================================
+-- CRON JOB SETUP (pg_cron + pg_net)
+-- Note: pg_cron/pg_net must be enabled in Supabase Dashboard first
+-- ============================================================================
+
+-- Enable extensions (safe to run multiple times)
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+
+-- Wrapper function to invoke notification batch processor edge function
+CREATE OR REPLACE FUNCTION invoke_notification_batch_processor()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    project_url TEXT := 'https://qgyxffmvtnjgwdnrpvaz.supabase.co';
+    service_role_key TEXT;
+BEGIN
+    -- Get service role key from vault
+    SELECT decrypted_secret INTO service_role_key
+    FROM vault.decrypted_secrets
+    WHERE name = 'supabase_service_role_key';
+
+    IF service_role_key IS NULL THEN
+        RAISE WARNING 'No service role key found in vault.';
+        RETURN;
+    END IF;
+
+    -- Invoke the edge function
+    PERFORM net.http_post(
+        url := project_url || '/functions/v1/process-notification-batches',
+        headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'Authorization', 'Bearer ' || service_role_key
+        ),
+        body := '{}'::jsonb
+    );
+
+    RAISE NOTICE 'Notification batch processor triggered';
+END;
+$$;
+
+-- Unschedule if exists (safe to run multiple times)
+DO $$
+BEGIN
+    PERFORM cron.unschedule('process-notification-batches')
+    FROM cron.job WHERE jobname = 'process-notification-batches';
+EXCEPTION
+    WHEN undefined_table THEN NULL;
+END;
+$$;
+
+-- Schedule notification batch processor: Every hour at minute 0
+SELECT cron.schedule(
+    'process-notification-batches',
+    '0 * * * *',
+    $$SELECT invoke_notification_batch_processor()$$
+);
+
+-- ============================================================================
 -- SAMPLE DATA
 -- ============================================================================
 
