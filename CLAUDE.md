@@ -46,6 +46,22 @@ When you do more than what was asked, you are:
 - **Destructive actions require explicit confirmation.** Deleting, overwriting, or modifying existing data = always ask first.
 - **Don't assume what I want.** If my request is ambiguous, ask rather than guessing.
 
+### GitHub Issues ALWAYS Come First
+
+- **Create the issue BEFORE implementing.** Issues define acceptance criteria - they come first, not last.
+- **The issue is the spec.** Write it first to clarify what you're building and what "done" looks like.
+- **No implementation without an issue.** For any non-trivial task, create or reference an issue before writing code.
+- **Update the issue as you go.** If scope changes during implementation, update the issue to reflect reality.
+
+### Code Review BEFORE Commits
+
+- **Always review code against acceptance criteria before committing.** Check every item in the issue.
+- **Review each file against its issue.** Don't batch unrelated changes together.
+- **Verify tests cover acceptance criteria.** If the issue says "test X", the test file must test X.
+- **No commit without review.** Even if tests pass, review the code against the spec first.
+- **Show me the review and wait for approval.** Present findings, let me review, then commit only after I approve.
+- **I need to approve changes.** Never commit without my explicit "yes" - no exceptions.
+
 ### NEVER Commit Without Explicit Approval
 
 - **All git operations (commit, push, merge, PR) require my explicit approval first.**
@@ -466,7 +482,8 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 199 | Implement 100% unit and integration test coverage | Planned |
+| 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
+| 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Implement Roger-first principle across AI pipeline | Open |
 | 104 | Refactor codebase to TypeScript | Future |
@@ -535,3 +552,5 @@ All newsletter links include:
 - **#191 Webhook JWT Fix** - Deploy with `--no-verify-jwt`
 - **#193 UTM Tracking** - Full UTM params on all newsletter links
 - **#195 SendGrid Domain Auth** - summersavefile.com authenticated via CLI
+- **#201 Code Cleanup** - Consolidate duplicates, remove dead code in edge functions
+- **#205 Security Fix** - Webhook signature verification fails closed

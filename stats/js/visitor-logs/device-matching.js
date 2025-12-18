@@ -138,7 +138,10 @@ export async function matchVisitorLogsToSessions(supabase, snapshotId = null, ti
                 for (const update of batch) {
                     const { error } = await supabase
                         .from('visitor_log_events')
-                        .update({ device_label: update.device_label })
+                        .update({
+                            device_label: update.device_label,
+                            matched_session_id: update.matched_session_id
+                        })
                         .eq('id', update.event_id);
 
                     if (error) {
@@ -196,7 +199,7 @@ export async function clearDeviceLabels(supabase, snapshotId = null) {
     try {
         let query = supabase
             .from('visitor_log_events')
-            .update({ device_label: null });
+            .update({ device_label: null, matched_session_id: null });
 
         if (snapshotId) {
             query = query.eq('snapshot_id', snapshotId);

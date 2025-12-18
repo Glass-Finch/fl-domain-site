@@ -287,26 +287,41 @@ export async function buildEmailHtml(
     postSlug?: string
 ): Promise<string> {
     // Process WordPress content for email compatibility (async for VideoPress thumbnails)
-    const processedContent = await processWordPressContent(content, postSlug || '')
+    let processedContent = await processWordPressContent(content, postSlug || '')
 
     // Format published date in Pacific Time
     let formattedDate = ''
     if (publishedAt) {
         try {
             const date = new Date(publishedAt)
-            formattedDate = date.toLocaleString('en-US', {
+            const datePart = date.toLocaleString('en-US', {
                 timeZone: 'America/Los_Angeles',
-                weekday: 'long',
                 year: 'numeric',
                 month: 'long',
-                day: 'numeric',
+                day: 'numeric'
+            })
+            const timePart = date.toLocaleString('en-US', {
+                timeZone: 'America/Los_Angeles',
                 hour: 'numeric',
                 minute: '2-digit',
                 hour12: true
-            }) + ' PT'
+            })
+            formattedDate = `${datePart} @ ${timePart} PT`
         } catch (e) {
             console.error('Failed to format date:', e)
         }
+    }
+
+    // Date pill: Centered pill before content (image > date > text flow)
+    if (formattedDate) {
+        const dateHtml = `
+            <div style="text-align: center; margin-bottom: 24px;">
+                <span class="date-pill" style="display: inline-block; font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; background-color: #f3f4f6; padding: 6px 14px; border-radius: 16px;">
+                    Posted ${formattedDate}
+                </span>
+            </div>`
+        // Insert at the very beginning of content (before image)
+        processedContent = dateHtml + processedContent
     }
 
     const readMoreUrl = permalink && postSlug
@@ -448,6 +463,9 @@ export async function buildEmailHtml(
             .email-content blockquote { background-color: #1f2937 !important; }
             .email-content figcaption { color: #9ca3af !important; }
             .footer-text { color: #9ca3af !important; }
+            .intro-section { background-color: #374151 !important; border-bottom-color: #4b5563 !important; }
+            .intro-section p { color: #d1d5db !important; }
+            .date-pill { color: #d1d5db !important; background-color: #374151 !important; }
         }
         /* Responsive */
         @media only screen and (max-width: 600px) {
@@ -484,27 +502,17 @@ export async function buildEmailHtml(
                             </a>
                         </td>
                     </tr>
-                    <!-- Intro (if provided) -->
+                    <!-- Intro Section (gray divider bar) -->
                     ${introText ? `
                     <tr>
-                        <td style="padding: 24px 32px 0 32px;">
+                        <td class="intro-section" style="padding: 20px 32px; background-color: #f9fafb; border-bottom: 1px solid #e5e7eb;">
                             <p style="font-size: 16px; color: #4b5563; font-style: italic; margin: 0; line-height: 1.6;">
                                 ${escapeHtml(introText).replace(/\n/g, '<br>')}
                             </p>
                         </td>
                     </tr>
                     ` : ''}
-                    <!-- Published Date -->
-                    ${formattedDate ? `
-                    <tr>
-                        <td style="padding: 16px 32px 0 32px;">
-                            <p style="font-size: 13px; color: #9ca3af; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">
-                                Originally published ${formattedDate}
-                            </p>
-                        </td>
-                    </tr>
-                    ` : ''}
-                    <!-- Content -->
+                    <!-- Content (featured image > date > text) -->
                     <tr>
                         <td class="email-content" style="padding: 32px;">
                             ${processedContent}

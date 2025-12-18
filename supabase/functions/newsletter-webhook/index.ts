@@ -227,6 +227,15 @@ serve(async (req) => {
                         }
                     }
 
+                    // Ensure subscriber exists (auto-add as inactive if not)
+                    // Uses upsert to handle race conditions when multiple clicks arrive simultaneously
+                    // This is required for FK constraint on newsletter_clicks.email
+                    await supabase.from('newsletter_subscribers').upsert({
+                        email,
+                        name: 'Auto-added (click tracking)',
+                        is_active: false
+                    }, { onConflict: 'email', ignoreDuplicates: true })
+
                     // Store individual click for tracking (with deduplication)
                     const { error: upsertError } = await supabase.from('newsletter_clicks').upsert({
                         email: email,

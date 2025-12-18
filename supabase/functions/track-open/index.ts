@@ -20,7 +20,7 @@ const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
-// 1x1 transparent GIF (43 bytes)
+// 1x1 transparent GIF (42 bytes)
 const TRANSPARENT_GIF = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), c => c.charCodeAt(0))
 
 serve(async (req) => {
@@ -63,6 +63,15 @@ serve(async (req) => {
         console.log(`Open tracked: ${email} for send ${sendId}`)
 
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
+
+        // Ensure subscriber exists (auto-add as inactive if not)
+        // Uses upsert to handle race conditions when multiple opens arrive simultaneously
+        // This is required for FK constraint on newsletter_opens.email
+        await supabase.from('newsletter_subscribers').upsert({
+            email,
+            name: 'Auto-added (open tracking)',
+            is_active: false
+        }, { onConflict: 'email', ignoreDuplicates: true })
 
         // Insert open record (track every open, not just first)
         // Each open gets its own record with timestamp
