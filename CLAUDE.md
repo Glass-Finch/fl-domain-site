@@ -466,7 +466,7 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 118 | Auto-save for edit modal | Planned |
+| 199 | Implement 100% unit and integration test coverage | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Implement Roger-first principle across AI pipeline | Open |
 | 104 | Refactor codebase to TypeScript | Future |
@@ -530,6 +530,7 @@ All newsletter links include:
 
 - **#106 Pipeline Controls** - W/E/Q buttons for post revision with chaining
 - **#116 Version Management** - Version dropdown, diff view, restore functionality
+- **#118 Auto-save** - Draft auto-save to localStorage with restoration banner
 - **#133 Custom Open Tracking** - 1x1 tracking pixel for email opens
 - **#191 Webhook JWT Fix** - Deploy with `--no-verify-jwt`
 - **#193 UTM Tracking** - Full UTM params on all newsletter links

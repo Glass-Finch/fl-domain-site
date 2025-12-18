@@ -76,6 +76,19 @@ vi.mock('../../js/supabase-config.js', () => ({
 import DASHBOARD_CONFIG from '../../stats/config.js';
 const STRINGS = DASHBOARD_CONFIG.strings;
 
+// Mock localStorage
+const localStorageMock = (() => {
+    let store = {};
+    return {
+        getItem: vi.fn((key) => store[key] || null),
+        setItem: vi.fn((key, value) => { store[key] = value; }),
+        removeItem: vi.fn((key) => { delete store[key]; }),
+        clear: vi.fn(() => { store = {}; }),
+        get store() { return store; }
+    };
+})();
+Object.defineProperty(global, 'localStorage', { value: localStorageMock });
+
 // Setup DOM
 function setupDOM() {
     document.body.innerHTML = `
@@ -84,6 +97,9 @@ function setupDOM() {
         <span id="footballBlogPublishedPosts">0</span>
         <tbody id="footballBlogTableBody"></tbody>
         <div id="editPostModal" class="hidden">
+            <div id="draftRestorationBanner" class="hidden">
+                <span id="draftSavedTime"></span>
+            </div>
             <input id="editPostTitle" />
             <textarea id="editPostPreview"></textarea>
             <textarea id="editPostContent"></textarea>
@@ -104,6 +120,7 @@ function setupDOM() {
         <button id="generatePostBtn"><span>Generate</span></button>
         <div id="settingsPanel" class="hidden"></div>
         <svg id="settingsChevron"></svg>
+        <div id="toastContainer"></div>
     `;
 }
 
@@ -114,6 +131,7 @@ describe('Football Blog Module', () => {
     beforeEach(async () => {
         setupDOM();
         vi.resetModules();
+        localStorageMock.clear();
 
         global.confirm = vi.fn(() => true);
         global.alert = vi.fn();
@@ -337,6 +355,227 @@ describe('Football Blog Module', () => {
 
             // Should not show confirm if no version selected (early return)
             expect(global.confirm).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Draft Management (Auto-save)', () => {
+        it('saveDraft stores draft in localStorage with timestamp', () => {
+            const draft = { title: 'Draft Title', preview: 'Draft preview', content: '<p>Draft content</p>' };
+
+            footballBlog.saveDraft(1, draft);
+
+            const stored = JSON.parse(localStorageMock.store['seahawks_post_draft_1']);
+            expect(stored.title).toBe('Draft Title');
+            expect(stored.preview).toBe('Draft preview');
+            expect(stored.content).toBe('<p>Draft content</p>');
+            expect(stored.savedAt).toBeDefined();
+        });
+
+        it('saveDraft does nothing if postId is falsy', () => {
+            footballBlog.saveDraft(null, { title: 'Test' });
+            footballBlog.saveDraft(0, { title: 'Test' });
+            footballBlog.saveDraft(undefined, { title: 'Test' });
+
+            expect(Object.keys(localStorageMock.store).length).toBe(0);
+        });
+
+        it('loadDraft retrieves draft from localStorage', () => {
+            const draft = { title: 'Stored Draft', savedAt: '2025-12-17T00:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            const loaded = footballBlog.loadDraft(1);
+
+            expect(loaded.title).toBe('Stored Draft');
+        });
+
+        it('loadDraft returns null for non-existent draft', () => {
+            const loaded = footballBlog.loadDraft(999);
+            expect(loaded).toBeNull();
+        });
+
+        it('loadDraft returns null if postId is falsy', () => {
+            expect(footballBlog.loadDraft(null)).toBeNull();
+            expect(footballBlog.loadDraft(0)).toBeNull();
+        });
+
+        it('clearDraft removes draft from localStorage', () => {
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify({ title: 'Test' });
+
+            footballBlog.clearDraft(1);
+
+            expect(localStorageMock.store['seahawks_post_draft_1']).toBeUndefined();
+        });
+
+        it('hasDraftChanges returns true when draft differs from post', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            const draft = { title: 'Modified Title', preview: 'Test preview', content: '<p>Test content</p>' };
+            const hasChanges = footballBlog.hasDraftChanges(1, draft);
+
+            expect(hasChanges).toBe(true);
+        });
+
+        it('hasDraftChanges returns false when draft matches post', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            // Draft matches MOCK_POSTS[0]
+            const draft = { title: 'Test Post 1', preview: 'Test preview', content: '<p>Test content</p>' };
+            const hasChanges = footballBlog.hasDraftChanges(1, draft);
+
+            expect(hasChanges).toBe(false);
+        });
+
+        it('hasDraftChanges returns false for null draft', async () => {
+            await footballBlog.loadFootballBlogData();
+            expect(footballBlog.hasDraftChanges(1, null)).toBe(false);
+        });
+
+        it('openEditModal shows draft banner when draft exists with changes', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            // Store a draft with different content
+            const draft = { title: 'Different Title', preview: 'Different', content: 'Different', savedAt: '2025-12-17T10:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            footballBlog.openEditModal(1);
+
+            const banner = document.getElementById('draftRestorationBanner');
+            expect(banner.classList.contains('hidden')).toBe(false);
+        });
+
+        it('openEditModal hides draft banner when no draft exists', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            footballBlog.openEditModal(1);
+
+            const banner = document.getElementById('draftRestorationBanner');
+            expect(banner.classList.contains('hidden')).toBe(true);
+        });
+
+        it('restoreDraft populates form fields with draft values', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            // Store a draft
+            const draft = { title: 'Restored Title', preview: 'Restored preview', content: '<p>Restored</p>', savedAt: '2025-12-17T10:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            footballBlog.openEditModal(1);
+            footballBlog.restoreDraft();
+
+            expect(document.getElementById('editPostTitle').value).toBe('Restored Title');
+            expect(document.getElementById('editPostPreview').value).toBe('Restored preview');
+            expect(document.getElementById('editPostContent').value).toBe('<p>Restored</p>');
+        });
+
+        it('restoreDraft hides banner and shows toast', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            const draft = { title: 'Draft', preview: 'Preview', content: 'Content', savedAt: '2025-12-17T10:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            footballBlog.openEditModal(1);
+            footballBlog.restoreDraft();
+
+            const banner = document.getElementById('draftRestorationBanner');
+            expect(banner.classList.contains('hidden')).toBe(true);
+
+            const toastContainer = document.getElementById('toastContainer');
+            expect(toastContainer.innerHTML).toContain(STRINGS.draft.restored);
+        });
+
+        it('discardDraft clears draft and hides banner', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            const draft = { title: 'Draft', preview: 'Preview', content: 'Content', savedAt: '2025-12-17T10:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            footballBlog.openEditModal(1);
+            footballBlog.discardDraft();
+
+            expect(localStorageMock.store['seahawks_post_draft_1']).toBeUndefined();
+
+            const banner = document.getElementById('draftRestorationBanner');
+            expect(banner.classList.contains('hidden')).toBe(true);
+        });
+
+        it('discardDraft shows info toast', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            const draft = { title: 'Draft', preview: 'Preview', content: 'Content', savedAt: '2025-12-17T10:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            footballBlog.openEditModal(1);
+            footballBlog.discardDraft();
+
+            const toastContainer = document.getElementById('toastContainer');
+            expect(toastContainer.innerHTML).toContain(STRINGS.draft.discarded);
+        });
+
+        it('confirmPipelineWithUnsavedChanges returns true when no changes', async () => {
+            await footballBlog.loadFootballBlogData();
+            footballBlog.openEditModal(1);
+
+            // Form values match post data - no changes
+            const result = footballBlog.confirmPipelineWithUnsavedChanges();
+
+            expect(result).toBe(true);
+            expect(global.confirm).not.toHaveBeenCalled();
+        });
+
+        it('confirmPipelineWithUnsavedChanges shows confirm when changes exist', async () => {
+            await footballBlog.loadFootballBlogData();
+            footballBlog.openEditModal(1);
+
+            // Modify form value
+            document.getElementById('editPostTitle').value = 'Modified Title';
+
+            global.confirm = vi.fn(() => true);
+            const result = footballBlog.confirmPipelineWithUnsavedChanges();
+
+            expect(global.confirm).toHaveBeenCalledWith(STRINGS.draft.pipelineWarning);
+            expect(result).toBe(true);
+        });
+
+        it('confirmPipelineWithUnsavedChanges returns false when user cancels', async () => {
+            await footballBlog.loadFootballBlogData();
+            footballBlog.openEditModal(1);
+
+            // Modify form value
+            document.getElementById('editPostTitle').value = 'Modified Title';
+
+            global.confirm = vi.fn(() => false);
+            const result = footballBlog.confirmPipelineWithUnsavedChanges();
+
+            expect(global.confirm).toHaveBeenCalled();
+            expect(result).toBe(false);
+        });
+
+        it('confirmPipelineWithUnsavedChanges returns true when no post is being edited', () => {
+            // No modal open, currentEditPostId is null
+            const result = footballBlog.confirmPipelineWithUnsavedChanges();
+
+            expect(result).toBe(true);
+            expect(global.confirm).not.toHaveBeenCalled();
+        });
+
+        it('savePost clears draft on successful save', async () => {
+            await footballBlog.loadFootballBlogData();
+
+            // Store a draft
+            const draft = { title: 'Draft', preview: 'Preview', content: 'Content', savedAt: '2025-12-17T10:00:00Z' };
+            localStorageMock.store['seahawks_post_draft_1'] = JSON.stringify(draft);
+
+            // Open modal (sets currentEditPostId)
+            footballBlog.openEditModal(1);
+
+            // Verify draft exists before save
+            expect(localStorageMock.store['seahawks_post_draft_1']).toBeDefined();
+
+            // Save post (Supabase is mocked to succeed)
+            await footballBlog.savePost();
+
+            // Draft should be cleared after successful save
+            expect(localStorageMock.store['seahawks_post_draft_1']).toBeUndefined();
         });
     });
 });
