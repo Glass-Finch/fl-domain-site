@@ -5,9 +5,10 @@
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { escapeHtml } from '../_shared/email-utils.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
-const NOTIFICATION_EMAIL = Deno.env.get('NOTIFICATION_EMAIL') || 'makijurowski@gmail.com'
+const NOTIFICATION_EMAIL = Deno.env.get('NOTIFICATION_EMAIL')
 
 interface CommentRecord {
   id: string
@@ -43,19 +44,6 @@ interface CommentPayload {
   old_record?: CommentRecord
 }
 
-/**
- * Escape HTML to prevent XSS in email clients
- */
-function escapeHtml(text: string | null): string {
-  if (!text) return ''
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
-}
-
 serve(async (req) => {
   try {
     // Handle CORS preflight
@@ -71,6 +59,10 @@ serve(async (req) => {
 
     if (!RESEND_API_KEY) {
       throw new Error('RESEND_API_KEY not configured')
+    }
+
+    if (!NOTIFICATION_EMAIL) {
+      throw new Error('NOTIFICATION_EMAIL not configured')
     }
 
     const payload: CommentPayload = await req.json()
