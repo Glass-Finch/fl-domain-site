@@ -466,7 +466,8 @@ Always run `npm run test:integration` before committing Supabase changes. Unit t
 
 | # | Title | Status |
 |---|-------|--------|
-| 199 | Implement 100% unit and integration test coverage | Planned |
+| 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
+| 118 | Auto-save for edit modal | Planned |
 | 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
 | 110 | Implement Roger-first principle across AI pipeline | Open |
 | 104 | Refactor codebase to TypeScript | Future |
@@ -535,3 +536,5 @@ All newsletter links include:
 - **#191 Webhook JWT Fix** - Deploy with `--no-verify-jwt`
 - **#193 UTM Tracking** - Full UTM params on all newsletter links
 - **#195 SendGrid Domain Auth** - summersavefile.com authenticated via CLI
+- **#201 Code Cleanup** - Consolidate duplicates, remove dead code in edge functions
+- **#205 Security Fix** - Webhook signature verification fails closed

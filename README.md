@@ -215,6 +215,7 @@ fl-domain-site/
 │
 ├── supabase/
 │   ├── functions/          # Edge functions
+│   │   ├── _shared/                  # Shared utilities (email, cors, constants)
 │   │   ├── generate-seahawks-post/   # AI blog generation (cron, 6hr)
 │   │   ├── revise-seahawks-post/     # Pipeline controls (Writer/Editor/QA)
 │   │   ├── rotate-daily-quote/       # Quote rotation (cron, hourly)
@@ -226,7 +227,8 @@ fl-domain-site/
 │   │   ├── generate-newsletter-summary/  # AI excerpt generation
 │   │   ├── preview-newsletter-content/   # HTML processing for email
 │   │   ├── newsletter-webhook/       # SendGrid click/bounce tracking
-│   │   └── track-open/               # Custom open tracking pixel
+│   │   ├── track-open/               # Custom open tracking pixel
+│   │   └── process-notification-batches/ # Batch notification emails (cron, hourly)
 │   └── migrations/         # Database migrations
 │
 ├── tests/                  # Test suite
@@ -306,49 +308,218 @@ DASHBOARD_PASSWORD=        # Admin password
 NOTIFICATION_EMAIL=        # Email recipient for alerts
 ```
 
-## Supabase Tables
+## Database Schema
 
-### Core Tables (in setup.sql)
+For detailed column specifications, see [`docs/database-schema.md`](docs/database-schema.md).
 
-| Table | Purpose |
-|-------|---------|
-| `visitor_sessions` | Visitor session tracking with device fingerprints |
-| `page_views` | Page view tracking |
-| `click_events` | Click event tracking |
-| `visitor_log_snapshots` | CSV upload metadata |
-| `visitor_log_events` | Individual visitor page events |
-| `escape_fund` | Escape fund totals and Cat contributions |
-| `app_settings` | Configuration storage (`setting_key`/`setting_value` columns) |
-| `quotes` | Banner quote library |
-| `quote_settings` | Current quote tracking |
-| `quote_rotation_history` | Quote rotation log |
-| `user_banner_text` | User-edited banner messages |
-| `frank_comments` | Visitor time tracking comments |
-| `blog_posts` | WordPress RSS feed posts |
-| `blog_comments` | Scraped WordPress comments |
-| `author_name_mappings` | Maki/Frank identification mappings |
-| `scraping_jobs` | WordPress scraping job tracking |
-| `data_source_updates` | Data source update tracking |
+```mermaid
+erDiagram
+    %% Analytics Domain
+    visitor_sessions ||--o{ page_views : "has"
+    visitor_sessions ||--o{ click_events : "has"
 
-### Blog Tables (managed separately)
+    %% Visitor Logs Domain
+    visitor_log_snapshots ||--o{ visitor_log_events : "contains"
+    visitor_sessions ||--o{ visitor_log_events : "matched to"
 
-| Table | Purpose |
-|-------|---------|
-| `seahawks_posts` | Auto-generated blog posts |
-| `seahawks_posts_history` | Version history for posts (automatic backup) |
-| `seahawks_memory` | Extracted jokes/metaphors/signoffs to prevent repetition |
-| `seahawks_comments` | Contact form (public) + private chat (Frank only) |
+    %% WordPress Blog Domain
+    blog_posts ||--o{ blog_comments : "has"
+    blog_posts ||--o{ newsletter_sends : "subject of"
+    blog_posts ||--o| newsletter_summaries : "has"
 
-### Newsletter Tables
+    %% Seahawks AI Blog Domain
+    seahawks_posts ||--o{ seahawks_posts_history : "versions"
+    seahawks_posts ||--o{ seahawks_memory : "extracts"
 
-| Table | Purpose |
-|-------|---------|
-| `newsletter_subscribers` | Email list subscribers (email, name, is_active) |
-| `newsletter_sends` | Send history with tracking stats (opens, clicks, recipient_count) |
-| `newsletter_summaries` | Cached AI summaries per post |
-| `newsletter_opens` | Individual open events from custom tracking pixel |
-| `newsletter_clicks` | Individual click events from SendGrid webhook |
-| `notification_queue` | Queued open/click events for batch notification emails |
+    %% Newsletter Domain
+    newsletter_sends ||--o{ newsletter_opens : "tracks"
+    newsletter_sends ||--o{ newsletter_clicks : "tracks"
+    newsletter_sends ||--o{ notification_queue : "queues"
+    newsletter_subscribers ||--o{ newsletter_opens : "from"
+    newsletter_subscribers ||--o{ newsletter_clicks : "from"
+
+    %% Quotes Domain
+    quotes ||--o| quote_settings : "current"
+    quotes ||--o{ quote_rotation_history : "logged"
+
+    %% Table definitions with key columns
+    visitor_sessions {
+        uuid id PK
+        text session_id UK
+        text device_label
+        text screen_resolution
+        inet ip_address
+    }
+
+    page_views {
+        uuid id PK
+        text session_id FK
+        text page_url
+        timestamptz timestamp
+    }
+
+    click_events {
+        uuid id PK
+        text session_id FK
+        text element_type
+        text element_text
+    }
+
+    visitor_log_snapshots {
+        uuid id PK
+        text file_name
+        int total_events
+        text device_label
+    }
+
+    visitor_log_events {
+        uuid id PK
+        uuid snapshot_id FK
+        text matched_session_id FK
+        text landed_url
+        text device_label
+    }
+
+    blog_posts {
+        uuid id PK
+        int post_id UK
+        text title
+        text content
+        timestamptz published_at
+    }
+
+    blog_comments {
+        uuid id PK
+        int post_id FK
+        text author_name
+        bool is_maki
+        bool is_frank
+    }
+
+    seahawks_posts {
+        serial id PK
+        text slug UK
+        text title
+        text content
+        bool visible
+        int version
+    }
+
+    seahawks_posts_history {
+        serial id PK
+        int post_id FK
+        int version
+        text title
+        text content
+    }
+
+    seahawks_memory {
+        serial id PK
+        int post_id FK
+        text type
+        text content
+    }
+
+    seahawks_comments {
+        uuid id PK
+        text message
+        bool is_frank
+        bool self_destruct
+        bool is_deleted
+    }
+
+    newsletter_subscribers {
+        uuid id PK
+        text email UK
+        text name
+        bool is_active
+    }
+
+    newsletter_sends {
+        uuid id PK
+        int post_id FK
+        text format
+        text status
+        int opens
+        int clicks
+    }
+
+    newsletter_summaries {
+        uuid id PK
+        int post_id FK
+        text summary_text
+    }
+
+    newsletter_opens {
+        uuid id PK
+        uuid send_id FK
+        text email
+        text sg_event_id UK
+    }
+
+    newsletter_clicks {
+        uuid id PK
+        uuid send_id FK
+        text email
+        text url
+        text sg_event_id UK
+    }
+
+    notification_queue {
+        uuid id PK
+        uuid send_id FK
+        text event_type
+        text email
+    }
+
+    quotes {
+        uuid id PK
+        text text
+        text type
+        bool active
+    }
+
+    quote_settings {
+        int id PK
+        uuid current_quote_id FK
+    }
+
+    quote_rotation_history {
+        uuid id PK
+        uuid quote_id FK
+        timestamptz rotated_at
+    }
+
+    user_banner_text {
+        uuid id PK
+        text text
+        text author
+    }
+
+    app_settings {
+        uuid id PK
+        text setting_key UK
+        jsonb setting_value
+    }
+
+    escape_fund {
+        uuid id PK
+        int total_amount
+        int cat_contribution
+    }
+```
+
+### Table Groups
+
+| Domain | Tables |
+|--------|--------|
+| **Analytics** | `visitor_sessions`, `page_views`, `click_events` |
+| **Visitor Logs** | `visitor_log_snapshots`, `visitor_log_events` |
+| **WordPress Blog** | `blog_posts`, `blog_comments`, `author_name_mappings`, `scraping_jobs` |
+| **Seahawks AI Blog** | `seahawks_posts`, `seahawks_posts_history`, `seahawks_memory`, `seahawks_comments` |
+| **Newsletter** | `newsletter_subscribers`, `newsletter_sends`, `newsletter_summaries`, `newsletter_opens`, `newsletter_clicks`, `notification_queue` |
+| **Quotes & Banners** | `quotes`, `quote_settings`, `quote_rotation_history`, `user_banner_text` |
+| **Configuration** | `app_settings`, `escape_fund`, `frank_comments`, `data_source_updates` |
 
 ## Edge Functions
 

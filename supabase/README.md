@@ -199,7 +199,9 @@ GIPHY_API_KEY
 
 # Newsletter
 SENDGRID_API_KEY
-RESEND_API_KEY          # For open notifications
+SENDGRID_WEBHOOK_VERIFICATION_KEY  # Required - webhook signature verification
+RESEND_API_KEY                     # For open notifications
+NOTIFICATION_EMAIL                 # Email recipient for alerts
 ```
 
 ## Deployment

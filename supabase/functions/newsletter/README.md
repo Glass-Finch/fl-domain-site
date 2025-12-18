@@ -95,7 +95,9 @@ SendGrid's open tracking was unreliable, so we use a custom tracking pixel:
 ## Required Secrets
 
 ```
-SENDGRID_API_KEY    # Email sending
-RESEND_API_KEY      # Open notifications
-GOOGLE_API_KEY      # AI summaries (Gemini)
+SENDGRID_API_KEY                   # Email sending
+SENDGRID_WEBHOOK_VERIFICATION_KEY  # Webhook signature verification (required)
+RESEND_API_KEY                     # Open notifications
+GOOGLE_API_KEY                     # AI summaries (Gemini)
+NOTIFICATION_EMAIL                 # Email recipient for alerts
 ```

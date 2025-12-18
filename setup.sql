@@ -970,6 +970,53 @@ SELECT cron.schedule(
 );
 
 -- ============================================================================
+-- ADDITIONAL COLUMNS AND FOREIGN KEY CONSTRAINTS
+-- ============================================================================
+
+-- Add matched_session_id column to visitor_log_events (for device matching)
+-- Note: No FK constraint because overlapping sessions store comma-separated IDs
+ALTER TABLE visitor_log_events ADD COLUMN IF NOT EXISTS matched_session_id TEXT;
+
+-- Add FK constraint for newsletter_opens.email -> newsletter_subscribers.email
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_newsletter_opens_email'
+    ) THEN
+        ALTER TABLE newsletter_opens
+        ADD CONSTRAINT fk_newsletter_opens_email
+        FOREIGN KEY (email) REFERENCES newsletter_subscribers(email)
+        ON DELETE CASCADE;
+    END IF;
+END $$;
+
+-- Add FK constraint for newsletter_clicks.email -> newsletter_subscribers.email
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_newsletter_clicks_email'
+    ) THEN
+        ALTER TABLE newsletter_clicks
+        ADD CONSTRAINT fk_newsletter_clicks_email
+        FOREIGN KEY (email) REFERENCES newsletter_subscribers(email)
+        ON DELETE CASCADE;
+    END IF;
+END $$;
+
+-- Add FK constraint for escape_fund.last_cat_session_id -> visitor_sessions.session_id
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_escape_fund_session'
+    ) THEN
+        ALTER TABLE escape_fund
+        ADD CONSTRAINT fk_escape_fund_session
+        FOREIGN KEY (last_cat_session_id) REFERENCES visitor_sessions(id)
+        ON DELETE SET NULL;
+    END IF;
+END $$;
+
+-- ============================================================================
 -- SAMPLE DATA
 -- ============================================================================
 

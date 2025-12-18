@@ -64,6 +64,15 @@ serve(async (req) => {
 
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
+        // Ensure subscriber exists (auto-add as inactive if not)
+        // Uses upsert to handle race conditions when multiple opens arrive simultaneously
+        // This is required for FK constraint on newsletter_opens.email
+        await supabase.from('newsletter_subscribers').upsert({
+            email,
+            name: 'Auto-added (open tracking)',
+            is_active: false
+        }, { onConflict: 'email', ignoreDuplicates: true })
+
         // Insert open record (track every open, not just first)
         // Each open gets its own record with timestamp
         const { error: insertError } = await supabase.from('newsletter_opens').insert({

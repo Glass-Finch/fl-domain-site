@@ -125,7 +125,7 @@ supabase functions deploy notify-comment
 | `TAVILY_API_KEY` | News search for post topics |
 | `GIPHY_API_KEY` | Reaction GIFs (optional) |
 | `RESEND_API_KEY` | Email notifications |
-| `NOTIFICATION_EMAIL` | Email recipient (default: makijurowski@gmail.com) |
+| `NOTIFICATION_EMAIL` | Email recipient for alerts (required) |
 
 ### Set up database webhook:
 
