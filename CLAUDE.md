@@ -46,6 +46,13 @@ When you do more than what was asked, you are:
 - **Destructive actions require explicit confirmation.** Deleting, overwriting, or modifying existing data = always ask first.
 - **Don't assume what I want.** If my request is ambiguous, ask rather than guessing.
 
+### GitHub Issues ALWAYS Come First
+
+- **Create the issue BEFORE implementing.** Issues define acceptance criteria - they come first, not last.
+- **The issue is the spec.** Write it first to clarify what you're building and what "done" looks like.
+- **No implementation without an issue.** For any non-trivial task, create or reference an issue before writing code.
+- **Update the issue as you go.** If scope changes during implementation, update the issue to reflect reality.
+
 ### NEVER Commit Without Explicit Approval
 
 - **All git operations (commit, push, merge, PR) require my explicit approval first.**
