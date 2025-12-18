@@ -51,6 +51,14 @@ const DASHBOARD_CONFIG = {
             loading: 'Loading...',
             duplicate: '(Duplicate)'
         },
+        draft: {
+            found: 'You have unsaved changes from {time}',
+            restore: 'Restore Draft',
+            discard: 'Discard',
+            restored: 'Draft restored',
+            discarded: 'Draft discarded',
+            pipelineWarning: 'You have unsaved changes. The pipeline will run on the saved version, not your edits. Continue?'
+        },
         newsletter: {
             loading: 'Loading...',
             noSubscribers: 'No subscribers yet',

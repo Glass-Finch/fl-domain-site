@@ -2468,6 +2468,21 @@ https://www.domesticshelters.org/"></textarea>
                             </div>
                         </div>
 
+                        <!-- Draft Restoration Banner -->
+                        <div id="draftRestorationBanner" class="hidden mb-4 p-3 bg-brand-orange/10 border border-brand-orange/30 rounded-lg">
+                            <div class="flex items-center justify-between">
+                                <span id="draftSavedTime" class="text-sm text-brand-orange"></span>
+                                <div class="flex space-x-2">
+                                    <button onclick="restoreDraft()" class="px-3 py-1 text-xs bg-brand-orange/20 text-brand-orange hover:bg-brand-orange/30 rounded transition-all">
+                                        Restore Draft
+                                    </button>
+                                    <button onclick="discardDraft()" class="px-3 py-1 text-xs bg-dark-elevated hover:bg-dark-border text-dark-muted rounded transition-all">
+                                        Discard
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="space-y-4">
                             <div>
                                 <label class="block text-sm text-dark-muted mb-1">Title</label>

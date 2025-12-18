@@ -32,6 +32,11 @@ let isHtmlMode = false;
 let versionHistory = [];
 let selectedHistoryVersion = null;
 
+// Auto-save draft state
+const DRAFT_STORAGE_KEY = 'seahawks_post_draft_';
+const DRAFT_DEBOUNCE_MS = 1000;
+let draftDebounceTimer = null;
+
 // Supabase function URL (from config)
 const SUPABASE_FUNCTIONS_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1';
 
@@ -157,6 +162,220 @@ function updateStats() {
     document.getElementById('footballBlogTotalPosts').textContent = total;
     document.getElementById('footballBlogPendingPosts').textContent = pending;
     document.getElementById('footballBlogPublishedPosts').textContent = published;
+}
+
+// ============================================================================
+// Draft Management Functions (Auto-save)
+// ============================================================================
+
+/**
+ * Get the localStorage key for a post draft
+ * @param {number} postId - Post ID
+ * @returns {string} Storage key
+ */
+function getDraftKey(postId) {
+    return `${DRAFT_STORAGE_KEY}${postId}`;
+}
+
+/**
+ * Save draft to localStorage
+ * @param {number} postId - Post ID
+ * @param {object} draft - Draft data { title, preview, content, savedAt }
+ */
+export function saveDraft(postId, draft) {
+    if (!postId) return;
+    try {
+        const draftData = {
+            ...draft,
+            savedAt: new Date().toISOString()
+        };
+        localStorage.setItem(getDraftKey(postId), JSON.stringify(draftData));
+    } catch (e) {
+        console.error('Failed to save draft:', e);
+    }
+}
+
+/**
+ * Load draft from localStorage
+ * @param {number} postId - Post ID
+ * @returns {object|null} Draft data or null if not found
+ */
+export function loadDraft(postId) {
+    if (!postId) return null;
+    try {
+        const stored = localStorage.getItem(getDraftKey(postId));
+        if (!stored) return null;
+        return JSON.parse(stored);
+    } catch (e) {
+        console.error('Failed to load draft:', e);
+        return null;
+    }
+}
+
+/**
+ * Clear draft from localStorage
+ * @param {number} postId - Post ID
+ */
+export function clearDraft(postId) {
+    if (!postId) return;
+    try {
+        localStorage.removeItem(getDraftKey(postId));
+    } catch (e) {
+        console.error('Failed to clear draft:', e);
+    }
+}
+
+/**
+ * Check if a draft is different from the current post
+ * @param {number} postId - Post ID
+ * @param {object} draft - Draft data
+ * @returns {boolean} True if draft has changes vs current post
+ */
+export function hasDraftChanges(postId, draft) {
+    if (!draft) return false;
+    const post = allPosts.find(p => p.id === postId);
+    if (!post) return false;
+
+    return draft.title !== post.title ||
+           draft.preview !== post.preview ||
+           draft.content !== post.content;
+}
+
+/**
+ * Get current form values from the edit modal
+ * @returns {object} Form values { title, preview, content }
+ */
+function getCurrentFormValues() {
+    return {
+        title: document.getElementById('editPostTitle')?.value || '',
+        preview: document.getElementById('editPostPreview')?.value || '',
+        content: getEditorContent() || ''
+    };
+}
+
+/**
+ * Debounced auto-save handler
+ */
+function debouncedSaveDraft() {
+    if (!currentEditPostId) return;
+
+    if (draftDebounceTimer) {
+        clearTimeout(draftDebounceTimer);
+    }
+
+    draftDebounceTimer = setTimeout(() => {
+        const formValues = getCurrentFormValues();
+        const post = allPosts.find(p => p.id === currentEditPostId);
+
+        // Only save if there are actual changes from the original post
+        if (post && (
+            formValues.title !== post.title ||
+            formValues.preview !== post.preview ||
+            formValues.content !== post.content
+        )) {
+            saveDraft(currentEditPostId, formValues);
+        }
+    }, DRAFT_DEBOUNCE_MS);
+}
+
+/**
+ * Show draft restoration banner
+ * @param {object} draft - Draft data with savedAt timestamp
+ */
+function showDraftBanner(draft) {
+    const banner = document.getElementById('draftRestorationBanner');
+    const timeSpan = document.getElementById('draftSavedTime');
+    if (!banner || !timeSpan) return;
+
+    const savedAt = new Date(draft.savedAt);
+    const timeStr = DateUtils.formatDateWithTimezone(savedAt);
+    const message = STRINGS.draft.found.replace('{time}', timeStr);
+
+    timeSpan.textContent = message;
+    banner.classList.remove('hidden');
+}
+
+/**
+ * Hide draft restoration banner
+ */
+function hideDraftBanner() {
+    const banner = document.getElementById('draftRestorationBanner');
+    if (banner) {
+        banner.classList.add('hidden');
+    }
+}
+
+/**
+ * Restore draft to form fields
+ */
+export function restoreDraft() {
+    if (!currentEditPostId) return;
+
+    const draft = loadDraft(currentEditPostId);
+    if (!draft) return;
+
+    // Populate form fields with draft values
+    document.getElementById('editPostTitle').value = draft.title || '';
+    document.getElementById('editPostPreview').value = draft.preview || '';
+    document.getElementById('editPostContent').value = draft.content || '';
+
+    // Update Quill editor if initialized
+    if (quillEditor) {
+        quillEditor.clipboard.dangerouslyPasteHTML(draft.content || '');
+    }
+
+    hideDraftBanner();
+    showToast(STRINGS.draft.restored, 'success');
+}
+
+/**
+ * Discard draft and keep original post content
+ */
+export function discardDraft() {
+    if (!currentEditPostId) return;
+
+    clearDraft(currentEditPostId);
+    hideDraftBanner();
+    showToast(STRINGS.draft.discarded, 'info');
+}
+
+/**
+ * Check for unsaved changes and confirm before running pipeline
+ * @returns {boolean} True if user confirms or no changes, false to cancel
+ */
+export function confirmPipelineWithUnsavedChanges() {
+    if (!currentEditPostId) return true;
+
+    const formValues = getCurrentFormValues();
+    const post = allPosts.find(p => p.id === currentEditPostId);
+
+    if (!post) return true;
+
+    const hasChanges = formValues.title !== post.title ||
+                       formValues.preview !== post.preview ||
+                       formValues.content !== post.content;
+
+    if (hasChanges) {
+        return confirm(STRINGS.draft.pipelineWarning);
+    }
+    return true;
+}
+
+/**
+ * Setup auto-save input listeners for the edit modal
+ */
+function setupAutoSaveListeners() {
+    const titleInput = document.getElementById('editPostTitle');
+    const previewInput = document.getElementById('editPostPreview');
+    const contentTextarea = document.getElementById('editPostContent');
+
+    // Add input listeners to form fields
+    titleInput?.addEventListener('input', debouncedSaveDraft);
+    previewInput?.addEventListener('input', debouncedSaveDraft);
+    contentTextarea?.addEventListener('input', debouncedSaveDraft);
+
+    // Listen for Quill editor changes (after it's initialized)
+    // We'll set this up in initQuillEditor
 }
 
 function displayPostsTable(posts) {
@@ -359,6 +578,14 @@ function initQuillEditor() {
             ]
         }
     });
+
+    // Add auto-save listener to Quill editor
+    quillEditor.on('text-change', (delta, oldDelta, source) => {
+        // Only auto-save on user input, not programmatic changes
+        if (source === 'user') {
+            debouncedSaveDraft();
+        }
+    });
 }
 
 // Toggle between rich text and HTML mode
@@ -411,7 +638,7 @@ export function openEditModal(postId) {
 
     currentEditPostId = postId;
 
-    // Populate form fields
+    // Populate form fields with current post data
     document.getElementById('editPostTitle').value = post.title || '';
     document.getElementById('editPostPreview').value = post.preview || '';
     document.getElementById('editPostContent').value = post.content || '';
@@ -434,6 +661,14 @@ export function openEditModal(postId) {
         textarea.classList.add('hidden');
         toggleBtn.textContent = 'Switch to HTML';
         isHtmlMode = false;
+    }
+
+    // Check for existing draft
+    const draft = loadDraft(postId);
+    if (draft && hasDraftChanges(postId, draft)) {
+        showDraftBanner(draft);
+    } else {
+        hideDraftBanner();
     }
 
     // Handle featured media
@@ -471,6 +706,11 @@ export function openEditModal(postId) {
 
 // Close edit modal
 export function closeEditModal() {
+    // Clear any pending auto-save timer
+    if (draftDebounceTimer) {
+        clearTimeout(draftDebounceTimer);
+        draftDebounceTimer = null;
+    }
     document.getElementById('editPostModal').classList.add('hidden');
     currentEditPostId = null;
     clearVersionDiff();
@@ -720,20 +960,26 @@ function setupModalListeners() {
 
     // Wire up pipeline buttons in edit modal
     document.getElementById('editModalWriterBtn')?.addEventListener('click', () => {
+        if (!confirmPipelineWithUnsavedChanges()) return;
         const postId = currentEditPostId;
         closeEditModal();
         openPipelineModal(postId, 'writer');
     });
     document.getElementById('editModalEditorBtn')?.addEventListener('click', () => {
+        if (!confirmPipelineWithUnsavedChanges()) return;
         const postId = currentEditPostId;
         closeEditModal();
         openPipelineModal(postId, 'editor');
     });
     document.getElementById('editModalQaBtn')?.addEventListener('click', () => {
+        if (!confirmPipelineWithUnsavedChanges()) return;
         const postId = currentEditPostId;
         closeEditModal();
         openPipelineModal(postId, 'qa');
     });
+
+    // Setup auto-save listeners for form fields
+    setupAutoSaveListeners();
 
     modal.dataset.listenersAttached = 'true';
 }
@@ -741,6 +987,8 @@ function setupModalListeners() {
 // Save post
 export async function savePost() {
     if (!currentEditPostId) return;
+
+    const postIdToSave = currentEditPostId;
 
     try {
         const title = document.getElementById('editPostTitle').value;
@@ -755,9 +1003,12 @@ export async function savePost() {
                 content,
                 updated_at: new Date().toISOString()
             })
-            .eq('id', currentEditPostId);
+            .eq('id', postIdToSave);
 
         if (error) throw error;
+
+        // Clear draft on successful save
+        clearDraft(postIdToSave);
 
         // Close modal and reload data
         closeEditModal();
@@ -1333,3 +1584,6 @@ window.showToast = showToast;
 window.onVersionSelect = onVersionSelect;
 window.clearVersionDiff = clearVersionDiff;
 window.restoreVersion = restoreVersion;
+window.restoreDraft = restoreDraft;
+window.discardDraft = discardDraft;
+window.confirmPipelineWithUnsavedChanges = confirmPipelineWithUnsavedChanges;
