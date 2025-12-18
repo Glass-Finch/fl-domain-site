@@ -53,6 +53,15 @@ When you do more than what was asked, you are:
 - **No implementation without an issue.** For any non-trivial task, create or reference an issue before writing code.
 - **Update the issue as you go.** If scope changes during implementation, update the issue to reflect reality.
 
+### Code Review BEFORE Commits
+
+- **Always review code against acceptance criteria before committing.** Check every item in the issue.
+- **Review each file against its issue.** Don't batch unrelated changes together.
+- **Verify tests cover acceptance criteria.** If the issue says "test X", the test file must test X.
+- **No commit without review.** Even if tests pass, review the code against the spec first.
+- **Show me the review and wait for approval.** Present findings, let me review, then commit only after I approve.
+- **I need to approve changes.** Never commit without my explicit "yes" - no exceptions.
+
 ### NEVER Commit Without Explicit Approval
 
 - **All git operations (commit, push, merge, PR) require my explicit approval first.**
