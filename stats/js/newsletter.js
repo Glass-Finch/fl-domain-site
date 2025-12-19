@@ -22,6 +22,7 @@ const SETTINGS_FIELD_MAP = {
     'newsletterNotificationEmail': 'notification_email',
     'newsletterSubjectPrefix': 'subject_prefix',
     'newsletterPreheader': 'default_preheader',
+    'newsletterNotificationTagline': 'notification_tagline',
     'newsletterDefaultIntro': 'default_intro_text',
     'newsletterMinWords': 'summary_min_words',
     'newsletterMaxWords': 'summary_max_words',
@@ -1084,16 +1085,19 @@ export async function openNewsletterPreview(postId) {
     cachedSummary = null;
     cachedPreviewHtml = null;
 
-    // Set default subject and intro, clear schedule
+    // Set default subject, tagline, intro, clear schedule
     const subjectEl = document.getElementById('newsletterSubject');
+    const taglineEl = document.getElementById('newsletterTagline');
     const introEl = document.getElementById('newsletterIntro');
     const scheduleEl = document.getElementById('newsletterSchedule');
 
     const subjectPrefix = newsletterConfig.subject_prefix || 'Chapter Unlocked:';
     const defaultSubject = `${subjectPrefix} ${post.title}`;
-    const defaultIntro = newsletterConfig.default_intro_text || 'Progress saved. Your file has been updated. Click to respawn and your story will continue.';
+    const defaultTagline = newsletterConfig.notification_tagline || 'Progress saved. Your file has been updated. Click to respawn and your story will continue.';
+    const defaultIntro = newsletterConfig.default_intro_text || '';
 
     subjectEl.value = defaultSubject;
+    if (taglineEl) taglineEl.value = defaultTagline;
     introEl.value = defaultIntro;
     if (scheduleEl) scheduleEl.value = '';  // Clear schedule on each preview open
 
@@ -1204,6 +1208,7 @@ async function updatePreviewContent() {
     container.innerHTML = `<div class="text-center py-8 text-gray-500">${STRINGS.loadingPreview}</div>`;
 
     try {
+        const taglineText = document.getElementById('newsletterTagline')?.value || '';
         const introText = document.getElementById('newsletterIntro')?.value || '';
         const response = await fetch(
             `${SUPABASE_URL}/functions/v1/preview-newsletter-content`,
@@ -1213,6 +1218,7 @@ async function updatePreviewContent() {
                 body: JSON.stringify({
                     post_id: currentPreviewPost.post_id,
                     format: currentPreviewFormat,
+                    notification_tagline: taglineText,
                     intro_text: introText
                 }),
                 signal
@@ -1254,9 +1260,17 @@ function applyPreviewTheme(container) {
     ${scope} .email-content blockquote { background-color: #1f2937 !important; }
     ${scope} .email-content figcaption { color: #9ca3af !important; }
     ${scope} .footer-text { color: #9ca3af !important; }
+    /* Notification tagline section - teal dark mode (#230) */
+    ${scope} .notification-section { background-color: #00A080 !important; border-bottom-color: #c2fff3 !important; }
+    ${scope} .notification-section p { color: #FFFFFF !important; }
+    /* Intro section - gray dark mode */
+    ${scope} .intro-section { background-color: #374151 !important; border-bottom-color: #4b5563 !important; }
+    ${scope} .intro-section p { color: #d1d5db !important; }
     /* Intro text fix (#184) - override hardcoded gray color */
     ${scope} [style*="color: #4b5563"] { color: #d1d5db !important; }
     ${scope} [style*="color: #9ca3af"] { color: #9ca3af !important; }
+    /* Override inline notification colors */
+    ${scope} [style*="background-color: #00C49C"] { background-color: #00A080 !important; }
 </style>`;
         // Insert dark mode styles after <head>
         const htmlWithDark = cachedPreviewHtml.replace('</head>', darkModeStyles + '</head>');
@@ -1279,6 +1293,12 @@ function applyPreviewTheme(container) {
     ${scope} .email-content blockquote { background-color: #f3f4f6 !important; }
     ${scope} .email-content figcaption { color: #6b7280 !important; }
     ${scope} .footer-text { color: #6b7280 !important; }
+    /* Notification tagline section - teal light mode (#230) */
+    ${scope} .notification-section { background-color: #c2fff3 !important; border-bottom-color: #00C49C !important; }
+    ${scope} .notification-section p { color: #004D3D !important; }
+    /* Intro section - gray light mode */
+    ${scope} .intro-section { background-color: #f9fafb !important; border-bottom-color: #e5e7eb !important; }
+    ${scope} .intro-section p { color: #4b5563 !important; }
 </style>`;
         const htmlWithLight = cachedPreviewHtml.replace('</head>', lightModeStyles + '</head>');
         container.innerHTML = htmlWithLight;
@@ -1409,6 +1429,7 @@ export async function sendNewsletter() {
 async function sendNewsletterRequest(testOnly) {
     const subject = document.getElementById('newsletterSubject')?.value || '';
     const scheduleInput = document.getElementById('newsletterSchedule')?.value || '';
+    const taglineText = document.getElementById('newsletterTagline')?.value || '';
     const introText = document.getElementById('newsletterIntro')?.value || '';
 
     if (!subject) {
@@ -1450,6 +1471,7 @@ async function sendNewsletterRequest(testOnly) {
                     post_id: currentPreviewPost.post_id,
                     format: currentPreviewFormat,
                     subject: subject,
+                    notification_tagline: taglineText,
                     intro_text: introText,
                     test_only: testOnly,
                     test_email: testOnly ? newsletterConfig.test_email : null,

@@ -2352,8 +2352,12 @@ https://www.domesticshelters.org/"></textarea>
                                         <input type="text" id="newsletterPreheader" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm" placeholder="Progress saved. Your file has been updated. Click to respawn and your story will continue.">
                                     </div>
                                     <div class="md:col-span-2">
-                                        <label class="block text-sm text-dark-muted mb-1">Default Intro Text (italicized message above content)</label>
-                                        <textarea id="newsletterDefaultIntro" rows="2" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm resize-none" placeholder="Progress saved. Your file has been updated. Click to respawn and your story will continue."></textarea>
+                                        <label class="block text-sm text-dark-muted mb-1">Notification Tagline (styled as callout banner)</label>
+                                        <input type="text" id="newsletterNotificationTagline" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm" placeholder="Progress saved. Your file has been updated. Click to respawn and your story will continue.">
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-sm text-dark-muted mb-1">Default Intro Text (italicized message below tagline)</label>
+                                        <textarea id="newsletterDefaultIntro" rows="2" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none text-sm resize-none" placeholder="Optional additional intro text..."></textarea>
                                     </div>
                                     <div>
                                         <label class="block text-sm text-dark-muted mb-1">Summary Min Words</label>
@@ -2410,9 +2414,15 @@ https://www.domesticshelters.org/"></textarea>
                             <input type="text" id="newsletterSubject" class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
                         </div>
 
+                        <!-- Notification Tagline (teal callout) -->
+                        <div class="mb-4">
+                            <label for="newsletterTagline" class="block text-sm text-dark-muted mb-1">Notification Tagline <span class="text-teal-400">(teal callout)</span></label>
+                            <input type="text" id="newsletterTagline" placeholder="Progress saved. Your file has been updated..." class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none">
+                        </div>
+
                         <!-- Intro Text -->
                         <div class="mb-4">
-                            <label for="newsletterIntro" class="block text-sm text-dark-muted mb-1">Intro Text <span class="text-dark-muted/60">(optional)</span></label>
+                            <label for="newsletterIntro" class="block text-sm text-dark-muted mb-1">Intro Text <span class="text-dark-muted/60">(gray section)</span></label>
                             <textarea id="newsletterIntro" rows="3" placeholder="Write a custom intro for this newsletter..." class="w-full px-3 py-2 bg-dark-elevated border border-dark-border rounded-lg text-dark-text focus:border-brand-purple focus:outline-none resize-none"></textarea>
                         </div>
 

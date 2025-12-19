@@ -18,6 +18,13 @@ export function escapeHtml(text: string | null): string {
 }
 
 /**
+ * Replace backticks with apostrophes (legacy font workaround cleanup)
+ */
+export function replaceBackticks(text: string): string {
+    return text.replace(/`/g, "'")
+}
+
+/**
  * Strip HTML tags from content for plain text processing (e.g., AI input)
  */
 export function stripHtml(html: string): string {
@@ -78,7 +85,8 @@ async function fetchVideoPressThumb(videoId: string): Promise<{ url: string; tit
  * - Ensures figures/captions render properly
  */
 export async function processWordPressContent(content: string, postSlug: string = ''): Promise<string> {
-    let processed = content
+    // Replace backticks with apostrophes (legacy font workaround cleanup)
+    let processed = replaceBackticks(content)
 
     // Pre-fetch VideoPress thumbnails (async operation before sync replacements)
     const videopressIds = [...content.matchAll(/videopress\.com\/embed\/([^?&"]+)/gi)]
@@ -118,25 +126,35 @@ export async function processWordPressContent(content: string, postSlug: string 
     )
 
     // Convert WordPress video embeds to clickable thumbnail placeholders
-    // FIRST: Handle WordPress embed FIGURE blocks (YouTube) - replaces entire figure including figcaption
+    // FIRST: Handle WordPress embed FIGURE blocks (YouTube) - preserves figcaption
     processed = processed.replace(
-        /<figure[^>]*class="[^"]*wp-block-embed[^"]*youtube[^"]*"[^>]*>[\s\S]*?<iframe[^>]*src=['"]([^'"]*youtube[^'"]*)['""][^>]*>[\s\S]*?<\/figure>/gi,
-        (match, src) => {
+        /<figure[^>]*class="[^"]*wp-block-embed[^"]*youtube[^"]*"[^>]*>([\s\S]*?)<\/figure>/gi,
+        (match, innerContent) => {
+            // Extract iframe src
+            const iframeMatch = innerContent.match(/<iframe[^>]*src=['"]([^'"]*youtube[^'"]*)['""][^>]*>/i)
+            if (!iframeMatch) return match
+
+            const src = iframeMatch[1]
             const youtubeMatch = src.match(/youtube\.com\/embed\/([^?&"]+)/)
-            if (youtubeMatch) {
-                const videoId = youtubeMatch[1]
-                const videoUrl = postSlug
-                    ? addUtmTracking(`https://www.youtube.com/watch?v=${videoId}`, postSlug, 'video_youtube')
-                    : `https://www.youtube.com/watch?v=${videoId}`
-                const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-                // Simple clickable thumbnail - no overlay (email clients don't support position:absolute well)
-                return `<div style="margin: 24px 0; text-align: center;">
-                    <a href="${videoUrl}" style="display: block;">
-                        <img src="${thumbnailUrl}" alt="Video thumbnail" style="max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto;">
-                    </a>
-                </div>`
-            }
-            return match
+            if (!youtubeMatch) return match
+
+            // Extract figcaption if present
+            const captionMatch = innerContent.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i)
+            const caption = captionMatch ? captionMatch[1].trim() : ''
+
+            const videoId = youtubeMatch[1]
+            const videoUrl = postSlug
+                ? addUtmTracking(`https://www.youtube.com/watch?v=${videoId}`, postSlug, 'video_youtube')
+                : `https://www.youtube.com/watch?v=${videoId}`
+            const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+
+            // Simple clickable thumbnail with caption preserved
+            return `<figure style="margin: 24px 0; padding: 0;">
+                <a href="${videoUrl}" style="display: block; text-align: center;">
+                    <img src="${thumbnailUrl}" alt="Video thumbnail" style="max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto;">
+                </a>
+                ${caption ? `<figcaption style="font-size: 14px; color: #6b7280; text-align: center; margin-top: 8px; font-style: italic;">${caption}</figcaption>` : ''}
+            </figure>`
         }
     )
 
@@ -209,20 +227,29 @@ export async function processWordPressContent(content: string, postSlug: string 
         }
     )
 
-    // WordPress video blocks (self-hosted videos)
+    // WordPress video blocks (self-hosted videos) - preserves figcaption
     processed = processed.replace(
-        /<figure class="wp-block-video"[^>]*>.*?<video[^>]*src="([^"]*)"[^>]*>.*?<\/video>.*?<\/figure>/gis,
-        (match, src) => {
-            // Link directly to the video file
+        /<figure class="wp-block-video"[^>]*>([\s\S]*?)<\/figure>/gis,
+        (match, innerContent) => {
+            // Extract video src
+            const videoMatch = innerContent.match(/<video[^>]*src="([^"]*)"[^>]*>/i)
+            if (!videoMatch) return match
+
+            // Extract figcaption if present
+            const captionMatch = innerContent.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i)
+            const caption = captionMatch ? captionMatch[1].trim() : ''
+
             const videoUrl = postSlug
-                ? addUtmTracking(src, postSlug, 'video_selfhosted')
-                : src
-            return `<div style="margin: 24px 0; text-align: center;">
+                ? addUtmTracking(videoMatch[1], postSlug, 'video_selfhosted')
+                : videoMatch[1]
+
+            return `<figure style="margin: 24px 0; padding: 0;">
                 <div class="video-placeholder">
                     <p style="color: #fff; margin: 0 0 12px 0;">🎬 Video</p>
                     <a href="${videoUrl}" style="color: #fff; font-weight: 600;">Watch video &rarr;</a>
                 </div>
-            </div>`
+                ${caption ? `<figcaption style="font-size: 14px; color: #6b7280; text-align: center; margin-top: 8px; font-style: italic;">${caption}</figcaption>` : ''}
+            </figure>`
         }
     )
 
@@ -463,6 +490,8 @@ export async function buildEmailHtml(
             .email-content blockquote { background-color: #1f2937 !important; }
             .email-content figcaption { color: #9ca3af !important; }
             .footer-text { color: #9ca3af !important; }
+            .notification-section { background-color: #00A080 !important; border-bottom-color: #c2fff3 !important; }
+            .notification-section p { color: #FFFFFF !important; }
             .intro-section { background-color: #374151 !important; border-bottom-color: #4b5563 !important; }
             .intro-section p { color: #d1d5db !important; }
             .date-pill { color: #d1d5db !important; background-color: #374151 !important; }
@@ -502,11 +531,21 @@ export async function buildEmailHtml(
                             </a>
                         </td>
                     </tr>
+                    <!-- Notification Tagline (teal callout banner) -->
+                    ${config.notification_tagline ? `
+                    <tr>
+                        <td class="notification-section" style="padding: 16px 32px; background-color: #c2fff3; border-bottom: 2px solid #00C49C;">
+                            <p style="font-size: 15px; color: #004D3D; font-style: italic; font-weight: 500; margin: 0; line-height: 1.5;">
+                                ${escapeHtml(config.notification_tagline)}
+                            </p>
+                        </td>
+                    </tr>
+                    ` : ''}
                     <!-- Intro Section (gray divider bar) -->
                     ${introText ? `
                     <tr>
                         <td class="intro-section" style="padding: 20px 32px; background-color: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                            <p style="font-size: 16px; color: #4b5563; font-style: italic; margin: 0; line-height: 1.6;">
+                            <p style="font-size: 16px; color: #4b5563; margin: 0; line-height: 1.6;">
                                 ${escapeHtml(introText).replace(/\n/g, '<br>')}
                             </p>
                         </td>
