@@ -476,6 +476,53 @@ Before writing any test: **"If I completely broke this function, would this test
 
 Always run `npm run test:integration` before committing Supabase changes. Unit tests mock Supabase and won't catch incorrect column names.
 
+### Edge Function Test Standards
+
+Edge functions use Deno runtime. Tests go in `supabase/functions/tests/`.
+
+**Test Types:**
+
+| Type | What | How |
+|------|------|-----|
+| Unit | Pure functions, business logic | Import from `_shared/`, call directly |
+| Integration | Full HTTP request/response | `supabase functions serve` + HTTP calls |
+
+**External API Approach:**
+
+| API | Unit Tests | Integration Tests |
+|-----|------------|-------------------|
+| Supabase | Real local instance | Real local instance |
+| WordPress | Real calls | Real calls |
+| Resend | Stub fetch | Real (notify-comment only) |
+| SendGrid | Stub fetch | Real (send-newsletter only) |
+| Gemini | Stub fetch | Stub fetch |
+| Tavily | Stub fetch | Stub fetch |
+
+**Running Tests:**
+
+```bash
+supabase start                                    # Start local DB
+supabase functions serve                          # Serve functions locally
+deno test --allow-all supabase/functions/tests/   # Run tests
+```
+
+**Tests MUST:**
+
+1. Test real code - Import actual functions, not reimplementations
+2. Use Deno test runner - Not Vitest (edge functions are Deno, not Node)
+3. Run against local Supabase - Real queries, real data
+4. Verify stub calls - Check request bodies for stubbed APIs
+5. Cover GH issue AC - Each acceptance criteria needs a test
+6. Fail when code breaks - Delete the function = tests fail
+
+**Tests MUST NOT:**
+
+- Use Vitest (edge functions are Deno, not Node)
+- Mock Supabase client (use real local instance)
+- Re-implement source code logic in tests
+- Create self-verifying tests (create object, verify same object)
+- Test mocks returning what they were told to return
+
 ---
 
 ## Open GitHub Issues
