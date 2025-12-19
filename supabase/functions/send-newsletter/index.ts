@@ -128,20 +128,9 @@ serve(async (req) => {
         let rateLimitedCount = 0
 
         if (test_only && test_email) {
-            // For test sends, check if test email was recently sent to
-            const { data: testSubscriber } = await supabase
-                .from('newsletter_subscribers')
-                .select('email, name, last_email_sent_at')
-                .eq('email', test_email)
-                .single()
-
-            if (testSubscriber?.last_email_sent_at && testSubscriber.last_email_sent_at > cutoffTime) {
-                const lastSentAt = new Date(testSubscriber.last_email_sent_at)
-                const minutesAgo = Math.round((Date.now() - lastSentAt.getTime()) / 60000)
-                console.error(`Rate limit: ${test_email} was sent to ${minutesAgo} minutes ago`)
-                throw new Error(`Rate limit: ${test_email} received an email ${minutesAgo} minutes ago. Wait ${rateLimitMinutes - minutesAgo} more minutes.`)
-            }
+            // Test sends bypass rate limiting (#221)
             recipients = [{ email: test_email }]
+            console.log(`Test send to ${test_email} (rate limiting bypassed)`)
         } else {
             // For production sends, filter out recently-emailed subscribers
             const { data: allSubscribers } = await supabase
