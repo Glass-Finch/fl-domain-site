@@ -18,8 +18,8 @@ const SENDGRID_WEBHOOK_VERIFICATION_KEY = Deno.env.get('SENDGRID_WEBHOOK_VERIFIC
 
 /**
  * Verify SendGrid webhook signature (ECDSA)
- * Returns true if signature is valid or if verification is disabled
- * Skips verification (returns true) if verification key is not configured
+ * Returns true only if signature is valid
+ * Fails closed: returns false if verification key not configured
  */
 async function verifyWebhookSignature(
     payload: string,
@@ -106,8 +106,9 @@ interface SendGridEvent {
 
 /**
  * Parse utm_campaign from URL to get post slug
+ * Exported for unit testing
  */
-function parseUtmCampaign(url: string | undefined): string | null {
+export function parseUtmCampaign(url: string | undefined): string | null {
     if (!url) return null
     try {
         const urlObj = new URL(url)
