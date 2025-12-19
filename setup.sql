@@ -149,6 +149,27 @@ INSERT INTO app_settings (setting_key, setting_value) VALUES
 }'::jsonb)
 ON CONFLICT (setting_key) DO NOTHING;
 
+-- Initialize newsletter config with defaults
+INSERT INTO app_settings (setting_key, setting_value) VALUES
+('newsletter_config', '{
+  "from_name": "Serenity Falloughs",
+  "from_email": "restore@summersavefile.com",
+  "reply_to": "vault@summersavefile.com",
+  "subject_prefix": "Chapter Unlocked:",
+  "notification_tagline": "Progress saved. Your file has been updated. Click to respawn and your story will continue.",
+  "default_intro_text": "Thank you for subscribing! Welcome to the Summer Save File newsletter, bringing you the latest from the past.\n\nIf at any point you want to restore your save file (or unsubscribe forever), please reply to this email with your phone number and the best time to reach you.",
+  "default_preheader": "Progress saved. Your file has been updated. Click to respawn and your story will continue.",
+  "summary_min_words": 500,
+  "summary_max_words": 750,
+  "company_address": "Dept. of Quantum Collapse",
+  "company_address_2": "96404 Museum Dr.",
+  "city": "Amnesia",
+  "state": "Iowa",
+  "zip": "696969",
+  "country": "USA"
+}'::jsonb)
+ON CONFLICT (setting_key) DO NOTHING;
+
 -- ============================================================================
 -- QUOTES TABLES
 -- ============================================================================

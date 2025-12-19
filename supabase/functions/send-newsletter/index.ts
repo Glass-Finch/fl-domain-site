@@ -35,6 +35,7 @@ interface SendRequest {
     post_id: number
     format: 'full' | 'summary'
     subject: string
+    notification_tagline?: string
     intro_text?: string
     test_only?: boolean
     test_email?: string
@@ -54,7 +55,7 @@ serve(async (req) => {
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
         const body: SendRequest = await req.json()
-        const { post_id, format, subject, intro_text, test_only, test_email, scheduled_for } = body
+        const { post_id, format, subject, notification_tagline, intro_text, test_only, test_email, scheduled_for } = body
 
         if (!post_id || !format || !subject) {
             throw new Error('Missing required fields: post_id, format, subject')
@@ -79,6 +80,11 @@ serve(async (req) => {
             .single()
 
         const config = configData?.setting_value || {}
+
+        // Override config values with request params if provided
+        if (notification_tagline !== undefined) {
+            config.notification_tagline = notification_tagline
+        }
 
         // Get post content
         const { data: post, error: postError } = await supabase

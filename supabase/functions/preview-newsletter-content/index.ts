@@ -15,6 +15,7 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 interface PreviewRequest {
     post_id: number
     format: 'full' | 'summary'
+    notification_tagline?: string
     intro_text?: string
 }
 
@@ -27,7 +28,7 @@ serve(async (req) => {
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
         const body: PreviewRequest = await req.json()
-        const { post_id, format, intro_text } = body
+        const { post_id, format, notification_tagline, intro_text } = body
 
         if (!post_id || !format) {
             throw new Error('Missing required fields: post_id, format')
@@ -60,6 +61,11 @@ serve(async (req) => {
             .single()
 
         const config = configData?.setting_value || {}
+
+        // Override config values with request params if provided
+        if (notification_tagline !== undefined) {
+            config.notification_tagline = notification_tagline
+        }
 
         let htmlContent: string
         const isSummary = format === 'summary'
