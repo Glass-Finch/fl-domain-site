@@ -508,7 +508,7 @@ export async function buildEmailHtml(
 <body style="margin: 0; padding: 0; background-color: #f4f4f5;">
     <!-- Preheader (hidden preview text for email clients) -->
     <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;">
-        ${introText ? escapeHtml(introText).substring(0, 150) : (config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn for your story to continue.')}
+        ${config.notification_tagline ? escapeHtml(config.notification_tagline).substring(0, 150) : (config.default_preheader || 'Progress saved. Your file has been updated. Click to respawn for your story to continue.')}
         &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847;
     </div>
     <table role="presentation" class="email-wrapper" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f5;">
