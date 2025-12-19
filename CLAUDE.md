@@ -523,17 +523,53 @@ deno test --allow-all supabase/functions/tests/   # Run tests
 - Create self-verifying tests (create object, verify same object)
 - Test mocks returning what they were told to return
 
----
+### Edge Function Testing Patterns
 
-## Open GitHub Issues
+**Pattern 1: Fail-Fast Environment Validation**
+```typescript
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")
 
-| # | Title | Status |
-|---|-------|--------|
-| 173 | Newsletter: Track individual email delivery status | Feature (deferred) |
-| 118 | Auto-save for edit modal | Planned |
-| 117 | Writer incorrectly portraying Phonky as Maqqi's son | Bug |
-| 110 | Implement Roger-first principle across AI pipeline | Open |
-| 104 | Refactor codebase to TypeScript | Future |
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  throw new Error("Missing required environment variables: SUPABASE_URL and SUPABASE_ANON_KEY must be set")
+}
+```
+
+**Pattern 2: Unique Test Data**
+```typescript
+function testEmail(): string {
+  return `test-${Date.now()}-${Math.random().toString(36).slice(2)}@test.local`
+}
+```
+
+**Pattern 3: Cleanup in Finally Blocks**
+```typescript
+try {
+  // Test code
+} finally {
+  await supabase.from("table").delete().eq("email", email)
+}
+```
+
+**Pattern 4: Response Body Cleanup**
+```typescript
+await response.body?.cancel() // Prevent resource leaks
+```
+
+**Pattern 5: Destructive Tests Disabled by Default**
+```typescript
+Deno.test("error handling", {
+  ignore: true, // Only run on local Supabase
+}, async (t) => { ... })
+```
+
+**Pattern 6: Probe Tests for Optional Config**
+```typescript
+if (probeResponse.status === 401) {
+  console.log("Skipping - config not set")
+  return
+}
+```
 
 ---
 
