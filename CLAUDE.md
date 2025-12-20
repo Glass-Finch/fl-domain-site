@@ -224,6 +224,7 @@ Ideas identified but need review before implementing:
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
 | `track-open` | Email pixel | Custom open tracking |
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
+| `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
 
 ### Key Files
 
@@ -327,9 +328,42 @@ npx supabase functions logs <function-name>
 # IMPORTANT: Webhook functions need --no-verify-jwt (SendGrid doesn't send JWT)
 npx supabase functions deploy newsletter-webhook --no-verify-jwt
 npx supabase functions deploy track-open --no-verify-jwt
+npx supabase functions deploy notify-comment --no-verify-jwt
 ```
 
 Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
+
+### After Deploying Edge Functions
+
+Verify required secrets are configured:
+
+```bash
+# Check all function health (recommended)
+curl $SUPABASE_URL/functions/v1/check-function-health \
+  -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+
+# Or check individual functions
+curl $SUPABASE_URL/functions/v1/newsletter-webhook/health
+curl $SUPABASE_URL/functions/v1/notify-comment/health
+curl $SUPABASE_URL/functions/v1/send-newsletter/health \
+  -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+```
+
+**Required secrets by function:**
+
+| Function | Secrets |
+|----------|---------|
+| newsletter-webhook | SENDGRID_WEBHOOK_VERIFICATION_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| notify-comment | RESEND_API_KEY, NOTIFICATION_EMAIL |
+| send-newsletter | SENDGRID_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| process-notification-batches | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| check-function-health | SUPABASE_ANON_KEY, RESEND_API_KEY (optional for alerts) |
+
+**Set missing secrets:**
+```bash
+npx supabase secrets set <SECRET_NAME>=<value>
+npx supabase secrets list  # Verify
+```
 
 **Logging Policy:**
 - Edge functions may log email addresses for debugging (acceptable risk for this project)

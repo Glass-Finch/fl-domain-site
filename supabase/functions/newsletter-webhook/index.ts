@@ -10,6 +10,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { crypto } from 'https://deno.land/std@0.168.0/crypto/mod.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 import { EVENT_TYPES, SEND_STATUS } from '../_shared/constants.ts'
+import { handleHealthCheck } from '../_shared/health-utils.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -119,6 +120,13 @@ export function parseUtmCampaign(url: string | undefined): string | null {
 }
 
 serve(async (req) => {
+    // Health check endpoint (before CORS, before anything)
+    const healthResponse = handleHealthCheck(req, [
+        'SENDGRID_WEBHOOK_VERIFICATION_KEY',
+        'SUPABASE_SERVICE_ROLE_KEY'
+    ], 'newsletter-webhook')
+    if (healthResponse) return healthResponse
+
     // Handle CORS preflight
     const corsResponse = handleCors(req)
     if (corsResponse) return corsResponse

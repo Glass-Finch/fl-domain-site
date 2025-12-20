@@ -7,6 +7,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { escapeHtml } from '../_shared/email-utils.ts'
 import { COMMENT_NOTIFICATION } from '../_shared/constants.ts'
+import { handleHealthCheck } from '../_shared/health-utils.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const NOTIFICATION_EMAIL = Deno.env.get('NOTIFICATION_EMAIL')
@@ -47,6 +48,13 @@ interface CommentPayload {
 }
 
 serve(async (req) => {
+  // Health check endpoint (before CORS, before anything)
+  const healthResponse = handleHealthCheck(req, [
+    'RESEND_API_KEY',
+    'NOTIFICATION_EMAIL'
+  ], 'notify-comment')
+  if (healthResponse) return healthResponse
+
   try {
     // Handle CORS preflight
     if (req.method === 'OPTIONS') {

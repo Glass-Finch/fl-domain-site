@@ -27,12 +27,64 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+  # Run config verification - catches missing secrets before merge
+  # Runs on BOTH pushes to main AND PRs (health endpoints are public, just return boolean)
+  config-verification:
+    name: Verify Production Config
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check edge function health
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          # Use fallback URL if secret not available (PRs from forks)
+          URL="${SUPABASE_URL:-https://qgyxffmvtnjgwdnrpvaz.supabase.co}"
+          ANON_KEY="${SUPABASE_ANON_KEY:-}"
+
+          FAILED=0
+
+          # Functions that don't require JWT auth for health check
+          for FUNC in newsletter-webhook notify-comment; do
+            HEALTH=$(curl -sf --max-time 10 "${URL}/functions/v1/${FUNC}/health" || echo '{"healthy":false}')
+            if echo "$HEALTH" | grep -q '"healthy":false'; then
+              echo "::error::${FUNC} is unhealthy - check logs: npx supabase functions logs ${FUNC}"
+              FAILED=1
+            else
+              echo "✓ ${FUNC} is healthy"
+            fi
+          done
+
+          # Functions that require JWT auth for health check
+          if [ -n "$ANON_KEY" ]; then
+            for FUNC in send-newsletter process-notification-batches; do
+              HEALTH=$(curl -sf --max-time 10 "${URL}/functions/v1/${FUNC}/health" \
+                -H "Authorization: Bearer ${ANON_KEY}" || echo '{"healthy":false}')
+              if echo "$HEALTH" | grep -q '"healthy":false'; then
+                echo "::error::${FUNC} is unhealthy - check logs: npx supabase functions logs ${FUNC}"
+                FAILED=1
+              else
+                echo "✓ ${FUNC} is healthy"
+              fi
+            done
+          else
+            echo "⚠ Skipping auth-required functions (SUPABASE_ANON_KEY not available)"
+          fi
+
+          if [ $FAILED -eq 1 ]; then
+            echo "::error::One or more edge functions are misconfigured. Check Supabase secrets."
+            exit 1
+          fi
+
+          echo "All edge functions healthy!"
+
   integration-tests:
     name: Integration Tests
     runs-on: ubuntu-latest
     # Only run on push to main (not PRs) since it requires secrets
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: unit-tests
+    needs: [unit-tests, config-verification]
 
     steps:
       - name: Checkout code
