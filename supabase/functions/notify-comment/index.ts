@@ -6,6 +6,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { escapeHtml } from '../_shared/email-utils.ts'
+import { COMMENT_NOTIFICATION } from '../_shared/constants.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const NOTIFICATION_EMAIL = Deno.env.get('NOTIFICATION_EMAIL')
@@ -42,6 +43,7 @@ interface CommentPayload {
   table: 'seahawks_comments'
   record: CommentRecord
   old_record?: CommentRecord
+  test_email?: string  // Override recipient for testing (emails go to black hole)
 }
 
 serve(async (req) => {
@@ -76,21 +78,21 @@ serve(async (req) => {
 
     // Skip notification for soft deletes
     if (isUpdate && comment.is_deleted) {
-      return new Response(JSON.stringify({ success: true, skipped: 'soft_delete' }), {
+      return new Response(JSON.stringify({ success: true, skipped: COMMENT_NOTIFICATION.SKIP_SOFT_DELETE }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }
 
     // Skip if message hasn't changed (could be other field updates)
     if (isUpdate && oldComment && comment.message === oldComment.message) {
-      return new Response(JSON.stringify({ success: true, skipped: 'no_message_change' }), {
+      return new Response(JSON.stringify({ success: true, skipped: COMMENT_NOTIFICATION.SKIP_NO_MESSAGE_CHANGE }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }
 
     // Format the email (mobile-friendly HTML)
-    const source = comment.is_frank ? 'Maki Mode (Private)' : 'Maqqi Mode (Contact)'
-    const ephemeralBadge = comment.self_destruct ? '<span style="background:#ff6b6b;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">SELF-DESTRUCT 24H</span>' : ''
+    const source = comment.is_frank ? COMMENT_NOTIFICATION.SOURCE_MAKI : COMMENT_NOTIFICATION.SOURCE_MAQQI
+    const ephemeralBadge = comment.self_destruct ? `<span style="background:#ff6b6b;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">${COMMENT_NOTIFICATION.SELF_DESTRUCT_BADGE}</span>` : ''
     const replyInfo = comment.email ? comment.email : 'No email'
 
     // Location string
@@ -170,10 +172,13 @@ serve(async (req) => {
 </html>`.trim()
 
     // Subject line differs for edits
-    const subjectPrefix = isUpdate ? '✏️' : (comment.is_frank ? '💬' : '📧')
+    const subjectPrefix = isUpdate
+      ? COMMENT_NOTIFICATION.EMOJI_EDIT
+      : (comment.is_frank ? COMMENT_NOTIFICATION.EMOJI_MAKI : COMMENT_NOTIFICATION.EMOJI_MAQQI)
     const subjectAction = isUpdate ? 'edited' : 'new'
 
-    // Send via Resend
+    // Send via Resend (use test_email if provided for testing)
+    const recipient = payload.test_email || NOTIFICATION_EMAIL
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -181,8 +186,8 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'FuckTheSeahawks <onboarding@resend.dev>',
-        to: NOTIFICATION_EMAIL,
+        from: `${COMMENT_NOTIFICATION.FROM_NAME} <${COMMENT_NOTIFICATION.FROM_EMAIL}>`,
+        to: recipient,
         subject: `${subjectPrefix} ${comment.name} (${subjectAction}): "${comment.message.substring(0, 50)}${comment.message.length > 50 ? '...' : ''}"`,
         html: emailHtml,
       }),

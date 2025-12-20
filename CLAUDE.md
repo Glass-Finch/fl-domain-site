@@ -514,6 +514,7 @@ deno test --allow-all supabase/functions/tests/   # Run tests
 4. Verify stub calls - Check request bodies for stubbed APIs
 5. Cover GH issue AC - Each acceptance criteria needs a test
 6. Fail when code breaks - Delete the function = tests fail
+7. Use shared constants - Import from `_shared/constants.ts`, no hardcoded strings
 
 **Tests MUST NOT:**
 
@@ -522,6 +523,7 @@ deno test --allow-all supabase/functions/tests/   # Run tests
 - Re-implement source code logic in tests
 - Create self-verifying tests (create object, verify same object)
 - Test mocks returning what they were told to return
+- Hardcode strings that exist in source - Import from shared constants
 
 ### Edge Function Testing Patterns
 
@@ -569,6 +571,19 @@ if (probeResponse.status === 401) {
   console.log("Skipping - config not set")
   return
 }
+```
+
+**Pattern 7: Data Probe for Test Infrastructure**
+```typescript
+await t.step("PROBE: database has required test data", async () => {
+  const post = await getExistingPost()
+  if (!post) {
+    throw new Error(
+      "TEST INFRASTRUCTURE: No blog posts in database. " +
+      "These integration tests require existing production data."
+    )
+  }
+})
 ```
 
 ---
