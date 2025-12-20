@@ -715,13 +715,16 @@ Migrate edge function tests from Vitest (Node) to Deno test runner for consisten
 - `process-notification-batches.test.js`
 - `send-newsletter.test.js`
 
-**New (untracked):**
-- `batch-qa-posts.test.js`
-- `generate-newsletter-summary.test.js`
-- `generate-seahawks-post.test.js`
-- `revise-seahawks-post.test.js`
-- `sync-wordpress-comments.test.js`
-- `sync-wordpress-posts.test.js`
+### Functions Needing Deno Tests
+
+These edge functions need proper Deno integration tests written (in `supabase/functions/tests/`):
+
+- `batch-qa-posts`
+- `generate-newsletter-summary`
+- `generate-seahawks-post`
+- `revise-seahawks-post`
+- `sync-wordpress-comments`
+- `sync-wordpress-posts`
 
 ### Test Quality Standards (Dec 2025)
 
@@ -736,6 +739,5 @@ From code review - tests must meet these criteria:
 ### Next Steps
 
 1. Review and fix the 3 modified test files against quality standards
-2. Review the 6 new test files
-3. Run Deno tests to verify: `deno test --no-check --allow-all supabase/functions/tests/`
-4. Decide: keep in `tests/supabase/` (Vitest) or migrate to `supabase/functions/tests/` (Deno)
+2. Run Deno tests to verify: `deno test --no-check --allow-all supabase/functions/tests/`
+3. Decide: keep in `tests/supabase/` (Vitest) or migrate to `supabase/functions/tests/` (Deno)
