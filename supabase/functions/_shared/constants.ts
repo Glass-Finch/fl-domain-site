@@ -49,3 +49,24 @@ export const NOTIFICATION_DEFAULTS = {
     BANNER_LINK: 'https://www.summersavefile.com/updates',
     FOOTER_TEXT: 'This is an admin notification from your newsletter system.'
 } as const
+
+/**
+ * Comment notification constants (notify-comment edge function)
+ */
+export const COMMENT_NOTIFICATION = {
+    // Source labels shown in email
+    SOURCE_MAKI: 'Maki Mode (Private)',
+    SOURCE_MAQQI: 'Maqqi Mode (Contact)',
+    // Self-destruct badge text (without HTML)
+    SELF_DESTRUCT_BADGE: 'SELF-DESTRUCT 24H',
+    // Subject emoji prefixes
+    EMOJI_MAKI: '💬',
+    EMOJI_MAQQI: '📧',
+    EMOJI_EDIT: '✏️',
+    // Skip response keys
+    SKIP_SOFT_DELETE: 'soft_delete',
+    SKIP_NO_MESSAGE_CHANGE: 'no_message_change',
+    // From address
+    FROM_EMAIL: 'notify@summersavefile.com',
+    FROM_NAME: 'FuckTheSeahawks'
+} as const
