@@ -211,6 +211,23 @@ async function getEmailFromResend(emailId: string): Promise<{
 
 Deno.test("notify-comment", async (t) => {
 
+  await t.step("PROBE: production secrets are configured", async () => {
+    const response = await fetch(`${FUNCTION_URL}/health`)
+    const body = await response.json()
+
+    if (!body.healthy) {
+      throw new Error(
+        `PRODUCTION CONFIG ERROR: notify-comment is unhealthy.\n` +
+        `Check Supabase function logs for missing secrets:\n` +
+        `  npx supabase functions logs notify-comment\n\n` +
+        `Then set missing secrets:\n` +
+        `  npx supabase secrets set <SECRET_NAME>=<value>`
+      )
+    }
+
+    assertEquals(body.healthy, true)
+  })
+
   await t.step("CORS preflight returns 200 with headers", async () => {
     const response = await fetch(FUNCTION_URL, { method: "OPTIONS" })
     await response.body?.cancel()

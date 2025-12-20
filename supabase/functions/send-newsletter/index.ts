@@ -9,6 +9,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildEmailHtml } from '../_shared/email-utils.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
 import { SEND_STATUS } from '../_shared/constants.ts'
+import { handleHealthCheck } from '../_shared/health-utils.ts'
 
 const SENDGRID_API_KEY = Deno.env.get('SENDGRID_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -43,6 +44,13 @@ interface SendRequest {
 }
 
 serve(async (req) => {
+    // Health check endpoint (before CORS, before anything)
+    const healthResponse = handleHealthCheck(req, [
+        'SENDGRID_API_KEY',
+        'SUPABASE_SERVICE_ROLE_KEY'
+    ], 'send-newsletter')
+    if (healthResponse) return healthResponse
+
     // Handle CORS preflight
     const corsResponse = handleCors(req)
     if (corsResponse) return corsResponse
