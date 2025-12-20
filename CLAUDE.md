@@ -686,3 +686,56 @@ All newsletter links include:
 - **#195 SendGrid Domain Auth** - summersavefile.com authenticated via CLI
 - **#201 Code Cleanup** - Consolidate duplicates, remove dead code in edge functions
 - **#205 Security Fix** - Webhook signature verification fails closed
+- **#245 Health Check Endpoints** - Proactive config verification, CI checks, cron monitoring
+
+---
+
+## In Progress: Deno/Integration Test Refactoring
+
+**Status:** Uncommitted work in `tests/supabase/` directory
+
+### Goal
+
+Migrate edge function tests from Vitest (Node) to Deno test runner for consistency with edge function runtime. Tests should call real deployed functions, not mocks.
+
+### Completed (Deno tests in `supabase/functions/tests/`)
+
+| Test File | Status |
+|-----------|--------|
+| `newsletter-webhook_test.ts` | ✅ Complete - signed payloads, security, PROBE test |
+| `notify-comment_test.ts` | ✅ Complete - 30+ tests, email verification, PROBE test |
+| `preview-newsletter-content_test.ts` | ✅ Exists |
+| `rotate-daily-quote_test.ts` | ✅ Exists |
+| `track-open_test.ts` | ✅ Exists |
+
+### In Progress (uncommitted in `tests/supabase/`)
+
+**Modified (need review):**
+- `email-utils.test.js`
+- `process-notification-batches.test.js`
+- `send-newsletter.test.js`
+
+**New (untracked):**
+- `batch-qa-posts.test.js`
+- `generate-newsletter-summary.test.js`
+- `generate-seahawks-post.test.js`
+- `revise-seahawks-post.test.js`
+- `sync-wordpress-comments.test.js`
+- `sync-wordpress-posts.test.js`
+
+### Test Quality Standards (Dec 2025)
+
+From code review - tests must meet these criteria:
+
+1. **No re-implemented source code** - Import actual functions, don't recreate logic
+2. **Failure case tests** - Test Supabase/API errors, not just happy path
+3. **Mock verification** - Use `toHaveBeenCalledWith()` to verify request bodies
+4. **No self-verifying tests** - Don't create object then verify same object
+5. **Use shared constants** - Import from `_shared/constants.ts`
+
+### Next Steps
+
+1. Review and fix the 3 modified test files against quality standards
+2. Review the 6 new test files
+3. Run Deno tests to verify: `deno test --no-check --allow-all supabase/functions/tests/`
+4. Decide: keep in `tests/supabase/` (Vitest) or migrate to `supabase/functions/tests/` (Deno)
