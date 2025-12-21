@@ -311,6 +311,11 @@ npx supabase migration list
 
 Migration files go in `supabase/migrations/` with format `YYYYMMDD_description.sql`.
 
+**After applying migrations:**
+1. Update `setup.sql` to reflect the changes (setup.sql is the source of truth for schema)
+2. Delete the migration file (it's already applied to remote, keeping it causes conflicts)
+3. Commit the updated setup.sql
+
 ### Supabase Edge Functions
 
 To deploy edge functions:
@@ -364,6 +369,8 @@ curl $SUPABASE_URL/functions/v1/send-newsletter/health \
 npx supabase secrets set <SECRET_NAME>=<value>
 npx supabase secrets list  # Verify
 ```
+
+**IMPORTANT:** Check `.env` file for credentials like `SUPABASE_SERVICE_ROLE_KEY`. The `.env` file contains the actual JWT keys needed for API calls (e.g., creating Supabase Auth users).
 
 **Logging Policy:**
 - Edge functions may log email addresses for debugging (acceptable risk for this project)
@@ -549,6 +556,7 @@ deno test --allow-all supabase/functions/tests/   # Run tests
 5. Cover GH issue AC - Each acceptance criteria needs a test
 6. Fail when code breaks - Delete the function = tests fail
 7. Use shared constants - Import from `_shared/constants.ts`, no hardcoded strings
+8. **Clean up test data** - Delete any data created during tests (use service role client)
 
 **Tests MUST NOT:**
 
@@ -578,13 +586,20 @@ function testEmail(): string {
 }
 ```
 
-**Pattern 3: Cleanup in Finally Blocks**
+**Pattern 3: Service Role Cleanup**
 ```typescript
-try {
-  // Test code
-} finally {
-  await supabase.from("table").delete().eq("email", email)
+// Service role client bypasses RLS for cleanup
+const serviceClient = SUPABASE_SERVICE_ROLE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  : null
+
+async function cleanup(table: string, column: string, value: string) {
+  if (!serviceClient) return
+  await serviceClient.from(table).delete().eq(column, value)
 }
+
+// At end of test:
+await cleanup("seahawks_comments", "email", testEmail)
 ```
 
 **Pattern 4: Response Body Cleanup**
@@ -622,67 +637,53 @@ await t.step("PROBE: database has required test data", async () => {
 
 ---
 
-## Issue #121: Email Newsletter
+## In Progress: Deno/Integration Test Refactoring
 
-### Overview
+**Status:** Uncommitted work in `tests/supabase/` directory
 
-Send WordPress blog posts to mailing list subscribers via SendGrid. Two formats: full HTML or AI-generated summary (Gemini 3.5 Pro).
+### Goal
 
-### Sender Identity (SendGrid)
+Migrate edge function tests from Vitest (Node) to Deno test runner for consistency with edge function runtime. Tests should call real deployed functions, not mocks.
 
-| Field | Value |
-|-------|-------|
-| From Name | Serenity Falloughs |
-| From Email | restore@summersavefile.com |
-| Reply To | vault@summersavefile.com |
-| Address | Dept. of Quantum Collapse, 96404 Museum Dr. |
-| City/State | Amnesia, Iowa 696969 |
+### Completed (Deno tests in `supabase/functions/tests/`)
 
-### Key Features
+| Test File | Status |
+|-----------|--------|
+| `newsletter-webhook_test.ts` | ✅ Complete - signed payloads, security, PROBE test |
+| `notify-comment_test.ts` | ✅ Complete - 30+ tests, email verification, PROBE test |
+| `preview-newsletter-content_test.ts` | ✅ Exists |
+| `rotate-daily-quote_test.ts` | ✅ Exists |
+| `track-open_test.ts` | ✅ Exists |
 
-- **Subscriber Management** - Manual input on Newsletter tab, no confirmation emails
-- **Two Formats** - Toggle between Full HTML and AI Summary per send
-- **AI Summaries** - Gemini 3.5 Pro extracts 500-750 word contiguous section, minimal edits
-- **Scheduling** - Date/time picker for delayed sends
-- **Tracking** - Custom open pixel + SendGrid click tracking, Resend digest notifications
-- **UTM Tracking** - All links tagged with utm_source, utm_medium, utm_campaign, utm_content
+### Completed (Vitest tests refactored - #211, #212, #228)
 
-### Config Storage
+- `tests/supabase/email-utils.test.js`
+- `tests/supabase/process-notification-batches.test.js`
+- `tests/supabase/send-newsletter.test.js`
 
-`app_settings` key: `newsletter_config` - all sender details, AI prompt, word counts configurable in dashboard
+### Functions Needing Deno Tests
 
-### Key Files
+These edge functions need proper Deno integration tests written (in `supabase/functions/tests/`):
 
-| File | Purpose |
-|------|---------|
-| `stats/js/newsletter.js` | Dashboard Newsletter tab |
-| `supabase/functions/send-newsletter/` | SendGrid email sending |
-| `supabase/functions/generate-newsletter-summary/` | Gemini AI excerpts |
-| `supabase/functions/preview-newsletter-content/` | Server-side HTML processing |
-| `supabase/functions/newsletter-webhook/` | SendGrid click/bounce events |
-| `supabase/functions/track-open/` | Custom open tracking pixel |
-| `supabase/functions/process-notification-batches/` | Hourly digest emails |
-| `supabase/functions/_shared/email-utils.ts` | Email HTML builder with UTM |
-| `supabase/functions/_shared/notification-utils.ts` | Digest email formatting |
+- `batch-qa-posts`
+- `generate-newsletter-summary`
+- `generate-seahawks-post`
+- `revise-seahawks-post`
+- `sync-wordpress-comments`
+- `sync-wordpress-posts`
 
-### UTM Parameters
+### Test Quality Standards (Dec 2025)
 
-All newsletter links include:
-- `utm_source=newsletter`
-- `utm_medium=email`
-- `utm_campaign={post_slug}`
-- `utm_content={element_type}` - banner, read_more, unsubscribe, video_*, inline
+From code review - tests must meet these criteria:
 
----
+1. **No re-implemented source code** - Import actual functions, don't recreate logic
+2. **Failure case tests** - Test Supabase/API errors, not just happy path
+3. **Mock verification** - Use `toHaveBeenCalledWith()` to verify request bodies
+4. **No self-verifying tests** - Don't create object then verify same object
+5. **Use shared constants** - Import from `_shared/constants.ts`
 
-## Completed Features
+### Next Steps
 
-- **#106 Pipeline Controls** - W/E/Q buttons for post revision with chaining
-- **#116 Version Management** - Version dropdown, diff view, restore functionality
-- **#118 Auto-save** - Draft auto-save to localStorage with restoration banner
-- **#133 Custom Open Tracking** - 1x1 tracking pixel for email opens
-- **#191 Webhook JWT Fix** - Deploy with `--no-verify-jwt`
-- **#193 UTM Tracking** - Full UTM params on all newsletter links
-- **#195 SendGrid Domain Auth** - summersavefile.com authenticated via CLI
-- **#201 Code Cleanup** - Consolidate duplicates, remove dead code in edge functions
-- **#205 Security Fix** - Webhook signature verification fails closed
+1. Review and fix the 3 modified test files against quality standards
+2. Run Deno tests to verify: `deno test --no-check --allow-all supabase/functions/tests/`
+3. Decide: keep in `tests/supabase/` (Vitest) or migrate to `supabase/functions/tests/` (Deno)

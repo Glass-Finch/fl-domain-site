@@ -6,6 +6,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/stats/config.js';
 import DASHBOARD_CONFIG from '/stats/config.js';
 import { DOMUtils } from '../../shared/utils.js';
+import supabaseConfig from '../../js/supabase-config.js';
 
 // Use shared escapeHtml utility
 const escapeHtml = (text) => text ? DOMUtils.escapeHtml(text) : '';
@@ -49,16 +50,28 @@ function showToast(message, type) {
 }
 
 /**
- * Get headers for Supabase API calls
+ * Get headers for Supabase API calls with authenticated session
  * @param {boolean} isEdgeFunction - If true, omit apikey (edge functions use Authorization only)
  */
-function getSupabaseHeaders(isEdgeFunction = false) {
+async function getSupabaseHeaders(isEdgeFunction = false) {
+    // Get session token for authenticated requests (RLS requires this)
+    let token = SUPABASE_ANON_KEY;
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) {
+            token = session.access_token;
+        }
+    } catch (e) {
+        console.warn('Could not get session, using anon key:', e);
+    }
+
     return isEdgeFunction ? {
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
     } : {
         'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
     };
 }
@@ -150,7 +163,7 @@ async function loadConfig() {
     try {
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config&select=setting_value`,
-            { headers: getSupabaseHeaders() }
+            { headers: await getSupabaseHeaders() }
         );
         await throwIfNotOk(response);
         const data = await response.json();
@@ -192,7 +205,7 @@ export async function saveNewsletterSetting(key, value) {
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config`,
             {
                 method: 'PATCH',
-                headers: getSupabaseHeaders(),
+                headers: await getSupabaseHeaders(),
                 body: JSON.stringify({ setting_value: newsletterConfig })
             }
         );
@@ -229,7 +242,7 @@ export async function saveAllNewsletterSettings() {
             `${SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.newsletter_config`,
             {
                 method: 'PATCH',
-                headers: getSupabaseHeaders(),
+                headers: await getSupabaseHeaders(),
                 body: JSON.stringify({ setting_value: newsletterConfig })
             }
         );
@@ -255,7 +268,7 @@ async function loadSubscribers() {
     try {
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/newsletter_subscribers?is_active=eq.true&order=added_at.desc`,
-            { headers: getSupabaseHeaders() }
+            { headers: await getSupabaseHeaders() }
         );
         await throwIfNotOk(response);
         subscribers = await response.json();
@@ -326,7 +339,7 @@ export async function addSubscriber() {
             {
                 method: 'POST',
                 headers: {
-                    ...getSupabaseHeaders(),
+                    ...(await getSupabaseHeaders()),
                     'Prefer': 'return=representation,resolution=merge-duplicates'
                 },
                 body: JSON.stringify({
@@ -363,7 +376,7 @@ export async function removeSubscriber(id) {
             `${SUPABASE_URL}/rest/v1/newsletter_subscribers?id=eq.${id}`,
             {
                 method: 'PATCH',
-                headers: getSupabaseHeaders(),
+                headers: await getSupabaseHeaders(),
                 body: JSON.stringify({ is_active: false })
             }
         );
@@ -387,11 +400,11 @@ async function loadPosts() {
         const [postsResponse, sendsResponse] = await Promise.all([
             fetch(
                 `${SUPABASE_URL}/rest/v1/blog_posts?select=post_id,title,published_at,content&order=published_at.desc&limit=20`,
-                { headers: getSupabaseHeaders() }
+                { headers: await getSupabaseHeaders() }
             ),
             fetch(
                 `${SUPABASE_URL}/rest/v1/newsletter_sends?select=post_id,sent_at,status&status=eq.sent`,
-                { headers: getSupabaseHeaders() }
+                { headers: await getSupabaseHeaders() }
             )
         ]);
 
@@ -461,7 +474,7 @@ async function loadSendHistory() {
     try {
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/newsletter_sends?select=*,blog_posts(title)&order=created_at.desc&limit=10`,
-            { headers: getSupabaseHeaders() }
+            { headers: await getSupabaseHeaders() }
         );
         await throwIfNotOk(response);
         sendHistory = await response.json();
@@ -543,8 +556,8 @@ async function loadSendDetails(sendId, detailsDiv) {
     try {
         // Fetch the send record (for recipients list) and opens for this send
         const [sendResponse, opensResponse] = await Promise.all([
-            fetch(`${SUPABASE_URL}/rest/v1/newsletter_sends?id=eq.${sendId}&select=recipients`, { headers: getSupabaseHeaders() }),
-            fetch(`${SUPABASE_URL}/rest/v1/newsletter_opens?send_id=eq.${sendId}&select=email,opened_at`, { headers: getSupabaseHeaders() })
+            fetch(`${SUPABASE_URL}/rest/v1/newsletter_sends?id=eq.${sendId}&select=recipients`, { headers: await getSupabaseHeaders() }),
+            fetch(`${SUPABASE_URL}/rest/v1/newsletter_opens?send_id=eq.${sendId}&select=email,opened_at`, { headers: await getSupabaseHeaders() })
         ]);
 
         if (!sendResponse.ok || !opensResponse.ok) {
@@ -624,7 +637,7 @@ async function loadRecentOpens() {
     try {
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc&limit=20`,
-            { headers: getSupabaseHeaders() }
+            { headers: await getSupabaseHeaders() }
         );
         await throwIfNotOk(response);
         recentOpens = await response.json();
@@ -675,7 +688,7 @@ async function loadRecentClicks() {
     try {
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc&limit=20`,
-            { headers: getSupabaseHeaders() }
+            { headers: await getSupabaseHeaders() }
         );
         await throwIfNotOk(response);
         recentClicks = await response.json();
@@ -926,7 +939,7 @@ async function fetchActivityOpens(dateFilter, emailSearch) {
     if (dateFilter) url += `&opened_at=gte.${dateFilter}`;
     if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
 
-    const response = await fetch(url, { headers: getSupabaseHeaders() });
+    const response = await fetch(url, { headers: await getSupabaseHeaders() });
     await throwIfNotOk(response);
     return response.json();
 }
@@ -939,7 +952,7 @@ async function fetchActivityClicks(dateFilter, emailSearch) {
     if (dateFilter) url += `&clicked_at=gte.${dateFilter}`;
     if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
 
-    const response = await fetch(url, { headers: getSupabaseHeaders() });
+    const response = await fetch(url, { headers: await getSupabaseHeaders() });
     await throwIfNotOk(response);
     return response.json();
 }
@@ -1182,7 +1195,7 @@ async function updatePreviewContent() {
                 `${SUPABASE_URL}/functions/v1/generate-newsletter-summary`,
                 {
                     method: 'POST',
-                    headers: getSupabaseHeaders(true),
+                    headers: await getSupabaseHeaders(true),
                     body: JSON.stringify({ post_id: currentPreviewPost.post_id }),
                     signal
                 }
@@ -1214,7 +1227,7 @@ async function updatePreviewContent() {
             `${SUPABASE_URL}/functions/v1/preview-newsletter-content`,
             {
                 method: 'POST',
-                headers: getSupabaseHeaders(true),
+                headers: await getSupabaseHeaders(true),
                 body: JSON.stringify({
                     post_id: currentPreviewPost.post_id,
                     format: currentPreviewFormat,
@@ -1365,7 +1378,7 @@ export async function regenerateSummary() {
             `${SUPABASE_URL}/functions/v1/generate-newsletter-summary`,
             {
                 method: 'POST',
-                headers: getSupabaseHeaders(true),
+                headers: await getSupabaseHeaders(true),
                 body: JSON.stringify({
                     post_id: currentPreviewPost.post_id,
                     regenerate: true
@@ -1466,7 +1479,7 @@ async function sendNewsletterRequest(testOnly) {
             `${SUPABASE_URL}/functions/v1/send-newsletter`,
             {
                 method: 'POST',
-                headers: getSupabaseHeaders(true),
+                headers: await getSupabaseHeaders(true),
                 body: JSON.stringify({
                     post_id: currentPreviewPost.post_id,
                     format: currentPreviewFormat,
@@ -1524,7 +1537,7 @@ export async function processNotificationBatches() {
             `${SUPABASE_URL}/functions/v1/process-notification-batches`,
             {
                 method: 'POST',
-                headers: getSupabaseHeaders(true),
+                headers: await getSupabaseHeaders(true),
                 body: JSON.stringify({})
             }
         );

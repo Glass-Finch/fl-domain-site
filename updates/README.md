@@ -89,8 +89,6 @@ Configuration stored with key `sports_blog_config` containing:
 | **Update** | `saveEdit()` | Preserves original in `original_message`, sets `edited_at` |
 | **Delete** | `deleteComment()` | Soft delete (`is_deleted = true`), data retained |
 
-All operations require `is_frank = true` for UPDATE (RLS policy enforced).
-
 ## Email Notifications
 
 Edge function `notify-comment` sends mobile-friendly HTML emails on:

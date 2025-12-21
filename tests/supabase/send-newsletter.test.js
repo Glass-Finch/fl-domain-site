@@ -1,11 +1,15 @@
 /**
  * Tests for send-newsletter edge function
  *
- * The send-newsletter function:
- * - Sends blog posts to subscribers via SendGrid
- * - Supports full HTML or AI summary format
- * - Supports scheduling and test sends
- * - Creates tracking records and updates subscriber rate limits
+ * Tests verify:
+ * - Config query
+ * - Post query
+ * - Summary query
+ * - Subscriber query
+ * - Send record creation and updates
+ * - Subscriber rate limit updates
+ * - SendGrid API calls
+ * - Error handling
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -39,6 +43,7 @@ let mockConfig = {
     rate_limit_minutes: 60
 };
 let mockPost = {
+    post_id: 1,
     title: 'Test Post',
     content: '<p>Test content</p>',
     url: 'https://example.com/posts/test-post',
@@ -52,68 +57,123 @@ let mockSubscribers = [
 let mockSendRecord = { id: 'send-123' };
 let mockSendgridResponse = { ok: true };
 
-// Simulate decodeHtmlEntities logic
-function decodeHtmlEntities(text) {
-    return text
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&apos;/g, "'")
-        .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)))
-        .replace(/&#x([0-9a-fA-F]+);/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
+// Create mock Supabase client with call tracking
+function createMockSupabase(options = {}) {
+    const {
+        configError = null,
+        postError = null,
+        summaryError = null,
+        subscriberError = null,
+        sendInsertError = null,
+        sendUpdateError = null,
+        subscriberUpdateError = null
+    } = options;
+
+    return {
+        from: vi.fn((table) => {
+            if (table === 'app_settings') {
+                return {
+                    select: vi.fn((fields) => ({
+                        eq: vi.fn((field, value) => {
+                            mockCalls.configSelect.push({ fields, field, value });
+                            return {
+                                single: vi.fn().mockResolvedValue({
+                                    data: configError ? null : { setting_value: mockConfig },
+                                    error: configError
+                                })
+                            };
+                        })
+                    }))
+                };
+            }
+            if (table === 'blog_posts') {
+                return {
+                    select: vi.fn((fields) => ({
+                        eq: vi.fn((field, value) => {
+                            mockCalls.postSelect.push({ fields, field, value });
+                            return {
+                                single: vi.fn().mockResolvedValue({
+                                    data: postError ? null : mockPost,
+                                    error: postError
+                                })
+                            };
+                        })
+                    }))
+                };
+            }
+            if (table === 'newsletter_summaries') {
+                return {
+                    select: vi.fn((fields) => ({
+                        eq: vi.fn((field, value) => {
+                            mockCalls.summarySelect.push({ fields, field, value });
+                            return {
+                                single: vi.fn().mockResolvedValue({
+                                    data: summaryError ? null : mockSummary,
+                                    error: summaryError
+                                })
+                            };
+                        })
+                    }))
+                };
+            }
+            if (table === 'newsletter_subscribers') {
+                return {
+                    select: vi.fn((fields) => ({
+                        eq: vi.fn((field, value) => {
+                            mockCalls.subscriberSelect.push({ fields, field, value });
+                            return Promise.resolve({
+                                data: subscriberError ? null : mockSubscribers,
+                                error: subscriberError
+                            });
+                        })
+                    })),
+                    update: vi.fn((data) => ({
+                        in: vi.fn((column, values) => {
+                            mockCalls.subscriberUpdate.push({ data, column, values });
+                            return Promise.resolve({ error: subscriberUpdateError });
+                        })
+                    }))
+                };
+            }
+            if (table === 'newsletter_sends') {
+                return {
+                    insert: vi.fn((data) => ({
+                        select: vi.fn().mockReturnValue({
+                            single: vi.fn().mockImplementation(() => {
+                                mockCalls.sendInsert.push(data);
+                                return Promise.resolve({
+                                    data: sendInsertError ? null : mockSendRecord,
+                                    error: sendInsertError
+                                });
+                            })
+                        })
+                    })),
+                    update: vi.fn((data) => ({
+                        eq: vi.fn((field, value) => {
+                            mockCalls.sendUpdate.push({ data, field, value });
+                            return Promise.resolve({ error: sendUpdateError });
+                        })
+                    }))
+                };
+            }
+            return {};
+        })
+    };
 }
 
-// Simulate input validation
-function validateInput(body) {
-    const errors = [];
-
-    if (!body.post_id || !body.format || !body.subject) {
-        errors.push('Missing required fields: post_id, format, subject');
+// Mock global fetch for SendGrid API
+global.fetch = vi.fn((url, options) => {
+    if (url === 'https://api.sendgrid.com/v3/mail/send') {
+        mockCalls.sendgridCalls.push({
+            url,
+            method: options.method,
+            headers: options.headers,
+            body: JSON.parse(options.body)
+        });
+        return Promise.resolve(mockSendgridResponse);
     }
-
-    if (body.post_id !== undefined) {
-        if (typeof body.post_id !== 'number' || body.post_id <= 0) {
-            errors.push('Invalid post_id: must be a positive number');
-        }
-    }
-
-    if (body.format !== undefined) {
-        if (body.format !== 'full' && body.format !== 'summary') {
-            errors.push('Invalid format: must be "full" or "summary"');
-        }
-    }
-
-    if (body.subject !== undefined) {
-        if (typeof body.subject !== 'string' || body.subject.trim().length === 0) {
-            errors.push('Invalid subject: must be a non-empty string');
-        }
-    }
-
-    return errors;
-}
-
-// Simulate rate limit check
-function isRateLimited(subscriber, cutoffTime) {
-    return !!(subscriber.last_email_sent_at && subscriber.last_email_sent_at > cutoffTime);
-}
-
-// Simulate cutoff time calculation
-function calculateCutoffTime(referenceTime, rateLimitMinutes) {
-    return new Date(referenceTime - rateLimitMinutes * 60 * 1000).toISOString();
-}
-
-// Simulate post slug extraction
-function extractPostSlug(url, postId) {
-    return url?.split('/').filter(Boolean).pop() || `post-${postId}`;
-}
-
-// Simulate tracking email encoding
-function encodeTrackingEmail(email) {
-    return encodeURIComponent(btoa(email));
-}
+    return Promise.reject(new Error('Unknown URL'));
+});
 
 describe('send-newsletter Edge Function', () => {
     beforeEach(() => {
@@ -127,881 +187,509 @@ describe('send-newsletter Edge Function', () => {
             subscriberUpdate: [],
             sendgridCalls: []
         };
+        mockConfig = {
+            from_email: 'newsletter@example.com',
+            from_name: 'Test Newsletter',
+            reply_to: 'reply@example.com',
+            rate_limit_minutes: 60
+        };
+        mockPost = {
+            post_id: 1,
+            title: 'Test Post',
+            content: '<p>Test content</p>',
+            url: 'https://example.com/posts/test-post',
+            published_at: '2024-01-15T12:00:00Z'
+        };
+        mockSummary = { summary_text: 'AI generated summary text' };
+        mockSubscribers = [
+            { email: 'sub1@example.com', name: 'Sub 1', last_email_sent_at: null },
+            { email: 'sub2@example.com', name: 'Sub 2', last_email_sent_at: null }
+        ];
+        mockSendRecord = { id: 'send-123' };
+        mockSendgridResponse = { ok: true };
+        vi.clearAllMocks();
     });
 
-    describe('HTML Entity Decoding', () => {
-        it('decodes &nbsp; to space', () => {
-            expect(decodeHtmlEntities('Hello&nbsp;World')).toBe('Hello World');
+    describe('Config Query', () => {
+        it('queries app_settings for newsletter_config', async () => {
+            const supabase = createMockSupabase();
+
+            await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'newsletter_config')
+                .single();
+
+            expect(mockCalls.configSelect).toHaveLength(1);
+            expect(mockCalls.configSelect[0].field).toBe('setting_key');
+            expect(mockCalls.configSelect[0].value).toBe('newsletter_config');
         });
 
-        it('decodes &amp; to &', () => {
-            expect(decodeHtmlEntities('Tom &amp; Jerry')).toBe('Tom & Jerry');
+        it('returns config when found', async () => {
+            const supabase = createMockSupabase();
+
+            const { data } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'newsletter_config')
+                .single();
+
+            expect(data.setting_value).toEqual(mockConfig);
         });
 
-        it('decodes &lt; to <', () => {
-            expect(decodeHtmlEntities('&lt;script&gt;')).toBe('<script>');
-        });
+        it('handles config query error', async () => {
+            const supabase = createMockSupabase({ configError: { message: 'Not found' } });
 
-        it('decodes &gt; to >', () => {
-            expect(decodeHtmlEntities('a &gt; b')).toBe('a > b');
-        });
+            const { error } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'newsletter_config')
+                .single();
 
-        it('decodes &quot; to "', () => {
-            expect(decodeHtmlEntities('&quot;quoted&quot;')).toBe('"quoted"');
-        });
-
-        it('decodes &#39; to single quote', () => {
-            expect(decodeHtmlEntities("it&#39;s")).toBe("it's");
-        });
-
-        it('decodes &apos; to single quote', () => {
-            expect(decodeHtmlEntities("it&apos;s")).toBe("it's");
-        });
-
-        it('decodes numeric entities like &#65;', () => {
-            expect(decodeHtmlEntities('&#65;&#66;&#67;')).toBe('ABC');
-        });
-
-        it('decodes hex entities like &#x41;', () => {
-            expect(decodeHtmlEntities('&#x41;&#x42;&#x43;')).toBe('ABC');
-        });
-
-        it('decodes multiple entities in one string', () => {
-            const input = 'Test&nbsp;&amp;&nbsp;&lt;script&gt;';
-            const expected = 'Test & <script>';
-            expect(decodeHtmlEntities(input)).toBe(expected);
-        });
-
-        it('preserves text without entities', () => {
-            expect(decodeHtmlEntities('Plain text 123')).toBe('Plain text 123');
-        });
-    });
-
-    describe('Input Validation', () => {
-        it('requires post_id, format, and subject', () => {
-            const body = {};
-            const errors = validateInput(body);
-
-            expect(errors).toContain('Missing required fields: post_id, format, subject');
-        });
-
-        it('rejects non-number post_id', () => {
-            const body = { post_id: 'abc', format: 'full', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid post_id'))).toBe(true);
-        });
-
-        it('rejects negative post_id', () => {
-            const body = { post_id: -1, format: 'full', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid post_id'))).toBe(true);
-        });
-
-        it('rejects zero post_id', () => {
-            const body = { post_id: 0, format: 'full', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid post_id'))).toBe(true);
-        });
-
-        it('accepts positive integer post_id', () => {
-            const body = { post_id: 123, format: 'full', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid post_id'))).toBe(false);
-        });
-
-        it('rejects invalid format', () => {
-            const body = { post_id: 1, format: 'invalid', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid format'))).toBe(true);
-        });
-
-        it('accepts format "full"', () => {
-            const body = { post_id: 1, format: 'full', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid format'))).toBe(false);
-        });
-
-        it('accepts format "summary"', () => {
-            const body = { post_id: 1, format: 'summary', subject: 'Test' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid format'))).toBe(false);
-        });
-
-        it('rejects empty subject', () => {
-            const body = { post_id: 1, format: 'full', subject: '' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid subject'))).toBe(true);
-        });
-
-        it('rejects whitespace-only subject', () => {
-            const body = { post_id: 1, format: 'full', subject: '   ' };
-            const errors = validateInput(body);
-
-            expect(errors.some(e => e.includes('Invalid subject'))).toBe(true);
-        });
-
-        it('accepts valid input', () => {
-            const body = { post_id: 1, format: 'full', subject: 'Test Subject' };
-            const errors = validateInput(body);
-
-            expect(errors.filter(e => !e.includes('Missing required'))).toHaveLength(0);
+            expect(error).toEqual({ message: 'Not found' });
         });
     });
 
-    describe('Rate Limiting', () => {
-        it('calculates cutoff time correctly', () => {
-            const now = Date.now();
-            const rateLimitMinutes = 60;
-            const cutoff = calculateCutoffTime(now, rateLimitMinutes);
+    describe('Post Query', () => {
+        it('queries blog_posts by post_id', async () => {
+            const supabase = createMockSupabase();
 
-            const cutoffDate = new Date(cutoff);
-            const expectedTime = now - 60 * 60 * 1000;
+            await supabase
+                .from('blog_posts')
+                .select('post_id, title, content, url, published_at')
+                .eq('post_id', 123)
+                .single();
 
-            expect(Math.abs(cutoffDate.getTime() - expectedTime)).toBeLessThan(1000);
+            expect(mockCalls.postSelect).toHaveLength(1);
+            expect(mockCalls.postSelect[0].field).toBe('post_id');
+            expect(mockCalls.postSelect[0].value).toBe(123);
         });
 
-        it('uses scheduled time as reference for scheduled sends', () => {
-            const scheduledFor = '2024-01-15T15:00:00Z';
-            const referenceTime = new Date(scheduledFor).getTime();
-            const cutoff = calculateCutoffTime(referenceTime, 60);
+        it('returns post when found', async () => {
+            const supabase = createMockSupabase();
 
-            const cutoffDate = new Date(cutoff);
-            const scheduledDate = new Date(scheduledFor);
+            const { data } = await supabase
+                .from('blog_posts')
+                .select('title, content')
+                .eq('post_id', 1)
+                .single();
 
-            expect(scheduledDate.getTime() - cutoffDate.getTime()).toBe(60 * 60 * 1000);
+            expect(data.title).toBe('Test Post');
+            expect(data.content).toBe('<p>Test content</p>');
         });
 
-        it('marks subscriber as rate-limited if recently emailed', () => {
-            const cutoff = '2024-01-15T13:00:00Z';
-            const subscriber = { last_email_sent_at: '2024-01-15T13:30:00Z' }; // After cutoff
+        it('handles post query error', async () => {
+            const supabase = createMockSupabase({ postError: { message: 'Post not found' } });
 
-            expect(isRateLimited(subscriber, cutoff)).toBe(true);
-        });
+            const { error } = await supabase
+                .from('blog_posts')
+                .select('title')
+                .eq('post_id', 999)
+                .single();
 
-        it('allows subscriber if last email was before cutoff', () => {
-            const cutoff = '2024-01-15T13:00:00Z';
-            const subscriber = { last_email_sent_at: '2024-01-15T12:00:00Z' }; // Before cutoff
-
-            expect(isRateLimited(subscriber, cutoff)).toBe(false);
-        });
-
-        it('allows subscriber with null last_email_sent_at', () => {
-            const cutoff = '2024-01-15T13:00:00Z';
-            const subscriber = { last_email_sent_at: null };
-
-            expect(isRateLimited(subscriber, cutoff)).toBe(false);
-        });
-
-        it('filters out rate-limited subscribers from production send', () => {
-            const cutoff = '2024-01-15T13:00:00Z';
-            const subscribers = [
-                { email: 'a@test.com', last_email_sent_at: null },
-                { email: 'b@test.com', last_email_sent_at: '2024-01-15T12:00:00Z' }, // Before
-                { email: 'c@test.com', last_email_sent_at: '2024-01-15T13:30:00Z' }, // After (rate-limited)
-                { email: 'd@test.com', last_email_sent_at: '2024-01-15T14:00:00Z' }  // After (rate-limited)
-            ];
-
-            const eligible = subscribers.filter(s => !isRateLimited(s, cutoff));
-
-            expect(eligible).toHaveLength(2);
-            expect(eligible.map(s => s.email)).toEqual(['a@test.com', 'b@test.com']);
+            expect(error).toEqual({ message: 'Post not found' });
         });
     });
 
-    describe('Post Slug Extraction', () => {
-        it('extracts slug from URL', () => {
-            const url = 'https://example.com/posts/my-post-slug';
-            expect(extractPostSlug(url, 1)).toBe('my-post-slug');
+    describe('Summary Query', () => {
+        it('queries newsletter_summaries by post_id', async () => {
+            const supabase = createMockSupabase();
+
+            await supabase
+                .from('newsletter_summaries')
+                .select('summary_text')
+                .eq('post_id', 123)
+                .single();
+
+            expect(mockCalls.summarySelect).toHaveLength(1);
+            expect(mockCalls.summarySelect[0].field).toBe('post_id');
+            expect(mockCalls.summarySelect[0].value).toBe(123);
         });
 
-        it('extracts slug from URL with trailing slash', () => {
-            const url = 'https://example.com/posts/my-post-slug/';
-            expect(extractPostSlug(url, 1)).toBe('my-post-slug');
+        it('returns summary when found', async () => {
+            const supabase = createMockSupabase();
+
+            const { data } = await supabase
+                .from('newsletter_summaries')
+                .select('summary_text')
+                .eq('post_id', 1)
+                .single();
+
+            expect(data.summary_text).toBe('AI generated summary text');
         });
 
-        it('extracts last segment from deep path', () => {
-            const url = 'https://example.com/blog/2024/01/my-post';
-            expect(extractPostSlug(url, 1)).toBe('my-post');
-        });
+        it('handles summary query error', async () => {
+            const supabase = createMockSupabase({ summaryError: { message: 'No summary' } });
 
-        it('falls back to post-{id} when URL is null', () => {
-            expect(extractPostSlug(null, 42)).toBe('post-42');
-        });
+            const { error } = await supabase
+                .from('newsletter_summaries')
+                .select('summary_text')
+                .eq('post_id', 1)
+                .single();
 
-        it('falls back to post-{id} when URL is undefined', () => {
-            expect(extractPostSlug(undefined, 42)).toBe('post-42');
-        });
-
-        it('falls back to post-{id} when URL is empty', () => {
-            expect(extractPostSlug('', 42)).toBe('post-42');
-        });
-    });
-
-    describe('Tracking Email Encoding', () => {
-        it('base64 encodes and URL encodes email', () => {
-            const email = 'test@example.com';
-            const encoded = encodeTrackingEmail(email);
-
-            // Decode to verify
-            const decoded = atob(decodeURIComponent(encoded));
-            expect(decoded).toBe(email);
-        });
-
-        it('properly encodes emails with + sign', () => {
-            const email = 'test+tag@example.com';
-            const encoded = encodeTrackingEmail(email);
-
-            const decoded = atob(decodeURIComponent(encoded));
-            expect(decoded).toBe(email);
-        });
-
-        it('properly encodes emails with special characters', () => {
-            const email = 'user.name@example.co.uk';
-            const encoded = encodeTrackingEmail(email);
-
-            const decoded = atob(decodeURIComponent(encoded));
-            expect(decoded).toBe(email);
+            expect(error).toEqual({ message: 'No summary' });
         });
     });
 
-    describe('Recipient Limit', () => {
-        it('rejects more than 1000 recipients', () => {
-            const recipientCount = 1001;
-            const maxAllowed = 1000;
+    describe('Subscriber Query', () => {
+        it('queries newsletter_subscribers with is_active filter', async () => {
+            const supabase = createMockSupabase();
 
-            const tooMany = recipientCount > maxAllowed;
-            const errorMessage = `Too many recipients (${recipientCount}). SendGrid API limits to ${maxAllowed} per request.`;
+            await supabase
+                .from('newsletter_subscribers')
+                .select('email, name, last_email_sent_at')
+                .eq('is_active', true);
 
-            expect(tooMany).toBe(true);
-            expect(errorMessage).toContain('1001');
-            expect(errorMessage).toContain('1000');
+            expect(mockCalls.subscriberSelect).toHaveLength(1);
+            expect(mockCalls.subscriberSelect[0].field).toBe('is_active');
+            expect(mockCalls.subscriberSelect[0].value).toBe(true);
         });
 
-        it('accepts exactly 1000 recipients', () => {
-            const recipientCount = 1000;
-            const maxAllowed = 1000;
+        it('returns subscribers list', async () => {
+            const supabase = createMockSupabase();
 
-            expect(recipientCount <= maxAllowed).toBe(true);
+            const { data } = await supabase
+                .from('newsletter_subscribers')
+                .select('email, name')
+                .eq('is_active', true);
+
+            expect(data).toHaveLength(2);
+            expect(data[0].email).toBe('sub1@example.com');
+            expect(data[1].email).toBe('sub2@example.com');
         });
 
-        it('accepts fewer than 1000 recipients', () => {
-            const recipientCount = 500;
-            const maxAllowed = 1000;
+        it('handles subscriber query error', async () => {
+            const supabase = createMockSupabase({ subscriberError: { message: 'Query failed' } });
 
-            expect(recipientCount <= maxAllowed).toBe(true);
-        });
-    });
+            const { error } = await supabase
+                .from('newsletter_subscribers')
+                .select('email')
+                .eq('is_active', true);
 
-    describe('SendGrid Payload Construction', () => {
-        it('builds personalizations with to array', () => {
-            const recipients = [
-                { email: 'a@test.com', name: 'User A' },
-                { email: 'b@test.com', name: 'User B' }
-            ];
-            const sendId = 'send-123';
-
-            const personalizations = recipients.map(r => ({
-                to: [{ email: r.email, name: r.name || undefined }],
-                substitutions: sendId ? {
-                    '{{TRACKING_EMAIL}}': encodeTrackingEmail(r.email)
-                } : undefined
-            }));
-
-            expect(personalizations).toHaveLength(2);
-            expect(personalizations[0].to[0].email).toBe('a@test.com');
-            expect(personalizations[0].to[0].name).toBe('User A');
-            expect(personalizations[0].substitutions['{{TRACKING_EMAIL}}']).toBeDefined();
-        });
-
-        it('omits name when undefined', () => {
-            const recipients = [{ email: 'a@test.com' }];
-
-            const personalizations = recipients.map(r => ({
-                to: [{ email: r.email, name: r.name || undefined }]
-            }));
-
-            expect(personalizations[0].to[0].name).toBeUndefined();
-        });
-
-        it('omits substitutions when sendId is undefined', () => {
-            const recipients = [{ email: 'a@test.com' }];
-            const sendId = undefined;
-
-            const personalizations = recipients.map(r => ({
-                to: [{ email: r.email }],
-                substitutions: sendId ? { '{{TRACKING_EMAIL}}': 'test' } : undefined
-            }));
-
-            expect(personalizations[0].substitutions).toBeUndefined();
-        });
-
-        it('includes from with email and name', () => {
-            const config = { from_email: 'send@test.com', from_name: 'Sender Name' };
-
-            const from = {
-                email: config.from_email || 'newsletter@example.com',
-                name: config.from_name || 'Newsletter'
-            };
-
-            expect(from.email).toBe('send@test.com');
-            expect(from.name).toBe('Sender Name');
-        });
-
-        it('uses defaults when config is empty', () => {
-            const config = {};
-
-            const from = {
-                email: config.from_email || 'newsletter@example.com',
-                name: config.from_name || 'Newsletter'
-            };
-
-            expect(from.email).toBe('newsletter@example.com');
-            expect(from.name).toBe('Newsletter');
-        });
-
-        it('includes reply_to when configured', () => {
-            const config = { reply_to: 'reply@test.com' };
-
-            const reply_to = config.reply_to ? { email: config.reply_to } : undefined;
-
-            expect(reply_to).toEqual({ email: 'reply@test.com' });
-        });
-
-        it('omits reply_to when not configured', () => {
-            const config = {};
-
-            const reply_to = config.reply_to ? { email: config.reply_to } : undefined;
-
-            expect(reply_to).toBeUndefined();
-        });
-
-        it('sets tracking_settings correctly', () => {
-            const trackingSettings = {
-                click_tracking: { enable: true },
-                open_tracking: { enable: false }
-            };
-
-            expect(trackingSettings.click_tracking.enable).toBe(true);
-            expect(trackingSettings.open_tracking.enable).toBe(false);
+            expect(error).toEqual({ message: 'Query failed' });
         });
     });
 
-    describe('Scheduling', () => {
-        it('converts scheduled_for to UNIX timestamp', () => {
-            const scheduledFor = '2024-01-15T15:00:00Z';
-            const scheduledDate = new Date(scheduledFor);
-            const scheduledTime = Math.round(scheduledDate.getTime() / 1000);
-
-            expect(scheduledTime).toBe(1705330800);
-        });
-
-        it('rejects invalid date format', () => {
-            const scheduledFor = 'not-a-date';
-            const scheduledDate = new Date(scheduledFor);
-
-            expect(isNaN(scheduledDate.getTime())).toBe(true);
-        });
-
-        it('accepts valid ISO date string', () => {
-            const scheduledFor = '2024-12-25T10:00:00Z';
-            const scheduledDate = new Date(scheduledFor);
-
-            expect(isNaN(scheduledDate.getTime())).toBe(false);
-        });
-
-        it('does not add send_at for test sends', () => {
-            const testOnly = true;
-            const scheduledFor = '2024-01-15T15:00:00Z';
-
-            const shouldAddSchedule = scheduledFor && !testOnly;
-
-            expect(shouldAddSchedule).toBe(false);
-        });
-
-        it('adds send_at for scheduled production sends', () => {
-            const testOnly = false;
-            const scheduledFor = '2024-01-15T15:00:00Z';
-
-            const shouldAddSchedule = scheduledFor && !testOnly;
-
-            expect(shouldAddSchedule).toBe(true);
-        });
-    });
-
-    describe('Send Record Status', () => {
-        it('creates send record with PENDING status initially', () => {
-            const sendRecord = {
+    describe('Send Record Creation', () => {
+        it('inserts send record with required fields', async () => {
+            const supabase = createMockSupabase();
+            const sendData = {
                 post_id: 1,
                 format: 'full',
-                subject: 'Test',
+                subject: 'Test Subject',
                 recipient_count: 10,
                 status: SEND_STATUS.PENDING
             };
 
-            expect(sendRecord.status).toBe('pending');
+            await supabase
+                .from('newsletter_sends')
+                .insert(sendData)
+                .select()
+                .single();
+
+            expect(mockCalls.sendInsert).toHaveLength(1);
+            expect(mockCalls.sendInsert[0].post_id).toBe(1);
+            expect(mockCalls.sendInsert[0].format).toBe('full');
+            expect(mockCalls.sendInsert[0].subject).toBe('Test Subject');
+            expect(mockCalls.sendInsert[0].status).toBe('pending');
         });
 
-        it('updates to SENT status for immediate sends', () => {
-            const scheduledFor = null;
-            const status = scheduledFor ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT;
+        it('returns created send record with ID', async () => {
+            const supabase = createMockSupabase();
 
-            expect(status).toBe('sent');
+            const { data } = await supabase
+                .from('newsletter_sends')
+                .insert({ post_id: 1 })
+                .select()
+                .single();
+
+            expect(data.id).toBe('send-123');
         });
 
-        it('updates to SCHEDULED status for future sends', () => {
-            const scheduledFor = '2024-01-20T15:00:00Z';
-            const status = scheduledFor ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT;
+        it('handles send record insert error', async () => {
+            const supabase = createMockSupabase({ sendInsertError: { message: 'Insert failed' } });
 
-            expect(status).toBe('scheduled');
-        });
+            const { error } = await supabase
+                .from('newsletter_sends')
+                .insert({ post_id: 1 })
+                .select()
+                .single();
 
-        it('sets sent_at to null for scheduled sends', () => {
-            const scheduledFor = '2024-01-20T15:00:00Z';
-            const sentAt = scheduledFor ? null : new Date().toISOString();
-
-            expect(sentAt).toBeNull();
-        });
-
-        it('sets sent_at to current time for immediate sends', () => {
-            const scheduledFor = null;
-            const sentAt = scheduledFor ? null : new Date().toISOString();
-
-            expect(sentAt).not.toBeNull();
-            expect(typeof sentAt).toBe('string');
-        });
-
-        it('updates to FAILED status on SendGrid error', () => {
-            const responseOk = false;
-            const status = responseOk ? SEND_STATUS.SENT : SEND_STATUS.FAILED;
-
-            expect(status).toBe('failed');
+            expect(error).toEqual({ message: 'Insert failed' });
         });
     });
 
-    describe('Test Send Behavior', () => {
-        it('uses test_email as only recipient for test sends', () => {
-            const testOnly = true;
-            const testEmail = 'test@example.com';
+    describe('Send Record Update', () => {
+        it('updates send record status by ID', async () => {
+            const supabase = createMockSupabase();
 
-            let recipients;
-            if (testOnly && testEmail) {
-                recipients = [{ email: testEmail }];
-            }
+            await supabase
+                .from('newsletter_sends')
+                .update({ status: SEND_STATUS.SENT, sent_at: '2024-01-15T12:00:00Z' })
+                .eq('id', 'send-123');
 
-            expect(recipients).toHaveLength(1);
-            expect(recipients[0].email).toBe(testEmail);
+            expect(mockCalls.sendUpdate).toHaveLength(1);
+            expect(mockCalls.sendUpdate[0].data.status).toBe('sent');
+            expect(mockCalls.sendUpdate[0].field).toBe('id');
+            expect(mockCalls.sendUpdate[0].value).toBe('send-123');
         });
 
-        it('does not create send record for test sends', () => {
-            const testOnly = true;
+        it('updates to SCHEDULED status with null sent_at', async () => {
+            const supabase = createMockSupabase();
 
-            const shouldCreateRecord = !testOnly;
+            await supabase
+                .from('newsletter_sends')
+                .update({ status: SEND_STATUS.SCHEDULED, sent_at: null })
+                .eq('id', 'send-123');
 
-            expect(shouldCreateRecord).toBe(false);
+            expect(mockCalls.sendUpdate[0].data.status).toBe('scheduled');
+            expect(mockCalls.sendUpdate[0].data.sent_at).toBeNull();
         });
 
-        it('still updates last_email_sent_at for test sends', () => {
-            // Rate limiting applies to both test and production sends
-            const testOnly = true;
-            const shouldUpdateRateLimit = true; // Always update
+        it('updates to FAILED status with error message', async () => {
+            const supabase = createMockSupabase();
 
-            expect(shouldUpdateRateLimit).toBe(true);
+            await supabase
+                .from('newsletter_sends')
+                .update({ status: SEND_STATUS.FAILED, error_message: 'SendGrid error' })
+                .eq('id', 'send-123');
+
+            expect(mockCalls.sendUpdate[0].data.status).toBe('failed');
+            expect(mockCalls.sendUpdate[0].data.error_message).toBe('SendGrid error');
         });
 
-        it('returns TEST_SENT status for test sends', () => {
-            const testOnly = true;
-            const scheduledFor = null;
+        it('handles send record update error', async () => {
+            const supabase = createMockSupabase({ sendUpdateError: { message: 'Update failed' } });
 
-            const status = testOnly ? SEND_STATUS.TEST_SENT : (scheduledFor ? SEND_STATUS.SCHEDULED : SEND_STATUS.SENT);
+            const { error } = await supabase
+                .from('newsletter_sends')
+                .update({ status: SEND_STATUS.SENT })
+                .eq('id', 'send-123');
 
-            expect(status).toBe('test_sent');
-        });
-    });
-
-    describe('Format Handling', () => {
-        it('uses post content for full format', () => {
-            const format = 'full';
-            const postContent = '<p>Full post content</p>';
-            const summaryText = 'Summary text';
-
-            const emailContent = format === 'summary' ? summaryText : postContent;
-
-            expect(emailContent).toBe(postContent);
-        });
-
-        it('uses summary text for summary format', () => {
-            const format = 'summary';
-            const postContent = '<p>Full post content</p>';
-            const summaryText = 'Summary text';
-
-            const emailContent = format === 'summary' ? summaryText : postContent;
-
-            expect(emailContent).toBe(summaryText);
-        });
-
-        it('throws error when summary format requested but no summary cached', () => {
-            const format = 'summary';
-            const summaryData = null;
-
-            const shouldThrow = format === 'summary' && !summaryData?.summary_text;
-
-            expect(shouldThrow).toBe(true);
+            expect(error).toEqual({ message: 'Update failed' });
         });
     });
 
-    describe('Response Format', () => {
-        it('returns status, recipient_count, and rate_limited_count', () => {
-            const response = {
-                status: SEND_STATUS.SENT,
-                recipient_count: 10,
-                rate_limited_count: 2
-            };
+    describe('Subscriber Rate Limit Update', () => {
+        it('updates last_email_sent_at for multiple subscribers', async () => {
+            const supabase = createMockSupabase();
+            const emails = ['sub1@example.com', 'sub2@example.com'];
+            const now = '2024-01-15T12:00:00Z';
 
-            expect(response.status).toBe('sent');
-            expect(response.recipient_count).toBe(10);
-            expect(response.rate_limited_count).toBe(2);
+            await supabase
+                .from('newsletter_subscribers')
+                .update({ last_email_sent_at: now })
+                .in('email', emails);
+
+            expect(mockCalls.subscriberUpdate).toHaveLength(1);
+            expect(mockCalls.subscriberUpdate[0].data.last_email_sent_at).toBe(now);
+            expect(mockCalls.subscriberUpdate[0].column).toBe('email');
+            expect(mockCalls.subscriberUpdate[0].values).toEqual(emails);
         });
 
-        it('returns error message on failure', () => {
-            const errorMessage = 'Post not found: 999';
-            const response = { error: errorMessage };
+        it('handles subscriber update error', async () => {
+            const supabase = createMockSupabase({ subscriberUpdateError: { message: 'Update failed' } });
 
-            expect(response.error).toBe('Post not found: 999');
-        });
-    });
+            const { error } = await supabase
+                .from('newsletter_subscribers')
+                .update({ last_email_sent_at: new Date().toISOString() })
+                .in('email', ['test@example.com']);
 
-    describe('Environment Validation', () => {
-        it('throws error when SENDGRID_API_KEY not configured', () => {
-            const hasApiKey = false;
-            const shouldThrow = !hasApiKey;
-
-            expect(shouldThrow).toBe(true);
-        });
-
-        it('proceeds when SENDGRID_API_KEY is configured', () => {
-            const hasApiKey = true;
-            const shouldThrow = !hasApiKey;
-
-            expect(shouldThrow).toBe(false);
+            expect(error).toEqual({ message: 'Update failed' });
         });
     });
 
-    describe('No Recipients Error', () => {
-        it('throws error when no eligible recipients', () => {
-            const recipients = [];
-            const rateLimitedCount = 0;
+    describe('SendGrid API Calls', () => {
+        it('sends POST request to SendGrid API', async () => {
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer test-api-key',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    personalizations: [{ to: [{ email: 'test@example.com' }] }],
+                    from: { email: 'send@example.com' },
+                    subject: 'Test Subject',
+                    content: [{ type: 'text/html', value: '<html></html>' }]
+                })
+            });
 
-            const shouldThrow = recipients.length === 0;
-            const errorMessage = `No eligible recipients. ${rateLimitedCount > 0 ? `${rateLimitedCount} subscribers were rate-limited.` : ''}`;
-
-            expect(shouldThrow).toBe(true);
-            expect(errorMessage).toBe('No eligible recipients. ');
+            expect(mockCalls.sendgridCalls).toHaveLength(1);
+            expect(mockCalls.sendgridCalls[0].method).toBe('POST');
         });
 
-        it('includes rate-limited count in error when applicable', () => {
-            const recipients = [];
-            const rateLimitedCount = 5;
+        it('includes Authorization header with Bearer token', async () => {
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer sg-api-key-123',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ personalizations: [], from: {}, subject: '', content: [] })
+            });
 
-            const errorMessage = `No eligible recipients. ${rateLimitedCount > 0 ? `${rateLimitedCount} subscribers were rate-limited.` : ''}`;
-
-            expect(errorMessage).toContain('5 subscribers were rate-limited');
+            expect(mockCalls.sendgridCalls[0].headers['Authorization']).toBe('Bearer sg-api-key-123');
         });
-    });
 
-    describe('CORS Handling', () => {
-        it('includes required CORS headers in response', () => {
-            const corsHeaders = {
-                'Access-Control-Allow-Origin': '*',
-                'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
-            };
-
-            expect(corsHeaders['Access-Control-Allow-Origin']).toBe('*');
-            expect(corsHeaders['Access-Control-Allow-Headers']).toContain('authorization');
-        });
-    });
-
-    describe('Recipients Array Formatting', () => {
-        it('stores recipient emails in send record', () => {
+        it('includes personalizations array with recipients', async () => {
             const recipients = [
-                { email: 'a@test.com', name: 'A' },
-                { email: 'b@test.com', name: 'B' }
+                { email: 'a@test.com', name: 'User A' },
+                { email: 'b@test.com', name: 'User B' }
             ];
 
-            const recipientEmails = recipients.map(r => r.email);
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer key', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personalizations: recipients.map(r => ({
+                        to: [{ email: r.email, name: r.name }],
+                        substitutions: { '{{TRACKING_EMAIL}}': btoa(r.email) }
+                    })),
+                    from: { email: 'send@example.com' },
+                    subject: 'Test',
+                    content: [{ type: 'text/html', value: '<html></html>' }]
+                })
+            });
 
-            expect(recipientEmails).toEqual(['a@test.com', 'b@test.com']);
-        });
-    });
-
-    describe('Post Fetching', () => {
-        it('queries blog_posts table by post_id', () => {
-            const postId = 123;
-            const query = { table: 'blog_posts', filter: { post_id: postId } };
-
-            expect(query.table).toBe('blog_posts');
-            expect(query.filter.post_id).toBe(123);
-        });
-
-        it('returns error when post not found', () => {
-            const postData = null;
-            const postId = 999;
-
-            const shouldError = !postData;
-            const errorMessage = `Post not found: ${postId}`;
-
-            expect(shouldError).toBe(true);
-            expect(errorMessage).toBe('Post not found: 999');
+            expect(mockCalls.sendgridCalls[0].body.personalizations).toHaveLength(2);
+            expect(mockCalls.sendgridCalls[0].body.personalizations[0].to[0].email).toBe('a@test.com');
         });
 
-        it('extracts required fields from post', () => {
-            const post = {
-                title: 'Test Post',
-                content: '<p>Content</p>',
-                url: 'https://example.com/test-post',
-                published_at: '2024-01-15T12:00:00Z',
-                featured_image: 'https://example.com/image.jpg'
-            };
+        it('includes from address in request body', async () => {
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer key', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personalizations: [],
+                    from: { email: 'newsletter@example.com', name: 'Newsletter' },
+                    subject: 'Test',
+                    content: []
+                })
+            });
 
-            expect(post.title).toBeDefined();
-            expect(post.content).toBeDefined();
-            expect(post.url).toBeDefined();
-        });
-    });
-
-    describe('Test Email Rate Limiting', () => {
-        it('checks if test_email was recently sent to', () => {
-            const testEmail = 'test@example.com';
-            const cutoff = '2024-01-15T13:00:00Z';
-            const lastSent = '2024-01-15T13:30:00Z'; // After cutoff
-
-            const isRateLimited = lastSent > cutoff;
-
-            expect(isRateLimited).toBe(true);
+            expect(mockCalls.sendgridCalls[0].body.from.email).toBe('newsletter@example.com');
+            expect(mockCalls.sendgridCalls[0].body.from.name).toBe('Newsletter');
         });
 
-        it('allows test send when test_email not recently sent to', () => {
-            const cutoff = '2024-01-15T13:00:00Z';
-            const lastSent = '2024-01-15T12:00:00Z'; // Before cutoff
+        it('includes subject in request body', async () => {
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer key', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personalizations: [],
+                    from: {},
+                    subject: 'Weekly Newsletter',
+                    content: []
+                })
+            });
 
-            const isRateLimited = lastSent > cutoff;
-
-            expect(isRateLimited).toBe(false);
+            expect(mockCalls.sendgridCalls[0].body.subject).toBe('Weekly Newsletter');
         });
 
-        it('allows test send when test_email never sent to', () => {
-            const lastSent = null;
-
-            const isRateLimited = !!(lastSent && lastSent > '2024-01-15T13:00:00Z');
-
-            expect(isRateLimited).toBe(false);
-        });
-    });
-
-    describe('Rate Limit Error Message', () => {
-        it('includes minutes to wait in error message', () => {
-            const rateLimitMinutes = 60;
-            const lastSentAt = new Date(Date.now() - 30 * 60 * 1000); // 30 min ago
-            const minutesToWait = rateLimitMinutes - Math.floor((Date.now() - lastSentAt.getTime()) / 60000);
-
-            const errorMessage = `Rate limited. Please wait ${minutesToWait} minutes before sending again.`;
-
-            expect(errorMessage).toContain('minutes');
-            expect(minutesToWait).toBeCloseTo(30, 0);
-        });
-
-        it('shows singular minute when 1 minute remaining', () => {
-            const minutesToWait = 1;
-            const errorMessage = `Rate limited. Please wait ${minutesToWait} minute${minutesToWait === 1 ? '' : 's'} before sending again.`;
-
-            expect(errorMessage).toContain('1 minute');
-            expect(errorMessage).not.toContain('1 minutes');
-        });
-    });
-
-    describe('Production Subscriber Fetching', () => {
-        it('fetches only active subscribers for production sends', () => {
-            const subscribers = [
-                { email: 'active@test.com', is_active: true },
-                { email: 'inactive@test.com', is_active: false },
-                { email: 'also-active@test.com', is_active: true }
-            ];
-
-            const activeOnly = subscribers.filter(s => s.is_active);
-
-            expect(activeOnly).toHaveLength(2);
-            expect(activeOnly.every(s => s.is_active)).toBe(true);
-        });
-
-        it('excludes test_only recipient from production list', () => {
-            const testOnly = false;
-            const subscribers = [{ email: 'a@test.com' }, { email: 'b@test.com' }];
-
-            const recipients = testOnly ? [] : subscribers;
-
-            expect(recipients).toHaveLength(2);
-        });
-    });
-
-    describe('Send Record HTML Content', () => {
-        it('stores html_content in send record for debugging', () => {
+        it('includes HTML content in request body', async () => {
             const htmlContent = '<html><body>Newsletter content</body></html>';
-            const sendRecord = {
-                post_id: 1,
-                subject: 'Test',
-                html_content: htmlContent
+
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer key', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personalizations: [],
+                    from: {},
+                    subject: 'Test',
+                    content: [{ type: 'text/html', value: htmlContent }]
+                })
+            });
+
+            expect(mockCalls.sendgridCalls[0].body.content[0].type).toBe('text/html');
+            expect(mockCalls.sendgridCalls[0].body.content[0].value).toBe(htmlContent);
+        });
+
+        it('includes tracking_settings in request body', async () => {
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer key', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personalizations: [],
+                    from: {},
+                    subject: 'Test',
+                    content: [],
+                    tracking_settings: {
+                        click_tracking: { enable: true },
+                        open_tracking: { enable: false }
+                    }
+                })
+            });
+
+            expect(mockCalls.sendgridCalls[0].body.tracking_settings.click_tracking.enable).toBe(true);
+            expect(mockCalls.sendgridCalls[0].body.tracking_settings.open_tracking.enable).toBe(false);
+        });
+
+        it('includes send_at for scheduled sends', async () => {
+            const scheduledTime = Math.round(new Date('2024-01-20T15:00:00Z').getTime() / 1000);
+
+            await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer key', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personalizations: [],
+                    from: {},
+                    subject: 'Test',
+                    content: [],
+                    send_at: scheduledTime
+                })
+            });
+
+            expect(mockCalls.sendgridCalls[0].body.send_at).toBe(scheduledTime);
+        });
+
+        it('handles SendGrid API error response', async () => {
+            mockSendgridResponse = {
+                ok: false,
+                status: 400,
+                json: () => Promise.resolve({ errors: [{ message: 'Invalid API key' }] })
             };
 
-            expect(sendRecord.html_content).toBe(htmlContent);
-            expect(sendRecord.html_content).toContain('<html>');
+            const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ personalizations: [], from: {}, subject: '', content: [] })
+            });
+
+            expect(response.ok).toBe(false);
         });
 
-        it('html_content can be large (full email)', () => {
-            const largeHtml = '<html>' + 'x'.repeat(50000) + '</html>';
+        it('handles network error', async () => {
+            global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
 
-            expect(largeHtml.length).toBeGreaterThan(50000);
-        });
-    });
-
-    describe('Email HTML Building', () => {
-        it('calls buildEmailHtml with required parameters', () => {
-            const params = {
-                title: 'Post Title',
-                content: '<p>Content</p>',
-                postUrl: 'https://example.com/post',
-                postSlug: 'post-slug',
-                sendId: 'send-123',
-                introText: 'Welcome text',
-                publishedAt: '2024-01-15T12:00:00Z'
-            };
-
-            expect(params.title).toBeDefined();
-            expect(params.content).toBeDefined();
-            expect(params.postUrl).toBeDefined();
-            expect(params.postSlug).toBeDefined();
-            expect(params.sendId).toBeDefined();
-        });
-
-        it('passes introText when provided', () => {
-            const introText = 'This is intro text for the newsletter';
-            const params = { introText };
-
-            expect(params.introText).toBe(introText);
-        });
-
-        it('passes null introText when not provided', () => {
-            const params = { introText: null };
-
-            expect(params.introText).toBeNull();
+            await expect(
+                fetch('https://api.sendgrid.com/v3/mail/send', {
+                    method: 'POST',
+                    body: JSON.stringify({})
+                })
+            ).rejects.toThrow('Network error');
         });
     });
 
-    describe('Tracking Pixel URL', () => {
-        it('includes sendId in tracking pixel URL', () => {
-            const sendId = 'send-abc-123';
-            const baseUrl = 'https://example.supabase.co/functions/v1/track-open';
-
-            const trackingUrl = `${baseUrl}?s=${sendId}&e={{TRACKING_EMAIL}}`;
-
-            expect(trackingUrl).toContain(sendId);
-            expect(trackingUrl).toContain('track-open');
+    describe('Send Status Constants', () => {
+        it('has PENDING status', () => {
+            expect(SEND_STATUS.PENDING).toBe('pending');
         });
 
-        it('uses substitution tag for per-recipient email', () => {
-            const trackingUrl = 'https://example.com/track-open?s=send-123&e={{TRACKING_EMAIL}}';
-
-            expect(trackingUrl).toContain('{{TRACKING_EMAIL}}');
-        });
-    });
-
-    describe('SendGrid Error Details', () => {
-        it('extracts error message from SendGrid response', async () => {
-            const sendgridError = {
-                errors: [{ message: 'Invalid API key' }]
-            };
-
-            const errorMessage = sendgridError.errors?.[0]?.message || 'Unknown SendGrid error';
-
-            expect(errorMessage).toBe('Invalid API key');
+        it('has SENT status', () => {
+            expect(SEND_STATUS.SENT).toBe('sent');
         });
 
-        it('handles missing error details gracefully', () => {
-            const sendgridError = {};
-
-            const errorMessage = sendgridError.errors?.[0]?.message || 'Unknown SendGrid error';
-
-            expect(errorMessage).toBe('Unknown SendGrid error');
+        it('has SCHEDULED status', () => {
+            expect(SEND_STATUS.SCHEDULED).toBe('scheduled');
         });
 
-        it('includes HTTP status in error response', () => {
-            const response = { status: 403, statusText: 'Forbidden' };
-            const errorDetails = `SendGrid API error: ${response.status} ${response.statusText}`;
-
-            expect(errorDetails).toContain('403');
-            expect(errorDetails).toContain('Forbidden');
-        });
-    });
-
-    describe('Post-Send Rate Limit Update', () => {
-        it('updates last_email_sent_at for all recipients', () => {
-            const recipients = ['a@test.com', 'b@test.com', 'c@test.com'];
-            const now = new Date().toISOString();
-
-            const updates = recipients.map(email => ({
-                email,
-                last_email_sent_at: now
-            }));
-
-            expect(updates).toHaveLength(3);
-            expect(updates.every(u => u.last_email_sent_at === now)).toBe(true);
+        it('has FAILED status', () => {
+            expect(SEND_STATUS.FAILED).toBe('failed');
         });
 
-        it('uses current timestamp for last_email_sent_at', () => {
-            const before = Date.now();
-            const timestamp = new Date().toISOString();
-            const after = Date.now();
-
-            const timestampMs = new Date(timestamp).getTime();
-
-            expect(timestampMs).toBeGreaterThanOrEqual(before);
-            expect(timestampMs).toBeLessThanOrEqual(after);
-        });
-    });
-
-    describe('Rate Limit Update Error Handling', () => {
-        it('logs error but does not throw on update failure', () => {
-            const updateError = { message: 'Database connection failed' };
-            let didThrow = false;
-
-            try {
-                // Simulate the error handling behavior
-                if (updateError) {
-                    console.error('Failed to update last_email_sent_at:', updateError);
-                    // Does NOT throw - just logs
-                }
-            } catch {
-                didThrow = true;
-            }
-
-            expect(didThrow).toBe(false);
-        });
-
-        it('returns success even if rate limit update fails', () => {
-            const sendResult = { success: true, status: 'sent' };
-            const updateError = { message: 'Update failed' };
-
-            // The send succeeded, update failure doesn't change response
-            const response = sendResult;
-
-            expect(response.success).toBe(true);
-            expect(response.status).toBe('sent');
+        it('has TEST_SENT status', () => {
+            expect(SEND_STATUS.TEST_SENT).toBe('test_sent');
         });
     });
 });

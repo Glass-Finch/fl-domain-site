@@ -1,9 +1,12 @@
 // Authentication Module
-// Handles login, logout, and session management
+// Uses Supabase Auth for secure authentication
 
-import { state, showError, initializeSupabase } from './utils.js';
-import { StorageUtils } from '../../shared/utils.js';
+import { state, showError } from './utils.js';
 import DASHBOARD_CONFIG from '../config.js';
+import supabaseConfig from '../../js/supabase-config.js';
+
+// Only these emails can access the dashboard
+const ALLOWED_EMAILS = ['makijurowski@gmail.com'];
 
 export function setupAuth() {
     const loginForm = document.getElementById('loginForm');
@@ -14,52 +17,84 @@ export function setupAuth() {
         });
     }
 
-    // Check if already logged in
-    if (StorageUtils.getItem('analyticsLoggedIn', false)) {
-        showDashboard();
-    }
+    // Check for existing Supabase session
+    checkSession();
 
     // Setup logout function globally
     window.logout = logout;
 }
 
-function handleLogin() {
-    const username = document.getElementById('username').value;
-    const password = document.getElementById('password').value;
+async function checkSession() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        const { data: { session } } = await supabase.auth.getSession();
 
-    // Use module import or fallback to window.DASHBOARD_CONFIG
-    const config = DASHBOARD_CONFIG || window.DASHBOARD_CONFIG;
-
-    console.log('Login attempt - config available:', !!config);
-    console.log('DASHBOARD_CONFIG:', DASHBOARD_CONFIG);
-    console.log('window.DASHBOARD_CONFIG:', window.DASHBOARD_CONFIG);
-
-    if (!config) {
-        showError('Configuration error. Please refresh the page.');
-        return;
-    }
-
-    console.log('Checking credentials:', username, 'against', config.credentials.username);
-
-    if (username === config.credentials.username &&
-        password === config.credentials.password) {
-        console.log('Login successful');
-        StorageUtils.setItem('analyticsLoggedIn', true);
-        showDashboard();
-    } else {
-        console.log('Login failed - invalid credentials');
-        showError('Invalid credentials. Please try again.');
+        if (session && ALLOWED_EMAILS.includes(session.user.email)) {
+            showDashboard(session.user);
+        }
+    } catch (error) {
+        console.error('Session check failed:', error);
+        // Fall back to showing login
     }
 }
 
-export function logout() {
-    StorageUtils.removeItem('analyticsLoggedIn');
+async function handleLogin() {
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const submitButton = document.querySelector('#loginForm button[type="submit"]');
+
+    // Disable button during auth
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Signing in...';
+    }
+
+    try {
+        const supabase = await supabaseConfig.getClient();
+
+        const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password
+        });
+
+        if (error) {
+            showError(error.message);
+            return;
+        }
+
+        // Check allowlist
+        if (!ALLOWED_EMAILS.includes(data.user.email)) {
+            await supabase.auth.signOut();
+            showError('Access denied. Email not authorized.');
+            return;
+        }
+
+        showDashboard(data.user);
+    } catch (error) {
+        console.error('Login error:', error);
+        showError('Login failed. Please try again.');
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Access Dashboard';
+        }
+    }
+}
+
+export async function logout() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+        await supabase.auth.signOut();
+    } catch (error) {
+        console.error('Logout error:', error);
+    }
+
     if (state.refreshInterval) clearInterval(state.refreshInterval);
     document.getElementById('loginContainer').classList.remove('hidden');
     document.getElementById('dashboard').classList.add('hidden');
 }
 
-export function showDashboard() {
+export function showDashboard(user) {
     document.getElementById('loginContainer').classList.add('hidden');
     document.getElementById('dashboard').classList.remove('hidden');
 

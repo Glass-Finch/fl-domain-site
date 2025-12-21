@@ -260,7 +260,7 @@ open http://localhost:8000
 1. **Database**: Create Supabase project, run `setup.sql`
 2. **Config**: Update `js/supabase-config.js` with credentials
 3. **Edge Functions**: `cd supabase && supabase functions deploy`
-4. **Dashboard Auth**: Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` in environment
+4. **Dashboard Auth**: Uses Supabase Auth with email allowlist (see `stats/js/auth.js`)
 
 ## Testing
 
@@ -299,10 +299,6 @@ GOOGLE_API_KEY=            # Gemini 3.5 Pro for newsletter summaries
 SUPABASE_URL=              # Project URL
 SUPABASE_ANON_KEY=         # Public key (frontend)
 SUPABASE_SERVICE_ROLE_KEY= # Service key (edge functions only)
-
-# Dashboard
-DASHBOARD_USERNAME=        # Admin login
-DASHBOARD_PASSWORD=        # Admin password
 
 # Notifications
 NOTIFICATION_EMAIL=        # Email recipient for alerts

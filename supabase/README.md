@@ -226,6 +226,22 @@ supabase functions deploy newsletter-webhook --no-verify-jwt
 # 5. cron/seahawks-cron.sql (optional - for scheduling)
 ```
 
+## Row Level Security (RLS)
+
+All tables have RLS enabled with a 5-tier access model:
+
+| Tier | Access | Tables |
+|------|--------|--------|
+| **1** | Service role + authenticated read | newsletter_subscribers, newsletter_sends, newsletter_opens, newsletter_clicks, notification_queue |
+| **2** | Anon insert, authenticated read | visitor_sessions, click_events |
+| **3** | Anon read (filtered), authenticated all | seahawks_posts (visible=true), blog_posts, quotes (active=true) |
+| **4** | Public read, authenticated write | seahawks_posts_history, seahawks_memory, blog_comments, quote_settings, newsletter_summaries, scraping_jobs, page_views, visitor_log_events, visitor_log_snapshots, quote_rotation_history, author_name_mappings, data_source_updates |
+| **5** | Controlled anon access | seahawks_comments (public read, anon insert/update), escape_fund (public read, anon update), user_banner_text (public read, anon insert), app_settings (public read) |
+
+**Dashboard access:** Requires Supabase Auth login with email in allowlist (see `stats/js/auth.js`).
+
+**Edge functions:** Use service role key which bypasses RLS.
+
 ## Local Development
 
 ```bash
