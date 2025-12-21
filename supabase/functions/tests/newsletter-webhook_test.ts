@@ -593,6 +593,119 @@ Deno.test("newsletter-webhook signed requests", async (t) => {
     }
   })
 
+  await t.step("updates scheduled send to sent on delivered event (#274)", async () => {
+    // Create a scheduled send record
+    const { data: send, error: insertError } = await supabase.from("newsletter_sends").insert({
+      post_id: 1,
+      format: "full",
+      subject: "Delivered Test",
+      recipient_count: 1,
+      status: "scheduled",
+      scheduled_for: new Date().toISOString(),
+      sent_at: null
+    }).select("id, status, sent_at").single()
+
+    assertEquals(insertError, null, `Failed to create test send record: ${insertError?.message}`)
+    assertEquals(send.status, "scheduled")
+    assertEquals(send.sent_at, null)
+
+    const email = testEmail()
+    try {
+      // Send delivered event with send_id (simulating custom_args from SendGrid)
+      const deliveredTimestamp = Math.floor(Date.now() / 1000)
+      const payload = JSON.stringify([{
+        event: "delivered",
+        email: email,
+        timestamp: deliveredTimestamp,
+        sg_event_id: `test-delivered-${Date.now()}`,
+        send_id: send.id  // This comes from custom_args in real webhook
+      }])
+      const ts = Math.floor(Date.now() / 1000).toString()
+      const sig = await signPayload(payload, ts)
+
+      const response = await fetch(FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+          "X-Twilio-Email-Event-Webhook-Signature": sig,
+          "X-Twilio-Email-Event-Webhook-Timestamp": ts
+        },
+        body: payload
+      })
+
+      assertEquals(response.status, 200)
+      await response.body?.cancel()
+
+      // Verify status changed from 'scheduled' to 'sent'
+      const { data: updated } = await supabase.from("newsletter_sends")
+        .select("status, sent_at")
+        .eq("id", send.id)
+        .single()
+
+      assertEquals(updated?.status, "sent", "Status should be updated to 'sent'")
+      assertExists(updated?.sent_at, "sent_at should be populated")
+    } finally {
+      await cleanupTestEmail(email)
+      await supabase.from("newsletter_sends").delete().eq("id", send.id)
+    }
+  })
+
+  await t.step("delivered event is idempotent (multiple events don't re-update)", async () => {
+    // Create a send that's already 'sent'
+    const { data: send, error: insertError } = await supabase.from("newsletter_sends").insert({
+      post_id: 1,
+      format: "full",
+      subject: "Idempotent Test",
+      recipient_count: 1,
+      status: "sent",
+      sent_at: "2025-12-15T12:00:00Z"
+    }).select("id, sent_at").single()
+
+    assertEquals(insertError, null, `Failed to create test send record: ${insertError?.message}`)
+    const originalSentAt = send.sent_at
+
+    const email = testEmail()
+    try {
+      // Send another delivered event - should NOT update sent_at
+      const payload = JSON.stringify([{
+        event: "delivered",
+        email: email,
+        timestamp: Math.floor(Date.now() / 1000),
+        sg_event_id: `test-idempotent-${Date.now()}`,
+        send_id: send.id
+      }])
+      const ts = Math.floor(Date.now() / 1000).toString()
+      const sig = await signPayload(payload, ts)
+
+      const response = await fetch(FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+          "X-Twilio-Email-Event-Webhook-Signature": sig,
+          "X-Twilio-Email-Event-Webhook-Timestamp": ts
+        },
+        body: payload
+      })
+
+      assertEquals(response.status, 200)
+      await response.body?.cancel()
+
+      // Verify sent_at was NOT changed (idempotent)
+      const { data: updated } = await supabase.from("newsletter_sends")
+        .select("status, sent_at")
+        .eq("id", send.id)
+        .single()
+
+      assertEquals(updated?.status, "sent")
+      assertEquals(updated?.sent_at, originalSentAt, "sent_at should not change for already-sent records")
+    } finally {
+      await cleanupTestEmail(email)
+      await supabase.from("newsletter_sends").delete().eq("id", send.id)
+    }
+  })
+
   await t.step("increments click count via RPC", async () => {
     // Create a test send record (most recent by sent_at so RPC targets it)
     const { data: send, error: insertError } = await supabase.from("newsletter_sends").insert({

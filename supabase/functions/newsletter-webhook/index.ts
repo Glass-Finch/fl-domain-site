@@ -103,6 +103,7 @@ interface SendGridEvent {
     url?: string  // For click events
     useragent?: string
     ip?: string
+    send_id?: string  // From custom_args (#274)
 }
 
 /**
@@ -193,6 +194,29 @@ serve(async (req) => {
             switch (eventType) {
                 // Note: 'open' events are now handled by our custom tracking pixel (track-open function)
                 // SendGrid open tracking is unreliable, so we use our own implementation
+
+                case EVENT_TYPES.DELIVERED:
+                    // Update scheduled sends to 'sent' status (#274)
+                    if (event.send_id) {
+                        const { data: send } = await supabase
+                            .from('newsletter_sends')
+                            .select('status')
+                            .eq('id', event.send_id)
+                            .single()
+
+                        // Only update if still scheduled (idempotent - multiple delivered events per send)
+                        if (send?.status === SEND_STATUS.SCHEDULED) {
+                            await supabase
+                                .from('newsletter_sends')
+                                .update({
+                                    status: SEND_STATUS.SENT,
+                                    sent_at: new Date(event.timestamp * 1000).toISOString()
+                                })
+                                .eq('id', event.send_id)
+                            console.log(`Scheduled send ${event.send_id} marked as sent`)
+                        }
+                    }
+                    break
 
                 case EVENT_TYPES.CLICK:
                     // Increment click count
