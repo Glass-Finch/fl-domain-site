@@ -236,6 +236,8 @@ serve(async (req) => {
             reply_to: config.reply_to ? { email: config.reply_to } : undefined,
             subject: decodeHtmlEntities(subject),
             content: [{ type: 'text/html', value: htmlContent }],
+            // Pass send_id for webhook correlation (#274)
+            custom_args: sendId ? { send_id: sendId } : undefined,
             tracking_settings: {
                 click_tracking: { enable: true },
                 open_tracking: { enable: false }  // Disabled SendGrid's - using our own custom tracking pixel
