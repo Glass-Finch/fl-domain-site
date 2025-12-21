@@ -175,6 +175,20 @@ export async function init() {
 }
 
 /**
+ * Reload all blocklist-filtered data when blocklist changes (#267)
+ * Subscribers intentionally excluded - blocked emails remain visible for management
+ */
+export async function reloadBlockedEmailData() {
+    await Promise.all([
+        loadPosts(),
+        loadSendHistory(),
+        loadRecentOpens(),
+        loadRecentClicks(),
+        loadActivityLog()
+    ]);
+}
+
+/**
  * Load newsletter config from app_settings
  */
 async function loadConfig() {
@@ -1284,10 +1298,46 @@ async function updatePreviewContent() {
 }
 
 /**
+ * Remove @media (prefers-color-scheme: dark) blocks from HTML
+ * Uses brace counting to handle nested CSS rules
+ */
+function removePrefersDarkMedia(html) {
+    const regex = /@media\s*\(\s*prefers-color-scheme:\s*dark\s*\)/gi;
+    let result = html;
+    let match;
+
+    while ((match = regex.exec(html)) !== null) {
+        const startIndex = match.index;
+        const braceIndex = html.indexOf('{', startIndex);
+        if (braceIndex === -1) continue;
+
+        // Count braces to find matching close
+        let depth = 1;
+        let i = braceIndex + 1;
+        while (i < html.length && depth > 0) {
+            if (html[i] === '{') depth++;
+            else if (html[i] === '}') depth--;
+            i++;
+        }
+
+        result = result.replace(html.substring(startIndex, i), '');
+    }
+    return result;
+}
+
+/**
  * Apply current theme to preview content
  */
 function applyPreviewTheme(container) {
     if (!cachedPreviewHtml) return;
+
+    // Remove problematic CSS rules that cause page bleed (#271)
+    // - body { ... } selector affects the actual page body
+    // - @media (prefers-color-scheme: dark) conflicts with manual theme toggle
+    // Layout styles (.email-content, .video-placeholder, etc.) are preserved
+    const cleanedHtml = removePrefersDarkMedia(
+        cachedPreviewHtml.replace(/body\s*\{[^}]*\}/gi, '')
+    );
 
     // Use #newsletterPreviewContent scoping to avoid affecting page body (#183)
     const scope = '#newsletterPreviewContent';
@@ -1316,7 +1366,7 @@ function applyPreviewTheme(container) {
     ${scope} [style*="background-color: #00C49C"] { background-color: #00A080 !important; }
 </style>`;
         // Insert dark mode styles after <head>
-        const htmlWithDark = cachedPreviewHtml.replace('</head>', darkModeStyles + '</head>');
+        const htmlWithDark = cleanedHtml.replace('</head>', darkModeStyles + '</head>');
         container.innerHTML = htmlWithDark;
 
         // Also update the container background
@@ -1343,7 +1393,7 @@ function applyPreviewTheme(container) {
     ${scope} .intro-section { background-color: #f9fafb !important; border-bottom-color: #e5e7eb !important; }
     ${scope} .intro-section p { color: #4b5563 !important; }
 </style>`;
-        const htmlWithLight = cachedPreviewHtml.replace('</head>', lightModeStyles + '</head>');
+        const htmlWithLight = cleanedHtml.replace('</head>', lightModeStyles + '</head>');
         container.innerHTML = htmlWithLight;
 
         // Reset container background
@@ -1719,4 +1769,4 @@ window.closeDeleteModal = closeDeleteModal;
 window.executeDeleteSend = executeDeleteSend;
 
 // Export for testing
-export { showDeleteConfirmModal, closeDeleteModal, applyEmailBlocklist };
+export { showDeleteConfirmModal, closeDeleteModal, applyEmailBlocklist, removePrefersDarkMedia };

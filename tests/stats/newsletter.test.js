@@ -1448,4 +1448,58 @@ describe('Newsletter Module', () => {
             expect(result).toContain('&email=not.in.');
         });
     });
+
+    describe('removePrefersDarkMedia (#271)', () => {
+        it('removes @media (prefers-color-scheme: dark) block', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const input = '<style>body{} @media (prefers-color-scheme: dark) { .foo{color:white} } .bar{}</style>';
+            const result = newsletter.removePrefersDarkMedia(input);
+
+            expect(result).not.toContain('prefers-color-scheme');
+            expect(result).toContain('.bar{}');
+        });
+
+        it('preserves other @media rules like max-width', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const input = '@media (max-width: 600px) { .foo{} }';
+            const result = newsletter.removePrefersDarkMedia(input);
+
+            expect(result).toContain('max-width: 600px');
+        });
+
+        it('handles nested braces correctly', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const input = '@media (prefers-color-scheme: dark) { .a{} .b{} }';
+            const result = newsletter.removePrefersDarkMedia(input);
+
+            expect(result.trim()).toBe('');
+        });
+
+        it('returns unchanged when no dark media block present', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const input = '.foo { color: red; }';
+            const result = newsletter.removePrefersDarkMedia(input);
+
+            expect(result).toBe(input);
+        });
+
+        it('removes multiple dark media blocks', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const input = '@media (prefers-color-scheme: dark) { .a{} } .between{} @media (prefers-color-scheme: dark) { .b{} }';
+            const result = newsletter.removePrefersDarkMedia(input);
+
+            expect(result).not.toContain('prefers-color-scheme');
+            expect(result).toContain('.between{}');
+        });
+    });
 });
