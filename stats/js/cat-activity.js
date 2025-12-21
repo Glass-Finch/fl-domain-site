@@ -28,7 +28,8 @@ async function loadCurrentValues() {
     const { data, error } = await state.supabase
         .from('escape_fund')
         .select('total_amount, cat_contribution, last_updated')
-        .single();
+        .order('last_updated', { ascending: false })
+        .limit(1);
 
     if (error) {
         console.error('Error fetching escape fund values:', error);
@@ -37,10 +38,10 @@ async function loadCurrentValues() {
         return;
     }
 
-    if (data) {
-        // Display current values
-        document.getElementById('catFundTotal').textContent = `$${data.total_amount.toLocaleString()}`;
-        document.getElementById('catFundCat').textContent = `$${data.cat_contribution.toLocaleString()}`;
+    if (data && data.length > 0) {
+        const fund = data[0];
+        document.getElementById('catFundTotal').textContent = `$${fund.total_amount.toLocaleString()}`;
+        document.getElementById('catFundCat').textContent = `$${fund.cat_contribution.toLocaleString()}`;
     }
 }
 
@@ -119,16 +120,19 @@ async function fetchFundValuesAtTime(timestamp, row) {
     // Since we don't have historical snapshots, we'll calculate backwards
     // from current values based on the number of visits after this timestamp
 
-    const { data: currentFund, error: fundError } = await state.supabase
+    const { data: fundData, error: fundError } = await state.supabase
         .from('escape_fund')
         .select('total_amount, cat_contribution')
-        .single();
+        .order('last_updated', { ascending: false })
+        .limit(1);
 
-    if (fundError) {
+    if (fundError || !fundData || fundData.length === 0) {
         console.error('Error fetching fund values:', fundError);
         updateRowWithError(row);
         return;
     }
+
+    const currentFund = fundData[0];
 
     // Count how many Cat visits occurred after this timestamp
     const { data: laterVisits, error: visitsError } = await state.supabase
