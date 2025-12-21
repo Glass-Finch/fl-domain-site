@@ -4,6 +4,7 @@
 import supabaseConfig from './js/supabase-config.js';
 import { StorageUtils, LocationUtils } from './shared/utils.js';
 import { isFrank, isCat } from './js/conditional-iframe.js';
+import { deviceOverride } from './js/device-override.js';
 
 class AnalyticsTracker {
     constructor() {
@@ -124,6 +125,9 @@ class AnalyticsTracker {
         // Determine device label (Frank/Cat) at session creation
         const deviceLabel = isFrank() ? 'Frank' : isCat() ? 'Cat' : null;
 
+        // Mark as simulated if using URL override (#278)
+        const isSimulated = deviceOverride.isActive();
+
         const sessionData = {
             session_id: this.sessionId,
             ...deviceInfo,
@@ -132,7 +136,8 @@ class AnalyticsTracker {
             landing_page: window.location.href,
             is_returning_visitor: this.isReturningVisitor,
             session_start: new Date().toISOString(),
-            device_label: deviceLabel
+            device_label: deviceLabel,
+            is_simulated: isSimulated
         };
 
         try {

@@ -7,6 +7,7 @@
 import supabaseConfig from './supabase-config.js';
 // Import isCat from conditional-iframe to use shared device array logic
 import { isCat } from './conditional-iframe.js';
+import { deviceOverride } from './device-override.js';
 
 // Re-export isCat for backwards compatibility
 export { isCat };
@@ -108,6 +109,12 @@ export async function incrementEscapeFund(sessionId) {
  */
 export async function handleCatVisit(sessionId) {
     if (!isCat()) {
+        return false;
+    }
+
+    // Skip increment for simulated visits (#278)
+    if (deviceOverride.isActive()) {
+        console.log('Skipping escape fund increment for simulated Cat visit');
         return false;
     }
 
