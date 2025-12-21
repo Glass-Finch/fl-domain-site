@@ -2,6 +2,7 @@
 // Uses Supabase Auth for secure authentication
 
 import { state, showError } from './utils.js';
+import { refreshSupabaseSession } from './services/state-manager.js';
 import DASHBOARD_CONFIG from '../config.js';
 import supabaseConfig from '../../js/supabase-config.js';
 
@@ -94,11 +95,21 @@ export async function logout() {
     document.getElementById('dashboard').classList.add('hidden');
 }
 
-export function showDashboard(user) {
+export async function showDashboard(user) {
     document.getElementById('loginContainer').classList.add('hidden');
     document.getElementById('dashboard').classList.remove('hidden');
 
     const config = DASHBOARD_CONFIG || window.DASHBOARD_CONFIG;
+
+    // CRITICAL: Refresh the Supabase client's session after login
+    // This ensures the cached client picks up the new auth token for RLS
+    const session = await refreshSupabaseSession();
+    if (!session) {
+        console.error('No active session - data will be blocked by RLS');
+        showError('Session not found. Please log in again.');
+        return;
+    }
+    console.log('Session active for:', session.user.email);
 
     // Import and initialize dashboard data loading
     import('./analytics.js').then(module => {

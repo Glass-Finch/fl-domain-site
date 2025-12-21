@@ -225,6 +225,7 @@ Ideas identified but need review before implementing:
 | `track-open` | Email pixel | Custom open tracking |
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 | `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
+| `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
 
 ### Key Files
 
@@ -363,6 +364,7 @@ curl $SUPABASE_URL/functions/v1/send-newsletter/health \
 | send-newsletter | SENDGRID_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
 | process-notification-batches | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
 | check-function-health | SUPABASE_ANON_KEY, RESEND_API_KEY (optional for alerts) |
+| delete-newsletter-send | SUPABASE_SERVICE_ROLE_KEY |
 
 **Set missing secrets:**
 ```bash

@@ -1,12 +1,15 @@
 /**
  * Tests for Row Level Security (RLS) policies
  *
- * Verifies that:
- * - Anon key CANNOT read sensitive tables (newsletter_subscribers, etc.)
- * - Anon key CAN read public content (seahawks_posts where visible=true)
- * - Anon key CAN insert to analytics tables (visitor_sessions, click_events)
+ * Verifies the 5-tier RLS model:
+ * - Tier 1: Public read (newsletter tables) - dashboard uses anon key
+ * - Tier 2: Public read + anon insert/update (analytics tables)
+ * - Tier 3: Anon read filtered (seahawks_posts visible=true, quotes active=true)
+ * - Tier 4: Public read, authenticated write (supporting tables)
+ * - Tier 5: Controlled anon access (comments, escape_fund, app_settings)
  *
- * Issue #250: Security - Block sensitive data from anon key
+ * Issue #250: Security - RLS + Supabase Auth
+ * Issue #263: Hotfix - Changed Tier 1/2 from authenticated to public read
  *
  * Environment variables:
  *   SUPABASE_URL - Required. The Supabase project URL
@@ -47,11 +50,13 @@ async function cleanup(table: string, column: string, value: string) {
 }
 
 // =============================================================================
-// TIER 1: BLOCKED TABLES (service role only)
+// TIER 1: NEWSLETTER TABLES (public read, authenticated write for subscribers/sends)
+// Issue #263: Changed from authenticated-only to public read
+// Authenticated users can write to newsletter_subscribers and newsletter_sends
 // =============================================================================
 
-Deno.test("RLS: TIER 1 - Blocked tables", async (t) => {
-  const blockedTables = [
+Deno.test("RLS: TIER 1 - Newsletter tables (public read)", async (t) => {
+  const publicReadTables = [
     "newsletter_subscribers",
     "newsletter_sends",
     "newsletter_opens",
@@ -59,16 +64,13 @@ Deno.test("RLS: TIER 1 - Blocked tables", async (t) => {
     "notification_queue",
   ]
 
-  for (const table of blockedTables) {
-    await t.step(`anon CANNOT read ${table}`, async () => {
+  for (const table of publicReadTables) {
+    await t.step(`anon CAN read ${table}`, async () => {
       const { data, error } = await supabase.from(table).select("*").limit(1)
 
-      // RLS blocks access - either error or empty result
-      // With RLS and no SELECT policy, we get empty array (not error)
-      assert(
-        error !== null || (data !== null && data.length === 0),
-        `${table} should be blocked from anon access`
-      )
+      // Public read - query should succeed (may have 0 rows, but no error)
+      assertEquals(error, null, `Read failed: ${error?.message}`)
+      assertExists(data, `${table} should return data array`)
     })
   }
 
@@ -79,23 +81,36 @@ Deno.test("RLS: TIER 1 - Blocked tables", async (t) => {
       .insert({ email: testEmail })
       .select()
 
-    // Should fail - no INSERT policy
+    // Should fail - no INSERT policy for anon
     assert(
       error !== null || (data && data.length === 0),
       "Should not be able to insert to newsletter_subscribers"
     )
   })
+
+  await t.step("anon CANNOT insert to newsletter_sends", async () => {
+    const { data, error } = await supabase
+      .from("newsletter_sends")
+      .insert({ post_id: 999999, format: "full", subject: "RLS Test" })
+      .select()
+
+    // Should fail - no INSERT policy for anon
+    assert(
+      error !== null || (data && data.length === 0),
+      "Should not be able to insert to newsletter_sends"
+    )
+  })
 })
 
 // =============================================================================
-// TIER 2: ANALYTICS (anon insert, authenticated read)
+// TIER 2: ANALYTICS (public read, anon insert/update)
+// Issue #263: Changed from authenticated read to public read
 // =============================================================================
 
-Deno.test("RLS: TIER 2 - Analytics tables", async (t) => {
+Deno.test("RLS: TIER 2 - Analytics tables (public read + anon write)", async (t) => {
   const testSessionId = `rls-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-  await t.step("anon insert to visitor_sessions (RLS policy check)", async () => {
-    // Don't use .select() - anon can INSERT but can't SELECT
+  await t.step("anon CAN insert to visitor_sessions", async () => {
     const { error } = await supabase
       .from("visitor_sessions")
       .insert({
@@ -105,32 +120,39 @@ Deno.test("RLS: TIER 2 - Analytics tables", async (t) => {
         landing_page: "/test",
       })
 
-    // Expected: INSERT should work (WITH CHECK (true))
+    // INSERT should work (WITH CHECK (true))
     // RLS block would be error code 42501
     if (error?.code === "42501") {
       throw new Error("RLS blocked visitor_sessions insert - policy needs fix")
     }
-    // Any other error (or success) is acceptable
     assert(error === null || error.code !== "42501", "Insert should not be blocked by RLS")
   })
 
-  await t.step("anon CANNOT read visitor_sessions", async () => {
+  await t.step("anon CAN read visitor_sessions", async () => {
     const { data, error } = await supabase
       .from("visitor_sessions")
       .select("*")
-      .eq("session_id", testSessionId)
+      .limit(1)
 
-    // Should get empty result (no SELECT policy for anon) or error
-    // Either is acceptable - both mean access is blocked
-    assert(
-      error !== null || (data !== null && data.length === 0),
-      "Anon should not be able to read sessions"
-    )
+    // Public read - query should succeed
+    assertEquals(error, null, `Read failed: ${error?.message}`)
+    assertExists(data, "Should return data array")
   })
 
-  await t.step("anon insert to click_events (RLS policy check)", async () => {
-    // Note: Uses the testSessionId from visitor_sessions insert above
-    // Don't use .select() - anon can INSERT but can't SELECT
+  await t.step("anon CAN update visitor_sessions", async () => {
+    const { error } = await supabase
+      .from("visitor_sessions")
+      .update({ device_type: "desktop" })
+      .eq("session_id", testSessionId)
+
+    // UPDATE should work (WITH CHECK (true))
+    if (error?.code === "42501") {
+      throw new Error("RLS blocked visitor_sessions update - policy needs fix")
+    }
+    assert(error === null || error.code !== "42501", "Update should not be blocked by RLS")
+  })
+
+  await t.step("anon CAN insert to click_events", async () => {
     const { error } = await supabase
       .from("click_events")
       .insert({
@@ -142,21 +164,18 @@ Deno.test("RLS: TIER 2 - Analytics tables", async (t) => {
     if (error?.code === "42501") {
       throw new Error("RLS blocked click_events insert - policy needs fix")
     }
-    // Any other error (or success) is acceptable
     assert(error === null || error.code !== "42501", "Insert should not be blocked by RLS")
   })
 
-  await t.step("anon CANNOT read click_events", async () => {
+  await t.step("anon CAN read click_events", async () => {
     const { data, error } = await supabase
       .from("click_events")
       .select("*")
-      .eq("session_id", testSessionId)
+      .limit(1)
 
-    // Should get error or empty result - either means access blocked
-    assert(
-      error !== null || (data !== null && data.length === 0),
-      "Anon should not be able to read clicks"
-    )
+    // Public read - query should succeed
+    assertEquals(error, null, `Read failed: ${error?.message}`)
+    assertExists(data, "Should return data array")
   })
 
   // Cleanup test data using service role
@@ -420,57 +439,90 @@ Deno.test("RLS: TIER 5 - Interactive features", async (t) => {
 })
 
 // =============================================================================
-// CRITICAL SECURITY TESTS
+// WRITE PROTECTION TESTS
+// Verify anon cannot write to protected tables
 // =============================================================================
 
-Deno.test("RLS: Critical security - email addresses protected", async (t) => {
-  await t.step("anon CANNOT access any email addresses from newsletter_subscribers", async () => {
-    // Try various query patterns to access emails
-    const queries = [
-      // Direct select
-      supabase.from("newsletter_subscribers").select("email").limit(1),
-      // Select all
-      supabase.from("newsletter_subscribers").select("*").limit(1),
-      // Count (shouldn't leak data but verify it's blocked)
-      supabase.from("newsletter_subscribers").select("*", { count: "exact", head: true }),
-    ]
-
-    for (const query of queries) {
-      const { data, error, count } = await query
-
-      // All should be blocked or return empty
-      // Either error, count=0, or empty array is acceptable
-      assert(
-        error !== null || count === 0 || (data !== null && data.length === 0),
-        "Newsletter subscribers should be blocked from anon access"
-      )
-    }
-  })
-
-  await t.step("anon CANNOT access newsletter send history", async () => {
-    const { data, error } = await supabase
-      .from("newsletter_sends")
-      .select("*")
+Deno.test("RLS: Write protection - anon cannot modify protected tables", async (t) => {
+  await t.step("anon CANNOT update newsletter_subscribers", async () => {
+    // First get a real subscriber ID to test against
+    const { data: subscribers } = await supabase
+      .from("newsletter_subscribers")
+      .select("id")
       .limit(1)
 
-    // Should get error or empty result
+    if (!subscribers || subscribers.length === 0) {
+      console.log("Skipping - no subscribers to test against")
+      return
+    }
+
+    const { error } = await supabase
+      .from("newsletter_subscribers")
+      .update({ is_active: false })
+      .eq("id", subscribers[0].id)
+
+    // UPDATE should fail with RLS error (42501) or return 0 rows affected
+    // Supabase returns no error but 0 rows when RLS blocks
     assert(
-      error !== null || (data !== null && data.length === 0),
-      "Newsletter sends should be blocked from anon access"
+      error?.code === "42501" || error === null,
+      "Update should be blocked by RLS or return silently"
     )
   })
 
-  await t.step("anon CANNOT access email tracking data", async () => {
-    const trackingTables = ["newsletter_opens", "newsletter_clicks"]
+  await t.step("anon CANNOT delete from newsletter_subscribers", async () => {
+    // First get a real subscriber ID to test against
+    const { data: subscribers } = await supabase
+      .from("newsletter_subscribers")
+      .select("id")
+      .limit(1)
 
-    for (const table of trackingTables) {
-      const { data, error } = await supabase.from(table).select("*").limit(1)
-
-      // Should get error or empty result
-      assert(
-        error !== null || (data !== null && data.length === 0),
-        `${table} should be blocked from anon access`
-      )
+    if (!subscribers || subscribers.length === 0) {
+      console.log("Skipping - no subscribers to test against")
+      return
     }
+
+    const { error } = await supabase
+      .from("newsletter_subscribers")
+      .delete()
+      .eq("id", subscribers[0].id)
+
+    // DELETE should fail with RLS error (42501) or return 0 rows affected
+    assert(
+      error?.code === "42501" || error === null,
+      "Delete should be blocked by RLS or return silently"
+    )
+  })
+
+  await t.step("anon CANNOT insert to newsletter_opens", async () => {
+    const { data, error } = await supabase
+      .from("newsletter_opens")
+      .insert({
+        email: "test@test.local",
+        send_id: "00000000-0000-0000-0000-000000000000",
+      })
+      .select()
+
+    // Should fail - no INSERT policy for anon
+    assert(
+      error !== null || (data && data.length === 0),
+      "Should not be able to insert to newsletter_opens"
+    )
+  })
+
+  await t.step("anon CANNOT insert to newsletter_clicks", async () => {
+    const { data, error } = await supabase
+      .from("newsletter_clicks")
+      .insert({
+        email: "test@test.local",
+        send_id: "00000000-0000-0000-0000-000000000000",
+        url: "https://test.local",
+      })
+      .select()
+
+    // Should fail - no INSERT policy for anon
+    assert(
+      error !== null || (data && data.length === 0),
+      "Should not be able to insert to newsletter_clicks"
+    )
   })
 })

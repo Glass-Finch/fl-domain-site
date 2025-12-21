@@ -1322,4 +1322,130 @@ describe('Newsletter Module', () => {
             });
         });
     });
+
+    describe('Delete Send Modal', () => {
+        it('renders confirmation modal with correct counts', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            newsletter.showDeleteConfirmModal('test-uuid-123', { opens: 5, clicks: 2, queue: 1 });
+
+            const modal = document.getElementById('delete-send-modal');
+            expect(modal).toBeTruthy();
+            expect(modal.textContent).toContain('5 open records');
+            expect(modal.textContent).toContain('2 click records');
+            expect(modal.textContent).toContain('1 pending notifications');
+            expect(modal.textContent).toContain('Delete Send?');
+            expect(modal.textContent).toContain('cannot be undone');
+
+            // Cleanup
+            modal.remove();
+        });
+
+        it('renders modal with zero counts correctly', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            newsletter.showDeleteConfirmModal('test-uuid-456', { opens: 0, clicks: 0, queue: 0 });
+
+            const modal = document.getElementById('delete-send-modal');
+            expect(modal).toBeTruthy();
+            expect(modal.textContent).toContain('0 open records');
+            expect(modal.textContent).toContain('0 click records');
+            expect(modal.textContent).toContain('0 pending notifications');
+
+            // Cleanup
+            modal.remove();
+        });
+
+        it('removes modal when closeDeleteModal called', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            // Create modal first
+            newsletter.showDeleteConfirmModal('test-uuid-789', { opens: 0, clicks: 0, queue: 0 });
+            expect(document.getElementById('delete-send-modal')).toBeTruthy();
+
+            // Close it
+            newsletter.closeDeleteModal();
+            expect(document.getElementById('delete-send-modal')).toBeNull();
+        });
+
+        it('closeDeleteModal does not error when modal does not exist', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            // Should not throw
+            expect(() => newsletter.closeDeleteModal()).not.toThrow();
+        });
+    });
+
+    describe('Email Blocklist Filter', () => {
+        it('returns unmodified URL when blocklist empty', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const baseUrl = 'https://test.supabase.co/rest/v1/newsletter_opens?select=*';
+            // Pass empty array directly for testing
+            const result = newsletter.applyEmailBlocklist(baseUrl, 'email', []);
+
+            expect(result).toBe(baseUrl);
+        });
+
+        it('applies NOT IN filter when blocklist has one email', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const baseUrl = 'https://test.supabase.co/rest/v1/newsletter_opens?select=*';
+            // Pass blocked emails directly for testing
+            const result = newsletter.applyEmailBlocklist(baseUrl, 'email', ['test@example.com']);
+
+            expect(result).toContain('email=not.in.');
+            expect(result).toContain('test@example.com');
+        });
+
+        it('applies NOT IN filter with multiple emails', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const baseUrl = 'https://test.supabase.co/rest/v1/newsletter_opens?select=*';
+            // Pass multiple blocked emails directly for testing
+            const result = newsletter.applyEmailBlocklist(baseUrl, 'email', ['test1@example.com', 'test2@example.com']);
+
+            expect(result).toContain('email=not.in.');
+            expect(result).toContain('test1@example.com');
+            expect(result).toContain('test2@example.com');
+        });
+
+        it('uses custom email field name when provided', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const baseUrl = 'https://test.supabase.co/rest/v1/table?select=*';
+            const result = newsletter.applyEmailBlocklist(baseUrl, 'user_email', ['blocked@test.com']);
+
+            expect(result).toContain('user_email=not.in.');
+            expect(result).toContain('blocked@test.com');
+        });
+
+        it('adds ? when URL has no query params', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const baseUrl = 'https://test.supabase.co/rest/v1/newsletter_opens';
+            const result = newsletter.applyEmailBlocklist(baseUrl, 'email', ['test@example.com']);
+
+            expect(result).toContain('?email=not.in.');
+        });
+
+        it('adds & when URL already has query params', async () => {
+            vi.resetModules();
+            newsletter = await import('../../stats/js/newsletter.js');
+
+            const baseUrl = 'https://test.supabase.co/rest/v1/newsletter_opens?select=*';
+            const result = newsletter.applyEmailBlocklist(baseUrl, 'email', ['test@example.com']);
+
+            expect(result).toContain('&email=not.in.');
+        });
+    });
 });
