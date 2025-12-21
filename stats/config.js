@@ -7,14 +7,9 @@ import supabaseConfig, { DASHBOARD_CONFIG as BASE_CONFIG } from '../js/supabase-
 export const SUPABASE_URL = supabaseConfig.supabaseUrl;
 export const SUPABASE_ANON_KEY = supabaseConfig.supabaseKey;
 
-// Dashboard credentials - for local development only
-// In production, use proper authentication (Supabase Auth, etc.)
+// Dashboard config - authentication handled by Supabase Auth (see auth.js)
 const DASHBOARD_CONFIG = {
     ...BASE_CONFIG,
-    credentials: {
-        username: 'admin',
-        password: 'franklisk2025'
-    },
     // UI strings for blog management (avoids hard-coded text in JS)
     strings: {
         blog: {

@@ -161,6 +161,7 @@ INSERT INTO app_settings (setting_key, setting_value) VALUES
   "default_preheader": "Progress saved. Your file has been updated. Click to respawn and your story will continue.",
   "summary_min_words": 500,
   "summary_max_words": 750,
+  "summary_model": "gemini-3-pro-preview",
   "company_address": "Dept. of Quantum Collapse",
   "company_address_2": "96404 Museum Dr.",
   "city": "Amnesia",
@@ -1093,3 +1094,151 @@ INSERT INTO data_source_updates (source_name, status, record_count) VALUES
   ('frank_comments', 'Never loaded', 0),
   ('visitor_logs', 'Never loaded', 0)
 ON CONFLICT (source_name) DO NOTHING;
+
+-- ============================================================================
+-- ROW LEVEL SECURITY (RLS) POLICIES
+-- ============================================================================
+
+-- TIER 1: Block anon access (service role + authenticated read)
+ALTER TABLE newsletter_subscribers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE newsletter_sends ENABLE ROW LEVEL SECURITY;
+ALTER TABLE newsletter_opens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE newsletter_clicks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_queue ENABLE ROW LEVEL SECURITY;
+
+-- Authenticated users can read newsletter tables (for dashboard)
+CREATE POLICY "auth_select" ON newsletter_subscribers
+  FOR SELECT TO authenticated
+  USING (true);
+CREATE POLICY "auth_select" ON newsletter_sends
+  FOR SELECT TO authenticated
+  USING (true);
+CREATE POLICY "auth_select" ON newsletter_opens
+  FOR SELECT TO authenticated
+  USING (true);
+CREATE POLICY "auth_select" ON newsletter_clicks
+  FOR SELECT TO authenticated
+  USING (true);
+CREATE POLICY "auth_select" ON notification_queue
+  FOR SELECT TO authenticated
+  USING (true);
+
+-- TIER 2: Analytics (anon insert + authenticated read)
+ALTER TABLE visitor_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE click_events ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Anon insert sessions" ON visitor_sessions
+  FOR INSERT TO anon
+  WITH CHECK (true);
+CREATE POLICY "Anon update sessions" ON visitor_sessions
+  FOR UPDATE TO anon
+  USING (true)
+  WITH CHECK (true);
+CREATE POLICY "Authenticated read sessions" ON visitor_sessions
+  FOR SELECT TO authenticated
+  USING (true);
+
+CREATE POLICY "Anon insert clicks" ON click_events
+  FOR INSERT TO anon
+  WITH CHECK (true);
+CREATE POLICY "Authenticated read clicks" ON click_events
+  FOR SELECT TO authenticated
+  USING (true);
+
+-- TIER 3: Public content (anon read, authenticated write)
+ALTER TABLE seahawks_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE blog_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quotes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "anon_read_visible" ON seahawks_posts
+  FOR SELECT TO anon
+  USING (visible = true);
+CREATE POLICY "auth_all" ON seahawks_posts
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY "Public read blog posts" ON blog_posts
+  FOR SELECT USING (true);
+CREATE POLICY "Authenticated manage blog posts" ON blog_posts
+  FOR ALL USING (auth.role() = 'authenticated');
+
+CREATE POLICY "Public read active quotes" ON quotes
+  FOR SELECT USING (active = true);
+CREATE POLICY "Authenticated manage quotes" ON quotes
+  FOR ALL USING (auth.role() = 'authenticated');
+
+-- TIER 4: Supporting tables (public read, authenticated write)
+ALTER TABLE seahawks_posts_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE seahawks_memory ENABLE ROW LEVEL SECURITY;
+ALTER TABLE blog_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quote_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE newsletter_summaries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scraping_jobs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read history" ON seahawks_posts_history
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage history" ON seahawks_posts_history
+  FOR ALL USING (auth.role() = 'authenticated');
+
+CREATE POLICY "Public read memory" ON seahawks_memory
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage memory" ON seahawks_memory
+  FOR ALL USING (auth.role() = 'authenticated');
+
+CREATE POLICY "Public read blog comments" ON blog_comments
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage blog comments" ON blog_comments
+  FOR ALL USING (auth.role() = 'authenticated');
+
+CREATE POLICY "Public read quote settings" ON quote_settings
+  FOR SELECT USING (true);
+CREATE POLICY "Auth update quote settings" ON quote_settings
+  FOR UPDATE USING (auth.role() = 'authenticated');
+
+CREATE POLICY "Public read summaries" ON newsletter_summaries
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage summaries" ON newsletter_summaries
+  FOR ALL USING (auth.role() = 'authenticated');
+
+CREATE POLICY "Auth manage jobs" ON scraping_jobs
+  FOR ALL USING (auth.role() = 'authenticated');
+
+-- TIER 5: Interactive features (controlled anon access)
+ALTER TABLE seahawks_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE escape_fund ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_banner_text ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "anon_insert" ON seahawks_comments
+  FOR INSERT TO anon
+  WITH CHECK (true);
+CREATE POLICY "anon_update" ON seahawks_comments
+  FOR UPDATE TO anon
+  USING (true)
+  WITH CHECK (true);
+CREATE POLICY "auth_select" ON seahawks_comments
+  FOR SELECT TO authenticated
+  USING (true);
+CREATE POLICY "auth_all" ON seahawks_comments
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY "Public read escape fund" ON escape_fund
+  FOR SELECT USING (true);
+CREATE POLICY "Anon update escape fund" ON escape_fund
+  FOR UPDATE TO anon
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY "Anon submit banner text" ON user_banner_text
+  FOR INSERT TO anon
+  WITH CHECK (true);
+CREATE POLICY "Public read banner text" ON user_banner_text
+  FOR SELECT USING (true);
+
+CREATE POLICY "Public read settings" ON app_settings
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage settings" ON app_settings
+  FOR ALL USING (auth.role() = 'authenticated');
