@@ -270,11 +270,17 @@ Protected admin dashboard with:
 ### Architecture
 
 ```text
-/                       # Root HTML pages
+/                       # Root
+  index.html            # Portfolio homepage (Frank's resume site)
+  portfolio.css         # Portfolio styles
+  portfolio.js          # Portfolio JavaScript (device detection for blog link)
   cat-terms.html        # Static page (served at /cat-terms)
   flying-monkey.html    # Static page (served at /flying-monkey)
+/blog/                  # Original iframe+blog content (moved from root)
+  index.html            # Banner quotes + conditional iframe
+  seo-config.js         # Blog-specific SEO (canonical: /blog)
 /js/                    # Core modules (device detection, routing, quotes)
-/updates/               # Blog system (Maqqi/Maki)
+/updates/               # Football blog system (Maqqi/Maki)
   /posts/               # Individual post pages
 /stats/                 # Analytics dashboard
   /js/                  # Dashboard modules
@@ -282,12 +288,34 @@ Protected admin dashboard with:
     utils.js            # Shared state, helpers (applyIPFilter, buildVisitorQuery, exportCSV)
     football-blog.js    # Blog post management
 /shared/                # Shared utilities (DateUtils, DOMUtils, StorageUtils, etc.)
+/assets/images/         # Portfolio assets (SVGs, PNGs)
 /supabase/functions/    # Edge functions
 /tests/                 # Unit tests
   /integration/         # Integration tests (real Supabase calls)
   /stats/               # Stats module tests
   /updates/             # Updates module tests
 ```
+
+### Route Structure
+
+| Route | Content | Device Behavior |
+|-------|---------|-----------------|
+| `/` | Portfolio homepage | All visitors see portfolio; Frank sees blog link in nav |
+| `/blog` | Original iframe+banner | Frank → personal content; Cat → resources; Others → default iframe |
+| `/updates/` | Seahawks football blog | Mode toggle for Frank only |
+| `/stats/` | Admin dashboard | All visitors (no auth) |
+
+### Future Architecture (Repo Split)
+
+This repo will eventually become domain routing only, with projects in separate repos:
+
+| Domain | Current Location | Future Repo |
+|--------|-----------------|-------------|
+| franklisk.com | `/` (portfolio) | fl-portfolio |
+| catmoodyisabusive.com | (redirect) | fl-cat-warning |
+| fucktheseahawks.com | `/updates/` | fl-seahawks-blog |
+| summersavefile.com | (newsletter) | fl-newsletter |
+| (this repo) | Domain routing | fl-domain-router |
 
 ### Commands
 
@@ -695,3 +723,43 @@ From code review - tests must meet these criteria:
 1. Review and fix the 3 modified test files against quality standards
 2. Run Deno tests to verify: `deno test --no-check --allow-all supabase/functions/tests/`
 3. Decide: keep in `tests/supabase/` (Vitest) or migrate to `supabase/functions/tests/` (Deno)
+
+---
+
+## In Progress: Portfolio Website (#281)
+
+**Branch:** `feature/portfolio-homepage`
+**Tag:** `v1.0-before-portfolio` (pre-change state)
+
+### GitHub Issues
+
+| Issue | Title | Status |
+|-------|-------|--------|
+| #281 | Create portfolio/resume homepage for Frank Lisk | Parent issue |
+| #282 | Set up Recraft API and vectorize assets | Pending |
+| #283 | Move existing content to /blog | Pending |
+| #284 | Create portfolio homepage HTML structure | Pending |
+| #285 | Create portfolio CSS styles | Pending |
+| #286 | Create portfolio JavaScript | Pending |
+| #287 | Update sitemap and final testing | Pending |
+
+### Implementation Order
+
+1. Vectorize PNGs to SVGs via Recraft API (background-1.png, frank-portrait-1.png)
+2. Create /blog directory, move current index.html, update paths to absolute
+3. Test /blog works completely before proceeding
+4. Create new portfolio index.html, portfolio.css, portfolio.js
+5. Update sitemap.xml with /blog entry
+6. Final testing across all device scenarios
+7. Deploy
+
+### Key Decisions Made
+
+- **Cat on portfolio:** Cat sees portfolio at `/`, only redirected when visiting `/blog`
+- **Analytics:** Include analytics.js on portfolio page
+- **CTA button:** "Explore Projects" scrolls to About section
+- **Section content:** Placeholder text ("Coming soon") for About/Contact/Social
+
+### Detailed Plan
+
+See `/Users/mjurowski/.claude/plans/typed-forging-puffin.md` for full implementation plan
