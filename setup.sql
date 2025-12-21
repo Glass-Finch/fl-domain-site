@@ -1219,9 +1219,6 @@ CREATE POLICY "anon_update" ON seahawks_comments
   WITH CHECK (true);
 CREATE POLICY "Public read comments" ON seahawks_comments
   FOR SELECT USING (true);
-CREATE POLICY "auth_select" ON seahawks_comments
-  FOR SELECT TO authenticated
-  USING (true);
 CREATE POLICY "auth_all" ON seahawks_comments
   FOR ALL TO authenticated
   USING (true)
