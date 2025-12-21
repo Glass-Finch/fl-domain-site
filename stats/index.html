@@ -2753,12 +2753,16 @@ https://www.domesticshelters.org/"></textarea>
                         utils.addBlockedEmail(email);
                         input.value = '';
                         updateBlockedEmailsList();
+                        // Reload all blocklist-filtered data (#267)
+                        if (window.reloadBlockedEmailData) window.reloadBlockedEmailData();
                     }
                 };
 
                 window.removeBlockedEmailItem = function(email) {
                     utils.removeBlockedEmail(email);
                     updateBlockedEmailsList();
+                    // Reload all blocklist-filtered data (#267)
+                    if (window.reloadBlockedEmailData) window.reloadBlockedEmailData();
                 };
 
                 // Desktop sidebar collapse toggle
@@ -2834,6 +2838,7 @@ https://www.domesticshelters.org/"></textarea>
                 window.saveAllNewsletterSettings = newsletter.saveAllNewsletterSettings;
                 window.processNotificationBatches = newsletter.processNotificationBatches;
                 window.loadActivityLog = newsletter.loadActivityLog;
+                window.reloadBlockedEmailData = newsletter.reloadBlockedEmailData;
                 window.debounceActivitySearch = newsletter.debounceActivitySearch;
                 window.exportActivityLog = newsletter.exportActivityLog;
                 window.sortActivityLog = newsletter.sortActivityLog;
