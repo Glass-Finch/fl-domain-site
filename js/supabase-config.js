@@ -30,9 +30,16 @@ class SupabaseConfig {
             });
         }
 
-        // Initialize Supabase client
+        // Initialize Supabase client with explicit auth config
         const { createClient } = window.supabase;
-        this.client = createClient(this.supabaseUrl, this.supabaseKey);
+        this.client = createClient(this.supabaseUrl, this.supabaseKey, {
+            auth: {
+                persistSession: true,
+                autoRefreshToken: true,
+                detectSessionInUrl: true,
+                storage: window.localStorage
+            }
+        });
         this.initialized = true;
     }
 }

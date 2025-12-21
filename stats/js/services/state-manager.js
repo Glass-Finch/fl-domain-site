@@ -73,6 +73,22 @@ export async function getSupabaseClient() {
     return supabaseClient;
 }
 
+/**
+ * Force the Supabase client to refresh its session from storage.
+ * Call this after login to ensure the client uses the new session.
+ */
+export async function refreshSupabaseSession() {
+    const client = await getSupabaseClient();
+    // This forces the client to re-read the session from storage
+    const { data: { session }, error } = await client.auth.getSession();
+    if (error) {
+        console.error('Failed to refresh session:', error);
+    } else if (session) {
+        console.log('Session refreshed for user:', session.user.email);
+    }
+    return session;
+}
+
 // ============================================================================
 // DASHBOARD STATE ACCESSORS
 // ============================================================================
