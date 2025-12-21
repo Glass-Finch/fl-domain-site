@@ -7,9 +7,27 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/stats/config.js';
 import DASHBOARD_CONFIG from '/stats/config.js';
 import { DOMUtils } from '../../shared/utils.js';
 import supabaseConfig from '../../js/supabase-config.js';
+import { getBlockedEmails } from './utils.js';
 
 // Use shared escapeHtml utility
 const escapeHtml = (text) => text ? DOMUtils.escapeHtml(text) : '';
+
+/**
+ * Apply email blocklist filter to a REST API URL
+ * @param {string} url - The base URL
+ * @param {string} emailField - The email field name (default: 'email')
+ * @param {string[]} blockedList - Optional blocked emails array for testing (defaults to getBlockedEmails())
+ * @returns {string} - URL with blocklist filter applied
+ */
+function applyEmailBlocklist(url, emailField = 'email', blockedList = null) {
+    const blocked = blockedList !== null ? blockedList : getBlockedEmails();
+    if (blocked.length > 0) {
+        const separator = url.includes('?') ? '&' : '?';
+        // PostgREST format: email=not.in.("email1","email2")
+        return `${url}${separator}${emailField}=not.in.("${blocked.join('","')}")`;
+    }
+    return url;
+}
 
 // UI strings from config
 const STRINGS = DASHBOARD_CONFIG.strings.newsletter;
@@ -555,9 +573,10 @@ window.toggleSendDetails = toggleSendDetails;
 async function loadSendDetails(sendId, detailsDiv) {
     try {
         // Fetch the send record (for recipients list) and opens for this send
+        const opensUrl = applyEmailBlocklist(`${SUPABASE_URL}/rest/v1/newsletter_opens?send_id=eq.${sendId}&select=email,opened_at`);
         const [sendResponse, opensResponse] = await Promise.all([
             fetch(`${SUPABASE_URL}/rest/v1/newsletter_sends?id=eq.${sendId}&select=recipients`, { headers: await getSupabaseHeaders() }),
-            fetch(`${SUPABASE_URL}/rest/v1/newsletter_opens?send_id=eq.${sendId}&select=email,opened_at`, { headers: await getSupabaseHeaders() })
+            fetch(opensUrl, { headers: await getSupabaseHeaders() })
         ]);
 
         if (!sendResponse.ok || !opensResponse.ok) {
@@ -620,6 +639,19 @@ async function loadSendDetails(sendId, detailsDiv) {
             }).join('');
         }
 
+        // Add delete button at bottom
+        detailsDiv.innerHTML += `
+            <div class="mt-4 pt-3 border-t border-dark-border">
+                <button onclick="confirmDeleteSend('${sendId}')"
+                        class="text-xs text-red-400 hover:text-red-300 flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    Delete this send
+                </button>
+            </div>
+        `;
+
         detailsDiv.dataset.loaded = 'true';
     } catch (error) {
         console.error('Failed to load send details:', error);
@@ -635,10 +667,8 @@ async function loadRecentOpens() {
     if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
-        const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc&limit=20`,
-            { headers: await getSupabaseHeaders() }
-        );
+        const url = applyEmailBlocklist(`${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc&limit=20`);
+        const response = await fetch(url, { headers: await getSupabaseHeaders() });
         await throwIfNotOk(response);
         recentOpens = await response.json();
         renderRecentOpens();
@@ -686,10 +716,8 @@ async function loadRecentClicks() {
     if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
 
     try {
-        const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc&limit=20`,
-            { headers: await getSupabaseHeaders() }
-        );
+        const url = applyEmailBlocklist(`${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc&limit=20`);
+        const response = await fetch(url, { headers: await getSupabaseHeaders() });
         await throwIfNotOk(response);
         recentClicks = await response.json();
         renderRecentClicks();
@@ -938,6 +966,7 @@ async function fetchActivityOpens(dateFilter, emailSearch) {
     let url = `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc`;
     if (dateFilter) url += `&opened_at=gte.${dateFilter}`;
     if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
+    url = applyEmailBlocklist(url);
 
     const response = await fetch(url, { headers: await getSupabaseHeaders() });
     await throwIfNotOk(response);
@@ -951,6 +980,7 @@ async function fetchActivityClicks(dateFilter, emailSearch) {
     let url = `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc`;
     if (dateFilter) url += `&clicked_at=gte.${dateFilter}`;
     if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
+    url = applyEmailBlocklist(url);
 
     const response = await fetch(url, { headers: await getSupabaseHeaders() });
     await throwIfNotOk(response);
@@ -1575,3 +1605,118 @@ export async function processNotificationBatches() {
         }
     }
 }
+
+// ============================================
+// Delete Send Functions
+// ============================================
+
+/**
+ * Show confirmation dialog for deleting a send
+ * Fetches counts of associated records before showing modal
+ */
+async function confirmDeleteSend(sendId) {
+    try {
+        const headers = await getSupabaseHeaders();
+        const countHeaders = { ...headers, 'Prefer': 'count=exact' };
+
+        // Fetch counts of associated records
+        const [opensRes, clicksRes, queueRes] = await Promise.all([
+            fetch(`${SUPABASE_URL}/rest/v1/newsletter_opens?send_id=eq.${sendId}&select=id`, { headers: countHeaders }),
+            fetch(`${SUPABASE_URL}/rest/v1/newsletter_clicks?send_id=eq.${sendId}&select=id`, { headers: countHeaders }),
+            fetch(`${SUPABASE_URL}/rest/v1/notification_queue?send_id=eq.${sendId}&select=id`, { headers: countHeaders })
+        ]);
+
+        // Parse counts from content-range header
+        const opens = parseInt(opensRes.headers.get('content-range')?.split('/')[1] || '0');
+        const clicks = parseInt(clicksRes.headers.get('content-range')?.split('/')[1] || '0');
+        const queue = parseInt(queueRes.headers.get('content-range')?.split('/')[1] || '0');
+
+        showDeleteConfirmModal(sendId, { opens, clicks, queue });
+    } catch (error) {
+        console.error('Failed to get delete counts:', error);
+        showToast('Failed to prepare delete confirmation', 'error');
+    }
+}
+
+/**
+ * Display the delete confirmation modal
+ */
+function showDeleteConfirmModal(sendId, counts) {
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
+    modal.id = 'delete-send-modal';
+    modal.innerHTML = `
+        <div class="bg-dark-elevated rounded-lg p-6 max-w-md mx-4 border border-dark-border">
+            <h3 class="text-lg font-medium text-white mb-4">Delete Send?</h3>
+            <p class="text-dark-text text-sm mb-4">This will permanently delete:</p>
+            <ul class="text-sm text-dark-muted mb-6 space-y-1">
+                <li>• 1 send record</li>
+                <li>• ${counts.opens} open records</li>
+                <li>• ${counts.clicks} click records</li>
+                <li>• ${counts.queue} pending notifications</li>
+            </ul>
+            <p class="text-red-400 text-xs mb-4">This action cannot be undone.</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 text-sm text-dark-text hover:text-white">
+                    Cancel
+                </button>
+                <button id="confirmDeleteBtn" onclick="executeDeleteSend('${sendId}')"
+                        class="px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-500">
+                    Delete
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+}
+
+/**
+ * Execute the delete via edge function
+ */
+async function executeDeleteSend(sendId) {
+    const btn = document.getElementById('confirmDeleteBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Deleting...';
+    }
+
+    try {
+        const headers = await getSupabaseHeaders(true);
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/delete-newsletter-send`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ send_id: sendId })
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Delete failed');
+        }
+
+        closeDeleteModal();
+        showToast('Send deleted successfully', 'success');
+        loadSendHistory();
+    } catch (error) {
+        console.error('Delete failed:', error);
+        showToast(`Delete failed: ${error.message}`, 'error');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Delete';
+        }
+    }
+}
+
+/**
+ * Close the delete confirmation modal
+ */
+function closeDeleteModal() {
+    document.getElementById('delete-send-modal')?.remove();
+}
+
+// Expose delete functions globally for onclick handlers
+window.confirmDeleteSend = confirmDeleteSend;
+window.closeDeleteModal = closeDeleteModal;
+window.executeDeleteSend = executeDeleteSend;
+
+// Export for testing
+export { showDeleteConfirmModal, closeDeleteModal, applyEmailBlocklist };

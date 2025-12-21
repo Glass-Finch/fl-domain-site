@@ -10,6 +10,10 @@ import {
     addFilteredIP as addFilteredIPToState,
     removeFilteredIP as removeFilteredIPFromState,
     clearFilteredIPs as clearFilteredIPsFromState,
+    getBlockedEmails,
+    addBlockedEmail as addBlockedEmailToState,
+    removeBlockedEmail as removeBlockedEmailFromState,
+    clearBlockedEmails as clearBlockedEmailsFromState,
     loadPersistedSettings,
     debouncedSaveSettings
 } from './services/state-manager.js';
@@ -163,6 +167,24 @@ export function removeFilteredIP(ip) {
 
 export function clearFilteredIPs() {
     clearFilteredIPsFromState();
+    // Auto-save is triggered by state-manager.js
+}
+
+// Email blocklist functions (for hiding test emails from newsletter stats)
+export { getBlockedEmails };
+
+export function addBlockedEmail(email) {
+    addBlockedEmailToState(email);
+    // Auto-save is triggered by state-manager.js
+}
+
+export function removeBlockedEmail(email) {
+    removeBlockedEmailFromState(email);
+    // Auto-save is triggered by state-manager.js
+}
+
+export function clearBlockedEmails() {
+    clearBlockedEmailsFromState();
     // Auto-save is triggered by state-manager.js
 }
 

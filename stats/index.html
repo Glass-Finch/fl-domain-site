@@ -2241,6 +2241,26 @@ https://www.domesticshelters.org/"></textarea>
                             </div>
                         </div>
 
+                        <!-- Email Blocklist -->
+                        <div class="mt-6 border border-dark-border rounded-lg p-4">
+                            <h4 class="font-medium text-white mb-4">Email Blocklist</h4>
+                            <p class="text-xs text-dark-muted mb-3">Hide specific emails from open/click tracking stats</p>
+
+                            <div class="flex gap-2 mb-3">
+                                <input type="email" id="blockedEmailInput"
+                                       placeholder="email@example.com"
+                                       class="flex-1 bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-white focus:border-brand-purple focus:outline-none">
+                                <button onclick="addBlockedEmailFromInput()"
+                                        class="px-3 py-2 bg-dark-border hover:bg-dark-muted rounded text-sm text-white transition-colors">
+                                    Add
+                                </button>
+                            </div>
+
+                            <div id="blockedEmailsList" class="space-y-1 max-h-32 overflow-y-auto">
+                                <div class="text-xs text-dark-muted">No emails blocked</div>
+                            </div>
+                        </div>
+
                         <!-- Activity Log -->
                         <div class="mt-6 border border-dark-border rounded-lg p-4">
                             <div class="flex items-center justify-between mb-4">
@@ -2707,6 +2727,40 @@ https://www.domesticshelters.org/"></textarea>
                     });
                 };
 
+                // Email blocklist functions (for newsletter stats)
+                window.updateBlockedEmailsList = function() {
+                    const list = document.getElementById('blockedEmailsList');
+                    if (!list) return;
+
+                    const emails = utils.getBlockedEmails();
+
+                    if (emails.length === 0) {
+                        list.innerHTML = '<div class="text-xs text-dark-muted">No emails blocked</div>';
+                    } else {
+                        list.innerHTML = emails.map(email => `
+                            <div class="flex justify-between items-center text-xs py-1">
+                                <span class="text-dark-text">${email}</span>
+                                <button onclick="removeBlockedEmailItem('${email}')" class="text-red-400 hover:text-red-300">✕</button>
+                            </div>
+                        `).join('');
+                    }
+                };
+
+                window.addBlockedEmailFromInput = function() {
+                    const input = document.getElementById('blockedEmailInput');
+                    const email = input.value.trim();
+                    if (email && email.includes('@')) {
+                        utils.addBlockedEmail(email);
+                        input.value = '';
+                        updateBlockedEmailsList();
+                    }
+                };
+
+                window.removeBlockedEmailItem = function(email) {
+                    utils.removeBlockedEmail(email);
+                    updateBlockedEmailsList();
+                };
+
                 // Desktop sidebar collapse toggle
                 window.toggleDesktopSidebar = function() {
                     const sidebar = document.getElementById('sidebar');
@@ -2740,6 +2794,9 @@ https://www.domesticshelters.org/"></textarea>
                 // Load filtered IPs
                 utils.loadFilteredIPs();
                 updateFilteredIPsList();
+
+                // Load blocked emails list
+                updateBlockedEmailsList();
 
                 // Initialize date inputs
                 utils.updateDateInputsForPeriod();

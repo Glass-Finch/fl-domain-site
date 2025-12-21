@@ -974,6 +974,22 @@ BEGIN
 END;
 $$;
 
+-- Atomic deletion of newsletter send and all associated records
+-- Used by delete-newsletter-send edge function for transactional cleanup
+CREATE OR REPLACE FUNCTION delete_newsletter_send(p_send_id UUID)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    -- Delete in dependency order: children first, then parent
+    DELETE FROM notification_queue WHERE send_id = p_send_id;
+    DELETE FROM newsletter_clicks WHERE send_id = p_send_id;
+    DELETE FROM newsletter_opens WHERE send_id = p_send_id;
+    DELETE FROM newsletter_sends WHERE id = p_send_id;
+END;
+$$;
+
 -- Unschedule if exists (safe to run multiple times)
 DO $$
 BEGIN

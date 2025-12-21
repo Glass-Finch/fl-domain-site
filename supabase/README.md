@@ -232,7 +232,8 @@ All tables have RLS enabled with a 5-tier access model:
 
 | Tier | Access | Tables |
 |------|--------|--------|
-| **1** | Public read | newsletter_subscribers, newsletter_sends, newsletter_opens, newsletter_clicks, notification_queue |
+| **1a** | Public read, authenticated write | newsletter_subscribers, newsletter_sends (dashboard management) |
+| **1b** | Public read, edge function write | newsletter_opens, newsletter_clicks, notification_queue (tracking via service role) |
 | **2** | Public read, anon insert/update | visitor_sessions, click_events |
 | **3** | Anon read (filtered), authenticated all | seahawks_posts (visible=true), blog_posts, quotes (active=true) |
 | **4** | Public read, authenticated write | seahawks_posts_history, seahawks_memory, blog_comments, quote_settings, newsletter_summaries, scraping_jobs, page_views, visitor_log_events, visitor_log_snapshots, quote_rotation_history, author_name_mappings, data_source_updates |
