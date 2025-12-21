@@ -3,171 +3,221 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Loading overlay - shown immediately, hidden after routing -->
-    <style>
-        #loading-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: #000;
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        #loading-overlay.hidden {
-            display: none;
-        }
-        .spinner {
-            width: 40px;
-            height: 40px;
-            border: 3px solid #333;
-            border-top-color: #666;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-    </style>
-    <script>
-        // Set title BEFORE the title element - this sets document.title immediately
-        // when the browser first sees it, before any rendering occurs
-        (function() {
-            var hostname = window.location.hostname.toLowerCase();
-            var title = hostname === 'catmoodyisabusive.com'
-                ? 'The Cat Moody Experience'
-                : 'Letters from a Ghost | C.H.A.O.S. for Survival';
-            document.title = title;
-            // Store for later use by loadSEOData
-            window.__PAGE_TITLE__ = title;
-        })();
-    </script>
-    <title>Letters from a Ghost | C.H.A.O.S. for Survival</title>
+    <title>Frank Lisk | Artist & Electrician</title>
 
-    <!-- SEO Meta Tags - Dynamically loaded -->
-    <meta name="description" id="meta-description" content="">
-    <meta name="keywords" id="meta-keywords" content="">
-    <meta name="author" id="meta-author" content="">
-    <link rel="canonical" id="canonical-url" href="">
-    
-    <!-- Open Graph Tags - Dynamically loaded -->
-    <meta property="og:title" id="og-title" content="">
-    <meta property="og:description" id="og-description" content="">
-    <meta property="og:type" id="og-type" content="">
-    <meta property="og:url" id="og-url" content="">
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Frank Lisk - Artist, electrician, drummer, and creative professional from Cedar Rapids, Iowa. Illuminating creativity through line, light, and wire.">
+    <meta name="keywords" content="Frank Lisk, Franklin Lisk, artist, electrician, Cedar Rapids, Iowa, drummer, creative professional">
+    <meta name="author" content="Frank Lisk">
+    <link rel="canonical" href="https://franklisk.com">
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Frank Lisk | Artist & Electrician">
+    <meta property="og:description" content="Illuminating creativity through line, light, and wire.">
+    <meta property="og:type" content="profile">
+    <meta property="og:url" content="https://franklisk.com">
     <meta property="og:site_name" content="FrankLisk.com">
-    
-    <!-- Twitter Card Tags - Dynamically loaded -->
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" id="twitter-title" content="">
-    <meta name="twitter:description" id="twitter-description" content="">
-    
-    <!-- Additional SEO Tags -->
-    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
-    <meta name="googlebot" content="index, follow">
-    <meta name="geo.region" content="US-IA">
-    <meta name="geo.placename" content="Cedar Rapids, Iowa">
-    <meta name="ICBM" content="41.9778, -91.6656">
-    
-    <!-- Structured Data - Multiple schemas -->
-    <script type="application/ld+json" id="person-schema"></script>
-    <script type="application/ld+json" id="business-schema"></script>
-    <script type="application/ld+json" id="faq-schema"></script>
-    
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Oooh+Baby&family=Special+Elite&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        'pink-primary': '#FF4E8A',
-                        'pink-gradient-end': '#E91E63',
-                        'blue-secondary': '#516CF1',
-                        'blue-gradient-start': '#5F7BF1',
-                        'blue-gradient-end': '#8D4FF1'
+                        'forest': {
+                            900: '#0f2918',
+                            800: '#1a3a1a',
+                            700: '#23613d',
+                            600: '#2d7a4d',
+                        },
+                        'terracotta': {
+                            DEFAULT: '#b4673c',
+                            light: '#c19c41',
+                            dark: '#9e4f33',
+                        },
+                        'sand': {
+                            DEFAULT: '#D5C994',
+                            light: '#e8dfc0',
+                        }
                     },
                     fontFamily: {
-                        'sans': ['Poppins', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif']
+                        'sans': ['Outfit', 'system-ui', 'sans-serif'],
                     }
                 }
             }
         }
     </script>
-    <link rel="stylesheet" href="styles.css">
-    <script src="config.js"></script>
-    <script src="seo-config.js"></script>
-    <script type="module" src="js/device-override.js"></script>
-    <script type="module" src="analytics.js"></script>
-    <script type="module" src="banner-quotes.js"></script>
-    <script type="module" src="js/conditional-iframe.js"></script>
-</head>
-<body class="bg-gradient-to-br from-blue-gradient-start to-blue-gradient-end text-white h-screen flex flex-col overflow-hidden font-sans">
-    <!-- Loading overlay - covers everything until routing is complete -->
-    <div id="loading-overlay">
-        <div class="spinner"></div>
-    </div>
 
-    <header class="banner-header mushroom-bg py-1 px-2 sm:pl-4 sm:pr-0 shadow-xl fixed top-0 left-0 right-0 w-full z-50">
-        <div class="h-full flex items-center justify-center relative z-10 min-w-0">
-            <div class="disclaimer-backdrop px-2 sm:px-3 py-1 flex-shrink min-w-0 overflow-hidden">
-                <!-- Quote will be loaded here by banner-quotes.js -->
-                <span class="text-white text-xs">Loading...</span>
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="portfolio.css">
+
+    <!-- Analytics -->
+    <script type="module" src="/analytics.js"></script>
+</head>
+<body class="bg-forest-900 text-white font-body antialiased overflow-x-hidden">
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 right-0 z-50 p-4 sm:p-6">
+        <button id="menu-toggle"
+                class="group relative w-12 h-12 flex flex-col items-center justify-center gap-1.5
+                       transition-all duration-300"
+                aria-label="Toggle menu">
+            <span class="menu-line w-5 h-0.5 bg-white/90 rounded-full transition-all duration-300"></span>
+            <span class="menu-line w-5 h-0.5 bg-white/90 rounded-full transition-all duration-300"></span>
+            <span class="menu-line w-4 h-0.5 bg-white/90 rounded-full transition-all duration-300 ml-1"></span>
+        </button>
+    </nav>
+
+    <!-- Menu Drawer -->
+    <div id="menu-drawer"
+         class="fixed inset-y-0 right-0 w-full sm:w-80 z-40
+                bg-forest-900/95 backdrop-blur-md border-l border-white/5
+                transform translate-x-full transition-transform duration-500 ease-out">
+        <div class="h-full flex flex-col justify-center px-8 sm:px-12">
+            <div class="space-y-1">
+                <a href="#about" class="nav-link block py-4 text-3xl sm:text-4xl font-light text-white/80 hover:text-white hover:translate-x-2 transition-all duration-300">
+                    About
+                </a>
+                <a href="#contact" class="nav-link block py-4 text-3xl sm:text-4xl font-light text-white/80 hover:text-white hover:translate-x-2 transition-all duration-300">
+                    Contact
+                </a>
+                <a href="#social" class="nav-link block py-4 text-3xl sm:text-4xl font-light text-white/80 hover:text-white hover:translate-x-2 transition-all duration-300">
+                    Social
+                </a>
+                <a href="/blog" id="blog-link" class="nav-link block py-4 text-3xl sm:text-4xl font-light text-terracotta-light hover:text-terracotta hover:translate-x-2 transition-all duration-300">
+                    Blog
+                </a>
+            </div>
+            <div class="mt-12 pt-8 border-t border-white/10">
+                <p class="text-sm text-white/40">Cedar Rapids, Iowa</p>
             </div>
         </div>
-    </header>
+    </div>
 
-    <main class="flex-1 overflow-hidden" style="padding-top: 7.5vh;">
-        <iframe id="embedded-content" src="" frameborder="0" allowfullscreen 
-                class="w-full h-full border-0 display-block"></iframe>
-    </main>
-    
-    <script type="module">
-        // Load configuration and SEO data
-        import { initConditionalIframe } from './js/conditional-iframe.js';
+    <!-- Menu Overlay -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 bg-black/60 opacity-0 pointer-events-none transition-opacity duration-500"></div>
 
-        document.addEventListener('DOMContentLoaded', async function() {
-            // Initialize conditional iframe (sets URL based on device)
-            await initConditionalIframe('embedded-content');
+    <!-- Hero Section - 6 Layer Structure -->
+    <section id="hero" class="relative min-h-screen overflow-hidden">
 
-            // Load SEO data from SEO config
-            loadSEOData();
-        });
-        
-        function loadSEOData() {
-            const seo = SEO_CONFIG.seo;
+        <!-- Layer 1: CSS Gradient Background -->
+        <div class="hero-gradient"></div>
 
-            // Use the title set by the inline script in <head>
-            const domainTitle = window.__PAGE_TITLE__ || 'Letters from a Ghost | C.H.A.O.S. for Survival';
+        <!-- Layer 2: Sun -->
+        <div class="hero-sun">
+            <img src="/assets/images/sun.png"
+                 alt=""
+                 loading="eager">
+        </div>
 
-            // Reinforce document.title (in case anything else changed it)
-            document.title = domainTitle;
+        <!-- Layer 3: Clouds/Mountains -->
+        <div class="hero-clouds">
+            <img src="/assets/images/mountain_clouds.svg"
+                 alt=""
+                 loading="eager">
+        </div>
 
-            document.getElementById('meta-description').setAttribute('content', seo.description);
-            document.getElementById('meta-keywords').setAttribute('content', seo.keywords.join(', '));
-            document.getElementById('meta-author').setAttribute('content', SEO_CONFIG.primaryName);
-            document.getElementById('canonical-url').setAttribute('href', seo.canonicalUrl);
+        <!-- Layer 4: Hills -->
+        <div class="hero-hills">
+            <img src="/assets/images/hills.svg"
+                 alt=""
+                 loading="eager">
+        </div>
 
-            // Update Open Graph tags
-            document.getElementById('og-title').setAttribute('content', domainTitle);
-            document.getElementById('og-description').setAttribute('content', seo.description);
-            document.getElementById('og-type').setAttribute('content', seo.ogType);
-            document.getElementById('og-url').setAttribute('content', seo.canonicalUrl);
+        <!-- Layer 5: Portrait -->
+        <div class="hero-portrait">
+            <img src="/assets/images/frank-portrait-transparent.svg"
+                 alt="Frank Lisk - Illustrated portrait"
+                 loading="eager">
+        </div>
 
-            // Update Twitter tags
-            document.getElementById('twitter-title').setAttribute('content', domainTitle);
-            document.getElementById('twitter-description').setAttribute('content', seo.description);
+        <!-- Layer 5.5: Orange gradient overlay -->
+        <div class="hero-overlay"></div>
 
-            // Load structured data
-            document.getElementById('person-schema').textContent = JSON.stringify(seo.personSchema);
-            document.getElementById('business-schema').textContent = JSON.stringify(seo.businessSchema);
-            document.getElementById('faq-schema').textContent = JSON.stringify(seo.faqSchema);
-        }
-    </script>
+        <!-- Content Layer -->
+        <div class="hero-content w-full px-6">
+            <div class="max-w-4xl mx-auto text-center">
+                <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-medium leading-tight tracking-tight text-white">
+                    I'm Frank Lisk,<br>
+                    <span class="text-sand-light">Artist & Electrician.</span>
+                </h1>
+                <p class="mt-4 sm:mt-6 text-base sm:text-lg md:text-xl font-light text-white/80">
+                    Illuminating creativity through line, light, and wire.
+                </p>
+                <button class="cta-btn mt-4 px-6 py-2.5
+                               bg-sand hover:bg-sand-light
+                               text-forest-900 text-sm sm:text-base font-medium tracking-wide
+                               rounded-full
+                               transition-all duration-300 hover:shadow-lg hover:shadow-black/20
+                               transform hover:-translate-y-0.5">
+                    Explore Projects
+                </button>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="relative py-24 sm:py-32 bg-terracotta">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <span class="inline-block mb-4 text-xs font-body font-medium tracking-[0.2em] uppercase text-white/60">
+                About
+            </span>
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-display font-light text-white mb-8">
+                The Work
+            </h2>
+            <p class="text-lg sm:text-xl text-white/50 font-display italic">
+                Coming soon
+            </p>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="relative py-24 sm:py-32 bg-terracotta-dark">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <span class="inline-block mb-4 text-xs font-body font-medium tracking-[0.2em] uppercase text-white/60">
+                Contact
+            </span>
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-display font-light text-white mb-8">
+                Get in Touch
+            </h2>
+            <p class="text-lg sm:text-xl text-white/50 font-display italic">
+                Coming soon
+            </p>
+        </div>
+    </section>
+
+    <!-- Social Section -->
+    <section id="social" class="relative py-24 sm:py-32 bg-terracotta">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <span class="inline-block mb-4 text-xs font-body font-medium tracking-[0.2em] uppercase text-white/60">
+                Social
+            </span>
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-display font-light text-white mb-8">
+                Follow Along
+            </h2>
+            <p class="text-lg sm:text-xl text-white/50 font-display italic">
+                Coming soon
+            </p>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-8 bg-terracotta-dark border-t border-white/10">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <p class="text-sm text-white/30 font-body">
+                Cedar Rapids, Iowa
+            </p>
+        </div>
+    </footer>
+
+    <!-- Portfolio JavaScript -->
+    <script type="module" src="portfolio.js"></script>
 </body>
 </html>

@@ -1,0 +1,325 @@
+/**
+ * Portfolio CSS - Custom styles for Frank Lisk portfolio
+ *
+ * Uses 6-layer hero structure (back to front):
+ * - Layer 0 (z-0): CSS gradient background (green → orange)
+ * - Layer 1 (z-1): sun.png - orange sun circle
+ * - Layer 2 (z-2): mountain_clouds.svg - cream clouds and mountain outline
+ * - Layer 3 (z-3): hills.svg - green rolling hills
+ * - Layer 4 (z-4): frank-portrait-transparent.svg - illustrated portrait
+ * - Layer 5 (z-5): Text content overlay
+ */
+
+/* ========================================
+   Hero Section - 6-Layer Structure
+   ======================================== */
+
+#hero {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh; /* Dynamic viewport height for mobile */
+}
+
+/* Layer 1: CSS Gradient Background - colors from mockup */
+.hero-gradient {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(to bottom,
+        #1B5E3B 0%,      /* green at top */
+        #A5542E 40%      /* orange starts at 40% */
+    );
+}
+
+/* Layer 2: Sun - bottom-aligned behind head */
+.hero-sun {
+    position: absolute;
+    z-index: 1;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120vw;
+    max-width: none;
+    pointer-events: none;
+}
+
+.hero-sun img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Layer 3: Clouds/Mountains */
+.hero-clouds {
+    position: absolute;
+    z-index: 2;
+    bottom: 15%;
+    left: 0;
+    right: 0;
+    width: 100%;
+    pointer-events: none;
+}
+
+.hero-clouds img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Layer 4: Hills */
+.hero-hills {
+    position: absolute;
+    z-index: 3;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    pointer-events: none;
+}
+
+.hero-hills img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Layer 5: Portrait - THE CENTRAL FOCUS, bottom-aligned */
+.hero-portrait {
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 119vw;
+    max-width: none;
+    pointer-events: none;
+}
+
+.hero-portrait img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 20px 40px rgba(15, 41, 24, 0.4));
+}
+
+/* Layer 5.5: Orange gradient overlay at bottom */
+.hero-overlay {
+    position: absolute;
+    z-index: 4;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 30%;
+    background: linear-gradient(to bottom,
+        transparent 0%,
+        rgba(165, 84, 46, 0.9) 100%
+    );
+    pointer-events: none;
+}
+
+/* Layer 6: Content */
+.hero-content {
+    position: absolute;
+    bottom: 4%;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    text-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.5),
+        0 4px 12px rgba(0, 0, 0, 0.3),
+        0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.hero-content * {
+    position: relative;
+    z-index: 5;
+}
+
+/* Responsive breakpoints - TODO after desktop sizing is finalized */
+
+/* ========================================
+   Menu Drawer Animation
+   ======================================== */
+
+#menu-drawer {
+    will-change: transform;
+}
+
+#menu-drawer.open {
+    transform: translateX(0);
+}
+
+#menu-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Hamburger menu animation to X */
+#menu-toggle.active .menu-line:nth-child(1) {
+    transform: rotate(45deg) translate(4px, 4px);
+}
+
+#menu-toggle.active .menu-line:nth-child(2) {
+    opacity: 0;
+    transform: translateX(10px);
+}
+
+#menu-toggle.active .menu-line:nth-child(3) {
+    width: 1.25rem;
+    margin-left: 0;
+    transform: rotate(-45deg) translate(4px, -4px);
+}
+
+/* Nav link hover effect */
+.nav-link {
+    position: relative;
+    display: inline-block;
+}
+
+.nav-link::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0.75rem;
+    width: 0;
+    height: 1px;
+    background: currentColor;
+    transition: width 0.3s ease;
+}
+
+.nav-link:hover::after {
+    width: 100%;
+}
+
+/* ========================================
+   Blog Link Visibility (Frank Only)
+   ======================================== */
+
+#blog-link {
+    display: none;
+}
+
+#blog-link.visible {
+    display: block;
+}
+
+/* ========================================
+   CTA Button Enhancement
+   ======================================== */
+
+.cta-btn {
+    position: relative;
+    overflow: hidden;
+}
+
+.cta-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to right,
+        transparent,
+        rgba(255, 255, 255, 0.1),
+        transparent
+    );
+    transform: translateX(-100%);
+    transition: transform 0.6s ease;
+}
+
+.cta-btn:hover::before {
+    transform: translateX(100%);
+}
+
+/* ========================================
+   Section Transitions
+   ======================================== */
+
+section {
+    scroll-margin-top: 2rem;
+}
+
+/* Subtle section divider */
+section:not(#hero)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 1px;
+    background: linear-gradient(
+        to right,
+        transparent,
+        rgba(255, 255, 255, 0.1),
+        transparent
+    );
+}
+
+/* ========================================
+   Scroll Indicator Animation
+   ======================================== */
+
+@keyframes bounce {
+    0%, 100% {
+        transform: translateY(0) translateX(-50%);
+        animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+    }
+    50% {
+        transform: translateY(-25%) translateX(-50%);
+        animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+    }
+}
+
+/* ========================================
+   Responsive Adjustments
+   ======================================== */
+
+/* Mobile adjustments - TODO after desktop is finalized */
+/* @media (max-width: 639px) { } */
+
+/* Ensure no horizontal scroll */
+html, body {
+    overflow-x: hidden;
+    max-width: 100vw;
+}
+
+/* ========================================
+   Loading State
+   ======================================== */
+
+.hero-portrait img {
+    opacity: 0;
+    animation: fadeIn 0.8s ease forwards;
+    animation-delay: 0.3s;
+}
+
+@keyframes fadeIn {
+    to {
+        opacity: 1;
+    }
+}
+
+/* ========================================
+   Print Styles
+   ======================================== */
+
+@media print {
+    .hero-layer,
+    .hero-portrait,
+    #menu-toggle,
+    #menu-drawer,
+    #menu-overlay {
+        display: none;
+    }
+
+    #hero {
+        min-height: auto;
+        padding: 2rem;
+        background: #fff;
+        color: #000;
+    }
+
+    .hero-content {
+        text-shadow: none;
+    }
+}

@@ -8,9 +8,17 @@
 
     <url>
         <loc>https://franklisk.com/</loc>
-        <lastmod>2025-09-09</lastmod>
+        <lastmod>2025-12-21</lastmod>
         <changefreq>monthly</changefreq>
         <priority>1.0</priority>
+    </url>
+
+    <!-- Blog section (moved from root) -->
+    <url>
+        <loc>https://franklisk.com/blog</loc>
+        <lastmod>2025-12-21</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.9</priority>
     </url>
 
     <!-- Alternate domain (if configured) -->
