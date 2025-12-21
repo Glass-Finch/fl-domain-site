@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS visitor_sessions (
   is_returning_visitor BOOLEAN DEFAULT FALSE,
   connection_label TEXT CHECK (connection_label IN ('home', 'work', 'mobile')),
   device_label TEXT,
+  is_simulated BOOLEAN DEFAULT false,
   session_start TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   session_end TIMESTAMP WITH TIME ZONE,
   total_time_seconds INTEGER DEFAULT 0,
@@ -103,18 +104,19 @@ CREATE INDEX IF NOT EXISTS idx_visitor_log_events_timestamp ON visitor_log_event
 -- ESCAPE FUND TABLE
 -- ============================================================================
 
--- Escape Fund Tracker
+-- Escape Fund Tracker (singleton pattern - only one row allowed)
 CREATE TABLE IF NOT EXISTS escape_fund (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   total_amount INTEGER DEFAULT 23800,
   cat_contribution INTEGER DEFAULT 3800,
   last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  last_cat_session_id UUID
+  last_cat_session_id UUID,
+  singleton_key INT DEFAULT 1 CHECK (singleton_key = 1) UNIQUE
 );
 
 -- Initialize escape fund if empty
-INSERT INTO escape_fund (total_amount, cat_contribution)
-SELECT 23800, 3800
+INSERT INTO escape_fund (total_amount, cat_contribution, singleton_key)
+SELECT 23800, 3800, 1
 WHERE NOT EXISTS (SELECT 1 FROM escape_fund);
 
 -- ============================================================================

@@ -60,12 +60,106 @@ describe('Escape Fund Table', () => {
     });
 });
 
+describe('Historical Fund Calculation', () => {
+    it('calculates different amounts for each historical visit', async () => {
+        // Get current fund values
+        const { data: fundData } = await supabase
+            .from('escape_fund')
+            .select('total_amount, cat_contribution')
+            .order('last_updated', { ascending: false })
+            .limit(1);
+
+        const currentTotal = fundData[0].total_amount;
+        const currentCat = fundData[0].cat_contribution;
+
+        // Get Cat visits (excluding simulated - #278)
+        const { data: visits } = await supabase
+            .from('visitor_sessions')
+            .select('session_id, created_at')
+            .eq('device_label', 'Cat')
+            .or('is_simulated.is.null,is_simulated.eq.false')
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+        if (visits.length < 2) {
+            console.log('Need at least 2 Cat visits to test historical calculation');
+            return;
+        }
+
+        // For each visit, calculate what the fund value should have been
+        const historicalValues = [];
+        for (let i = 0; i < visits.length; i++) {
+            const visitTime = visits[i].created_at;
+
+            // Count visits after this one (excluding simulated - #278)
+            const { count: visitsAfter } = await supabase
+                .from('visitor_sessions')
+                .select('session_id', { count: 'exact', head: true })
+                .eq('device_label', 'Cat')
+                .or('is_simulated.is.null,is_simulated.eq.false')
+                .gt('created_at', visitTime);
+
+            const historicalTotal = currentTotal - ((visitsAfter || 0) * 100);
+            historicalValues.push(historicalTotal);
+        }
+
+        // Verify values differ (each should be $100 less than previous)
+        for (let i = 1; i < historicalValues.length; i++) {
+            expect(historicalValues[i]).toBeLessThan(historicalValues[i - 1]);
+            expect(historicalValues[i - 1] - historicalValues[i]).toBe(100);
+        }
+
+        console.log(`Historical values verified: ${historicalValues.map(v => '$' + v.toLocaleString()).join(' → ')}`);
+    });
+});
+
+describe('Simulated Session Exclusion (#278)', () => {
+    it('excludes is_simulated=true sessions from Cat visit queries', async () => {
+        // Get count WITH simulated sessions
+        const { count: totalCount } = await supabase
+            .from('visitor_sessions')
+            .select('session_id', { count: 'exact', head: true })
+            .eq('device_label', 'Cat');
+
+        // Get count WITHOUT simulated sessions (the filter we use in production)
+        const { count: realCount } = await supabase
+            .from('visitor_sessions')
+            .select('session_id', { count: 'exact', head: true })
+            .eq('device_label', 'Cat')
+            .or('is_simulated.is.null,is_simulated.eq.false');
+
+        // Real count should be <= total count
+        expect(realCount).toBeLessThanOrEqual(totalCount);
+
+        const simulatedCount = totalCount - realCount;
+        console.log(`Cat sessions: ${realCount} real, ${simulatedCount} simulated, ${totalCount} total`);
+    });
+
+    it('filter handles NULL is_simulated values (pre-migration data)', async () => {
+        // The filter must include NULL values since existing data won't have is_simulated set
+        const { data, error } = await supabase
+            .from('visitor_sessions')
+            .select('session_id, is_simulated')
+            .eq('device_label', 'Cat')
+            .or('is_simulated.is.null,is_simulated.eq.false')
+            .limit(5);
+
+        expect(error).toBeNull();
+
+        // All returned sessions should have is_simulated = null or false
+        for (const session of data) {
+            expect(session.is_simulated).not.toBe(true);
+        }
+    });
+});
+
 describe('Cat Visit Tracking', () => {
-    it('can query visitor_sessions for Cat device', async () => {
+    it('can query visitor_sessions for Cat device (excluding simulated)', async () => {
         const { data, error } = await supabase
             .from('visitor_sessions')
             .select('session_id, created_at, device_label')
             .eq('device_label', 'Cat')
+            .or('is_simulated.is.null,is_simulated.eq.false')
             .order('created_at', { ascending: false })
             .limit(5);
 
@@ -80,7 +174,7 @@ describe('Cat Visit Tracking', () => {
         }
     });
 
-    it('can count Cat visits after a given timestamp', async () => {
+    it('can count Cat visits after a given timestamp (excluding simulated)', async () => {
         // This query is used in fetchFundValuesAtTime() to calculate historical values
         const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -88,6 +182,7 @@ describe('Cat Visit Tracking', () => {
             .from('visitor_sessions')
             .select('session_id', { count: 'exact', head: true })
             .eq('device_label', 'Cat')
+            .or('is_simulated.is.null,is_simulated.eq.false')
             .gt('created_at', oneWeekAgo);
 
         expect(error).toBeNull();

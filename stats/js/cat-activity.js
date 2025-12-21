@@ -49,11 +49,12 @@ async function loadCurrentValues() {
  * Fetch and display Cat's visit history
  */
 async function loadVisitHistory() {
-    // Query visitor_sessions for Cat's visits
+    // Query visitor_sessions for Cat's visits (exclude simulated - #278)
     const { data: sessions, error } = await state.supabase
         .from('visitor_sessions')
         .select('session_id, created_at, device_label')
         .eq('device_label', 'Cat')
+        .or('is_simulated.is.null,is_simulated.eq.false')
         .order('created_at', { ascending: false })
         .limit(10);
 
@@ -134,11 +135,12 @@ async function fetchFundValuesAtTime(timestamp, row) {
 
     const currentFund = fundData[0];
 
-    // Count how many Cat visits occurred after this timestamp
-    const { data: laterVisits, error: visitsError } = await state.supabase
+    // Count how many Cat visits occurred after this timestamp (exclude simulated - #278)
+    const { count: visitsAfter, error: visitsError } = await state.supabase
         .from('visitor_sessions')
         .select('session_id', { count: 'exact', head: true })
         .eq('device_label', 'Cat')
+        .or('is_simulated.is.null,is_simulated.eq.false')
         .gt('created_at', timestamp.toISOString());
 
     if (visitsError) {
@@ -147,12 +149,10 @@ async function fetchFundValuesAtTime(timestamp, row) {
         return;
     }
 
-    const visitsAfter = laterVisits || 0;
-
     // Calculate approximate values at this visit time
     // Each Cat visit adds $100 to both totals
-    const approximateTotal = currentFund.total_amount - (visitsAfter * 100);
-    const approximateCat = currentFund.cat_contribution - (visitsAfter * 100);
+    const approximateTotal = currentFund.total_amount - ((visitsAfter || 0) * 100);
+    const approximateCat = currentFund.cat_contribution - ((visitsAfter || 0) * 100);
 
     // Update the row with calculated values
     const cells = row.querySelectorAll('td');

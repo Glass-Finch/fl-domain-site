@@ -64,8 +64,14 @@ When you do more than what was asked, you are:
 
 ### NEVER Commit Without Explicit Approval
 
+**THIS IS A RECURRING PROBLEM. READ THIS CAREFULLY.**
+
 - **All git operations (commit, push, merge, PR) require my explicit approval first.**
 - **Show changes, wait for "yes", then commit.** Never assume approval.
+- **The workflow is: show diff → ask "Ready to commit?" → wait for user to say "yes" → only then commit.**
+- **"Let me commit" or "Now I'll commit" is NOT getting approval. You must ASK and WAIT.**
+- **Do NOT batch commit + push. Get approval for commit first. Then get approval for push.**
+- **If you commit without approval, you are bypassing code review. This destroys trust.**
 
 ### Never Claim Something Doesn't Exist Without Checking
 
