@@ -1106,24 +1106,19 @@ ALTER TABLE newsletter_opens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE newsletter_clicks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_queue ENABLE ROW LEVEL SECURITY;
 
--- Authenticated users can read newsletter tables (for dashboard)
-CREATE POLICY "auth_select" ON newsletter_subscribers
-  FOR SELECT TO authenticated
-  USING (true);
-CREATE POLICY "auth_select" ON newsletter_sends
-  FOR SELECT TO authenticated
-  USING (true);
-CREATE POLICY "auth_select" ON newsletter_opens
-  FOR SELECT TO authenticated
-  USING (true);
-CREATE POLICY "auth_select" ON newsletter_clicks
-  FOR SELECT TO authenticated
-  USING (true);
-CREATE POLICY "auth_select" ON notification_queue
-  FOR SELECT TO authenticated
-  USING (true);
+-- Public read for newsletter tables (dashboard uses anon key)
+CREATE POLICY "public_read" ON newsletter_subscribers
+  FOR SELECT USING (true);
+CREATE POLICY "public_read" ON newsletter_sends
+  FOR SELECT USING (true);
+CREATE POLICY "public_read" ON newsletter_opens
+  FOR SELECT USING (true);
+CREATE POLICY "public_read" ON newsletter_clicks
+  FOR SELECT USING (true);
+CREATE POLICY "public_read" ON notification_queue
+  FOR SELECT USING (true);
 
--- TIER 2: Analytics (anon insert + authenticated read)
+-- TIER 2: Analytics (anon insert/update/read)
 ALTER TABLE visitor_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE click_events ENABLE ROW LEVEL SECURITY;
 
@@ -1134,16 +1129,14 @@ CREATE POLICY "Anon update sessions" ON visitor_sessions
   FOR UPDATE TO anon
   USING (true)
   WITH CHECK (true);
-CREATE POLICY "Authenticated read sessions" ON visitor_sessions
-  FOR SELECT TO authenticated
-  USING (true);
+CREATE POLICY "public_read" ON visitor_sessions
+  FOR SELECT USING (true);
 
 CREATE POLICY "Anon insert clicks" ON click_events
   FOR INSERT TO anon
   WITH CHECK (true);
-CREATE POLICY "Authenticated read clicks" ON click_events
-  FOR SELECT TO authenticated
-  USING (true);
+CREATE POLICY "public_read" ON click_events
+  FOR SELECT USING (true);
 
 -- TIER 3: Public content (anon read, authenticated write)
 ALTER TABLE seahawks_posts ENABLE ROW LEVEL SECURITY;
