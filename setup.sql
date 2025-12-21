@@ -1217,6 +1217,8 @@ CREATE POLICY "anon_update" ON seahawks_comments
   FOR UPDATE TO anon
   USING (true)
   WITH CHECK (true);
+CREATE POLICY "Public read comments" ON seahawks_comments
+  FOR SELECT USING (true);
 CREATE POLICY "auth_select" ON seahawks_comments
   FOR SELECT TO authenticated
   USING (true);
@@ -1242,3 +1244,52 @@ CREATE POLICY "Public read settings" ON app_settings
   FOR SELECT USING (true);
 CREATE POLICY "Auth manage settings" ON app_settings
   FOR ALL USING (auth.role() = 'authenticated');
+
+-- TIER 4: Additional tables (public READ, auth WRITE)
+ALTER TABLE page_views ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read page views" ON page_views
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage page views" ON page_views
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+ALTER TABLE visitor_log_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read visitor log events" ON visitor_log_events
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage visitor log events" ON visitor_log_events
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+ALTER TABLE visitor_log_snapshots ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read visitor log snapshots" ON visitor_log_snapshots
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage visitor log snapshots" ON visitor_log_snapshots
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+ALTER TABLE quote_rotation_history ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read quote rotation history" ON quote_rotation_history
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage quote rotation history" ON quote_rotation_history
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+ALTER TABLE author_name_mappings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read author name mappings" ON author_name_mappings
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage author name mappings" ON author_name_mappings
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+ALTER TABLE data_source_updates ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read data source updates" ON data_source_updates
+  FOR SELECT USING (true);
+CREATE POLICY "Auth manage data source updates" ON data_source_updates
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);

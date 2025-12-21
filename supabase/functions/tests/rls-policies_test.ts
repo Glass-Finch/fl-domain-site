@@ -258,6 +258,12 @@ Deno.test("RLS: TIER 4 - Supporting tables", async (t) => {
     "blog_comments",
     "quote_settings",
     "newsletter_summaries",
+    "page_views",
+    "visitor_log_events",
+    "visitor_log_snapshots",
+    "quote_rotation_history",
+    "author_name_mappings",
+    "data_source_updates",
   ]
 
   for (const table of readableTables) {
@@ -314,17 +320,15 @@ Deno.test("RLS: TIER 5 - Interactive features", async (t) => {
     assert(error === null || error.code !== "42501", "Insert should not be blocked by RLS")
   })
 
-  await t.step("anon CANNOT read seahawks_comments", async () => {
+  await t.step("anon CAN read seahawks_comments", async () => {
     const { data, error } = await supabase
       .from("seahawks_comments")
-      .select("*")
+      .select("id, name, message")
       .limit(1)
 
-    // No SELECT policy for anon - should get empty or error
-    assert(
-      error !== null || (data !== null && data.length === 0),
-      "Anon should not be able to read comments"
-    )
+    // Public read policy allows anon to read comments
+    assertEquals(error, null, `Read failed: ${error?.message}`)
+    assertExists(data, "Should return data array")
   })
 
   await t.step("anon CAN update seahawks_comments (soft delete)", async () => {
