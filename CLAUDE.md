@@ -708,12 +708,11 @@ Migrate edge function tests from Vitest (Node) to Deno test runner for consisten
 | `rotate-daily-quote_test.ts` | ✅ Exists |
 | `track-open_test.ts` | ✅ Exists |
 
-### In Progress (uncommitted in `tests/supabase/`)
+### Completed (Vitest tests refactored - #211, #212, #228)
 
-**Modified (need review):**
-- `email-utils.test.js`
-- `process-notification-batches.test.js`
-- `send-newsletter.test.js`
+- `tests/supabase/email-utils.test.js`
+- `tests/supabase/process-notification-batches.test.js`
+- `tests/supabase/send-newsletter.test.js`
 
 ### Functions Needing Deno Tests
 
