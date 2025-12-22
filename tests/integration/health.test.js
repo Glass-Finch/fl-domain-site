@@ -6,7 +6,7 @@
  *
  * Run with: npm run test:integration
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { supabase, env, hoursAgo, daysAgo } from './setup.js';
 
 describe('Supabase Connection', () => {
@@ -252,6 +252,40 @@ describe('Memory System Health', () => {
 });
 
 describe('Escape Fund Health', () => {
+    // Track original state for cleanup (#317)
+    let originalEscapeFundSettings = null;
+    let settingExisted = false;
+
+    beforeAll(async () => {
+        const { data } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'escape_fund_settings')
+            .maybeSingle();
+
+        settingExisted = !!data;
+        originalEscapeFundSettings = data?.setting_value || null;
+    });
+
+    afterAll(async () => {
+        // Restore original state
+        if (!settingExisted && originalEscapeFundSettings === null) {
+            // Setting didn't exist before - delete it if test created it
+            await supabase
+                .from('app_settings')
+                .delete()
+                .eq('setting_key', 'escape_fund_settings');
+        } else if (originalEscapeFundSettings !== null) {
+            // Restore original value
+            await supabase
+                .from('app_settings')
+                .upsert({
+                    setting_key: 'escape_fund_settings',
+                    setting_value: originalEscapeFundSettings
+                }, { onConflict: 'setting_key' });
+        }
+    });
+
     it('escape_fund table exists and has data', async () => {
         const { data, error } = await supabase
             .from('escape_fund')
