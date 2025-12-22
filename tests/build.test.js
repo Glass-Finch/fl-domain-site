@@ -11,46 +11,37 @@ import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { parsePortfolioConfig, generateDomainRoutingScript, extractDomainRoutes, build } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, extractDomainRoutes, generatePortfolioConfigJS } from '../build.js';
+import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.join(__dirname, '..');
 
-describe('parsePortfolioConfig', () => {
+describe('extractSeoFromConfig', () => {
     test('extracts SEO title from config', () => {
-        const configContent = fs.readFileSync(path.join(ROOT, 'portfolio-config.js'), 'utf8');
-        const seo = parsePortfolioConfig(configContent);
-
+        const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
         expect(seo.title).toBe('Frank Lisk | Electrician & Artist | Cedar Rapids, Iowa');
     });
 
     test('extracts SEO description from config', () => {
-        const configContent = fs.readFileSync(path.join(ROOT, 'portfolio-config.js'), 'utf8');
-        const seo = parsePortfolioConfig(configContent);
-
+        const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
         expect(seo.description).toContain('Illuminating lives with line, light, and wire');
     });
 
     test('extracts SEO keywords from config', () => {
-        const configContent = fs.readFileSync(path.join(ROOT, 'portfolio-config.js'), 'utf8');
-        const seo = parsePortfolioConfig(configContent);
-
+        const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
         expect(seo.keywords).toContain('Frank Lisk');
         expect(seo.keywords).toContain('Cedar Rapids');
     });
 
     test('extracts canonical URL from config', () => {
-        const configContent = fs.readFileSync(path.join(ROOT, 'portfolio-config.js'), 'utf8');
-        const seo = parsePortfolioConfig(configContent);
-
+        const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
         expect(seo.canonicalUrl).toBe('https://franklisk.com');
     });
 
     test('extracts OG meta values from config', () => {
-        const configContent = fs.readFileSync(path.join(ROOT, 'portfolio-config.js'), 'utf8');
-        const seo = parsePortfolioConfig(configContent);
-
+        const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
         expect(seo.og.title).toBe('Frank Lisk | Electrician & Artist');
         expect(seo.og.description).toBe('Illuminating lives with line, light, and wire.');
         expect(seo.og.type).toBe('profile');
@@ -58,36 +49,39 @@ describe('parsePortfolioConfig', () => {
     });
 
     test('throws error if seo section not found', () => {
-        const badConfig = 'export const PORTFOLIO_CONFIG = { hero: {} };';
-
-        expect(() => parsePortfolioConfig(badConfig)).toThrow('Could not find seo section');
+        const badConfig = { hero: {} };
+        expect(() => extractSeoFromConfig(badConfig)).toThrow('Config missing seo section');
     });
 
-    test('handles empty seo values gracefully', () => {
-        const config = `seo: {
-            title: '',
-            description: '',
-            keywords: '',
-            author: '',
-            canonicalUrl: '',
-            og: { title: '', description: '', type: '', siteName: '' }
-    }`;
-        const seo = parsePortfolioConfig(config);
+    test('handles config with seo section', () => {
+        const config = {
+            seo: {
+                title: '',
+                description: '',
+                keywords: '',
+                author: '',
+                canonicalUrl: '',
+                og: { title: '', description: '', type: '', siteName: '' }
+            }
+        };
+        const seo = extractSeoFromConfig(config);
         expect(seo.title).toBe('');
         expect(seo.description).toBe('');
         expect(seo.keywords).toBe('');
     });
 
     test('extracts values with special characters in content', () => {
-        const config = `seo: {
-            title: 'Frank & Jane | Artists',
-            description: 'Art with <heart> and creativity',
-            keywords: 'art, design, creativity',
-            author: 'Frank Lisk',
-            canonicalUrl: 'https://example.com',
-            og: { title: 'Frank & Jane', description: 'Art with love', type: 'profile', siteName: 'Site' }
-    }`;
-        const seo = parsePortfolioConfig(config);
+        const config = {
+            seo: {
+                title: 'Frank & Jane | Artists',
+                description: 'Art with <heart> and creativity',
+                keywords: 'art, design, creativity',
+                author: 'Frank Lisk',
+                canonicalUrl: 'https://example.com',
+                og: { title: 'Frank & Jane', description: 'Art with love', type: 'profile', siteName: 'Site' }
+            }
+        };
+        const seo = extractSeoFromConfig(config);
         expect(seo.title).toBe('Frank & Jane | Artists');
         expect(seo.description).toContain('<heart>');
     });
@@ -203,64 +197,45 @@ describe('generateDomainRoutingScript', () => {
     });
 });
 
-describe('build output', () => {
-    let originalIndex;
-    const indexPath = path.join(ROOT, 'index.html');
+describe('generatePortfolioConfigJS', () => {
+    test('generates valid ES module with PORTFOLIO_CONFIG export', () => {
+        const config = { seo: { title: 'Test' }, hero: { name: 'Test' } };
+        const output = generatePortfolioConfigJS(config);
 
-    beforeAll(() => {
-        // Save original index.html
-        originalIndex = fs.readFileSync(indexPath, 'utf8');
+        expect(output).toContain('export const PORTFOLIO_CONFIG');
+        expect(output).toContain('"seo"');
+        expect(output).toContain('"title": "Test"');
     });
 
-    afterAll(() => {
-        // Restore original index.html
-        fs.writeFileSync(indexPath, originalIndex);
+    test('includes Supabase credentials in output', () => {
+        const config = { seo: { title: 'Test' } };
+        const output = generatePortfolioConfigJS(config);
+
+        expect(output).toContain('"supabase"');
+        expect(output).toContain('"url"');
+        expect(output).toContain('"anonKey"');
+        expect(output).toContain('qgyxffmvtnjgwdnrpvaz.supabase.co');
     });
 
-    test('generates index.html with SEO values from config', () => {
-        // Run build
-        build();
+    test('includes auto-generated header comment', () => {
+        const config = { seo: { title: 'Test' } };
+        const output = generatePortfolioConfigJS(config);
 
-        const output = fs.readFileSync(indexPath, 'utf8');
-
-        // Check SEO meta tags
-        expect(output).toContain('<title>Frank Lisk | Electrician & Artist | Cedar Rapids, Iowa</title>');
-        expect(output).toContain('content="Frank Lisk - Electrician');
-        expect(output).toContain('Illuminating lives with line, light, and wire');
+        expect(output).toContain('AUTO-GENERATED');
+        expect(output).toContain('Do not edit directly');
     });
 
-    test('generates index.html with domain routing script', () => {
-        build();
+    test('produces valid JSON structure', () => {
+        const config = { seo: { title: 'Test "quoted"' }, hero: { name: "Frank's Site" } };
+        const output = generatePortfolioConfigJS(config);
 
-        const output = fs.readFileSync(indexPath, 'utf8');
+        // Extract the JSON from the output
+        const jsonMatch = output.match(/PORTFOLIO_CONFIG = (\{[\s\S]+\});/);
+        expect(jsonMatch).toBeTruthy();
 
-        // Check domain routing is inlined
-        expect(output).toContain("hostname.includes('fucktheseahawks.com')");
-        expect(output).toContain("hostname.includes('catmoodyisabusive.com')");
-        expect(output).toContain('window.location.replace(url)');
-    });
-
-    test('replaces all placeholders', () => {
-        build();
-
-        const output = fs.readFileSync(indexPath, 'utf8');
-
-        // No placeholders should remain
-        expect(output).not.toContain('{{SEO_');
-        expect(output).not.toContain('{{OG_');
-        expect(output).not.toContain('{{DOMAIN_ROUTING_SCRIPT}}');
-    });
-
-    test('preserves HTML structure', () => {
-        build();
-
-        const output = fs.readFileSync(indexPath, 'utf8');
-
-        // Check key HTML elements
-        expect(output).toContain('<!DOCTYPE html>');
-        expect(output).toContain('<section id="hero"');
-        expect(output).toContain('<section id="about"');
-        expect(output).toContain('<section id="contact"');
-        expect(output).toContain('portfolio.js');
+        // Should be parseable
+        const parsed = JSON.parse(jsonMatch[1]);
+        expect(parsed.seo.title).toBe('Test "quoted"');
+        expect(parsed.hero.name).toBe("Frank's Site");
     });
 });
