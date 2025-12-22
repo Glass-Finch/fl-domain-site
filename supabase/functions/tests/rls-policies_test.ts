@@ -38,14 +38,24 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 // Create anon client (simulates frontend access)
 const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
-// Service role client for cleanup (optional - tests still run without it)
+// Service role client for cleanup - REQUIRED for tests that insert data
+// Without this, test data accumulates in production (#297, #317)
 const serviceClient: SupabaseClient | null = SUPABASE_SERVICE_ROLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
   : null
 
+if (!serviceClient) {
+  console.warn("⚠️  SUPABASE_SERVICE_ROLE_KEY not set")
+  console.warn("⚠️  RLS tests that insert data will be skipped (cannot cleanup)")
+  console.warn("⚠️  Set SUPABASE_SERVICE_ROLE_KEY to run full test suite")
+}
+
 // Cleanup helper - uses service role to delete test data
+// Throws error if cleanup not possible (fail-fast per CLAUDE.md)
 async function cleanup(table: string, column: string, value: string) {
-  if (!serviceClient) return
+  if (!serviceClient) {
+    throw new Error(`Cannot cleanup ${table}: SUPABASE_SERVICE_ROLE_KEY not set`)
+  }
   await serviceClient.from(table).delete().eq(column, value)
 }
 
@@ -107,7 +117,10 @@ Deno.test("RLS: TIER 1 - Newsletter tables (public read)", async (t) => {
 // Issue #263: Changed from authenticated read to public read
 // =============================================================================
 
-Deno.test("RLS: TIER 2 - Analytics tables (public read + anon write)", async (t) => {
+Deno.test({
+  name: "RLS: TIER 2 - Analytics tables (public read + anon write)",
+  ignore: !serviceClient, // Skip if can't cleanup
+  fn: async (t) => {
   const testSessionId = `rls-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
   await t.step("anon CAN insert to visitor_sessions", async () => {
@@ -181,7 +194,7 @@ Deno.test("RLS: TIER 2 - Analytics tables (public read + anon write)", async (t)
   // Cleanup test data using service role
   await cleanup("click_events", "session_id", testSessionId)
   await cleanup("visitor_sessions", "session_id", testSessionId)
-})
+}})
 
 // =============================================================================
 // TIER 3: PUBLIC CONTENT (anon read visible, authenticated write)
@@ -312,7 +325,10 @@ Deno.test("RLS: TIER 4 - Supporting tables", async (t) => {
 // TIER 5: INTERACTIVE FEATURES (controlled anon access)
 // =============================================================================
 
-Deno.test("RLS: TIER 5 - Interactive features", async (t) => {
+Deno.test({
+  name: "RLS: TIER 5 - Interactive features",
+  ignore: !serviceClient, // Skip if can't cleanup (#297, #317)
+  fn: async (t) => {
   // Track test data for cleanup
   const testEmails: string[] = []
   const testBannerTexts: string[] = []
@@ -436,7 +452,7 @@ Deno.test("RLS: TIER 5 - Interactive features", async (t) => {
   for (const text of testBannerTexts) {
     await cleanup("user_banner_text", "text", text)
   }
-})
+}})
 
 // =============================================================================
 // WRITE PROTECTION TESTS
