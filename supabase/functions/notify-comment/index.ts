@@ -6,7 +6,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { escapeHtml } from '../_shared/email-utils.ts'
-import { COMMENT_NOTIFICATION } from '../_shared/constants.ts'
+import { COMMENT_NOTIFICATION, TEST_EMAIL } from '../_shared/constants.ts'
 import { handleHealthCheck } from '../_shared/health-utils.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
@@ -185,8 +185,10 @@ serve(async (req) => {
       : (comment.is_frank ? COMMENT_NOTIFICATION.EMOJI_MAKI : COMMENT_NOTIFICATION.EMOJI_MAQQI)
     const subjectAction = isUpdate ? 'edited' : 'new'
 
-    // Send via Resend (use test_email if provided for testing)
-    const recipient = payload.test_email || NOTIFICATION_EMAIL
+    // Send via Resend
+    // Redirect test emails (from integration tests) to Resend's sink address
+    const isTestData = comment.email?.endsWith(TEST_EMAIL.PATTERN) || false
+    const recipient = isTestData ? TEST_EMAIL.SINK_ADDRESS : (payload.test_email || NOTIFICATION_EMAIL)
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
