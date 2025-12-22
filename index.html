@@ -142,19 +142,17 @@
                  loading="eager">
         </div>
 
-        <!-- Layer 5: Portrait -->
+        <!-- Layer 5: Portrait + Overlay + Content (all inside so they stack correctly) -->
         <div class="hero-portrait">
             <img src="/assets/images/frank-portrait-transparent.svg"
                  alt="Frank Lisk - Illustrated portrait"
                  loading="eager">
-        </div>
-
-        <!-- Layer 5.5: Orange gradient overlay -->
-        <div class="hero-overlay"></div>
-
-        <!-- Content Layer -->
-        <div id="hero-content" class="hero-content w-full px-6">
-            <!-- Content rendered by JS -->
+            <!-- Orange gradient overlay - inside portrait, below content -->
+            <div class="hero-overlay"></div>
+            <!-- Content Layer - on top of overlay -->
+            <div id="hero-content" class="hero-content w-full px-6">
+                <!-- Content rendered by JS -->
+            </div>
         </div>
 
     </section>
