@@ -19,6 +19,54 @@ const SOCIAL_ICONS = {
     x: `<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>`,
 };
 
+// Supabase client instance
+let supabaseClient = null;
+
+/**
+ * Load Supabase library dynamically
+ */
+async function ensureSupabaseLoaded() {
+    if (window.supabase) return;
+
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+    });
+}
+
+/**
+ * Get Supabase client instance
+ */
+async function getSupabase() {
+    if (supabaseClient) return supabaseClient;
+
+    try {
+        await ensureSupabaseLoaded();
+    } catch (e) {
+        console.error('Supabase load failed:', e);
+        return null;
+    }
+
+    if (!window.supabase) {
+        console.error('Supabase library not available');
+        return null;
+    }
+
+    try {
+        supabaseClient = window.supabase.createClient(
+            PORTFOLIO_CONFIG.supabase.url,
+            PORTFOLIO_CONFIG.supabase.anonKey
+        );
+        return supabaseClient;
+    } catch (e) {
+        console.error('Supabase client creation failed:', e);
+        return null;
+    }
+}
+
 /**
  * Initialize portfolio functionality
  */
@@ -220,10 +268,11 @@ function renderAboutSection() {
 }
 
 /**
- * Render contact section
+ * Render contact section with form
  */
 function renderContactSection() {
     const { contact } = PORTFOLIO_CONFIG;
+    const { form } = contact;
 
     const contactContent = document.getElementById('contact-content');
     if (!contactContent) return;
@@ -232,13 +281,66 @@ function renderContactSection() {
         <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/60">
             ${contact.sectionLabel}
         </span>
-        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-8">
+        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-4">
             ${contact.heading}
         </h2>
-        <p class="text-lg sm:text-xl text-white/50 italic">
-            ${contact.placeholder}
+        <p class="text-lg text-white/70 mb-8">
+            ${contact.description}
         </p>
+
+        <form id="contact-form" class="max-w-lg mx-auto text-left space-y-6">
+            <div>
+                <label for="contact-name" class="block text-sm font-medium text-white/80 mb-2">
+                    ${form.nameLabel} <span class="text-terracotta-light">*</span>
+                </label>
+                <input type="text" id="contact-name" name="name" required
+                       placeholder="${form.namePlaceholder}"
+                       class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
+                              text-white placeholder-white/40
+                              focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
+                              transition-colors">
+            </div>
+
+            <div>
+                <label for="contact-email" class="block text-sm font-medium text-white/80 mb-2">
+                    ${form.emailLabel}
+                </label>
+                <input type="email" id="contact-email" name="email"
+                       placeholder="${form.emailPlaceholder}"
+                       class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
+                              text-white placeholder-white/40
+                              focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
+                              transition-colors">
+            </div>
+
+            <div>
+                <label for="contact-message" class="block text-sm font-medium text-white/80 mb-2">
+                    ${form.messageLabel} <span class="text-terracotta-light">*</span>
+                </label>
+                <textarea id="contact-message" name="message" required rows="5"
+                          placeholder="${form.messagePlaceholder}"
+                          class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
+                                 text-white placeholder-white/40 resize-none
+                                 focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
+                                 transition-colors"></textarea>
+            </div>
+
+            <div>
+                <button type="submit" id="contact-submit"
+                        class="w-full px-6 py-3 bg-sand hover:bg-sand-light
+                               text-forest-900 font-medium rounded-lg
+                               transition-all duration-300 hover:shadow-lg
+                               disabled:opacity-50 disabled:cursor-not-allowed">
+                    ${form.submitButton}
+                </button>
+            </div>
+
+            <div id="contact-feedback" class="hidden text-center py-3 px-4 rounded-lg"></div>
+        </form>
     `;
+
+    // Setup form submission handler
+    setupContactForm();
 }
 
 /**
@@ -290,6 +392,75 @@ function renderFooter() {
             &copy; ${footer.copyright}
         </p>
     `;
+}
+
+/**
+ * Setup contact form submission handler
+ */
+function setupContactForm() {
+    const form = document.getElementById('contact-form');
+    if (!form) return;
+
+    form.addEventListener('submit', handleContactSubmit);
+}
+
+/**
+ * Handle contact form submission
+ */
+async function handleContactSubmit(event) {
+    event.preventDefault();
+
+    const { form } = PORTFOLIO_CONFIG.contact;
+    const formEl = document.getElementById('contact-form');
+    const submitBtn = document.getElementById('contact-submit');
+    const feedback = document.getElementById('contact-feedback');
+    const nameInput = document.getElementById('contact-name');
+    const emailInput = document.getElementById('contact-email');
+    const messageInput = document.getElementById('contact-message');
+
+    if (!formEl || !submitBtn || !feedback) return;
+
+    // Disable form during submission
+    submitBtn.disabled = true;
+    submitBtn.textContent = form.submittingButton;
+    feedback.className = 'hidden';
+
+    try {
+        const client = await getSupabase();
+        if (!client) {
+            throw new Error('Database unavailable');
+        }
+
+        const { error } = await client
+            .from('portfolio_contacts')
+            .insert({
+                name: nameInput.value.trim(),
+                email: emailInput.value.trim() || null,
+                message: messageInput.value.trim(),
+                user_agent: navigator.userAgent,
+                referrer: document.referrer || null
+            });
+
+        if (error) throw error;
+
+        // Success - show message and reset form
+        feedback.textContent = form.successMessage;
+        feedback.className = 'text-center py-3 px-4 rounded-lg bg-green-600/20 text-green-300';
+        formEl.reset();
+
+        // Hide success message after 5 seconds
+        setTimeout(() => {
+            feedback.className = 'hidden';
+        }, 5000);
+
+    } catch (error) {
+        console.error('Contact form error:', error);
+        feedback.textContent = form.errorMessage;
+        feedback.className = 'text-center py-3 px-4 rounded-lg bg-red-600/20 text-red-300';
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = form.submitButton;
+    }
 }
 
 /**

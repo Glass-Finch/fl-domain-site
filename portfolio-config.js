@@ -4,6 +4,12 @@
  */
 
 export const PORTFOLIO_CONFIG = {
+    // Supabase connection (same project as blog)
+    supabase: {
+        url: 'https://qgyxffmvtnjgwdnrpvaz.supabase.co',
+        anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFneXhmZm12dG5qZ3dkbnJwdmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0NTgyMzYsImV4cCI6MjA3MzAzNDIzNn0.2qfHYdLZq-MfgcMEZD7bJLuF8ofMvCue3loAVvXFS4U'
+    },
+
     // Hero section
     hero: {
         name: 'Frank Lisk',
@@ -113,7 +119,19 @@ export const PORTFOLIO_CONFIG = {
     contact: {
         sectionLabel: 'Contact',
         heading: 'Get in Touch',
-        placeholder: 'Coming soon', // Until form is implemented
+        description: 'Have a question or want to work together? Send me a message.',
+        form: {
+            nameLabel: 'Name',
+            namePlaceholder: 'Your name',
+            emailLabel: 'Email (optional)',
+            emailPlaceholder: 'your@email.com',
+            messageLabel: 'Message',
+            messagePlaceholder: 'Your message...',
+            submitButton: 'Send Message',
+            submittingButton: 'Sending...',
+            successMessage: 'Message sent! I\'ll get back to you soon.',
+            errorMessage: 'Something went wrong. Please try again.',
+        },
     },
 
     // Social section
