@@ -13,13 +13,7 @@ import { isFrank, loadDeviceConfigs } from '/js/conditional-iframe.js';
  * Initialize portfolio functionality
  */
 async function init() {
-    // Load device configurations first
-    await loadDeviceConfigs();
-
-    // Show blog link only for Frank
-    setupBlogLink();
-
-    // Setup menu interactions
+    // Setup menu interactions first (don't wait for device config)
     setupMenu();
 
     // Setup smooth scrolling
@@ -28,6 +22,13 @@ async function init() {
     // Setup scroll-based effects
     setupScrollEffects();
 
+    // Load device configurations (non-blocking)
+    try {
+        await loadDeviceConfigs();
+        setupBlogLink();
+    } catch (e) {
+        console.warn('Device config not loaded:', e);
+    }
 }
 
 /**
@@ -114,6 +115,8 @@ function closeMenu(toggle, drawer, overlay) {
  * Setup smooth scrolling for anchor links and CTA button
  */
 function setupSmoothScroll() {
+    const scrollOffset = 20; // Pixels from top
+
     // Handle all anchor links
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener('click', (e) => {
@@ -122,9 +125,10 @@ function setupSmoothScroll() {
             const target = document.querySelector(targetId);
 
             if (target) {
-                target.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
+                const targetPosition = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
+                window.scrollTo({
+                    top: targetPosition,
+                    behavior: 'smooth'
                 });
             }
         });
@@ -136,9 +140,10 @@ function setupSmoothScroll() {
         ctaBtn.addEventListener('click', () => {
             const aboutSection = document.getElementById('about');
             if (aboutSection) {
-                aboutSection.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
+                const targetPosition = aboutSection.getBoundingClientRect().top + window.scrollY - scrollOffset;
+                window.scrollTo({
+                    top: targetPosition,
+                    behavior: 'smooth'
                 });
             }
         });

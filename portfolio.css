@@ -216,6 +216,37 @@
 }
 
 /* ========================================
+   Custom List Styling
+   ======================================== */
+
+.styled-list {
+    list-style: none;
+    padding-left: 0;
+}
+
+.styled-list li {
+    position: relative;
+    padding-left: 1.5rem;
+}
+
+.styled-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.6em;
+    width: 6px;
+    height: 6px;
+    background: #D5C994;
+    transform: rotate(45deg);
+}
+
+.styled-list.subtle li::before {
+    background: rgba(255, 255, 255, 0.4);
+    width: 5px;
+    height: 5px;
+}
+
+/* ========================================
    CTA Button Enhancement
    ======================================== */
 
