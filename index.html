@@ -3,6 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Domain Routing - redirect other domains before loading portfolio -->
+    <script>
+    (function() {
+        var hostname = window.location.hostname.toLowerCase();
+        var pathname = window.location.pathname;
+        var params = new URLSearchParams(window.location.search);
+        var deviceParam = params.get('device');
+
+        // fucktheseahawks.com → /updates/
+        if (hostname.includes('fucktheseahawks.com') && pathname === '/') {
+            var url = deviceParam ? '/updates/?device=' + deviceParam : '/updates/';
+            window.location.replace(url);
+            return;
+        }
+
+        // catmoodyisabusive.com → /blog/ (handles Cat/Frank/Other logic there)
+        if (hostname.includes('catmoodyisabusive.com') && pathname === '/') {
+            var url = deviceParam ? '/blog/?device=' + deviceParam : '/blog/';
+            window.location.replace(url);
+            return;
+        }
+    })();
+    </script>
+
     <title>Frank Lisk | Artist & Electrician</title>
 
     <!-- SEO Meta Tags -->
