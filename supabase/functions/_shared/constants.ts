@@ -80,3 +80,12 @@ export const PORTFOLIO_NOTIFICATION = {
     FROM_EMAIL: 'frank@summersavefile.com',
     FROM_NAME: 'FrankLisk.com Contact Form'
 } as const
+
+/**
+ * Test email detection and sink address
+ * Used to redirect integration test emails away from real inbox
+ */
+export const TEST_EMAIL = {
+    PATTERN: '@test.local',
+    SINK_ADDRESS: 'delivered@resend.dev'
+} as const

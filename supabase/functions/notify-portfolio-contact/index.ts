@@ -7,7 +7,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { escapeHtml } from '../_shared/email-utils.ts'
-import { CONFIG_KEYS, PORTFOLIO_NOTIFICATION } from '../_shared/constants.ts'
+import { CONFIG_KEYS, PORTFOLIO_NOTIFICATION, TEST_EMAIL } from '../_shared/constants.ts'
 import { handleHealthCheck } from '../_shared/health-utils.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
@@ -171,8 +171,10 @@ serve(async (req) => {
     // Build subject
     const subject = `${PORTFOLIO_NOTIFICATION.EMOJI} ${contact.name}: "${contact.message.substring(0, 50)}${contact.message.length > 50 ? '...' : ''}"`
 
-    // Send via Resend (use test_email if provided for testing)
-    const recipients = payload.test_email ? [payload.test_email] : config.recipients
+    // Send via Resend
+    // Redirect test emails (from integration tests) to Resend's sink address
+    const isTestData = contact.email?.endsWith(TEST_EMAIL.PATTERN) || false
+    const recipients = isTestData ? [TEST_EMAIL.SINK_ADDRESS] : (payload.test_email ? [payload.test_email] : config.recipients)
 
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
