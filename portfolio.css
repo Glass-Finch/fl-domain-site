@@ -35,11 +35,10 @@
 .hero-sun {
     position: absolute;
     z-index: 1;
-    bottom: 0;
+    bottom: 5%;
     left: 50%;
     transform: translateX(-50%);
-    width: 120vw;
-    max-width: none;
+    width: clamp(875px, calc(500px + 55vw), 1100px);
     pointer-events: none;
 }
 
@@ -90,14 +89,16 @@
     left: 50%;
     bottom: 0;
     transform: translateX(-50%);
-    width: 119vw;
-    max-width: none;
+    width: clamp(1050px, calc(500px + 60vw), 1100px);
     pointer-events: none;
 }
 
 .hero-portrait img {
     width: 100%;
     height: auto;
+    max-height: 105vh;
+    object-fit: contain;
+    object-position: bottom;
     display: block;
     filter: drop-shadow(0 20px 40px rgba(15, 41, 24, 0.4));
 }
@@ -112,7 +113,7 @@
     height: 30%;
     background: linear-gradient(to bottom,
         transparent 0%,
-        rgba(165, 84, 46, 0.9) 100%
+        rgba(165, 84, 46, 0.95) 100%
     );
     pointer-events: none;
 }
@@ -120,14 +121,14 @@
 /* Layer 6: Content */
 .hero-content {
     position: absolute;
-    bottom: 4%;
+    bottom: 3%;
     left: 0;
     right: 0;
     z-index: 5;
     text-shadow:
-        0 2px 4px rgba(0, 0, 0, 0.5),
-        0 4px 12px rgba(0, 0, 0, 0.3),
-        0 8px 24px rgba(0, 0, 0, 0.2);
+        0 2px 4px rgba(0, 0, 0, 0.65),
+        0 4px 12px rgba(0, 0, 0, 0.45),
+        0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
 .hero-content * {
@@ -135,7 +136,18 @@
     z-index: 5;
 }
 
-/* Responsive breakpoints - TODO after desktop sizing is finalized */
+/* Responsive - Mobile (< 640px) */
+@media (max-width: 639px) {
+    .hero-content {
+        bottom: 4%;
+    }
+    #hero h1 {
+        font-size: 2.5rem !important;
+    }
+    #hero p {
+        font-size: 1.1rem !important;
+    }
+}
 
 /* ========================================
    Menu Drawer Animation
