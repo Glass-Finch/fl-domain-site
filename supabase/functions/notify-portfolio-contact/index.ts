@@ -104,41 +104,67 @@ serve(async (req) => {
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
-    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .header { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-    .row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #eee; }
-    .row:last-child { border-bottom: none; }
-    .label { color: #666; font-size: 13px; }
-    .value { color: #333; font-size: 13px; text-align: right; }
-    .message { background: #f8f9fa; padding: 16px; border-radius: 8px; white-space: pre-wrap; font-size: 16px; line-height: 1.5; }
-  </style>
 </head>
-<body>
-  <div class="card">
-    <div style="margin-bottom:12px;">
-      <strong style="font-size:18px;color:#1a3a1a;">${escapeHtml(contact.name)}</strong>
-    </div>
-    <div class="message">${escapeHtml(contact.message)}</div>
-  </div>
+<body style="margin:0;padding:0;background-color:#f4f4f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f4;">
+    <tr>
+      <td align="center" style="padding:40px 20px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
 
-  <div class="card">
-    <div class="header">Contact Info</div>
-    <div class="row"><span class="label">Email</span><span class="value">${escapeHtml(replyInfo)}</span></div>
-    <div class="row"><span class="label">Time</span><span class="value">${timestamp}</span></div>
-  </div>
+          <!-- Header -->
+          <tr>
+            <td style="background-color:#1a3a1a;padding:24px 32px;">
+              <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:600;">New Contact Form Submission</h1>
+              <p style="margin:8px 0 0;color:#D5C994;font-size:14px;">FrankLisk.com</p>
+            </td>
+          </tr>
 
-  <div class="card">
-    <div class="header">Technical Info</div>
-    <div class="row"><span class="label">IP</span><span class="value">${contact.ip_address || '?'}</span></div>
-    <div class="row"><span class="label">Referrer</span><span class="value">${contact.referrer || 'Direct'}</span></div>
-  </div>
+          <!-- Sender Info -->
+          <tr>
+            <td style="padding:32px 32px 24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td>
+                    <p style="margin:0 0 4px;color:#666;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">From</p>
+                    <p style="margin:0;color:#1a3a1a;font-size:18px;font-weight:600;">${escapeHtml(contact.name)}</p>
+                    <p style="margin:4px 0 0;color:#666;font-size:14px;">${escapeHtml(replyInfo)}</p>
+                  </td>
+                  <td align="right" style="vertical-align:top;">
+                    <p style="margin:0;color:#999;font-size:13px;">${timestamp}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
 
-  <div style="text-align:center;padding:16px;">
-    <a href="https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/editor" style="font-size:13px;color:#1a3a1a;">View in Supabase</a>
-  </div>
+          <!-- Message -->
+          <tr>
+            <td style="padding:0 32px 32px;">
+              <div style="background-color:#f8f9fa;border-radius:6px;padding:20px;border-left:4px solid #b4673c;">
+                <p style="margin:0;color:#333;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(contact.message)}</p>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#f8f9fa;padding:20px 32px;border-top:1px solid #eee;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="color:#999;font-size:12px;">
+                    IP: ${contact.ip_address || 'Unknown'} · ${contact.referrer ? 'Referrer: ' + escapeHtml(contact.referrer) : 'Direct visit'}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`.trim()
 

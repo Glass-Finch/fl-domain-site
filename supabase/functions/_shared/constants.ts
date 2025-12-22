@@ -77,6 +77,6 @@ export const COMMENT_NOTIFICATION = {
  */
 export const PORTFOLIO_NOTIFICATION = {
     EMOJI: '📬',
-    FROM_EMAIL: 'notify@summersavefile.com',
-    FROM_NAME: 'FrankLisk.com'
+    FROM_EMAIL: 'frank@summersavefile.com',
+    FROM_NAME: 'FrankLisk.com Contact Form'
 } as const
