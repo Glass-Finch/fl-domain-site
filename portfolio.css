@@ -116,7 +116,7 @@
     height: 30%;
     background: linear-gradient(to bottom,
         transparent 0%,
-        rgba(165, 84, 46, 0.95) 100%
+        rgba(165, 84, 46, 0.98) 100%
     );
     pointer-events: none;
 }
