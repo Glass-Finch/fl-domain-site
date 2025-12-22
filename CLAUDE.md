@@ -297,7 +297,7 @@ Protected admin dashboard with:
 | `seahawks_posts_history` | Version history (automatic backup) |
 | `seahawks_memory` | Extracted jokes/metaphors/signoffs (1-3 of each per post) |
 | `seahawks_comments` | Contact form + private chat |
-| `app_settings` | Config (`sports_blog_config`, `iframe_urls`, `newsletter_config`) |
+| `app_settings` | Config (`sports_blog_config`, `iframe_urls`, `newsletter_config`, `portfolio_config`) |
 | `escape_fund` | Fund totals and Cat contributions |
 | `visitor_sessions` | Analytics sessions |
 | `click_events` | Click tracking |
@@ -423,16 +423,17 @@ npm run test:watch        # Watch mode
 
 ### Build Workflow
 
-After editing `portfolio-config.js` (SEO) or `js/domain-routing.js` (redirects):
+After editing `portfolio_config` in Supabase or `js/domain-routing.js` (redirects):
 
 ```bash
-npm run build   # Regenerates index.html
+npm run build   # Regenerates portfolio-config.js and index.html
 ```
 
 The build script:
-1. Reads SEO values from `portfolio-config.js`
-2. Extracts domain routes from `js/domain-routing.js`
-3. Generates `index.html` from `index.template.html`
+1. Fetches `portfolio_config` from Supabase `app_settings` table
+2. Generates `portfolio-config.js` (do not edit directly - edit in Supabase)
+3. Extracts domain routes from `js/domain-routing.js`
+4. Generates `index.html` from `index.template.html`
 
 ### Code Style
 

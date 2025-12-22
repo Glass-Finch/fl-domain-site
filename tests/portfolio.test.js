@@ -95,7 +95,7 @@ describe('PORTFOLIO_CONFIG', () => {
     })
 
     it('uses valid icon names', () => {
-      const validIcons = ['instagram', 'facebook', 'threads', 'x']
+      const validIcons = ['instagram', 'facebook', 'threads', 'x', 'palette']
       PORTFOLIO_CONFIG.social.links.forEach(link => {
         expect(validIcons).toContain(link.icon)
       })
