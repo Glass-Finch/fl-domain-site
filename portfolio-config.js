@@ -13,17 +13,17 @@ export const PORTFOLIO_CONFIG = {
     // Hero section
     hero: {
         name: 'Frank Lisk',
-        headline: "I'm Frank Lisk,",
-        subtitle: 'Artist & Electrician.',
-        tagline: 'Illuminating creativity through line, light, and wire.',
-        ctaButton: 'Explore Projects',
+        headline: "Hi, I'm Frank Lisk,",
+        subtitle: 'Electrician & Artist.',
+        tagline: 'Illuminating lives with line, light, and wire.',
+        ctaButton: 'Explore Past Work',
     },
 
     // About/Resume section
     about: {
         sectionLabel: 'About',
         fullName: 'Franklin Gerald Lisk',
-        title: 'Electrician, Industrial Technician, & Artist',
+        title: 'Electrician, Industrial Technician & Artist',
         location: 'Cedar Rapids, Iowa',
 
         workExperience: {
