@@ -1,4 +1,6 @@
 {
+  "buildCommand": "",
+  "outputDirectory": ".",
   "trailingSlash": false,
   "cleanUrls": true,
   "rewrites": [
