@@ -35,7 +35,7 @@
 .hero-sun {
     position: absolute;
     z-index: 1;
-    bottom: 5%;
+    bottom: 6%;
     left: 50%;
     transform: translateX(-50%);
     width: clamp(875px, calc(500px + 55vw), 1100px);
@@ -45,6 +45,8 @@
 .hero-sun img {
     width: 100%;
     height: auto;
+    min-height: 85vh;
+    max-height: 98vh;
     display: block;
 }
 
@@ -96,7 +98,8 @@
 .hero-portrait img {
     width: 100%;
     height: auto;
-    max-height: 90vh;
+    min-height: 80vh;
+    max-height: 95vh;
     object-fit: contain;
     object-position: bottom;
     display: block;
