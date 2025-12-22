@@ -96,7 +96,7 @@
 .hero-portrait img {
     width: 100%;
     height: auto;
-    max-height: 105vh;
+    max-height: 95vh;
     object-fit: contain;
     object-position: bottom;
     display: block;
