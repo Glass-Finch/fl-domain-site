@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Domain Routing - redirect other domains before loading portfolio -->
+    <!-- AUTO-GENERATED from js/domain-routing.js - do not edit manually -->
+    <script>
+{{DOMAIN_ROUTING_SCRIPT}}
+    </script>
+
+    <title>{{SEO_TITLE}}</title>
+
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="{{SEO_DESCRIPTION}}">
+    <meta name="keywords" content="{{SEO_KEYWORDS}}">
+    <meta name="author" content="{{SEO_AUTHOR}}">
+    <link rel="canonical" href="{{SEO_CANONICAL}}">
+    <link rel="icon" href="/favicon.ico">
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="{{OG_TITLE}}">
+    <meta property="og:description" content="{{OG_DESCRIPTION}}">
+    <meta property="og:type" content="{{OG_TYPE}}">
+    <meta property="og:url" content="{{SEO_CANONICAL}}">
+    <meta property="og:site_name" content="{{OG_SITE_NAME}}">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'forest': {
+                            900: '#0f2918',
+                            800: '#1a3a1a',
+                            700: '#23613d',
+                            600: '#2d7a4d',
+                        },
+                        'terracotta': {
+                            DEFAULT: '#b4673c',
+                            light: '#c19c41',
+                            dark: '#9e4f33',
+                        },
+                        'sand': {
+                            DEFAULT: '#D5C994',
+                            light: '#e8dfc0',
+                        }
+                    },
+                    fontFamily: {
+                        'sans': ['Outfit', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="portfolio.css">
+
+    <!-- Analytics -->
+    <script type="module" src="/analytics.js"></script>
+</head>
+<body class="bg-forest-900 text-white font-body antialiased overflow-x-hidden">
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 right-0 z-50 p-4 sm:p-6">
+        <button id="menu-toggle"
+                class="menu-toggle-btn"
+                aria-label="Toggle menu">
+            <img src="/assets/images/fl-tag-cream.png" alt="Menu" class="menu-toggle-logo">
+        </button>
+    </nav>
+
+    <!-- Menu Drawer -->
+    <div id="menu-drawer"
+         class="fixed inset-y-0 right-0 w-full sm:w-80 z-40
+                bg-forest-900/95 backdrop-blur-md border-l border-white/5
+                transform translate-x-full transition-transform duration-500 ease-out">
+        <div class="h-full flex flex-col justify-center px-8 sm:px-12">
+            <div id="nav-links" class="space-y-1">
+                <!-- Nav links rendered by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Overlay -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 bg-black/60 opacity-0 pointer-events-none transition-opacity duration-500"></div>
+
+    <!-- Hero Section - 6 Layer Structure -->
+    <section id="hero" class="relative min-h-screen overflow-hidden">
+
+        <!-- Layer 1: CSS Gradient Background -->
+        <div class="hero-gradient"></div>
+
+        <!-- Layer 2: Sun -->
+        <div class="hero-sun">
+            <img src="/assets/images/sun.png"
+                 alt=""
+                 loading="eager">
+        </div>
+
+        <!-- Layer 3: Clouds/Mountains -->
+        <div class="hero-clouds">
+            <img src="/assets/images/mountain_clouds.svg"
+                 alt=""
+                 loading="eager">
+        </div>
+
+        <!-- Layer 4: Hills -->
+        <div class="hero-hills">
+            <img src="/assets/images/hills.svg"
+                 alt=""
+                 loading="eager">
+        </div>
+
+        <!-- Layer 5: Portrait -->
+        <div class="hero-portrait">
+            <img src="/assets/images/frank-portrait-transparent.svg"
+                 alt="Frank Lisk - Illustrated portrait"
+                 loading="eager">
+        </div>
+
+        <!-- Layer 5.5: Orange gradient overlay -->
+        <div class="hero-overlay"></div>
+
+        <!-- Content Layer -->
+        <div id="hero-content" class="hero-content w-full px-6">
+            <!-- Content rendered by JS -->
+        </div>
+
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="relative py-24 sm:py-32 bg-terracotta">
+        <div id="about-content" class="max-w-4xl mx-auto px-6">
+            <!-- Content rendered by JS -->
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="relative py-24 sm:py-32 bg-terracotta-dark">
+        <div id="contact-content" class="max-w-4xl mx-auto px-6 text-center">
+            <!-- Content rendered by JS -->
+        </div>
+    </section>
+
+    <!-- Social Section -->
+    <section id="social" class="relative py-24 sm:py-32 bg-terracotta">
+        <div id="social-content" class="max-w-4xl mx-auto px-6 text-center">
+            <!-- Content rendered by JS -->
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-8 bg-terracotta-dark border-t border-white/10">
+        <div id="footer-content" class="max-w-4xl mx-auto px-6 text-center">
+            <!-- Content rendered by JS -->
+        </div>
+    </footer>
+
+    <!-- Portfolio JavaScript -->
+    <script type="module" src="portfolio.js"></script>
+</body>
+</html>

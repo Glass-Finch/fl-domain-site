@@ -250,8 +250,11 @@ Ideas identified but need review before implementing:
 | `/stats/config.js` | Dashboard strings (blog, pipeline, newsletter) |
 | `/analytics.js` | Visitor tracking (sessions, clicks) |
 | `/portfolio.js` | Portfolio homepage (menu, form, device detection) |
-| `/portfolio-config.js` | Centralized portfolio config strings |
+| `/portfolio-config.js` | Centralized portfolio config (SEO, hero, about, contact) |
 | `/portfolio.css` | Portfolio styles (hero layers, nav drawer) |
+| `/build.js` | Build script - generates index.html from config |
+| `/index.template.html` | HTML template with placeholders for SEO/routing |
+| `/js/domain-routing.js` | Domain redirect logic (source of truth for build) |
 
 ### Analytics Dashboard (`/stats/`)
 
@@ -325,11 +328,25 @@ This repo will eventually become domain routing only, with projects in separate 
 ### Commands
 
 ```bash
+npm run build             # Generate index.html from config + template
 npm test                  # Unit tests (excludes integration)
 npm run test:integration  # Integration tests (real API calls)
 npm run test:all          # Run all tests
 npm run test:watch        # Watch mode
 ```
+
+### Build Workflow
+
+After editing `portfolio-config.js` (SEO) or `js/domain-routing.js` (redirects):
+
+```bash
+npm run build   # Regenerates index.html
+```
+
+The build script:
+1. Reads SEO values from `portfolio-config.js`
+2. Extracts domain routes from `js/domain-routing.js`
+3. Generates `index.html` from `index.template.html`
 
 ### Supabase Migrations
 
