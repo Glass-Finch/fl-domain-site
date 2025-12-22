@@ -109,13 +109,14 @@
     filter: drop-shadow(0 20px 40px rgba(15, 41, 24, 0.4));
 }
 
-/* Layer 5.5: Orange gradient overlay at bottom (inside hero-portrait) */
+/* Layer 5.5: Orange gradient overlay at bottom (inside hero-portrait, but full viewport width) */
 .hero-overlay {
     position: absolute;
     z-index: 1;  /* Above img, below content */
     bottom: 0;
-    left: 0;
-    right: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100vw;  /* Full viewport width */
     height: 30%;
     background: linear-gradient(to bottom,
         transparent 0%,
