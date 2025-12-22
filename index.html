@@ -5,23 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- Domain Routing - redirect other domains before loading portfolio -->
+    <!-- WARNING: Logic duplicated in js/domain-routing.js for testing. Keep in sync! -->
     <script>
     (function() {
-        var hostname = window.location.hostname.toLowerCase();
-        var pathname = window.location.pathname;
-        var params = new URLSearchParams(window.location.search);
-        var deviceParam = params.get('device');
+        const hostname = window.location.hostname.toLowerCase();
+        const pathname = window.location.pathname;
+        const params = new URLSearchParams(window.location.search);
+        const deviceParam = params.get('device');
 
         // fucktheseahawks.com → /updates/
         if (hostname.includes('fucktheseahawks.com') && pathname === '/') {
-            var url = deviceParam ? '/updates/?device=' + deviceParam : '/updates/';
+            const url = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
+            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;
         }
 
         // catmoodyisabusive.com → /blog/ (handles Cat/Frank/Other logic there)
         if (hostname.includes('catmoodyisabusive.com') && pathname === '/') {
-            var url = deviceParam ? '/blog/?device=' + deviceParam : '/blog/';
+            const url = deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
+            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;
         }
@@ -91,12 +94,9 @@
     <!-- Navigation -->
     <nav class="fixed top-0 right-0 z-50 p-4 sm:p-6">
         <button id="menu-toggle"
-                class="group relative w-12 h-12 flex flex-col items-center justify-center gap-1.5
-                       transition-all duration-300"
+                class="menu-toggle-btn"
                 aria-label="Toggle menu">
-            <span class="menu-line w-5 h-0.5 bg-white/90 rounded-full transition-all duration-300"></span>
-            <span class="menu-line w-5 h-0.5 bg-white/90 rounded-full transition-all duration-300"></span>
-            <span class="menu-line w-4 h-0.5 bg-white/90 rounded-full transition-all duration-300 ml-1"></span>
+            <img src="/assets/images/fl-tag-cream.png" alt="Menu" class="menu-toggle-logo">
         </button>
     </nav>
 
@@ -106,9 +106,6 @@
                 bg-forest-900/95 backdrop-blur-md border-l border-white/5
                 transform translate-x-full transition-transform duration-500 ease-out">
         <div class="h-full flex flex-col justify-center px-8 sm:px-12">
-            <div class="mb-8">
-                <img src="/assets/images/fl-tag-cream.png" alt="FL" class="h-[70px] w-auto opacity-60">
-            </div>
             <div id="nav-links" class="space-y-1">
                 <!-- Nav links rendered by JS -->
             </div>

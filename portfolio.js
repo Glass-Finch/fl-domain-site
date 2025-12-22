@@ -403,7 +403,7 @@ function renderFooter() {
             ${footer.location}
         </p>
         <p class="text-xs text-white/20 mt-2">
-            &copy; ${footer.copyright}
+            &copy; <a href="${footer.copyrightUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-white/40 transition-colors">${footer.copyright}</a>
         </p>
     `;
 }

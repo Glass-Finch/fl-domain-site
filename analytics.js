@@ -39,7 +39,10 @@ class AnalyticsTracker {
         
         // Track initial page view
         await this.trackPageView();
-        
+
+        // Track pending domain redirect (from sessionStorage)
+        await this.trackPendingRedirect();
+
         // Set up event listeners
         this.setupEventListeners();
     }
@@ -158,7 +161,7 @@ class AnalyticsTracker {
         if (window.location.pathname.includes('/stats')) {
             return;
         }
-        
+
         const pageData = {
             session_id: this.sessionId,
             page_url: window.location.href,
@@ -170,12 +173,29 @@ class AnalyticsTracker {
             const { error } = await this.supabase
                 .from('page_views')
                 .insert([pageData]);
-            
+
             if (error) {
                 console.error('Error tracking page view:', error);
             }
         } catch (error) {
             console.error('Error tracking page view:', error);
+        }
+    }
+
+    async trackPendingRedirect() {
+        const redirectData = sessionStorage.getItem('domain_redirect');
+        if (!redirectData) return;
+
+        sessionStorage.removeItem('domain_redirect');
+
+        try {
+            const { from, to } = JSON.parse(redirectData);
+            await this.trackCustomEvent('domain_redirect', {
+                from_domain: from,
+                redirect_to: to
+            });
+        } catch (e) {
+            // Invalid JSON data, ignore
         }
     }
 

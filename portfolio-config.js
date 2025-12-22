@@ -170,7 +170,8 @@ export const PORTFOLIO_CONFIG = {
     // Footer
     footer: {
         location: 'Cedar Rapids, Iowa',
-        copyright: '2025-2026 Blue Bee Island Designs',
+        copyright: '2025-2026 Blue Bee Island Company',
+        copyrightUrl: 'https://bluebeeisland.com/',
     },
 
     // Navigation
@@ -187,12 +188,12 @@ export const PORTFOLIO_CONFIG = {
         heading: 'Private Links',
         links: [
             {
-                label: 'Fuck the Seahawks Blog',
+                label: 'Fuck the Seahawks',
                 url: 'https://fucktheseahawks.com/updates?device=frank', // TODO: Change to ?mode=maki per #292
             },
             {
                 label: 'Letters from a Ghost',
-                url: 'https://summersavefile.com/blog',
+                url: 'https://summersavefile.com/blog?device=frank',
             },
         ],
     },

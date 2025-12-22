@@ -166,20 +166,33 @@
     pointer-events: auto;
 }
 
-/* Hamburger menu animation to X */
-#menu-toggle.active .menu-line:nth-child(1) {
-    transform: rotate(45deg) translate(4px, 4px);
+/* Menu toggle button (FL tag logo) */
+.menu-toggle-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.3s ease;
 }
 
-#menu-toggle.active .menu-line:nth-child(2) {
-    opacity: 0;
-    transform: translateX(10px);
+.menu-toggle-btn:hover {
+    transform: scale(1.1);
 }
 
-#menu-toggle.active .menu-line:nth-child(3) {
-    width: 1.25rem;
-    margin-left: 0;
-    transform: rotate(-45deg) translate(4px, -4px);
+.menu-toggle-logo {
+    height: clamp(50px, 6vw, 70px);
+    width: auto;
+    opacity: 0.6;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.menu-toggle-btn:hover .menu-toggle-logo {
+    opacity: 0.8;
+}
+
+/* Rotate logo 90° when menu is open */
+#menu-toggle.active .menu-toggle-logo {
+    transform: rotate(90deg);
 }
 
 /* Sidebar nav links */
