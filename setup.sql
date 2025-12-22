@@ -1114,6 +1114,56 @@ INSERT INTO data_source_updates (source_name, status, record_count) VALUES
 ON CONFLICT (source_name) DO NOTHING;
 
 -- ============================================================================
+-- PORTFOLIO (FrankLisk.com) - Future: separate project
+-- ============================================================================
+
+-- Contact form submissions
+CREATE TABLE IF NOT EXISTS portfolio_contacts (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT,
+    message TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    ip_address TEXT,
+    user_agent TEXT,
+    referrer TEXT,
+    -- Admin columns for Frank's submissions viewer
+    is_deleted BOOLEAN DEFAULT false,
+    is_read BOOLEAN DEFAULT false,
+    reply_message TEXT,
+    replied_at TIMESTAMPTZ
+);
+
+-- Index for faster queries on non-deleted submissions
+CREATE INDEX IF NOT EXISTS idx_portfolio_contacts_not_deleted
+ON portfolio_contacts (created_at DESC)
+WHERE is_deleted = false;
+
+-- Portfolio contact config
+INSERT INTO app_settings (setting_key, setting_value)
+VALUES (
+    'portfolio_contact_config',
+    '{
+        "recipients": ["makijurowski@gmail.com"],
+        "from_name": "FrankLisk.com Contact Form",
+        "from_email": "frank@summersavefile.com"
+    }'::jsonb
+)
+ON CONFLICT (setting_key) DO NOTHING;
+
+-- Database webhook for contact notifications
+CREATE TRIGGER on_portfolio_contact_inserted
+  AFTER INSERT ON portfolio_contacts
+  FOR EACH ROW
+  EXECUTE FUNCTION supabase_functions.http_request(
+    'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/notify-portfolio-contact',
+    'POST',
+    '{"Content-type":"application/json"}',
+    '{}',
+    '5000'
+  );
+
+-- ============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ============================================================================
 
@@ -1155,6 +1205,20 @@ CREATE POLICY "Anon insert clicks" ON click_events
   WITH CHECK (true);
 CREATE POLICY "public_read" ON click_events
   FOR SELECT USING (true);
+
+-- Portfolio contacts (anon insert/read/update - UI controls access via device detection)
+-- Note: Not truly secured - relies on isFrank() UI check for admin features
+ALTER TABLE portfolio_contacts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Anon insert portfolio contacts" ON portfolio_contacts
+  FOR INSERT TO anon
+  WITH CHECK (true);
+CREATE POLICY "Anon read portfolio contacts" ON portfolio_contacts
+  FOR SELECT TO anon
+  USING (true);
+CREATE POLICY "Anon update portfolio contacts" ON portfolio_contacts
+  FOR UPDATE TO anon
+  USING (true)
+  WITH CHECK (true);
 
 -- TIER 3: Public content (anon read, authenticated write)
 ALTER TABLE seahawks_posts ENABLE ROW LEVEL SECURITY;

@@ -35,7 +35,8 @@ export type SendStatus = typeof SEND_STATUS[keyof typeof SEND_STATUS]
 export const CONFIG_KEYS = {
     NEWSLETTER: 'newsletter_config',
     SPORTS_BLOG: 'sports_blog_config',
-    IFRAME_URLS: 'iframe_urls'
+    IFRAME_URLS: 'iframe_urls',
+    PORTFOLIO_CONTACT: 'portfolio_contact_config'
 } as const
 
 /**
@@ -69,4 +70,13 @@ export const COMMENT_NOTIFICATION = {
     // From address
     FROM_EMAIL: 'notify@summersavefile.com',
     FROM_NAME: 'FuckTheSeahawks'
+} as const
+
+/**
+ * Portfolio contact notification constants (notify-portfolio-contact edge function)
+ */
+export const PORTFOLIO_NOTIFICATION = {
+    EMOJI: '📬',
+    FROM_EMAIL: 'frank@summersavefile.com',
+    FROM_NAME: 'FrankLisk.com Contact Form'
 } as const
