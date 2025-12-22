@@ -87,5 +87,6 @@ export const PORTFOLIO_NOTIFICATION = {
  */
 export const TEST_EMAIL = {
     PATTERN: '@test.local',
+    USER_AGENT_PATTERN: 'Vitest',
     SINK_ADDRESS: 'delivered@resend.dev'
 } as const

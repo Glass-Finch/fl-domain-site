@@ -173,7 +173,8 @@ serve(async (req) => {
 
     // Send via Resend
     // Redirect test emails (from integration tests) to Resend's sink address
-    const isTestData = contact.email?.endsWith(TEST_EMAIL.PATTERN) || false
+    const isTestData = contact.email?.endsWith(TEST_EMAIL.PATTERN) ||
+                       contact.user_agent?.includes(TEST_EMAIL.USER_AGENT_PATTERN) || false
     const recipients = isTestData ? [TEST_EMAIL.SINK_ADDRESS] : (payload.test_email ? [payload.test_email] : config.recipients)
 
     const response = await fetch('https://api.resend.com/emails', {

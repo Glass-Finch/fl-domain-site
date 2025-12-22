@@ -76,7 +76,7 @@ function createContactRecord(overrides: Partial<ContactRecord> = {}): ContactRec
   return {
     id: crypto.randomUUID(),
     name: "Test User",
-    email: "test@example.com",
+    email: "test@test.local",
     message: `Test message ${Date.now()}`,
     created_at: new Date().toISOString(),
     ip_address: "127.0.0.1",
@@ -253,7 +253,7 @@ Deno.test({
 
     const record = createContactRecord({
       name: "Integration Test User",
-      email: "integration-test@example.com",
+      email: "integration-test@test.local",
       message: "This is an integration test message from the Deno test suite."
     })
 
