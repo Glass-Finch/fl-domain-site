@@ -7,6 +7,7 @@
  * - Smooth scrolling for anchor links and CTA button
  */
 
+import { PORTFOLIO_CONFIG } from './portfolio-config.js';
 import { isFrank, loadDeviceConfigs } from '/js/conditional-iframe.js';
 
 /**

@@ -1,0 +1,167 @@
+/**
+ * Portfolio Configuration
+ * Centralized strings and settings for the portfolio homepage
+ */
+
+export const PORTFOLIO_CONFIG = {
+    // Hero section
+    hero: {
+        name: 'Frank Lisk',
+        headline: "I'm Frank Lisk,",
+        subtitle: 'Artist & Electrician.',
+        tagline: 'Illuminating creativity through line, light, and wire.',
+        ctaButton: 'Explore Projects',
+    },
+
+    // About/Resume section
+    about: {
+        sectionLabel: 'About',
+        fullName: 'Franklin Gerald Lisk',
+        title: 'Electrician, Industrial Technician, & Artist',
+        location: 'Cedar Rapids, Iowa',
+
+        workExperience: {
+            heading: 'Work Experience',
+            jobs: [
+                {
+                    title: 'Wire Harness Assembly',
+                    company: 'OHE Industries, Cedar Rapids, Iowa',
+                    dates: 'April 2023 – February 2025',
+                },
+                {
+                    title: 'ACM Installer',
+                    company: 'Metal Design Systems Inc. (MDSI), Cedar Rapids, Iowa',
+                    dates: 'April 2021 – January 2023',
+                },
+                {
+                    title: 'Electrician',
+                    company: 'Price Electric, Robins, Iowa',
+                    dates: 'April 2015 – January 2021',
+                },
+            ],
+        },
+
+        education: {
+            heading: 'Education',
+            items: [
+                {
+                    title: 'Journeyman Electrician Program',
+                    institution: 'ABC Iowa (Associated Builders and Contractors), Des Moines, Iowa',
+                    dates: 'March 2015 – 2018',
+                },
+                {
+                    title: 'High School Diploma',
+                    institution: 'Kennedy High School, Cedar Rapids, Iowa',
+                    dates: 'May 2011 – March 2015',
+                    honors: 'High School Advanced Placement Honors',
+                },
+            ],
+        },
+
+        skills: {
+            heading: 'Skills',
+            items: [
+                'Team Management & Leadership',
+                'Logistics & Scheduling',
+                'Sales & Customer Service',
+                'Safety Training (OSHA, PPE, Fall Protection)',
+                'Machine Operation Proficiency',
+                'Time Management',
+                'Proficient with Tools',
+            ],
+        },
+
+        languages: {
+            heading: 'Languages',
+            items: [
+                'English',
+                'German',
+                'ASL (American Sign Language)',
+            ],
+        },
+
+        projects: {
+            heading: 'Notable Projects',
+            items: [
+                {
+                    title: 'Residential Electrical Construction',
+                    description: '3 years of residential electrical builds for Skogman Homes',
+                },
+                {
+                    title: 'Industrial Electrical Work',
+                    description: '2-year factory remodel project at Blue Bunny Ice Cream facility',
+                },
+                {
+                    title: 'Commercial Electrical Systems',
+                    description: 'Altorfer Caterpillar switch building accounts: Built over 10,000 switches',
+                    subtext: 'Operated termination machines and hand tools for over 5,000 wire terminations',
+                },
+                {
+                    title: 'Team Leadership & Training',
+                    description: 'Improved and trained team members for efficiency and production across 50+ Jeep dealerships',
+                    details: [
+                        'Travel with company vehicle',
+                        'Assumed responsibility for crew members',
+                        'Scheduling and diplomatic tasks',
+                    ],
+                },
+            ],
+        },
+    },
+
+    // Contact section
+    contact: {
+        sectionLabel: 'Contact',
+        heading: 'Get in Touch',
+        placeholder: 'Coming soon', // Until form is implemented
+    },
+
+    // Social section
+    social: {
+        sectionLabel: 'Social',
+        heading: 'Follow Along',
+        links: [
+            {
+                name: 'Instagram',
+                url: 'https://www.instagram.com/l9negative1',
+                icon: 'instagram',
+            },
+            {
+                name: 'Art',
+                url: 'https://www.instagram.com/9egative_art',
+                icon: 'instagram',
+            },
+            {
+                name: 'Facebook',
+                url: 'https://www.facebook.com/l9negative1',
+                icon: 'facebook',
+            },
+            {
+                name: 'Threads',
+                url: 'https://www.threads.com/@l9negative1',
+                icon: 'threads',
+            },
+            {
+                name: 'X',
+                url: 'https://x.com/xTheNegative1x',
+                icon: 'x',
+            },
+        ],
+    },
+
+    // Footer
+    footer: {
+        location: 'Cedar Rapids, Iowa',
+        copyright: '2025-2026 Blue Bee Island Designs',
+    },
+
+    // Navigation
+    nav: {
+        links: [
+            { label: 'About', href: '#about' },
+            { label: 'Contact', href: '#contact' },
+            { label: 'Social', href: '#social' },
+        ],
+        blogLink: { label: 'Blog', href: '/blog' },
+    },
+};
