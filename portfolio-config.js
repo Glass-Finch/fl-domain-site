@@ -155,13 +155,13 @@ export const PORTFOLIO_CONFIG = {
         heading: 'Follow Along',
         links: [
             {
-                name: 'Instagram',
-                url: 'https://www.instagram.com/l9negative1',
-                icon: 'instagram',
-            },
-            {
                 name: 'Art',
                 url: 'https://www.instagram.com/9egative_art',
+                icon: 'palette',
+            },
+            {
+                name: 'Instagram',
+                url: 'https://www.instagram.com/l9negative1',
                 icon: 'instagram',
             },
             {
