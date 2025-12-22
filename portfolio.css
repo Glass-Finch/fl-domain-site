@@ -182,25 +182,33 @@
     transform: rotate(-45deg) translate(4px, -4px);
 }
 
-/* Nav link hover effect */
+/* Sidebar nav links */
 .nav-link {
-    position: relative;
-    display: inline-block;
+    display: block;
 }
 
-.nav-link::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    bottom: 0.75rem;
-    width: 0;
-    height: 1px;
-    background: currentColor;
-    transition: width 0.3s ease;
+.nav-link:hover {
+    text-decoration: underline;
 }
 
-.nav-link:hover::after {
-    width: 100%;
+.nav-link.main-link {
+    padding: 1rem 0;
+    font-size: 1.875rem;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+@media (min-width: 640px) {
+    .nav-link.main-link {
+        font-size: 2.25rem;
+    }
+}
+
+.nav-link.private-link {
+    padding: 0.5rem 0;
+    font-size: 1.25rem;
+    font-weight: 300;
+    color: rgba(193, 156, 65, 0.7);
 }
 
 /* ========================================

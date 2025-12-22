@@ -127,24 +127,36 @@ function renderHeroContent() {
  * Render navigation links
  */
 function renderNavLinks() {
-    const { nav } = PORTFOLIO_CONFIG;
+    const { nav, privateLinks } = PORTFOLIO_CONFIG;
 
     const navContainer = document.getElementById('nav-links');
     if (!navContainer) return;
 
     const linksHtml = nav.links.map(link => `
-        <a href="${link.href}" class="nav-link block py-4 text-3xl sm:text-4xl font-light text-white/80 hover:text-white hover:translate-x-2 transition-all duration-300">
+        <a href="${link.href}" class="nav-link main-link">
             ${link.label}
         </a>
     `).join('');
 
-    const blogLinkHtml = `
-        <a href="${nav.blogLink.href}" id="blog-link" class="nav-link block py-4 text-3xl sm:text-4xl font-light text-terracotta-light hover:text-terracotta hover:translate-x-2 transition-all duration-300">
-            ${nav.blogLink.label}
-        </a>
+    // Private links section (hidden by default, shown for Frank)
+    const privateLinksHtml = `
+        <div id="private-links-section" class="hidden mt-8 pt-6">
+            <div class="flex items-center gap-2 mb-3">
+                <svg class="w-4 h-4 text-terracotta-light" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+                <span class="text-xs font-medium tracking-wider uppercase text-white/40">${privateLinks.heading}</span>
+            </div>
+            ${privateLinks.links.map(link => `
+                <a href="${link.url}" target="_blank" rel="noopener noreferrer"
+                   class="nav-link private-link">
+                    ${link.label}
+                </a>
+            `).join('')}
+        </div>
     `;
 
-    navContainer.innerHTML = linksHtml + blogLinkHtml;
+    navContainer.innerHTML = linksHtml + privateLinksHtml;
 }
 
 /**
@@ -466,12 +478,15 @@ async function handleContactSubmit(event) {
 }
 
 /**
- * Show blog link in menu only when Frank's device is detected
+ * Show Frank-only elements when Frank's device is detected
  */
 function setupBlogLink() {
-    const blogLink = document.getElementById('blog-link');
-    if (blogLink && isFrank()) {
-        blogLink.classList.add('visible');
+    if (!isFrank()) return;
+
+    // Show private links section
+    const privateLinksSection = document.getElementById('private-links-section');
+    if (privateLinksSection) {
+        privateLinksSection.classList.remove('hidden');
     }
 }
 

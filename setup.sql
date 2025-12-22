@@ -1126,8 +1126,18 @@ CREATE TABLE IF NOT EXISTS portfolio_contacts (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     ip_address TEXT,
     user_agent TEXT,
-    referrer TEXT
+    referrer TEXT,
+    -- Admin columns for Frank's submissions viewer
+    is_deleted BOOLEAN DEFAULT false,
+    is_read BOOLEAN DEFAULT false,
+    reply_message TEXT,
+    replied_at TIMESTAMPTZ
 );
+
+-- Index for faster queries on non-deleted submissions
+CREATE INDEX IF NOT EXISTS idx_portfolio_contacts_not_deleted
+ON portfolio_contacts (created_at DESC)
+WHERE is_deleted = false;
 
 -- Portfolio contact config
 INSERT INTO app_settings (setting_key, setting_value)
@@ -1196,10 +1206,18 @@ CREATE POLICY "Anon insert clicks" ON click_events
 CREATE POLICY "public_read" ON click_events
   FOR SELECT USING (true);
 
--- Portfolio contacts (anon insert only, no public read)
+-- Portfolio contacts (anon insert/read/update - UI controls access via device detection)
+-- Note: Not truly secured - relies on isFrank() UI check for admin features
 ALTER TABLE portfolio_contacts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Anon insert portfolio contacts" ON portfolio_contacts
   FOR INSERT TO anon
+  WITH CHECK (true);
+CREATE POLICY "Anon read portfolio contacts" ON portfolio_contacts
+  FOR SELECT TO anon
+  USING (true);
+CREATE POLICY "Anon update portfolio contacts" ON portfolio_contacts
+  FOR UPDATE TO anon
+  USING (true)
   WITH CHECK (true);
 
 -- TIER 3: Public content (anon read, authenticated write)

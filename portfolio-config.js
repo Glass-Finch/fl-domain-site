@@ -182,4 +182,19 @@ export const PORTFOLIO_CONFIG = {
         ],
         blogLink: { label: 'Blog', href: '/blog' },
     },
+
+    // Private links (Frank-only)
+    privateLinks: {
+        heading: 'Private Links',
+        links: [
+            {
+                label: 'Fuck the Seahawks Blog',
+                url: 'https://fucktheseahawks.com/updates?device=frank', // TODO: Change to ?mode=maki per #292
+            },
+            {
+                label: 'Letters from a Ghost',
+                url: 'https://summersavefile.com/blog',
+            },
+        ],
+    },
 };
