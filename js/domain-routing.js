@@ -2,11 +2,12 @@
  * Domain Routing Module
  *
  * Determines redirect URLs based on the current domain.
- * Used by index.html to route visitors to the correct content.
+ * This is the SOURCE OF TRUTH for domain routing.
  *
- * WARNING: This logic is duplicated in index.html inline script.
- * If you change routing logic here, update index.html too!
- * The inline script must run synchronously before modules load.
+ * The build script (npm run build) extracts routes from this file
+ * and generates the inline script in index.html automatically.
+ *
+ * After editing this file, run: npm run build
  */
 
 /**
