@@ -214,6 +214,7 @@ Ideas identified but need review before implementing:
 | `newsletter_opens` | Individual open events (custom tracking pixel) |
 | `newsletter_clicks` | Individual click events (SendGrid webhook) |
 | `notification_queue` | Queued open/click events for batch notification emails |
+| `portfolio_contacts` | Contact form submissions from portfolio |
 
 ### Edge Functions
 
@@ -232,6 +233,7 @@ Ideas identified but need review before implementing:
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 | `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
 | `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
+| `notify-portfolio-contact` | DB webhook | Contact form email notifications |
 
 ### Key Files
 
@@ -247,6 +249,9 @@ Ideas identified but need review before implementing:
 | `/stats/js/visitor-logs/click-events-analysis.js` | Event name mappings |
 | `/stats/config.js` | Dashboard strings (blog, pipeline, newsletter) |
 | `/analytics.js` | Visitor tracking (sessions, clicks) |
+| `/portfolio.js` | Portfolio homepage (menu, form, device detection) |
+| `/portfolio-config.js` | Centralized portfolio config strings |
+| `/portfolio.css` | Portfolio styles (hero layers, nav drawer) |
 
 ### Analytics Dashboard (`/stats/`)
 
@@ -728,38 +733,30 @@ From code review - tests must meet these criteria:
 
 ## In Progress: Portfolio Website (#281)
 
-**Branch:** `feature/portfolio-homepage`
+**Branch:** `dev-35`
 **Tag:** `v1.0-before-portfolio` (pre-change state)
 
 ### GitHub Issues
 
 | Issue | Title | Status |
 |-------|-------|--------|
-| #281 | Create portfolio/resume homepage for Frank Lisk | Parent issue |
-| #282 | Set up Recraft API and vectorize assets | Pending |
-| #283 | Move existing content to /blog | Pending |
-| #284 | Create portfolio homepage HTML structure | Pending |
-| #285 | Create portfolio CSS styles | Pending |
-| #286 | Create portfolio JavaScript | Pending |
-| #287 | Update sitemap and final testing | Pending |
-
-### Implementation Order
-
-1. Vectorize PNGs to SVGs via Recraft API (background-1.png, frank-portrait-1.png)
-2. Create /blog directory, move current index.html, update paths to absolute
-3. Test /blog works completely before proceeding
-4. Create new portfolio index.html, portfolio.css, portfolio.js
-5. Update sitemap.xml with /blog entry
-6. Final testing across all device scenarios
-7. Deploy
+| #281 | Create portfolio/resume homepage for Frank Lisk | Parent - mostly complete |
+| #282 | Set up Recraft API and vectorize assets | Complete |
+| #283 | Move existing content to /blog | Complete |
+| #284 | Create portfolio homepage HTML structure | Complete |
+| #285 | Create portfolio CSS styles | Complete |
+| #286 | Create portfolio JavaScript | Complete |
+| #287 | Update sitemap and final testing | sitemap done, testing ongoing |
+| #290 | Add resume content to About section | Complete |
+| #291 | Add contact form to portfolio homepage | Complete |
+| #293 | Frank-only private features | private links done, submissions → #295 |
+| #294 | FL tag logo as favicon/sidebar | Complete |
+| #295 | Contact submissions viewer | Pending (day 2) |
 
 ### Key Decisions Made
 
 - **Cat on portfolio:** Cat sees portfolio at `/`, only redirected when visiting `/blog`
 - **Analytics:** Include analytics.js on portfolio page
 - **CTA button:** "Explore Projects" scrolls to About section
-- **Section content:** Placeholder text ("Coming soon") for About/Contact/Social
-
-### Detailed Plan
-
-See `/Users/mjurowski/.claude/plans/typed-forging-puffin.md` for full implementation plan
+- **Private links:** Frank-only section in sidebar with lock icon
+- **Favicon:** Cream FL tag logo (user preference over black)

@@ -28,7 +28,7 @@ A sophisticated multi-domain web application featuring device-based access contr
 │                                                                  │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
 │  │  index.html  │  │   /updates/  │  │       /stats/        │  │
-│  │  Main Page   │  │  Blog System │  │  Analytics Dashboard │  │
+│  │  Portfolio   │  │  Seahawks    │  │  Analytics Dashboard │  │
 │  └──────┬───────┘  └──────┬───────┘  └──────────┬───────────┘  │
 │         │                 │                      │               │
 │         └────────────┬────┴──────────────────────┘               │
@@ -121,7 +121,11 @@ Edge functions for syncing content from external WordPress sites:
 
 ```text
 fl-domain-site/
-├── index.html              # Main page with conditional routing
+├── index.html              # Portfolio homepage
+├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
+├── portfolio-config.js     # Centralized portfolio config strings
+├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
+├── favicon.ico             # FL tag logo favicon
 ├── cat-terms.html          # Static page (served at /cat-terms)
 ├── flying-monkey.html      # Static page (served at /flying-monkey)
 ├── analytics.js            # Visitor tracking (sessions, clicks)
@@ -132,6 +136,17 @@ fl-domain-site/
 ├── sitemap.xml             # Site map
 ├── vercel.json             # Vercel deployment config
 ├── setup.sql               # Database schema
+│
+├── blog/                   # Letters from a Ghost (WordPress iframe, moved from root)
+│   ├── index.html          # Banner quotes + conditional iframe
+│   └── seo-config.js       # Blog-specific SEO (canonical: /blog)
+│
+├── assets/images/          # Portfolio SVG/PNG assets
+│   ├── frank-portrait-transparent.svg
+│   ├── sun.png
+│   ├── hills.svg
+│   ├── mountain_clouds.svg
+│   └── fl-tag-*.png        # FL tag logos (black/cream)
 │
 ├── js/                     # Core modules
 │   ├── conditional-iframe.js   # Device routing (isFrank, isCat)
@@ -516,6 +531,7 @@ erDiagram
 | **Newsletter** | `newsletter_subscribers`, `newsletter_sends`, `newsletter_summaries`, `newsletter_opens`, `newsletter_clicks`, `notification_queue` |
 | **Quotes & Banners** | `quotes`, `quote_settings`, `quote_rotation_history`, `user_banner_text` |
 | **Configuration** | `app_settings`, `escape_fund`, `frank_comments`, `data_source_updates` |
+| **Portfolio** | `portfolio_contacts` |
 
 ## Edge Functions
 
@@ -534,3 +550,4 @@ erDiagram
 | `newsletter-webhook` | SendGrid events | Click/bounce tracking |
 | `track-open` | Email pixel | Custom open tracking |
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
+| `notify-portfolio-contact` | DB webhook | Portfolio contact form email notifications |

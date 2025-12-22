@@ -180,7 +180,6 @@ export const PORTFOLIO_CONFIG = {
             { label: 'Contact', href: '#contact' },
             { label: 'Social', href: '#social' },
         ],
-        blogLink: { label: 'Blog', href: '/blog' },
     },
 
     // Private links (Frank-only)
