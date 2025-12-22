@@ -136,8 +136,27 @@
     z-index: 5;
 }
 
+/* Responsive - Tablet (640-1024px) */
+@media (min-width: 640px) and (max-width: 1024px) {
+    .hero-portrait {
+        width: clamp(700px, 120vw, 900px);
+    }
+    .hero-sun {
+        width: clamp(600px, 110vw, 800px);
+    }
+}
+
 /* Responsive - Mobile (< 640px) */
 @media (max-width: 639px) {
+    .hero-portrait {
+        width: clamp(500px, 140vw, 700px);
+    }
+    .hero-sun {
+        width: clamp(450px, 130vw, 650px);
+    }
+    .menu-toggle-logo {
+        height: clamp(75px, 22vw, 95px);
+    }
     .hero-content {
         bottom: 4%;
     }
@@ -180,7 +199,7 @@
 }
 
 .menu-toggle-logo {
-    height: clamp(50px, 6vw, 70px);
+    height: clamp(60px, calc(40px + 4vw), 80px);
     width: auto;
     opacity: 0.6;
     transition: transform 0.3s ease, opacity 0.3s ease;

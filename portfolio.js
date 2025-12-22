@@ -561,7 +561,7 @@ function closeMenu(toggle, drawer, overlay) {
  * Setup smooth scrolling for anchor links and CTA button
  */
 function setupSmoothScroll() {
-    const scrollOffset = 20;
+    const scrollOffset = 0;
 
     // Use event delegation for dynamically rendered links
     document.addEventListener('click', (e) => {
