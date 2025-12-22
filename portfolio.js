@@ -325,11 +325,13 @@ function renderContactSection() {
                                  transition-colors"></textarea>
             </div>
 
-            <div>
+            <div class="text-center">
                 <button type="submit" id="contact-submit"
-                        class="w-full px-6 py-3 bg-sand hover:bg-sand-light
-                               text-forest-900 font-medium rounded-lg
-                               transition-all duration-300 hover:shadow-lg
+                        class="px-8 py-2.5 bg-sand hover:bg-sand-light
+                               text-forest-900 text-sm sm:text-base font-medium tracking-wide
+                               rounded-full
+                               transition-all duration-300 hover:shadow-lg hover:shadow-black/20
+                               transform hover:-translate-y-0.5
                                disabled:opacity-50 disabled:cursor-not-allowed">
                     ${form.submitButton}
                 </button>
