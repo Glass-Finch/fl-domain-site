@@ -125,6 +125,8 @@ fl-domain-site/
 ├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
 ├── portfolio-config.js     # Centralized portfolio config strings
 ├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
+├── build.js                # Build script - generates index.html from config
+├── index.template.html     # HTML template with placeholders for SEO/routing
 ├── favicon.ico             # FL tag logo favicon
 ├── cat-terms.html          # Static page (served at /cat-terms)
 ├── flying-monkey.html      # Static page (served at /flying-monkey)
@@ -135,7 +137,8 @@ fl-domain-site/
 ├── robots.txt              # Search engine directives
 ├── sitemap.xml             # Site map
 ├── vercel.json             # Vercel deployment config
-├── setup.sql               # Database schema
+├── setup.sql               # Database schema (source of truth)
+├── CLAUDE.md               # Technical reference for AI assistance
 │
 ├── blog/                   # Letters from a Ghost (WordPress iframe, moved from root)
 │   ├── index.html          # Banner quotes + conditional iframe
@@ -152,6 +155,7 @@ fl-domain-site/
 │   ├── conditional-iframe.js   # Device routing (isFrank, isCat)
 │   ├── device-detector.js      # Fingerprint generation
 │   ├── device-override.js      # URL param testing utilities
+│   ├── domain-routing.js       # Domain redirect logic (source of truth for build)
 │   ├── escape-fund.js          # Escape fund tracking
 │   ├── quotes.js               # Quote management
 │   └── supabase-config.js      # Database configuration
@@ -172,88 +176,45 @@ fl-domain-site/
 │   ├── utils.js            # Blog-specific utilities
 │   ├── styles.css          # Blog styles
 │   ├── posts/              # Individual post pages
-│   │   ├── index.html      # Post detail page
-│   │   └── post.js         # Post rendering logic
-│   ├── images/             # Blog images (avatars, backgrounds)
-│   └── docs/               # Blog documentation
+│   └── images/             # Blog images (avatars, backgrounds)
 │
 ├── stats/                  # Analytics dashboard
-│   ├── index.html          # Dashboard UI (170KB, comprehensive)
+│   ├── index.html          # Dashboard UI
 │   ├── config.js           # Dashboard configuration
-│   ├── css/
-│   │   └── dashboard.css   # Dashboard styles
-│   ├── components/
-│   │   ├── date-controls.js    # Date range picker
-│   │   └── maps.js             # Geographic visualization
+│   ├── css/dashboard.css   # Dashboard styles
 │   └── js/
 │       ├── utils.js            # Shared state, query helpers
 │       ├── auth.js             # Dashboard authentication
 │       ├── navigation.js       # Tab/section navigation
 │       ├── tables.js           # Data table rendering
-│       ├── table-utils.js      # Table utilities
-│       ├── charts.js           # Chart visualizations
-│       ├── analytics.js        # Analytics processing
 │       ├── football-blog.js    # Blog post management
 │       ├── newsletter.js       # Newsletter tab (subscribers, sends, tracking)
-│       ├── escape-fund-ui.js   # Escape fund display
-│       ├── quotes.js           # Quote management (40KB)
-│       ├── banner-edits.js     # Banner edit history
-│       ├── cat-activity.js     # Cat device tracking
-│       ├── device-utils.js     # Device identification
-│       ├── auto-label-devices.js   # Auto device labeling
-│       ├── iframe-redirects.js # Iframe redirect management
-│       ├── iframe-settings.js  # Iframe configuration
-│       ├── visitor-logs.js     # Main visitor logs (47KB)
-│       ├── services/
-│       │   ├── state-manager.js    # Application state
-│       │   └── timezone-utils.js   # Timezone handling
-│       └── visitor-logs/
-│           ├── blog-content.js     # Blog content analysis
-│           ├── blog-view.js        # Blog view rendering
-│           ├── click-events-analysis.js  # Click event processing
-│           ├── click-events-ui.js  # Click event display
-│           ├── csv-export.js       # CSV export functionality
-│           ├── csv-upload.js       # CSV import functionality
-│           ├── paste-upload.js     # Paste import functionality
-│           ├── device-matching.js  # Device fingerprint matching
-│           ├── session-detection.js    # Session identification
-│           ├── session-ui.js       # Session UI entry point
-│           ├── summary-charts.js   # Summary visualizations
-│           ├── upload-shared.js    # Shared upload utilities
-│           ├── wordpress-sync.js   # WordPress sync UI
-│           └── session-ui/
-│               ├── index.js            # Session UI module
-│               ├── events-table.js     # Events table rendering
-│               ├── session-navigator.js    # Session navigation
-│               ├── session-helpers.js  # Session utilities
-│               └── visibility.js       # Visibility controls
+│       ├── quotes.js           # Quote management
+│       └── visitor-logs/       # Session analysis, click events
 │
 ├── supabase/
-│   ├── functions/          # Edge functions
+│   ├── functions/          # Edge functions (see supabase/README.md)
 │   │   ├── _shared/                  # Shared utilities (email, cors, constants)
+│   │   ├── batch-qa-posts/           # Manual QA processing
+│   │   ├── check-function-health/    # Health check monitoring (cron)
+│   │   ├── delete-newsletter-send/   # Atomic newsletter deletion
+│   │   ├── generate-newsletter-summary/  # AI excerpt generation
 │   │   ├── generate-seahawks-post/   # AI blog generation (cron, 6hr)
+│   │   ├── newsletter-webhook/       # SendGrid click/bounce tracking
+│   │   ├── notify-comment/           # Email notifications (webhook)
+│   │   ├── notify-portfolio-contact/ # Portfolio contact emails (webhook)
+│   │   ├── preview-newsletter-content/   # HTML processing for email
+│   │   ├── process-notification-batches/ # Batch notification emails
 │   │   ├── revise-seahawks-post/     # Pipeline controls (Writer/Editor/QA)
 │   │   ├── rotate-daily-quote/       # Quote rotation (cron, hourly)
-│   │   ├── notify-comment/           # Email notifications (webhook)
-│   │   ├── batch-qa-posts/           # Manual QA processing
-│   │   ├── sync-wordpress-posts/     # WordPress RSS sync (manual)
-│   │   ├── sync-wordpress-comments/  # WordPress comment scraping (manual)
 │   │   ├── send-newsletter/          # SendGrid email sending
-│   │   ├── generate-newsletter-summary/  # AI excerpt generation
-│   │   ├── preview-newsletter-content/   # HTML processing for email
-│   │   ├── newsletter-webhook/       # SendGrid click/bounce tracking
-│   │   ├── track-open/               # Custom open tracking pixel
-│   │   └── process-notification-batches/ # Batch notification emails (cron, hourly)
+│   │   ├── sync-wordpress-comments/  # WordPress comment scraping
+│   │   ├── sync-wordpress-posts/     # WordPress RSS sync
+│   │   └── track-open/               # Custom open tracking pixel
 │   └── migrations/         # Database migrations
 │
 ├── tests/                  # Test suite
 │   ├── setup.js            # Test configuration
-│   ├── banner-quotes.test.js
-│   ├── device-detector.test.js
-│   ├── device-override.test.js
-│   ├── escape-fund.test.js
-│   ├── quotes.test.js
-│   ├── routing.test.js
 │   ├── integration/        # Integration tests (real API calls)
 │   ├── stats/              # Dashboard tests
 │   └── updates/            # Blog tests
@@ -321,204 +282,7 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 
 ## Database Schema
 
-For detailed column specifications, see [`docs/database-schema.md`](docs/database-schema.md).
-
-```mermaid
-erDiagram
-    %% Analytics Domain
-    visitor_sessions ||--o{ page_views : "has"
-    visitor_sessions ||--o{ click_events : "has"
-
-    %% Visitor Logs Domain
-    visitor_log_snapshots ||--o{ visitor_log_events : "contains"
-    visitor_sessions ||--o{ visitor_log_events : "matched to"
-
-    %% WordPress Blog Domain
-    blog_posts ||--o{ blog_comments : "has"
-    blog_posts ||--o{ newsletter_sends : "subject of"
-    blog_posts ||--o| newsletter_summaries : "has"
-
-    %% Seahawks AI Blog Domain
-    seahawks_posts ||--o{ seahawks_posts_history : "versions"
-    seahawks_posts ||--o{ seahawks_memory : "extracts"
-
-    %% Newsletter Domain
-    newsletter_sends ||--o{ newsletter_opens : "tracks"
-    newsletter_sends ||--o{ newsletter_clicks : "tracks"
-    newsletter_sends ||--o{ notification_queue : "queues"
-    newsletter_subscribers ||--o{ newsletter_opens : "from"
-    newsletter_subscribers ||--o{ newsletter_clicks : "from"
-
-    %% Quotes Domain
-    quotes ||--o| quote_settings : "current"
-    quotes ||--o{ quote_rotation_history : "logged"
-
-    %% Table definitions with key columns
-    visitor_sessions {
-        uuid id PK
-        text session_id UK
-        text device_label
-        text screen_resolution
-        inet ip_address
-    }
-
-    page_views {
-        uuid id PK
-        text session_id FK
-        text page_url
-        timestamptz timestamp
-    }
-
-    click_events {
-        uuid id PK
-        text session_id FK
-        text element_type
-        text element_text
-    }
-
-    visitor_log_snapshots {
-        uuid id PK
-        text file_name
-        int total_events
-        text device_label
-    }
-
-    visitor_log_events {
-        uuid id PK
-        uuid snapshot_id FK
-        text matched_session_id FK
-        text landed_url
-        text device_label
-    }
-
-    blog_posts {
-        uuid id PK
-        int post_id UK
-        text title
-        text content
-        timestamptz published_at
-    }
-
-    blog_comments {
-        uuid id PK
-        int post_id FK
-        text author_name
-        bool is_maki
-        bool is_frank
-    }
-
-    seahawks_posts {
-        serial id PK
-        text slug UK
-        text title
-        text content
-        bool visible
-        int version
-    }
-
-    seahawks_posts_history {
-        serial id PK
-        int post_id FK
-        int version
-        text title
-        text content
-    }
-
-    seahawks_memory {
-        serial id PK
-        int post_id FK
-        text type
-        text content
-    }
-
-    seahawks_comments {
-        uuid id PK
-        text message
-        bool is_frank
-        bool self_destruct
-        bool is_deleted
-    }
-
-    newsletter_subscribers {
-        uuid id PK
-        text email UK
-        text name
-        bool is_active
-    }
-
-    newsletter_sends {
-        uuid id PK
-        int post_id FK
-        text format
-        text status
-        int opens
-        int clicks
-    }
-
-    newsletter_summaries {
-        uuid id PK
-        int post_id FK
-        text summary_text
-    }
-
-    newsletter_opens {
-        uuid id PK
-        uuid send_id FK
-        text email
-        text sg_event_id UK
-    }
-
-    newsletter_clicks {
-        uuid id PK
-        uuid send_id FK
-        text email
-        text url
-        text sg_event_id UK
-    }
-
-    notification_queue {
-        uuid id PK
-        uuid send_id FK
-        text event_type
-        text email
-    }
-
-    quotes {
-        uuid id PK
-        text text
-        text type
-        bool active
-    }
-
-    quote_settings {
-        int id PK
-        uuid current_quote_id FK
-    }
-
-    quote_rotation_history {
-        uuid id PK
-        uuid quote_id FK
-        timestamptz rotated_at
-    }
-
-    user_banner_text {
-        uuid id PK
-        text text
-        text author
-    }
-
-    app_settings {
-        uuid id PK
-        text setting_key UK
-        jsonb setting_value
-    }
-
-    escape_fund {
-        uuid id PK
-        int total_amount
-        int cat_contribution
-    }
-```
+Schema source of truth: `setup.sql` at project root.
 
 ### Table Groups
 
@@ -551,3 +315,12 @@ erDiagram
 | `track-open` | Email pixel | Custom open tracking |
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 | `notify-portfolio-contact` | DB webhook | Portfolio contact form email notifications |
+
+## For Developers
+
+See [`CLAUDE.md`](CLAUDE.md) for technical reference:
+- Code style guidelines
+- Testing rules and patterns
+- Database operations (migrations, raw SQL)
+- Edge function deployment and secrets
+- Commit workflow requirements

@@ -102,53 +102,7 @@ Handles SendGrid events (clicks, bounces, unsubscribes).
 
 Sends batched notification emails for opens/clicks (runs hourly via pg_cron, or manually via "Process Now" button in admin dashboard).
 
-## Database Schema
-
-### Tables
-
-**seahawks_posts** - Blog posts
-```sql
-id, title, slug, preview, content, featured_media, embedded_media[],
-published_at, created_at, source_urls[], generation_metadata
-```
-
-**seahawks_memory** - Tracks jokes/metaphors/sign-offs to avoid repetition
-```sql
-id, type ('joke'|'metaphor'|'signoff'), content, post_id, created_at
-```
-
-**app_settings** - Configuration storage
-```sql
-setting_key, setting_value (JSONB)
-```
-
-**newsletter_subscribers** - Email list
-```sql
-id, email, name, added_at, is_active, last_email_sent_at
-```
-
-**newsletter_sends** - Send history
-```sql
-id, post_id, format, subject, recipient_count, scheduled_for, sent_at,
-status, opens, clicks, sendgrid_batch_id, html_content, recipients, created_at
-```
-
-**newsletter_summaries** - Cached AI summaries
-```sql
-id, post_id, summary_text, generated_at
-```
-
-**newsletter_opens** / **newsletter_clicks** - Tracking events
-```sql
-id, email, send_id, opened_at/clicked_at, user_agent, ip_address, sg_event_id, sg_timestamp
-```
-
-**notification_queue** - Queued events for batch notifications
-```sql
-id, event_type ('open'|'click'), email, send_id, url, created_at
-```
-
-### SQL Files
+## SQL Files
 
 ```
 supabase/
@@ -165,66 +119,12 @@ supabase/
     └── wordpress-sync-cron.sql      # WordPress sync scheduling
 ```
 
-## Configuration
+## Secrets and Deployment
 
-Model configuration is stored in `app_settings` under key `sports_blog_config`:
-
-```json
-{
-  "seahawks": {
-    "generation": {
-      "models": {
-        "topicSelection": "claude-sonnet-4-5-20250929",
-        "draft": "gemini-2.5-pro",
-        "editor": "claude-sonnet-4-5-20250929",
-        "qa": "gemini-2.5-pro",
-        "gifQuery": "claude-sonnet-4-5-20250929",
-        "imageCaption": "gemini-2.5-pro"
-      }
-    }
-  }
-}
-```
-
-## Required Secrets
-
-Set via `supabase secrets set`:
-
-```
-# AI & Content Generation
-ANTHROPIC_API_KEY
-GOOGLE_API_KEY
-TAVILY_API_KEY
-GIPHY_API_KEY
-
-# Newsletter
-SENDGRID_API_KEY
-SENDGRID_WEBHOOK_VERIFICATION_KEY  # Required - webhook signature verification
-RESEND_API_KEY                     # For open notifications
-NOTIFICATION_EMAIL                 # Email recipient for alerts
-```
-
-## Deployment
-
-```bash
-# Deploy blog functions
-supabase functions deploy generate-seahawks-post --no-verify-jwt
-supabase functions deploy batch-qa-posts --no-verify-jwt
-
-# Deploy newsletter functions
-supabase functions deploy send-newsletter
-supabase functions deploy generate-newsletter-summary
-supabase functions deploy preview-newsletter-content
-supabase functions deploy track-open --no-verify-jwt
-supabase functions deploy newsletter-webhook --no-verify-jwt
-
-# Run SQL (via dashboard or psql) in order:
-# 1. schema/seahawks-schema.sql (creates tables)
-# 2. schema/seahawks-comments-schema.sql
-# 3. schema/seahawks-category-tracking.sql
-# 4. config/sports-blog-config.sql (sets config)
-# 5. cron/seahawks-cron.sql (optional - for scheduling)
-```
+See [`CLAUDE.md`](../CLAUDE.md) for:
+- Required secrets by function
+- Deployment commands
+- Health check verification
 
 ## Row Level Security (RLS)
 
@@ -243,13 +143,19 @@ All tables have RLS enabled with a 5-tier access model:
 
 **Edge functions:** Use service role key which bypasses RLS.
 
+## Newsletter System
+
+**Open Tracking**: Custom tracking pixel (SendGrid was unreliable)
+- Each email gets unique pixel URL with `send_id` + encoded `email`
+- `track-open` logs the event, `process-notification-batches` sends aggregated notifications
+- Limitations: Gmail caches images (misses repeats), Apple Mail may pre-load (false positives), ~40-60% accuracy
+
+**Sender Identity**: `Serenity Falloughs <restore@summersavefile.com>`, reply-to: `vault@summersavefile.com`
+
 ## Local Development
 
 ```bash
-# Serve locally (requires Docker)
-supabase start
-supabase functions serve
-
-# View logs
-supabase functions logs generate-seahawks-post
+supabase start           # Start local DB (requires Docker)
+supabase functions serve # Serve functions locally
+supabase functions logs generate-seahawks-post  # View logs
 ```

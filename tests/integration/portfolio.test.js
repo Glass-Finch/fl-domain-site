@@ -42,7 +42,7 @@ describe('Portfolio Contacts Table', () => {
     it('can insert a contact submission', async () => {
         const testContact = {
             name: 'Integration Test User',
-            email: 'integration-test@example.com',
+            email: 'integration-test@test.local',
             message: `Test message from portfolio integration tests ${Date.now()}`,
             user_agent: 'Vitest Integration Test',
             referrer: 'tests/integration/portfolio.test.js'
@@ -69,7 +69,8 @@ describe('Portfolio Contacts Table', () => {
         const testContact = {
             name: 'No Email User',
             email: null,
-            message: `Test message without email ${Date.now()}`
+            message: `Test message without email ${Date.now()}`,
+            user_agent: 'Vitest Integration Test'
         }
 
         const { data, error } = await supabase
@@ -157,7 +158,8 @@ describe('Portfolio RLS Policies', () => {
             .from('portfolio_contacts')
             .insert({
                 name: 'RLS Test User',
-                message: `RLS test message ${Date.now()}`
+                message: `RLS test message ${Date.now()}`,
+                user_agent: 'Vitest Integration Test'
             })
             .select()
 

@@ -103,7 +103,7 @@ function createCommentRecord(overrides: Partial<CommentRecord> = {}): CommentRec
   return {
     id: crypto.randomUUID(),
     name: "Test User",
-    email: "test@example.com",
+    email: "test@test.local",
     message: `Test message ${Date.now()}`,
     is_frank: false,
     self_destruct: false,

@@ -193,89 +193,9 @@ Ideas identified but need review before implementing:
 
 ---
 
-## Technical Reference
+## Architecture & Files
 
-### Supabase Tables
-
-| Table | Purpose |
-|-------|---------|
-| `seahawks_posts` | Blog posts (auto-generated) |
-| `seahawks_posts_history` | Version history (automatic backup) |
-| `seahawks_memory` | Extracted jokes/metaphors/signoffs (1-3 of each per post) |
-| `seahawks_comments` | Contact form + private chat |
-| `app_settings` | Config (`sports_blog_config`, `iframe_urls`, `newsletter_config`) |
-| `escape_fund` | Fund totals and Cat contributions |
-| `visitor_sessions` | Analytics sessions |
-| `click_events` | Click tracking |
-| `quotes` | Banner quote library |
-| `newsletter_subscribers` | Email list subscribers |
-| `newsletter_sends` | Email send history with tracking stats |
-| `newsletter_summaries` | Cached AI summaries for posts |
-| `newsletter_opens` | Individual open events (custom tracking pixel) |
-| `newsletter_clicks` | Individual click events (SendGrid webhook) |
-| `notification_queue` | Queued open/click events for batch notification emails |
-| `portfolio_contacts` | Contact form submissions from portfolio |
-
-### Edge Functions
-
-| Function | Trigger | Purpose |
-|----------|---------|---------|
-| `generate-seahawks-post` | Every 6 hours | AI blog post generation |
-| `revise-seahawks-post` | Manual (admin) | Pipeline revision (W/E/Q) |
-| `rotate-daily-quote` | Hourly | Quote rotation (24hr cycle) |
-| `notify-comment` | DB webhook | Email notifications |
-| `batch-qa-posts` | Manual | QA review of generated posts |
-| `send-newsletter` | Manual (admin) | SendGrid email sending |
-| `generate-newsletter-summary` | On demand | Gemini 3.5 Pro AI excerpts |
-| `preview-newsletter-content` | On demand | Server-side HTML processing |
-| `newsletter-webhook` | SendGrid events | Click/bounce tracking |
-| `track-open` | Email pixel | Custom open tracking |
-| `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
-| `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
-| `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
-| `notify-portfolio-contact` | DB webhook | Contact form email notifications |
-
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `/js/conditional-iframe.js` | Device routing (`isFrank()`, `isCat()`) |
-| `/js/device-override.js` | URL param testing |
-| `/js/escape-fund.js` | Escape fund tracking |
-| `/updates/app.js` | Blog app (mode toggle, rendering) |
-| `/updates/config.js` | Blog config (personas, strings) |
-| `/stats/js/football-blog.js` | Admin post management |
-| `/stats/js/newsletter.js` | Newsletter tab (subscribers, sends, tracking) |
-| `/stats/js/visitor-logs/click-events-analysis.js` | Event name mappings |
-| `/stats/config.js` | Dashboard strings (blog, pipeline, newsletter) |
-| `/analytics.js` | Visitor tracking (sessions, clicks) |
-| `/portfolio.js` | Portfolio homepage (menu, form, device detection) |
-| `/portfolio-config.js` | Centralized portfolio config (SEO, hero, about, contact) |
-| `/portfolio.css` | Portfolio styles (hero layers, nav drawer) |
-| `/build.js` | Build script - generates index.html from config |
-| `/index.template.html` | HTML template with placeholders for SEO/routing |
-| `/js/domain-routing.js` | Domain redirect logic (source of truth for build) |
-
-### Analytics Dashboard (`/stats/`)
-
-Protected admin dashboard with:
-- Visitor session tracking (device, location, referrer)
-- Click event analysis with session grouping
-- Blog post management (visibility, editing)
-- Escape fund display
-- Quote management
-
-**Event Types:**
-
-| Event | Display Name | Details Shown |
-|-------|--------------|---------------|
-| `blog_post_expand` | Post Expanded | Post title |
-| `blog_mode_toggle` | Mode Toggle | "Maqqi -> Maki Mode" |
-| `quote_modal_opened` | Quote Opened | Quote text |
-| `iframe_interaction` | Iframe Interaction | iframe src |
-| `img` | Image Clicked | - |
-
-### Architecture
+### Project Structure
 
 ```text
 /                       # Root
@@ -304,6 +224,27 @@ Protected admin dashboard with:
   /updates/             # Updates module tests
 ```
 
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `/js/conditional-iframe.js` | Device routing (`isFrank()`, `isCat()`) |
+| `/js/device-override.js` | URL param testing |
+| `/js/escape-fund.js` | Escape fund tracking |
+| `/js/domain-routing.js` | Domain redirect logic (source of truth for build) |
+| `/updates/app.js` | Blog app (mode toggle, rendering) |
+| `/updates/config.js` | Blog config (personas, strings) |
+| `/stats/js/football-blog.js` | Admin post management |
+| `/stats/js/newsletter.js` | Newsletter tab (subscribers, sends, tracking) |
+| `/stats/js/visitor-logs/click-events-analysis.js` | Event name mappings |
+| `/stats/config.js` | Dashboard strings (blog, pipeline, newsletter) |
+| `/analytics.js` | Visitor tracking (sessions, clicks) |
+| `/portfolio.js` | Portfolio homepage (menu, form, device detection) |
+| `/portfolio-config.js` | Centralized portfolio config (SEO, hero, about, contact) |
+| `/portfolio.css` | Portfolio styles (hero layers, nav drawer) |
+| `/build.js` | Build script - generates index.html from config |
+| `/index.template.html` | HTML template with placeholders for SEO/routing |
+
 ### Route Structure
 
 | Route | Content | Device Behavior |
@@ -324,6 +265,151 @@ This repo will eventually become domain routing only, with projects in separate 
 | fucktheseahawks.com | `/updates/` | fl-seahawks-blog |
 | summersavefile.com | (newsletter) | fl-newsletter |
 | (this repo) | Domain routing | fl-domain-router |
+
+### Analytics Dashboard (`/stats/`)
+
+Protected admin dashboard with:
+- Visitor session tracking (device, location, referrer)
+- Click event analysis with session grouping
+- Blog post management (visibility, editing)
+- Escape fund display
+- Quote management
+
+**Event Types:**
+
+| Event | Display Name | Details Shown |
+|-------|--------------|---------------|
+| `blog_post_expand` | Post Expanded | Post title |
+| `blog_mode_toggle` | Mode Toggle | "Maqqi -> Maki Mode" |
+| `quote_modal_opened` | Quote Opened | Quote text |
+| `iframe_interaction` | Iframe Interaction | iframe src |
+| `img` | Image Clicked | - |
+
+---
+
+## Database
+
+### Supabase Tables
+
+| Table | Purpose |
+|-------|---------|
+| `seahawks_posts` | Blog posts (auto-generated) |
+| `seahawks_posts_history` | Version history (automatic backup) |
+| `seahawks_memory` | Extracted jokes/metaphors/signoffs (1-3 of each per post) |
+| `seahawks_comments` | Contact form + private chat |
+| `app_settings` | Config (`sports_blog_config`, `iframe_urls`, `newsletter_config`) |
+| `escape_fund` | Fund totals and Cat contributions |
+| `visitor_sessions` | Analytics sessions |
+| `click_events` | Click tracking |
+| `quotes` | Banner quote library |
+| `newsletter_subscribers` | Email list subscribers |
+| `newsletter_sends` | Email send history with tracking stats |
+| `newsletter_summaries` | Cached AI summaries for posts |
+| `newsletter_opens` | Individual open events (custom tracking pixel) |
+| `newsletter_clicks` | Individual click events (SendGrid webhook) |
+| `notification_queue` | Queued open/click events for batch notification emails |
+| `portfolio_contacts` | Contact form submissions from portfolio |
+
+### Schema Reference
+
+Source of truth: `setup.sql` at project root (all tables, RLS policies, cron jobs).
+
+### Database Operations
+
+**Migrations:**
+
+```bash
+npx supabase link --project-ref qgyxffmvtnjgwdnrpvaz  # First time only
+npx supabase db push                                   # Push migrations
+npx supabase migration repair --status reverted <ids> # Fix version errors
+```
+
+Migration files: `supabase/migrations/YYYYMMDD_description.sql`
+
+**After applying:** Update `setup.sql` (source of truth), delete the migration file, commit.
+
+**Raw SQL (cron jobs, schema changes):** No `supabase db query` command exists. Use migrations.
+
+---
+
+## Edge Functions
+
+### Function Reference
+
+| Function | Trigger | Purpose |
+|----------|---------|---------|
+| `generate-seahawks-post` | Every 6 hours | AI blog post generation |
+| `revise-seahawks-post` | Manual (admin) | Pipeline revision (W/E/Q) |
+| `rotate-daily-quote` | Hourly | Quote rotation (24hr cycle) |
+| `notify-comment` | DB webhook | Email notifications |
+| `batch-qa-posts` | Manual | QA review of generated posts |
+| `send-newsletter` | Manual (admin) | SendGrid email sending |
+| `generate-newsletter-summary` | On demand | Gemini 3.5 Pro AI excerpts |
+| `preview-newsletter-content` | On demand | Server-side HTML processing |
+| `newsletter-webhook` | SendGrid events | Click/bounce tracking |
+| `track-open` | Email pixel | Custom open tracking |
+| `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
+| `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
+| `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
+| `notify-portfolio-contact` | DB webhook | Contact form email notifications |
+
+### Deployment
+
+```bash
+npx supabase functions deploy <function-name>       # Deploy single function
+npx supabase functions deploy                        # Deploy all functions
+npx supabase functions logs <function-name>          # View logs
+
+# Webhook functions need --no-verify-jwt (SendGrid doesn't send JWT)
+npx supabase functions deploy newsletter-webhook --no-verify-jwt
+npx supabase functions deploy track-open --no-verify-jwt
+npx supabase functions deploy notify-comment --no-verify-jwt
+```
+
+Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
+
+### Required Secrets
+
+| Function | Secrets |
+|----------|---------|
+| newsletter-webhook | SENDGRID_WEBHOOK_VERIFICATION_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| notify-comment | RESEND_API_KEY, NOTIFICATION_EMAIL |
+| send-newsletter | SENDGRID_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| process-notification-batches | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| check-function-health | SUPABASE_ANON_KEY, RESEND_API_KEY (optional for alerts) |
+| delete-newsletter-send | SUPABASE_SERVICE_ROLE_KEY |
+| notify-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+
+```bash
+npx supabase secrets set <SECRET_NAME>=<value>
+npx supabase secrets list  # Verify
+```
+
+**IMPORTANT:** Check `.env` file for credentials like `SUPABASE_SERVICE_ROLE_KEY`.
+
+### Health Checks
+
+```bash
+# Check all function health (recommended)
+curl $SUPABASE_URL/functions/v1/check-function-health \
+  -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+
+# Or check individual functions
+curl $SUPABASE_URL/functions/v1/newsletter-webhook/health
+curl $SUPABASE_URL/functions/v1/notify-comment/health
+curl $SUPABASE_URL/functions/v1/send-newsletter/health \
+  -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+```
+
+### Logging & Tracking
+
+- Edge functions may log email addresses for debugging (acceptable risk)
+- Webhook signature verification must fail closed (reject if key not configured)
+- Tracking pixel URL format: `https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s={send_id}&e={base64_email}`
+
+---
+
+## Development
 
 ### Commands
 
@@ -348,153 +434,9 @@ The build script:
 2. Extracts domain routes from `js/domain-routing.js`
 3. Generates `index.html` from `index.template.html`
 
-### Supabase Migrations
+### Code Style
 
-To run database migrations:
-
-```bash
-# 1. Link to remote project (first time only)
-npx supabase link --project-ref qgyxffmvtnjgwdnrpvaz
-
-# 2. Push migrations to remote database
-npx supabase db push
-
-# If you get "Remote migration versions not found" error, repair first:
-npx supabase migration repair --status reverted <migration_ids>
-
-# List migration status
-npx supabase migration list
-```
-
-Migration files go in `supabase/migrations/` with format `YYYYMMDD_description.sql`.
-
-**After applying migrations:**
-1. Update `setup.sql` to reflect the changes (setup.sql is the source of truth for schema)
-2. Delete the migration file (it's already applied to remote, keeping it causes conflicts)
-3. Commit the updated setup.sql
-
-### Supabase Edge Functions
-
-To deploy edge functions:
-
-```bash
-# Deploy a single function
-npx supabase functions deploy <function-name>
-
-# Deploy all functions
-npx supabase functions deploy
-
-# View function logs
-npx supabase functions logs <function-name>
-
-# IMPORTANT: Webhook functions need --no-verify-jwt (SendGrid doesn't send JWT)
-npx supabase functions deploy newsletter-webhook --no-verify-jwt
-npx supabase functions deploy track-open --no-verify-jwt
-npx supabase functions deploy notify-comment --no-verify-jwt
-```
-
-Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
-
-### After Deploying Edge Functions
-
-Verify required secrets are configured:
-
-```bash
-# Check all function health (recommended)
-curl $SUPABASE_URL/functions/v1/check-function-health \
-  -H "Authorization: Bearer $SUPABASE_ANON_KEY"
-
-# Or check individual functions
-curl $SUPABASE_URL/functions/v1/newsletter-webhook/health
-curl $SUPABASE_URL/functions/v1/notify-comment/health
-curl $SUPABASE_URL/functions/v1/send-newsletter/health \
-  -H "Authorization: Bearer $SUPABASE_ANON_KEY"
-```
-
-**Required secrets by function:**
-
-| Function | Secrets |
-|----------|---------|
-| newsletter-webhook | SENDGRID_WEBHOOK_VERIFICATION_KEY, SUPABASE_SERVICE_ROLE_KEY |
-| notify-comment | RESEND_API_KEY, NOTIFICATION_EMAIL |
-| send-newsletter | SENDGRID_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
-| process-notification-batches | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
-| check-function-health | SUPABASE_ANON_KEY, RESEND_API_KEY (optional for alerts) |
-| delete-newsletter-send | SUPABASE_SERVICE_ROLE_KEY |
-
-**Set missing secrets:**
-```bash
-npx supabase secrets set <SECRET_NAME>=<value>
-npx supabase secrets list  # Verify
-```
-
-**IMPORTANT:** Check `.env` file for credentials like `SUPABASE_SERVICE_ROLE_KEY`. The `.env` file contains the actual JWT keys needed for API calls (e.g., creating Supabase Auth users).
-
-**Logging Policy:**
-- Edge functions may log email addresses for debugging (acceptable risk for this project)
-- Webhook signature verification must fail closed (reject if key not configured)
-
-**Tracking Pixel URL Format:**
-```
-https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/track-open?s={send_id}&e={base64_email}
-```
-Each recipient gets unique URL via SendGrid substitution tags (`{{TRACKING_EMAIL}}`).
-
-### Database Schema (setup.sql)
-
-The `setup.sql` file at project root contains all database schema including:
-- Core analytics tables (visitor_sessions, click_events, page_views)
-- Quotes and banner tables
-- Blog tables (blog_posts, blog_comments)
-- Newsletter tables (subscribers, sends, opens, clicks, summaries, notification_queue)
-- Cron job setup (pg_cron, pg_net, hourly notification batch processor)
-
-Run `setup.sql` in Supabase SQL Editor for fresh project setup.
-
-### Running Raw SQL (Cron Jobs, Schema Changes)
-
-There is NO `supabase db query` command. SQL must be run via migrations:
-
-```bash
-# 1. Create a migration file
-# File: supabase/migrations/YYYYMMDD_description.sql
-
-# 2. Push to remote database
-npx supabase db push
-
-# If you get "Remote migration versions not found" error:
-npx supabase migration repair --status reverted <migration_ids>
-```
-
-**For cron jobs (pg_cron):**
-1. Create migration file with the cron SQL
-2. Push via `npx supabase db push`
-3. Extensions like `pg_cron` and `pg_net` are already enabled
-
-Example cron migration:
-```sql
--- Enable extensions (safe to run multiple times)
-CREATE EXTENSION IF NOT EXISTS pg_cron;
-CREATE EXTENSION IF NOT EXISTS pg_net;
-
--- Create function to invoke edge function
-CREATE OR REPLACE FUNCTION my_cron_function() RETURNS void ...
-
--- Schedule the job (hourly at minute 0)
-SELECT cron.schedule('job-name', '0 * * * *', $$SELECT my_cron_function()$$);
-```
-
-**DO NOT:**
-- Try to use `supabase db query` (doesn't exist)
-- Put SQL files in `/cron/` and expect them to run automatically
-- Expect a CLI command to "deploy" cron jobs
-
----
-
-## Code Style
-
-### JavaScript/ES6
-
+**JavaScript/ES6:**
 - ES Modules (`import`/`export`), not CommonJS
 - `const` by default, `let` only when needed
 - Arrow functions for callbacks
@@ -502,17 +444,110 @@ SELECT cron.schedule('job-name', '0 * * * *', $$SELECT my_cron_function()$$);
 - Async/await over `.then()` chains
 - Descriptive names: `getConditionalIframeUrl()` not `getUrl()`
 
-### File Organization
-
+**File Organization:**
 - One module per file, exports related functionality
-- Utility objects group related functions (see `shared/utils.js` pattern: `DateUtils`, `DOMUtils`, etc.)
+- Utility objects group related functions (see `shared/utils.js` pattern)
 - JSDoc comments for public functions
 
-### HTML/CSS
-
+**HTML/CSS:**
 - Semantic HTML (`<article>`, `<section>`, etc.)
 - Classes over IDs for styling; IDs for JavaScript hooks
 - **Mobile-first** - this primarily serves iOS devices
+
+**Don'ts:**
+- Don't add TypeScript (vanilla JS)
+- Don't add build steps (files served directly)
+- Don't add frameworks (no React, Vue)
+- Don't add linting tools unless asked
+
+---
+
+## Testing
+
+### Core Principles
+
+**The "Broken Implementation" Test:** Before writing any test, ask: "If I completely broke this function, would this test fail?"
+- NO → Don't write the test
+- YES → Write the test
+
+**What to Test:**
+- Pure functions with real inputs/outputs
+- DOM manipulation with content assertions
+- Conditional logic branching
+
+**What NOT to Test:**
+- Supabase CRUD (use integration tests)
+- Mock responses (you're testing the mock)
+- That functions exist
+
+### Integration Tests
+
+Always run `npm run test:integration` before committing Supabase changes. Unit tests mock Supabase and won't catch incorrect column names.
+
+### Edge Function Tests (Deno)
+
+Edge functions use Deno runtime. Tests go in `supabase/functions/tests/`.
+
+**Test Types:**
+
+| Type | What | How |
+|------|------|-----|
+| Unit | Pure functions, business logic | Import from `_shared/`, call directly |
+| Integration | Full HTTP request/response | `supabase functions serve` + HTTP calls |
+
+**External API Approach:**
+
+| API | Unit Tests | Integration Tests |
+|-----|------------|-------------------|
+| Supabase | Real local instance | Real local instance |
+| WordPress | Real calls | Real calls |
+| Resend | Stub fetch | Real (notify-comment only) |
+| SendGrid | Stub fetch | Real (send-newsletter only) |
+| Gemini | Stub fetch | Stub fetch |
+| Tavily | Stub fetch | Stub fetch |
+
+**Running Deno Tests:**
+
+```bash
+supabase start                                    # Start local DB
+supabase functions serve                          # Serve functions locally
+deno test --allow-all supabase/functions/tests/   # Run tests
+```
+
+**Tests MUST:**
+1. Test real code - Import actual functions, not reimplementations
+2. Use Deno test runner - Not Vitest (edge functions are Deno, not Node)
+3. Run against local Supabase - Real queries, real data
+4. Verify stub calls - Check request bodies for stubbed APIs
+5. Cover GH issue AC - Each acceptance criteria needs a test
+6. Fail when code breaks - Delete the function = tests fail
+7. Use shared constants - Import from `_shared/constants.ts`, no hardcoded strings
+8. **Clean up test data** - Delete any data created during tests (use service role client)
+
+**Tests MUST NOT:**
+- Use Vitest (edge functions are Deno, not Node)
+- Mock Supabase client (use real local instance)
+- Re-implement source code logic in tests
+- Create self-verifying tests (create object, verify same object)
+- Test mocks returning what they were told to return
+- Hardcode strings that exist in source - Import from shared constants
+
+**Testing Patterns:**
+1. **Fail-Fast Validation** - Throw error at top if env vars missing
+2. **Unique Test Data** - Use `test-${Date.now()}@test.local` pattern for emails
+3. **Service Role Cleanup** - Use service role client to delete test data (bypasses RLS)
+4. **Response Body Cleanup** - Call `response.body?.cancel()` to prevent leaks
+5. **Destructive Tests Disabled** - Use `{ ignore: true }` for tests that modify data
+6. **Probe Tests** - Check for required config/data before running dependent tests
+7. **Data Probes** - Fail fast with clear error if test infrastructure missing
+
+**Functions Needing Deno Tests:**
+- `batch-qa-posts`
+- `generate-newsletter-summary`
+- `generate-seahawks-post`
+- `revise-seahawks-post`
+- `sync-wordpress-comments`
+- `sync-wordpress-posts`
 
 ---
 
@@ -541,194 +576,3 @@ Before saying "done":
 3. Walk through logic mentally - edge cases handled?
 4. Verify against actual schema (column/table names)
 5. Check for scope creep - did you add things not asked for?
-
----
-
-## Testing Rules
-
-### The "Broken Implementation" Test
-
-Before writing any test: **"If I completely broke this function, would this test fail?"**
-- NO → Don't write the test
-- YES → Write the test
-
-### What to Test
-
-- Pure functions with real inputs/outputs
-- DOM manipulation with content assertions
-- Conditional logic branching
-
-### What NOT to Test
-
-- Supabase CRUD (use integration tests)
-- Mock responses (you're testing the mock)
-- That functions exist
-
-### Integration Tests Are Critical
-
-Always run `npm run test:integration` before committing Supabase changes. Unit tests mock Supabase and won't catch incorrect column names.
-
-### Edge Function Test Standards
-
-Edge functions use Deno runtime. Tests go in `supabase/functions/tests/`.
-
-**Test Types:**
-
-| Type | What | How |
-|------|------|-----|
-| Unit | Pure functions, business logic | Import from `_shared/`, call directly |
-| Integration | Full HTTP request/response | `supabase functions serve` + HTTP calls |
-
-**External API Approach:**
-
-| API | Unit Tests | Integration Tests |
-|-----|------------|-------------------|
-| Supabase | Real local instance | Real local instance |
-| WordPress | Real calls | Real calls |
-| Resend | Stub fetch | Real (notify-comment only) |
-| SendGrid | Stub fetch | Real (send-newsletter only) |
-| Gemini | Stub fetch | Stub fetch |
-| Tavily | Stub fetch | Stub fetch |
-
-**Running Tests:**
-
-```bash
-supabase start                                    # Start local DB
-supabase functions serve                          # Serve functions locally
-deno test --allow-all supabase/functions/tests/   # Run tests
-```
-
-**Tests MUST:**
-
-1. Test real code - Import actual functions, not reimplementations
-2. Use Deno test runner - Not Vitest (edge functions are Deno, not Node)
-3. Run against local Supabase - Real queries, real data
-4. Verify stub calls - Check request bodies for stubbed APIs
-5. Cover GH issue AC - Each acceptance criteria needs a test
-6. Fail when code breaks - Delete the function = tests fail
-7. Use shared constants - Import from `_shared/constants.ts`, no hardcoded strings
-8. **Clean up test data** - Delete any data created during tests (use service role client)
-
-**Tests MUST NOT:**
-
-- Use Vitest (edge functions are Deno, not Node)
-- Mock Supabase client (use real local instance)
-- Re-implement source code logic in tests
-- Create self-verifying tests (create object, verify same object)
-- Test mocks returning what they were told to return
-- Hardcode strings that exist in source - Import from shared constants
-
-### Edge Function Testing Patterns
-
-**Pattern 1: Fail-Fast Environment Validation**
-```typescript
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")
-const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")
-
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-  throw new Error("Missing required environment variables: SUPABASE_URL and SUPABASE_ANON_KEY must be set")
-}
-```
-
-**Pattern 2: Unique Test Data**
-```typescript
-function testEmail(): string {
-  return `test-${Date.now()}-${Math.random().toString(36).slice(2)}@test.local`
-}
-```
-
-**Pattern 3: Service Role Cleanup**
-```typescript
-// Service role client bypasses RLS for cleanup
-const serviceClient = SUPABASE_SERVICE_ROLE_KEY
-  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-  : null
-
-async function cleanup(table: string, column: string, value: string) {
-  if (!serviceClient) return
-  await serviceClient.from(table).delete().eq(column, value)
-}
-
-// At end of test:
-await cleanup("seahawks_comments", "email", testEmail)
-```
-
-**Pattern 4: Response Body Cleanup**
-```typescript
-await response.body?.cancel() // Prevent resource leaks
-```
-
-**Pattern 5: Destructive Tests Disabled by Default**
-```typescript
-Deno.test("error handling", {
-  ignore: true, // Only run on local Supabase
-}, async (t) => { ... })
-```
-
-**Pattern 6: Probe Tests for Optional Config**
-```typescript
-if (probeResponse.status === 401) {
-  console.log("Skipping - config not set")
-  return
-}
-```
-
-**Pattern 7: Data Probe for Test Infrastructure**
-```typescript
-await t.step("PROBE: database has required test data", async () => {
-  const post = await getExistingPost()
-  if (!post) {
-    throw new Error(
-      "TEST INFRASTRUCTURE: No blog posts in database. " +
-      "These integration tests require existing production data."
-    )
-  }
-})
-```
-
----
-
-## In Progress: Deno/Integration Test Refactoring
-
-**Status:** Uncommitted work in `tests/supabase/` directory
-
-### Goal
-
-Migrate edge function tests from Vitest (Node) to Deno test runner for consistency with edge function runtime. Tests should call real deployed functions, not mocks.
-
-### Completed (Deno tests in `supabase/functions/tests/`)
-
-| Test File | Status |
-|-----------|--------|
-| `newsletter-webhook_test.ts` | ✅ Complete - signed payloads, security, PROBE test |
-| `notify-comment_test.ts` | ✅ Complete - 30+ tests, email verification, PROBE test |
-| `preview-newsletter-content_test.ts` | ✅ Exists |
-| `rotate-daily-quote_test.ts` | ✅ Exists |
-| `track-open_test.ts` | ✅ Exists |
-
-### Completed (Vitest tests refactored - #211, #212, #228)
-
-- `tests/supabase/email-utils.test.js`
-- `tests/supabase/process-notification-batches.test.js`
-- `tests/supabase/send-newsletter.test.js`
-
-### Functions Needing Deno Tests
-
-These edge functions need proper Deno integration tests written (in `supabase/functions/tests/`):
-
-- `batch-qa-posts`
-- `generate-newsletter-summary`
-- `generate-seahawks-post`
-- `revise-seahawks-post`
-- `sync-wordpress-comments`
-- `sync-wordpress-posts`
-
-### Test Quality Standards
-
-From code review - tests must meet these criteria:
-
-1. **No re-implemented source code** - Import actual functions, don't recreate logic
-2. **Failure case tests** - Test Supabase/API errors, not just happy path
-3. **Mock verification** - Use `toHaveBeenCalledWith()` to verify request bodies
-4. **No self-verifying tests** - Don't create object then verify same object
-5. **Use shared constants** - Import from `_shared/constants.ts`
