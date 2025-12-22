@@ -177,6 +177,7 @@ export const PORTFOLIO_CONFIG = {
     // Navigation
     nav: {
         links: [
+            { label: 'Home', href: '#hero' },
             { label: 'About', href: '#about' },
             { label: 'Contact', href: '#contact' },
             { label: 'Social', href: '#social' },
