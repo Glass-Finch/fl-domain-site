@@ -14,6 +14,11 @@
    Hero Section - 6-Layer Structure
    ======================================== */
 
+/* Hero scaling - single variable controls sun/portrait proportionally */
+:root {
+    --hero-base: clamp(800px, calc(400px + 50vw), 950px);
+}
+
 #hero {
     position: relative;
     min-height: 100vh;
@@ -38,15 +43,15 @@
     bottom: 6%;
     left: 50%;
     transform: translateX(-50%);
-    width: clamp(90vw, calc(500px + 55vw), 1100px);
+    width: var(--hero-base);
     pointer-events: none;
 }
 
 .hero-sun img {
     width: 100%;
     height: auto;
-    min-height: 85vh;
-    max-height: 98vh;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
     display: block;
 }
 
@@ -91,25 +96,23 @@
     left: 50%;
     bottom: 0;
     transform: translateX(-50%);
-    width: clamp(90vw, calc(500px + 60vw), 1100px);
+    width: calc(var(--hero-base) * 1.15);  /* 15% larger than sun */
     pointer-events: none;
 }
 
 .hero-portrait img {
     width: 100%;
     height: auto;
-    min-height: 80vh;
-    max-height: 95vh;
     object-fit: contain;
     object-position: bottom;
     display: block;
     filter: drop-shadow(0 20px 40px rgba(15, 41, 24, 0.4));
 }
 
-/* Layer 5.5: Orange gradient overlay at bottom */
+/* Layer 5.5: Orange gradient overlay at bottom (inside hero-portrait) */
 .hero-overlay {
     position: absolute;
-    z-index: 4;
+    z-index: 1;  /* Above img, below content */
     bottom: 0;
     left: 0;
     right: 0;
@@ -121,13 +124,14 @@
     pointer-events: none;
 }
 
-/* Layer 6: Content */
+/* Layer 6: Content - positioned relative to portrait (inside .hero-portrait) */
 .hero-content {
     position: absolute;
-    bottom: 3%;
+    bottom: 6%;  /* 6% up from bottom of PORTRAIT, not viewport */
     left: 0;
     right: 0;
-    z-index: 5;
+    z-index: 2;  /* Above overlay (z-index: 1) */
+    pointer-events: auto;  /* Re-enable clicks (portrait has pointer-events: none) */
     text-shadow:
         0 2px 4px rgba(0, 0, 0, 0.65),
         0 4px 12px rgba(0, 0, 0, 0.45),
@@ -141,9 +145,6 @@
 
 /* Responsive - Mobile (< 640px) */
 @media (max-width: 639px) {
-    .hero-content {
-        bottom: 4%;
-    }
     #hero h1 {
         font-size: 2.5rem !important;
     }

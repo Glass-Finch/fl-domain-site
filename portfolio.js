@@ -112,7 +112,7 @@ function renderHeroContent() {
             <p class="mt-2 sm:mt-3 text-base sm:text-lg md:text-xl font-light text-white/80">
                 ${hero.tagline}
             </p>
-            <button class="cta-btn mt-4 px-6 py-2.5
+            <button class="cta-btn mt-4 px-5 py-2
                            bg-sand hover:bg-sand-light
                            text-forest-900 text-sm sm:text-base font-medium tracking-wide
                            rounded-full
