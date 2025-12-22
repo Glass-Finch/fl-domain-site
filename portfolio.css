@@ -38,7 +38,7 @@
     bottom: 6%;
     left: 50%;
     transform: translateX(-50%);
-    width: clamp(875px, calc(500px + 55vw), 1100px);
+    width: clamp(90vw, calc(500px + 55vw), 1100px);
     pointer-events: none;
 }
 
@@ -91,7 +91,7 @@
     left: 50%;
     bottom: 0;
     transform: translateX(-50%);
-    width: clamp(1050px, calc(500px + 60vw), 1100px);
+    width: clamp(90vw, calc(500px + 60vw), 1100px);
     pointer-events: none;
 }
 
