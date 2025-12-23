@@ -105,11 +105,11 @@ function renderHeroContent() {
 
     heroContent.innerHTML = `
         <div class="max-w-4xl mx-auto text-center">
-            <h1 class="hero-title font-medium leading-tight tracking-tight text-white">
+            <h1 class="hero-title font-medium leading-[1.15] tracking-tight text-white mb-0">
                 ${hero.headline}<br>
                 <span class="text-sand-light">${hero.subtitle}</span>
             </h1>
-            <p class="mt-2 sm:mt-3 text-base sm:text-lg md:text-xl font-light text-white">
+            <p class="mt-1 sm:mt-1.5 text-base sm:text-lg md:text-xl font-light text-white">
                 ${hero.tagline}
             </p>
             <button class="cta-btn mt-4 px-5 py-2
