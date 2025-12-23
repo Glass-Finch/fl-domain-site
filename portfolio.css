@@ -144,6 +144,19 @@
     z-index: 5;
 }
 
+/* Hero title - fluid scaling with clamp */
+.hero-title {
+    font-size: clamp(2.25rem, calc(1rem + 4vw), 3.375rem);
+    /* min: 36px, fluid scaling, max: 54px */
+}
+
+@media (min-width: 768px) {
+    .hero-title {
+        font-size: clamp(3.375rem, calc(2rem + 3vw), 4.0625rem);
+        /* md+: min 54px, fluid, max 65px */
+    }
+}
+
 /* Responsive - Mobile (< 640px) */
 @media (max-width: 639px) {
     .hero-content {

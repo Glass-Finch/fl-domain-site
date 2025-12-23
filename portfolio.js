@@ -105,7 +105,7 @@ function renderHeroContent() {
 
     heroContent.innerHTML = `
         <div class="max-w-4xl mx-auto text-center">
-            <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-medium leading-tight tracking-tight text-white">
+            <h1 class="hero-title font-medium leading-tight tracking-tight text-white">
                 ${hero.headline}<br>
                 <span class="text-sand-light">${hero.subtitle}</span>
             </h1>
