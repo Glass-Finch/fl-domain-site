@@ -109,7 +109,7 @@ function renderHeroContent() {
                 ${hero.headline}<br>
                 <span class="text-sand-light">${hero.subtitle}</span>
             </h1>
-            <p class="mt-2 sm:mt-3 text-base sm:text-lg md:text-xl font-light text-white/80">
+            <p class="mt-2 sm:mt-3 text-base sm:text-lg md:text-xl font-light text-white">
                 ${hero.tagline}
             </p>
             <button class="cta-btn mt-4 px-5 py-2
@@ -146,7 +146,7 @@ function renderNavLinks() {
                 <svg class="w-4 h-4 text-terracotta-light" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                 </svg>
-                <span class="text-xs font-medium tracking-wider uppercase text-white/40">${privateLinks.heading}</span>
+                <span class="text-xs font-medium tracking-wider uppercase text-white/60">${privateLinks.heading}</span>
             </div>
             ${privateLinks.links.map(link => `
                 <a href="${link.url}" target="_blank" rel="noopener noreferrer"
@@ -173,8 +173,8 @@ function renderAboutSection() {
     const workHtml = about.workExperience.jobs.map(job => `
         <div>
             <h4 class="text-lg font-medium text-sand-light">${job.title}</h4>
-            <p class="text-white/80">${job.company}</p>
-            <p class="text-sm text-white/50 italic">${job.dates}</p>
+            <p class="text-white">${job.company}</p>
+            <p class="text-sm text-white/70 italic">${job.dates}</p>
         </div>
     `).join('');
 
@@ -182,8 +182,8 @@ function renderAboutSection() {
     const educationHtml = about.education.items.map(item => `
         <div>
             <h4 class="text-lg font-medium text-sand-light">${item.title}</h4>
-            <p class="text-white/80">${item.institution}</p>
-            <p class="text-sm text-white/50 italic">${item.dates}</p>
+            <p class="text-white">${item.institution}</p>
+            <p class="text-sm text-white/70 italic">${item.dates}</p>
             ${item.honors ? `<p class="text-sm text-sand/80">${item.honors}</p>` : ''}
         </div>
     `).join('');
@@ -199,7 +199,7 @@ function renderAboutSection() {
         let detailsHtml = '';
         if (project.details) {
             detailsHtml = `
-                <ul class="styled-list subtle mt-2 text-white/60 text-sm space-y-1">
+                <ul class="styled-list subtle mt-2 text-white/80 text-sm space-y-1">
                     ${project.details.map(d => `<li>${d}</li>`).join('')}
                 </ul>
             `;
@@ -207,8 +207,8 @@ function renderAboutSection() {
         return `
             <div>
                 <h4 class="text-lg font-medium text-sand-light">${project.title}</h4>
-                <p class="text-white/80">${project.description}</p>
-                ${project.subtext ? `<p class="text-white/60 text-sm">${project.subtext}</p>` : ''}
+                <p class="text-white">${project.description}</p>
+                ${project.subtext ? `<p class="text-white/80 text-sm">${project.subtext}</p>` : ''}
                 ${detailsHtml}
             </div>
         `;
@@ -216,7 +216,7 @@ function renderAboutSection() {
 
     aboutContent.innerHTML = `
         <div class="text-center mb-16">
-            <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/60">
+            <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/70">
                 ${about.sectionLabel}
             </span>
             <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white">
@@ -225,7 +225,7 @@ function renderAboutSection() {
             <p class="mt-2 text-lg sm:text-xl text-sand-light">
                 ${about.title}
             </p>
-            <p class="text-white/60">${about.location}</p>
+            <p class="text-white/80">${about.location}</p>
         </div>
 
         <!-- Work Experience -->
@@ -254,7 +254,7 @@ function renderAboutSection() {
                 <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
                     ${about.skills.heading}
                 </h3>
-                <ul class="styled-list space-y-2 text-white/80">
+                <ul class="styled-list space-y-2 text-white">
                     ${skillsHtml}
                 </ul>
             </div>
@@ -262,7 +262,7 @@ function renderAboutSection() {
                 <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
                     ${about.languages.heading}
                 </h3>
-                <ul class="styled-list space-y-2 text-white/80">
+                <ul class="styled-list space-y-2 text-white">
                     ${languagesHtml}
                 </ul>
             </div>
@@ -291,49 +291,49 @@ function renderContactSection() {
     if (!contactContent) return;
 
     contactContent.innerHTML = `
-        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/60">
+        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80">
             ${contact.sectionLabel}
         </span>
         <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-4">
             ${contact.heading}
         </h2>
-        <p class="text-lg text-white/70 mb-8">
+        <p class="text-lg text-white/90 mb-8">
             ${contact.description}
         </p>
 
         <form id="contact-form" class="max-w-lg mx-auto text-left space-y-6">
             <div>
-                <label for="contact-name" class="block text-sm font-medium text-white/80 mb-2">
+                <label for="contact-name" class="block text-sm font-medium text-white mb-2">
                     ${form.nameLabel} <span class="text-terracotta-light">*</span>
                 </label>
                 <input type="text" id="contact-name" name="name" required
                        placeholder="${form.namePlaceholder}"
                        class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
-                              text-white placeholder-white/40
+                              text-white placeholder-white/60
                               focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
                               transition-colors">
             </div>
 
             <div>
-                <label for="contact-email" class="block text-sm font-medium text-white/80 mb-2">
+                <label for="contact-email" class="block text-sm font-medium text-white mb-2">
                     ${form.emailLabel}
                 </label>
                 <input type="email" id="contact-email" name="email"
                        placeholder="${form.emailPlaceholder}"
                        class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
-                              text-white placeholder-white/40
+                              text-white placeholder-white/60
                               focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
                               transition-colors">
             </div>
 
             <div>
-                <label for="contact-message" class="block text-sm font-medium text-white/80 mb-2">
+                <label for="contact-message" class="block text-sm font-medium text-white mb-2">
                     ${form.messageLabel} <span class="text-terracotta-light">*</span>
                 </label>
                 <textarea id="contact-message" name="message" required rows="5"
                           placeholder="${form.messagePlaceholder}"
                           class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
-                                 text-white placeholder-white/40 resize-none
+                                 text-white placeholder-white/60 resize-none
                                  focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
                                  transition-colors"></textarea>
             </div>
@@ -373,12 +373,12 @@ function renderSocialSection() {
             <svg class="w-8 h-8 text-sand-light group-hover:scale-110 transition-transform" fill="currentColor" viewBox="0 0 24 24">
                 ${SOCIAL_ICONS[link.icon]}
             </svg>
-            <span class="text-sm text-white/70 group-hover:text-white">${link.name}</span>
+            <span class="text-sm text-white/90 group-hover:text-white">${link.name}</span>
         </a>
     `).join('');
 
     socialContent.innerHTML = `
-        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/60">
+        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80">
             ${social.sectionLabel}
         </span>
         <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-12">
@@ -400,11 +400,11 @@ function renderFooter() {
     if (!footerContent) return;
 
     footerContent.innerHTML = `
-        <p class="text-sm text-white/30">
+        <p class="text-sm text-white">
             ${footer.location}
         </p>
-        <p class="text-xs text-white/20 mt-2">
-            &copy; <a href="${footer.copyrightUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-white/40 transition-colors">${footer.copyright}</a>
+        <p class="text-xs text-white/80 mt-2">
+            &copy; <a href="${footer.copyrightUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">${footer.copyright}</a>
         </p>
     `;
 }
