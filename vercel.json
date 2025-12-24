@@ -5,6 +5,11 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "admin.franklisk.com" }],
+      "destination": "/admin/$1"
+    },
+    {
       "source": "/stats",
       "destination": "/stats/index.html"
     },
