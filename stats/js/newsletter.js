@@ -157,6 +157,8 @@ let cachedPreviewHtml = null; // Store original HTML for theme switching
 let recentOpens = [];
 let recentClicks = [];
 let previewAbortController = null; // For canceling stale preview requests
+let realtimeChannel = null; // Realtime subscription for live updates (#346)
+let scheduledSendPoller = null; // Polling for scheduled send status updates (#346)
 
 /**
  * Initialize newsletter module
@@ -172,6 +174,112 @@ export async function init() {
         loadRecentClicks(),
         loadActivityLog()
     ]);
+
+    // Set up realtime subscriptions for live updates (#346)
+    setupNewsletterRealtime();
+
+    // Start polling for scheduled sends (#346)
+    startScheduledSendPolling();
+}
+
+/**
+ * Set up Supabase realtime subscriptions for newsletter tables (#346)
+ * Subscribes to changes on newsletter_sends, newsletter_opens, newsletter_clicks
+ * to update the dashboard without manual refresh.
+ */
+async function setupNewsletterRealtime() {
+    try {
+        const supabase = await supabaseConfig.getClient();
+
+        // Unsubscribe from existing channel if any
+        if (realtimeChannel) {
+            supabase.removeChannel(realtimeChannel);
+        }
+
+        realtimeChannel = supabase
+            .channel('newsletter_dashboard')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'newsletter_sends' },
+                () => {
+                    console.log('Realtime: newsletter_sends changed');
+                    loadSendHistory();
+                    loadPosts(); // Update sent badges
+                }
+            )
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'newsletter_opens' },
+                () => {
+                    console.log('Realtime: newsletter_opens INSERT');
+                    loadSendHistory(); // Update open counts
+                    loadRecentOpens();
+                    loadActivityLog();
+                }
+            )
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'newsletter_clicks' },
+                () => {
+                    console.log('Realtime: newsletter_clicks INSERT');
+                    loadSendHistory(); // Update click counts
+                    loadRecentClicks();
+                    loadActivityLog();
+                }
+            )
+            .subscribe((status) => {
+                console.log('Newsletter realtime subscription status:', status);
+            });
+
+    } catch (error) {
+        console.error('Failed to set up newsletter realtime:', error);
+    }
+}
+
+/**
+ * Clean up realtime subscription when leaving newsletter tab
+ */
+export async function cleanup() {
+    stopScheduledSendPolling();
+    if (realtimeChannel) {
+        try {
+            const supabase = await supabaseConfig.getClient();
+            supabase.removeChannel(realtimeChannel);
+            realtimeChannel = null;
+            console.log('Newsletter realtime subscription cleaned up');
+        } catch (error) {
+            console.error('Failed to clean up newsletter realtime:', error);
+        }
+    }
+}
+
+/**
+ * Start polling for scheduled sends that have passed their time (#346)
+ * Polls every 2 minutes - only checks if there are scheduled sends
+ */
+function startScheduledSendPolling() {
+    if (scheduledSendPoller) return;
+
+    scheduledSendPoller = setInterval(async () => {
+        const hasScheduled = sendHistory.some(s => s.status === 'scheduled');
+        if (hasScheduled) {
+            const updated = await updateScheduledToSent();
+            if (updated) {
+                renderSendHistory();
+                loadPosts();
+            }
+        }
+    }, 120000); // 2 minutes
+}
+
+/**
+ * Stop polling for scheduled sends
+ */
+function stopScheduledSendPolling() {
+    if (scheduledSendPoller) {
+        clearInterval(scheduledSendPoller);
+        scheduledSendPoller = null;
+    }
 }
 
 /**
@@ -510,11 +618,58 @@ async function loadSendHistory() {
         );
         await throwIfNotOk(response);
         sendHistory = await response.json();
+
+        // Update any scheduled sends that are past their scheduled time (#346)
+        await updateScheduledToSent();
+
         renderSendHistory();
     } catch (error) {
         console.error('Failed to load send history:', error);
         if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
     }
+}
+
+/**
+ * Update scheduled sends to 'sent' status if their scheduled time has passed (#346)
+ * SendGrid doesn't notify when it actually sends a scheduled email,
+ * so we update the status when the dashboard loads.
+ */
+async function updateScheduledToSent() {
+    const now = Date.now();
+    let anyUpdated = false;
+
+    for (const send of sendHistory) {
+        if (send.status === 'scheduled' && send.scheduled_for) {
+            const scheduledTime = new Date(send.scheduled_for).getTime();
+            if (now > scheduledTime) {
+                try {
+                    const response = await fetch(
+                        `${SUPABASE_URL}/rest/v1/newsletter_sends?id=eq.${send.id}`,
+                        {
+                            method: 'PATCH',
+                            headers: await getSupabaseHeaders(),
+                            body: JSON.stringify({
+                                status: 'sent',
+                                sent_at: send.scheduled_for
+                            })
+                        }
+                    );
+
+                    if (response.ok) {
+                        // Update local state
+                        send.status = 'sent';
+                        send.sent_at = send.scheduled_for;
+                        anyUpdated = true;
+                        console.log(`Updated scheduled send ${send.id} to sent`);
+                    }
+                } catch (error) {
+                    console.error(`Failed to update scheduled send ${send.id}:`, error);
+                }
+            }
+        }
+    }
+
+    return anyUpdated;
 }
 
 /**
