@@ -10,6 +10,10 @@ const SAVE_DELAY = 1500; // 1.5 seconds
 
 // Field mappings: HTML ID -> config path
 const FIELD_MAPPINGS = {
+    // About (basic fields)
+    'about-fullName': 'about.fullName',
+    'about-title': 'about.title',
+    'about-location': 'about.location',
     // Hero
     'hero-name': 'hero.name',
     'hero-headline': 'hero.headline',
@@ -161,4 +165,20 @@ function setNestedValue(obj, path, value) {
     const last = keys.pop();
     const parent = keys.reduce((o, k) => o[k] = o[k] || {}, obj);
     parent[last] = value;
+}
+
+/**
+ * Get config reference for array-editor
+ */
+export function getConfig() {
+    return config;
+}
+
+/**
+ * Trigger debounced save (for array-editor)
+ */
+export function triggerSave() {
+    clearTimeout(saveTimeout);
+    showStatus('saving');
+    saveTimeout = setTimeout(() => saveConfig(), SAVE_DELAY);
 }

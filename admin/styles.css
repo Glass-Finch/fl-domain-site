@@ -470,9 +470,14 @@ body {
 
 .array-item-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    margin-bottom: var(--space-sm);
+    min-height: var(--touch-min);
+    cursor: pointer;
+}
+
+.array-item.editing {
+    border-color: var(--accent);
 }
 
 .array-item-title {
@@ -487,8 +492,8 @@ body {
 }
 
 .array-item-btn {
-    width: 32px;
-    height: 32px;
+    width: var(--touch-min);
+    height: var(--touch-min);
     display: flex;
     align-items: center;
     justify-content: center;
