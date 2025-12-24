@@ -13,7 +13,7 @@ Admin dashboard for Frank to manage his portfolio website (franklisk.com) withou
 - View all contact form submissions
 - Mark as read/unread
 - Delete submissions
-- Filter by status (all/unread/read)
+- Filter by status (all/unread/read/deleted)
 
 ### Content Editing
 - **Hero:** Name, headline, subtitle, tagline, CTA button

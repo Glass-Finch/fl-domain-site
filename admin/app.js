@@ -4,6 +4,7 @@
  */
 
 import supabaseConfig from '../js/supabase-config.js';
+import { initContacts } from './contacts.js';
 
 let supabase = null;
 
@@ -14,7 +15,7 @@ async function initApp() {
     supabase = await supabaseConfig.getClient();
     initTabs();
     initHeaderButtons();
-    showPlaceholders();
+    await initContacts(supabase);
 }
 
 /**
@@ -50,22 +51,6 @@ function initHeaderButtons() {
     document.getElementById('publish-btn')?.addEventListener('click', () => {
         alert('Publishing coming soon');
     });
-}
-
-/**
- * Show placeholder content in tabs
- */
-function showPlaceholders() {
-    // Contact tab - show coming soon
-    const contactList = document.getElementById('contact-list');
-    if (contactList) {
-        contactList.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-state-icon">&#x1F4EC;</div>
-                <p>Contact viewer coming soon</p>
-            </div>
-        `;
-    }
 }
 
 // Initialize on auth event
