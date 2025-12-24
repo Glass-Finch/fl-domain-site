@@ -5,6 +5,7 @@
 
 import supabaseConfig from '../js/supabase-config.js';
 import { initContacts } from './contacts.js';
+import { initConfigEditor } from './config-editor.js';
 
 let supabase = null;
 
@@ -16,6 +17,7 @@ async function initApp() {
     initTabs();
     initHeaderButtons();
     await initContacts(supabase);
+    await initConfigEditor(supabase);
 }
 
 /**
