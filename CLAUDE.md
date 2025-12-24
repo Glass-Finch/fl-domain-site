@@ -285,6 +285,34 @@ Protected admin dashboard with:
 | `iframe_interaction` | Iframe Interaction | iframe src |
 | `img` | Image Clicked | - |
 
+### Portfolio Admin Dashboard (`/admin/`)
+
+Mobile-first admin for editing portfolio_config (iPhone SE 375px baseline).
+
+**Phases:**
+- Phase 1: Setup & Auth (#332) ✅
+- Phase 2: Contact Viewer (#339) ✅
+- Phase 3: Config Editor Simple Fields (#340) ✅
+- Phase 4: Config Editor Arrays (#341) ✅
+- Phase 5: Live Preview (#348) - MVP
+- Phase 6: Inline Editing on Portfolio (#349) - Day 2
+
+**Key Files:**
+| File | Purpose |
+|------|---------|
+| `admin/app.js` | Tab navigation, module initialization |
+| `admin/contacts.js` | Contact form viewer (CRUD) |
+| `admin/config-editor.js` | Simple text field editing |
+| `admin/array-editor.js` | Array CRUD (jobs, skills, social, etc.) |
+| `admin/styles.css` | Mobile-first styles (44px touch targets) |
+
+**Mobile UX Patterns:**
+- 44px minimum touch targets (`var(--touch-min)`)
+- Auto-save on blur (debounced 1.5s)
+- Tap header to expand (no tiny edit buttons)
+- Single-item focus (collapse others when one expands)
+- Scroll into view on expand
+
 ---
 
 ## Database
