@@ -4,8 +4,14 @@
  * Mobile-first design for iPhone SE (375px)
  */
 
+import { reloadPreview } from './preview.js';
+import { getNestedValue } from './config-editor.js';
+import { DOMUtils } from '../shared/utils.js';
+
 let config = null;
 let saveConfigFn = null;
+let deleteResolve = null; // For modal promise resolution
+let initialized = false; // Guard against re-initialization
 
 // Array configurations
 const ARRAY_CONFIG = {
@@ -50,15 +56,18 @@ const ARRAY_CONFIG = {
     },
     nav: {
         path: 'nav.links',
-        fields: ['label', 'href'],
+        fields: ['label'],
         displayField: 'label',
-        listId: 'nav-list'
+        listId: 'nav-list',
+        readOnlyNote: 'Links point to page sections automatically',
+        draggable: true
     },
     privateLinks: {
         path: 'privateLinks.links',
         fields: ['label', 'url'],
         displayField: 'label',
-        listId: 'private-links-list'
+        listId: 'private-links-list',
+        draggable: true
     }
 };
 
@@ -74,7 +83,12 @@ export function initArrayEditor(configRef, saveFn) {
     config = configRef;
     saveConfigFn = saveFn;
     renderAllArrays();
-    setupEventListeners();
+
+    // Only set up event listeners once to prevent memory leaks
+    if (!initialized) {
+        setupEventListeners();
+        initialized = true;
+    }
 }
 
 /**
@@ -115,17 +129,19 @@ function renderArray(key, cfg, expandIndex = -1) {
         // String arrays: inline editable inputs
         list.innerHTML = items.map((item, i) => `
             <div class="array-item simple" data-array="${key}" data-index="${i}">
-                <input type="text" class="form-input inline" value="${escapeHtml(item)}">
+                <input type="text" class="form-input inline" value="${DOMUtils.escapeHtml(item)}">
                 <button class="array-item-btn delete" title="Delete">&#x2715;</button>
             </div>
         `).join('');
     } else {
         // Object arrays: collapsible cards (tap header to expand)
         const isExpanded = (i) => i === expandIndex;
+        const dragHandle = cfg.draggable ? '<span class="drag-handle" title="Drag to reorder">&#x2630;</span>' : '';
         list.innerHTML = items.map((item, i) => `
-            <div class="array-item${isExpanded(i) ? ' editing' : ''}" data-array="${key}" data-index="${i}">
+            <div class="array-item${isExpanded(i) ? ' editing' : ''}${cfg.draggable ? ' draggable' : ''}" data-array="${key}" data-index="${i}" ${cfg.draggable ? 'draggable="true"' : ''}>
                 <div class="array-item-header">
-                    <span class="array-item-title">${escapeHtml(item[cfg.displayField] || 'Untitled')}</span>
+                    ${dragHandle}
+                    <span class="array-item-title">${DOMUtils.escapeHtml(item[cfg.displayField] || 'Untitled')}</span>
                     <button class="array-item-btn delete" title="Delete">&#x2715;</button>
                 </div>
                 <div class="array-item-fields${isExpanded(i) ? '' : ' hidden'}">
@@ -168,10 +184,15 @@ function renderField(arrayKey, field, value) {
             <label>${capitalizeFirst(field)}</label>
             <input type="text" class="form-input"
                    data-field="${field}"
-                   value="${escapeHtml(value || '')}">
+                   value="${DOMUtils.escapeHtml(value || '')}">
         </div>
     `;
 }
+
+// Drag state
+let draggedItem = null;
+let draggedKey = null;
+let draggedIndex = null;
 
 /**
  * Set up event delegation for array operations
@@ -180,6 +201,12 @@ function setupEventListeners() {
     document.addEventListener('click', handleArrayClick);
     document.addEventListener('input', handleArrayInput);
     document.addEventListener('change', handleArrayInput); // For select dropdowns
+
+    // Drag and drop events
+    document.addEventListener('dragstart', handleDragStart);
+    document.addEventListener('dragover', handleDragOver);
+    document.addEventListener('dragend', handleDragEnd);
+    document.addEventListener('drop', handleDrop);
 }
 
 /**
@@ -198,9 +225,11 @@ function handleArrayClick(e) {
         const item = e.target.closest('.array-item');
         const key = item.dataset.array;
         const index = parseInt(item.dataset.index);
-        if (confirm('Delete this item?')) {
-            deleteItem(key, index);
-        }
+        showDeleteConfirmation().then(confirmed => {
+            if (confirmed) {
+                deleteItem(key, index);
+            }
+        });
         return;
     }
 
@@ -251,15 +280,16 @@ function handleArrayInput(e) {
     const index = parseInt(item.dataset.index);
     const cfg = ARRAY_CONFIG[key];
 
+    const items = getNestedValue(config, cfg.path);
+    if (!items) return; // Guard against undefined config path
+
     if (cfg.isSimple) {
         // Simple string array - input is the value
-        const items = getNestedValue(config, cfg.path);
         items[index] = e.target.value;
     } else {
         // Object array - get field name
         const field = e.target.dataset.field;
-        if (field) {
-            const items = getNestedValue(config, cfg.path);
+        if (field && items[index]) {
             items[index][field] = e.target.value;
         }
     }
@@ -289,6 +319,7 @@ function addItem(key) {
     }
 
     saveConfigFn();
+    reloadPreview();
 }
 
 /**
@@ -300,27 +331,193 @@ function deleteItem(key, index) {
     items.splice(index, 1);
     renderArray(key, cfg);
     saveConfigFn();
+    reloadPreview();
 }
 
 /**
- * Get nested value from object using dot notation path
+ * Show delete confirmation modal
+ * @returns {Promise<boolean>} - Resolves true if confirmed, false if cancelled
  */
-function getNestedValue(obj, path) {
-    return path.split('.').reduce((o, k) => o?.[k], obj);
+function showDeleteConfirmation() {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('delete-modal');
+        const cancelBtn = document.getElementById('delete-modal-cancel');
+        const confirmBtn = document.getElementById('delete-modal-confirm');
+
+        if (!modal || !cancelBtn || !confirmBtn) {
+            // Fallback to native confirm if modal not found
+            resolve(confirm('Delete this item?'));
+            return;
+        }
+
+        deleteResolve = resolve;
+
+        // Show modal
+        modal.classList.remove('hidden');
+
+        // Set up one-time event listeners
+        const handleCancel = () => {
+            cleanup();
+            resolve(false);
+        };
+
+        const handleConfirm = () => {
+            cleanup();
+            resolve(true);
+        };
+
+        const handleOverlayClick = (e) => {
+            if (e.target === modal) {
+                cleanup();
+                resolve(false);
+            }
+        };
+
+        const handleEscape = (e) => {
+            if (e.key === 'Escape') {
+                cleanup();
+                resolve(false);
+            }
+        };
+
+        const cleanup = () => {
+            modal.classList.add('hidden');
+            cancelBtn.removeEventListener('click', handleCancel);
+            confirmBtn.removeEventListener('click', handleConfirm);
+            modal.removeEventListener('click', handleOverlayClick);
+            document.removeEventListener('keydown', handleEscape);
+            deleteResolve = null;
+        };
+
+        cancelBtn.addEventListener('click', handleCancel);
+        confirmBtn.addEventListener('click', handleConfirm);
+        modal.addEventListener('click', handleOverlayClick);
+        document.addEventListener('keydown', handleEscape);
+
+        // Focus the cancel button (safer default)
+        cancelBtn.focus();
+    });
 }
 
 /**
- * Escape HTML to prevent XSS
+ * Handle drag start
  */
-function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str || '';
-    return div.innerHTML;
+function handleDragStart(e) {
+    const item = e.target.closest('.array-item.draggable');
+    if (!item) return;
+
+    draggedItem = item;
+    draggedKey = item.dataset.array;
+    draggedIndex = parseInt(item.dataset.index);
+
+    item.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', draggedIndex);
+}
+
+/**
+ * Handle drag over - show drop position
+ */
+function handleDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+
+    const target = e.target.closest('.array-item.draggable');
+    if (!target || target === draggedItem) return;
+
+    // Only allow drop in same array type
+    if (target.dataset.array !== draggedKey) return;
+
+    // Show drop indicator
+    const list = target.parentElement;
+    const items = [...list.querySelectorAll('.array-item.draggable')];
+    const targetRect = target.getBoundingClientRect();
+    const midY = targetRect.top + targetRect.height / 2;
+
+    // Remove previous indicators
+    items.forEach(i => i.classList.remove('drop-above', 'drop-below'));
+
+    // Add indicator based on cursor position
+    if (e.clientY < midY) {
+        target.classList.add('drop-above');
+    } else {
+        target.classList.add('drop-below');
+    }
+}
+
+/**
+ * Handle drag end - cleanup
+ */
+function handleDragEnd(e) {
+    if (draggedItem) {
+        draggedItem.classList.remove('dragging');
+    }
+
+    // Remove all drop indicators
+    document.querySelectorAll('.drop-above, .drop-below').forEach(el => {
+        el.classList.remove('drop-above', 'drop-below');
+    });
+
+    draggedItem = null;
+    draggedKey = null;
+    draggedIndex = null;
+}
+
+/**
+ * Handle drop - reorder items
+ */
+function handleDrop(e) {
+    e.preventDefault();
+
+    const target = e.target.closest('.array-item.draggable');
+    if (!target || target === draggedItem) {
+        handleDragEnd(e);
+        return;
+    }
+
+    // Only allow drop in same array type
+    if (target.dataset.array !== draggedKey) {
+        handleDragEnd(e);
+        return;
+    }
+
+    const targetIndex = parseInt(target.dataset.index);
+    const cfg = ARRAY_CONFIG[draggedKey];
+    const items = getNestedValue(config, cfg.path);
+
+    if (!items || draggedIndex === targetIndex) {
+        handleDragEnd(e);
+        return;
+    }
+
+    // Determine final position based on drop indicator
+    const targetRect = target.getBoundingClientRect();
+    const midY = targetRect.top + targetRect.height / 2;
+    let newIndex = e.clientY < midY ? targetIndex : targetIndex + 1;
+
+    // Adjust for removal of dragged item
+    if (draggedIndex < newIndex) {
+        newIndex--;
+    }
+
+    // Reorder array
+    const [removed] = items.splice(draggedIndex, 1);
+    items.splice(newIndex, 0, removed);
+
+    // Re-render and save
+    renderArray(draggedKey, cfg);
+    saveConfigFn();
+    reloadPreview();
+
+    handleDragEnd(e);
 }
 
 /**
  * Capitalize first letter
  */
-function capitalizeFirst(str) {
+export function capitalizeFirst(str) {
     return str.charAt(0).toUpperCase() + str.slice(1);
 }
+
+// Export config for testing
+export { ARRAY_CONFIG };
