@@ -70,15 +70,15 @@ If an existing issue covers the work:
 
 **THIS IS A RECURRING PROBLEM. READ THIS CAREFULLY.**
 
-**The workflow is:** Issue → Code → Review → Approval → Commit → Approval → Push
+**The workflow is:** Issue → Code → Review → Approval → Commit+Push
 
 1. **Review code against acceptance criteria before committing.** Check every item in the issue.
 2. **Show me the diff and ask "Ready to commit?"** - then WAIT for my explicit "yes".
-3. **After commit, ask "Ready to push?"** - then WAIT again.
+3. **On dev branches:** Commit and push in one step after approval.
+4. **On main/master:** Separate approval required for push.
 
 **NEVER:**
 - Commit without my explicit "yes" - no exceptions
-- Batch commit + push in one approval
 - Say "Let me commit" or "Now I'll commit" - you must ASK and WAIT
 - Commit without first reviewing against the issue AC
 
@@ -505,8 +505,7 @@ The build script:
 - **Mobile-first** - primarily iOS devices
 
 **Don'ts:**
-- Don't add build steps (files served directly)
-- Don't add frameworks (no React, Vue)
+- Don't add frameworks without asking (vanilla JS preferred)
 - **No placeholders** - No stubs, "coming soon", or incomplete implementations without permission
 
 ---
