@@ -28,36 +28,7 @@ export function initPreview() {
     // Close button
     document.getElementById('close-preview')?.addEventListener('click', closePreview);
 
-    // Mode toggle buttons (bottom bar)
-    setupModeToggle();
-
     initialized = true;
-}
-
-/**
- * Set up mode toggle bar listeners
- */
-function setupModeToggle() {
-    const modeButtons = document.querySelectorAll('.mode-toggle-btn');
-
-    modeButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const mode = btn.dataset.mode;
-
-            // Update button states
-            modeButtons.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-
-            // Toggle body class for preview mode
-            if (mode === 'preview') {
-                document.body.classList.add('preview-mode');
-                previewContainer?.classList.remove('hidden');
-            } else {
-                document.body.classList.remove('preview-mode');
-                previewContainer?.classList.add('hidden');
-            }
-        });
-    });
 }
 
 /**

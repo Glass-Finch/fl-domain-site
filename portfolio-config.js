@@ -191,6 +191,10 @@ export const PORTFOLIO_CONFIG = {
         "description": "Have a question or want to work together? Send me a message.",
         "sectionLabel": "Contact"
     },
+    "visibility": {
+        "social": true,
+        "contact": true
+    },
     "privateLinks": {
         "links": [
             {

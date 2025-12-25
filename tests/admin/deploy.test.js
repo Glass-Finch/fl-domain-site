@@ -17,13 +17,33 @@ vi.mock('../../js/supabase-config.js', () => ({
     }
 }));
 
+// Mock config-editor to avoid needing real Supabase client
+vi.mock('../../admin/config-editor.js', () => ({
+    saveConfigToSupabase: vi.fn(),
+    clearDraft: vi.fn()
+}));
+
 // Mock fetch globally
 const originalFetch = global.fetch;
 
 function setupDOM() {
     document.body.innerHTML = `
         <button id="publish-btn">Publish</button>
+        <div id="publish-modal" class="hidden">
+            <div id="publish-changes-list"></div>
+            <button id="publish-cancel">Cancel</button>
+            <button id="publish-confirm">Confirm</button>
+        </div>
     `;
+}
+
+// Helper to simulate the full publish flow (click publish → confirm)
+async function triggerPublishFlow() {
+    const publishBtn = document.getElementById('publish-btn');
+    const confirmBtn = document.getElementById('publish-confirm');
+
+    publishBtn.click();  // Opens modal
+    confirmBtn.click();  // Confirms publish
 }
 
 // Helper to flush all pending promises
@@ -32,14 +52,19 @@ const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 describe('Deploy Module', () => {
     let deployModule;
     let mockSupabaseConfig;
+    let mockConfigEditor;
     let mockFetch;
 
     beforeEach(async () => {
         setupDOM();
         vi.resetModules();
 
-        // Get mock reference
+        // Get mock references
         mockSupabaseConfig = (await import('../../js/supabase-config.js')).default;
+        mockConfigEditor = await import('../../admin/config-editor.js');
+
+        // Default: saveConfigToSupabase succeeds
+        mockConfigEditor.saveConfigToSupabase.mockResolvedValue(true);
 
         // Set up fetch mock
         mockFetch = vi.fn();
@@ -56,33 +81,20 @@ describe('Deploy Module', () => {
     });
 
     describe('initDeploy', () => {
-        it('sets up click listener on publish button', () => {
-            // Set up Supabase mock to return hook URL
-            mockSupabaseConfig.getClient.mockResolvedValue({
-                from: vi.fn().mockReturnValue({
-                    select: vi.fn().mockReturnValue({
-                        eq: vi.fn().mockReturnValue({
-                            single: vi.fn().mockResolvedValue({
-                                data: { setting_value: { url: 'https://example.com/deploy' } },
-                                error: null
-                            })
-                        })
-                    })
-                })
-            });
-            mockFetch.mockResolvedValue({ ok: true });
-
+        it('sets up click listener that opens confirmation modal', () => {
             deployModule.initDeploy();
 
             const publishBtn = document.getElementById('publish-btn');
-            expect(publishBtn).toBeTruthy();
+            const modal = document.getElementById('publish-modal');
 
-            // Clicking should trigger the handler (button text changes)
+            expect(publishBtn).toBeTruthy();
+            expect(modal.classList.contains('hidden')).toBe(true);
+
+            // Clicking publish should open modal (not immediately publish)
             publishBtn.click();
 
-            // Should immediately change to "Publishing..."
-            expect(publishBtn.textContent).toBe('Publishing...');
-            expect(publishBtn.disabled).toBe(true);
+            // Modal should now be visible
+            expect(modal.classList.contains('hidden')).toBe(false);
         });
 
         it('does not throw if publish button is missing', () => {
@@ -111,20 +123,22 @@ describe('Deploy Module', () => {
             });
         });
 
-        it('transitions idle → publishing on click', async () => {
+        it('transitions idle → publishing on confirm', async () => {
             mockFetch.mockResolvedValue({ ok: true });
 
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
+            const confirmBtn = document.getElementById('publish-confirm');
 
             // Initial state
             expect(publishBtn.textContent).toBe('Publish');
             expect(publishBtn.disabled).toBe(false);
 
-            // Click publish
+            // Click publish → opens modal, then confirm
             publishBtn.click();
+            confirmBtn.click();
 
-            // Publishing state (synchronous)
+            // Publishing state (synchronous after confirm)
             expect(publishBtn.textContent).toBe('Publishing...');
             expect(publishBtn.disabled).toBe(true);
             expect(publishBtn.classList.contains('publishing')).toBe(true);
@@ -136,10 +150,13 @@ describe('Deploy Module', () => {
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
 
-            publishBtn.click();
+            await triggerPublishFlow();
 
             // Wait for async operations to complete
             await flushPromises();
+
+            // Verify saveConfigToSupabase was called
+            expect(mockConfigEditor.saveConfigToSupabase).toHaveBeenCalled();
 
             // Success state
             expect(publishBtn.textContent).toBe('Published!');
@@ -154,9 +171,8 @@ describe('Deploy Module', () => {
             mockFetch.mockResolvedValue({ ok: true });
 
             deployModule.initDeploy();
-            const publishBtn = document.getElementById('publish-btn');
 
-            publishBtn.click();
+            await triggerPublishFlow();
             await flushPromises();
 
             // Verify setTimeout was called with 3000ms delay
@@ -171,7 +187,7 @@ describe('Deploy Module', () => {
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
 
-            publishBtn.click();
+            await triggerPublishFlow();
 
             // Wait for async operations
             await flushPromises();
@@ -187,9 +203,8 @@ describe('Deploy Module', () => {
             mockFetch.mockResolvedValue({ ok: false, status: 500 });
 
             deployModule.initDeploy();
-            const publishBtn = document.getElementById('publish-btn');
 
-            publishBtn.click();
+            await triggerPublishFlow();
             await flushPromises();
 
             // Verify setTimeout was called with 3000ms delay for error recovery
@@ -198,18 +213,21 @@ describe('Deploy Module', () => {
             setTimeoutSpy.mockRestore();
         });
 
-        it('prevents double-click during publishing', async () => {
+        it('prevents double-confirm during publishing', async () => {
             mockFetch.mockResolvedValue({ ok: true });
 
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
+            const confirmBtn = document.getElementById('publish-confirm');
 
-            // First click
+            // First flow: publish → confirm
             publishBtn.click();
+            confirmBtn.click();
             expect(publishBtn.disabled).toBe(true);
 
-            // Try clicking again - should not call fetch again
+            // Try triggering again while publishing - should not call fetch again
             publishBtn.click();
+            confirmBtn.click();
 
             await flushPromises();
 
@@ -234,9 +252,9 @@ describe('Deploy Module', () => {
             mockFetch.mockResolvedValue({ ok: true });
 
             deployModule.initDeploy();
-            const publishBtn = document.getElementById('publish-btn');
-            publishBtn.click();
 
+            // Must click publish then confirm (modal flow)
+            await triggerPublishFlow();
             await flushPromises();
 
             // Verify Supabase was queried correctly
@@ -266,8 +284,9 @@ describe('Deploy Module', () => {
 
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
-            publishBtn.click();
 
+            // Must click publish then confirm (modal flow)
+            await triggerPublishFlow();
             await flushPromises();
 
             // Should show error state
@@ -294,8 +313,9 @@ describe('Deploy Module', () => {
 
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
-            publishBtn.click();
 
+            // Must click publish then confirm (modal flow)
+            await triggerPublishFlow();
             await flushPromises();
 
             // Should show error state
@@ -320,14 +340,16 @@ describe('Deploy Module', () => {
             });
         });
 
-        it('adds publishing CSS class on click', async () => {
+        it('adds publishing CSS class on confirm', async () => {
             mockFetch.mockResolvedValue({ ok: true });
 
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
+            const confirmBtn = document.getElementById('publish-confirm');
 
-            // Click to trigger publishing state
+            // Click publish opens modal, confirm triggers publishing state
             publishBtn.click();
+            confirmBtn.click();
             expect(publishBtn.classList.contains('publishing')).toBe(true);
         });
 
@@ -337,7 +359,7 @@ describe('Deploy Module', () => {
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
 
-            publishBtn.click();
+            await triggerPublishFlow();
             expect(publishBtn.classList.contains('publishing')).toBe(true);
 
             // Wait for success
@@ -354,14 +376,16 @@ describe('Deploy Module', () => {
 
             deployModule.initDeploy();
             const publishBtn = document.getElementById('publish-btn');
+            const confirmBtn = document.getElementById('publish-confirm');
 
             // Initial state - no state classes
             expect(publishBtn.classList.contains('publishing')).toBe(false);
             expect(publishBtn.classList.contains('success')).toBe(false);
             expect(publishBtn.classList.contains('error')).toBe(false);
 
-            // Click to go to publishing
+            // Click publish then confirm to go to publishing
             publishBtn.click();
+            confirmBtn.click();
             expect(publishBtn.classList.contains('publishing')).toBe(true);
 
             // On success, publishing class should be removed

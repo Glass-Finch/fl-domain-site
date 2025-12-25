@@ -6,6 +6,7 @@
 
 import { reloadPreview } from './preview.js';
 import { getNestedValue } from './config-editor.js';
+import { trackChange } from './deploy.js';
 import { DOMUtils } from '../shared/utils.js';
 
 let config = null;
@@ -294,6 +295,7 @@ function handleArrayInput(e) {
         }
     }
 
+    trackChange(cfg.path);
     saveConfigFn(); // Debounced save from config-editor.js
 }
 
@@ -318,6 +320,7 @@ function addItem(key) {
         renderArray(key, cfg, items.length - 1);
     }
 
+    trackChange(cfg.path);
     saveConfigFn();
     reloadPreview();
 }
@@ -330,6 +333,7 @@ function deleteItem(key, index) {
     const items = getNestedValue(config, cfg.path);
     items.splice(index, 1);
     renderArray(key, cfg);
+    trackChange(cfg.path);
     saveConfigFn();
     reloadPreview();
 }
@@ -506,6 +510,7 @@ function handleDrop(e) {
 
     // Re-render and save
     renderArray(draggedKey, cfg);
+    trackChange(cfg.path);
     saveConfigFn();
     reloadPreview();
 

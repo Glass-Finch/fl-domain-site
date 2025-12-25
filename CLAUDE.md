@@ -97,6 +97,7 @@ If an existing issue covers the work:
 2. Walk through logic mentally - edge cases handled?
 3. Verify against actual schema (column/table names)
 4. Check for scope creep - did you add things not asked for?
+5. **For analytics/data features:** Query the data to verify records will appear. Don't assume filters work - test them.
 
 ### Never Claim Something Doesn't Exist Without Checking
 
@@ -312,21 +313,42 @@ Mobile-first admin for editing portfolio_config (iPhone SE 375px baseline).
 - Phase 2: Contact Viewer (#339) ✅
 - Phase 3: Config Editor Simple Fields (#340) ✅
 - Phase 4: Config Editor Arrays (#341) ✅
-- Phase 5: Live Preview (#348) - MVP
+- Phase 5: Live Preview & UX Redesign (#348, #359) ✅
 - Phase 6: Inline Editing on Portfolio (#349) - Day 2
+
+**Tab Structure (4 tabs with SVG icons):**
+| Tab | Purpose | Header Buttons |
+|-----|---------|----------------|
+| Mail | Contact form submissions | None |
+| Edit | Portfolio config editing | Undo, Preview, Publish |
+| Search | SEO and social settings | Preview, Publish |
+| Analytics | Visitor stats (7 days) | None |
 
 **Key Files:**
 | File | Purpose |
 |------|---------|
-| `admin/app.js` | Tab navigation, module initialization |
+| `admin/app.js` | Tab navigation, header button states |
+| `admin/auth.js` | Device detection, password auth |
 | `admin/contacts.js` | Contact form viewer (CRUD) |
-| `admin/config-editor.js` | Simple text field editing |
+| `admin/config-editor.js` | Simple text field editing, localStorage draft |
 | `admin/array-editor.js` | Array CRUD (jobs, skills, social, etc.) |
+| `admin/analytics.js` | Visitor chart, referrals, search terms |
+| `admin/deploy.js` | Publish flow: draft → Supabase → Vercel |
+| `admin/preview.js` | Live preview iframe with PostMessage |
+| `admin/constants.js` | All user-facing strings, timing values |
 | `admin/styles.css` | Mobile-first styles (44px touch targets) |
+
+**Architecture - localStorage Draft Pattern:**
+- Edits save to localStorage only (draft) - NOT to Supabase
+- `trackChange(path)` records which fields changed for publish summary
+- Publish button: commits draft to Supabase, triggers Vercel deploy hook
+- Undo button: clears localStorage draft, reloads from Supabase
+- Draft persists across browser sessions until published/undone
 
 **Mobile UX Patterns:**
 - 44px minimum touch targets (`var(--touch-min)`)
-- Auto-save on blur (debounced 1.5s)
+- Gold accent (`#D5C994`) on active tabs
+- Debounced saves (1.5s for text, 300ms for preview)
 - Tap header to expand (no tiny edit buttons)
 - Single-item focus (collapse others when one expands)
 - Scroll into view on expand

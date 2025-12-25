@@ -1,10 +1,16 @@
 /**
  * Admin Deploy Module
- * Triggers Vercel rebuild via deploy hook
+ * Commits localStorage draft to Supabase, then triggers Vercel rebuild
+ *
+ * Publish flow:
+ * 1. Save config to Supabase
+ * 2. Trigger Vercel deploy hook
+ * 3. Clear localStorage draft
  */
 
 import supabaseConfig from '../js/supabase-config.js';
-import { TIMING } from './constants.js';
+import { saveConfigToSupabase, clearDraft } from './config-editor.js';
+import { TIMING, DEPLOY, FIELD_LABELS } from './constants.js';
 
 // Deploy states
 const STATES = {
@@ -14,41 +20,114 @@ const STATES = {
     ERROR: 'error'
 };
 
-// Button text
-const BUTTON_TEXT = {
-    IDLE: 'Publish',
-    PUBLISHING: 'Publishing...',
-    SUCCESS: 'Published!',
-    ERROR: 'Failed'
-};
+// Track changes made during session
+const changedFields = new Set();
 
 let publishBtn = null;
+let publishModal = null;
+let publishConfirmBtn = null;
+let publishCancelBtn = null;
+let changesListEl = null;
 let currentState = STATES.IDLE;
-let initialized = false; // Guard against re-initialization
+let initialized = false;
 
 /**
  * Initialize deploy module
  */
 export function initDeploy() {
     publishBtn = document.getElementById('publish-btn');
-    if (!publishBtn) return;
+    publishModal = document.getElementById('publish-modal');
+    publishConfirmBtn = document.getElementById('publish-confirm');
+    publishCancelBtn = document.getElementById('publish-cancel');
+    changesListEl = document.getElementById('publish-changes-list');
 
-    // Only set up event listener once to prevent memory leaks
+    if (!publishBtn) return;
     if (initialized) return;
 
-    publishBtn.addEventListener('click', handlePublish);
+    publishBtn.addEventListener('click', showConfirmModal);
+    publishConfirmBtn?.addEventListener('click', handleConfirmedPublish);
+    publishCancelBtn?.addEventListener('click', hideModal);
+
+    // Close modal on overlay click
+    publishModal?.addEventListener('click', (e) => {
+        if (e.target === publishModal) hideModal();
+    });
+
     initialized = true;
 }
 
 /**
- * Handle publish button click
+ * Track a field change (called from config-editor)
  */
-async function handlePublish() {
+export function trackChange(path) {
+    // Group array changes by parent
+    const basePath = path.split('.').slice(0, 2).join('.');
+    changedFields.add(basePath);
+}
+
+/**
+ * Clear tracked changes (called on undo)
+ */
+export function clearTrackedChanges() {
+    changedFields.clear();
+}
+
+/**
+ * Show confirmation modal with changes summary
+ */
+function showConfirmModal() {
+    if (currentState === STATES.PUBLISHING) return;
+
+    // Populate changes list
+    if (changesListEl) {
+        if (changedFields.size === 0) {
+            changesListEl.innerHTML = `<div class="publish-no-changes">${DEPLOY.NO_CHANGES}</div>`;
+        } else {
+            const changeItems = Array.from(changedFields).map(path => {
+                const label = FIELD_LABELS[path] || path;
+                return `<div class="publish-change-item">${label}</div>`;
+            }).join('');
+            changesListEl.innerHTML = changeItems;
+        }
+    }
+
+    publishModal?.classList.remove('hidden');
+}
+
+/**
+ * Hide confirmation modal
+ */
+function hideModal() {
+    publishModal?.classList.add('hidden');
+}
+
+/**
+ * Handle confirmed publish
+ */
+async function handleConfirmedPublish() {
+    hideModal();
+    await executePublish();
+}
+
+/**
+ * Execute the actual publish:
+ * 1. Save config to Supabase
+ * 2. Trigger Vercel deploy hook
+ * 3. Clear localStorage draft
+ */
+async function executePublish() {
     if (currentState === STATES.PUBLISHING) return;
 
     setState(STATES.PUBLISHING);
 
     try {
+        // Step 1: Save config to Supabase
+        const saveSuccess = await saveConfigToSupabase();
+        if (!saveSuccess) {
+            throw new Error('Failed to save config to database');
+        }
+
+        // Step 2: Trigger Vercel deploy hook
         const hookUrl = await getDeployHookUrl();
         if (!hookUrl) {
             throw new Error('Deploy hook not configured');
@@ -62,16 +141,15 @@ async function handlePublish() {
             throw new Error(`Deploy failed: ${response.status}`);
         }
 
-        setState(STATES.SUCCESS);
+        // Step 3: Clear tracked changes (draft already cleared by saveConfigToSupabase)
+        changedFields.clear();
 
-        // Reset to idle after delay
+        setState(STATES.SUCCESS);
         setTimeout(() => setState(STATES.IDLE), TIMING.DEPLOY_RESET_DELAY_MS);
 
     } catch (error) {
         console.error('Deploy error:', error);
         setState(STATES.ERROR);
-
-        // Reset to idle after delay
         setTimeout(() => setState(STATES.IDLE), TIMING.DEPLOY_RESET_DELAY_MS);
     }
 }
@@ -108,8 +186,14 @@ function setState(state) {
 
     if (!publishBtn) return;
 
-    // Update button text
-    publishBtn.textContent = BUTTON_TEXT[state.toUpperCase()] || BUTTON_TEXT.IDLE;
+    // Update button text using DEPLOY constants
+    const buttonTextMap = {
+        [STATES.IDLE]: DEPLOY.BUTTON_IDLE,
+        [STATES.PUBLISHING]: DEPLOY.BUTTON_PUBLISHING,
+        [STATES.SUCCESS]: DEPLOY.BUTTON_SUCCESS,
+        [STATES.ERROR]: DEPLOY.BUTTON_ERROR
+    };
+    publishBtn.textContent = buttonTextMap[state] || DEPLOY.BUTTON_IDLE;
 
     // Update button classes
     publishBtn.classList.remove('publishing', 'success', 'error');

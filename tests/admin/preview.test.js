@@ -6,7 +6,6 @@
  * - togglePreview() toggles hidden class
  * - updatePreview() sends correct PostMessage format
  * - updatePreviewDebounced() debounces updates by 300ms
- * - Mode toggle (Edit/Preview) switches between modes
  * - reloadPreview() refreshes iframe src
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -19,10 +18,6 @@ function setupDOM() {
             <iframe id="preview-iframe" src="/"></iframe>
         </div>
         <button id="preview-btn">Preview</button>
-        <div class="mode-toggle-bar">
-            <button class="mode-toggle-btn active" data-mode="edit">Edit</button>
-            <button class="mode-toggle-btn" data-mode="preview">Preview</button>
-        </div>
     `;
 }
 
@@ -285,54 +280,4 @@ describe('Preview Module', () => {
         });
     });
 
-    describe('Mode Toggle', () => {
-        it('switches to preview mode when preview button clicked', () => {
-            const previewBtn = document.querySelector('[data-mode="preview"]');
-            const editBtn = document.querySelector('[data-mode="edit"]');
-            const container = document.getElementById('device-preview-container');
-
-            previewBtn.click();
-
-            expect(document.body.classList.contains('preview-mode')).toBe(true);
-            expect(previewBtn.classList.contains('active')).toBe(true);
-            expect(editBtn.classList.contains('active')).toBe(false);
-            expect(container.classList.contains('hidden')).toBe(false);
-        });
-
-        it('switches to edit mode when edit button clicked', () => {
-            const previewBtn = document.querySelector('[data-mode="preview"]');
-            const editBtn = document.querySelector('[data-mode="edit"]');
-            const container = document.getElementById('device-preview-container');
-
-            // First switch to preview mode
-            previewBtn.click();
-            expect(document.body.classList.contains('preview-mode')).toBe(true);
-
-            // Then switch back to edit mode
-            editBtn.click();
-            expect(document.body.classList.contains('preview-mode')).toBe(false);
-            expect(editBtn.classList.contains('active')).toBe(true);
-            expect(previewBtn.classList.contains('active')).toBe(false);
-            expect(container.classList.contains('hidden')).toBe(true);
-        });
-
-        it('toggles active class between buttons', () => {
-            const previewBtn = document.querySelector('[data-mode="preview"]');
-            const editBtn = document.querySelector('[data-mode="edit"]');
-
-            // Initial state: edit is active
-            expect(editBtn.classList.contains('active')).toBe(true);
-            expect(previewBtn.classList.contains('active')).toBe(false);
-
-            // Click preview
-            previewBtn.click();
-            expect(editBtn.classList.contains('active')).toBe(false);
-            expect(previewBtn.classList.contains('active')).toBe(true);
-
-            // Click edit
-            editBtn.click();
-            expect(editBtn.classList.contains('active')).toBe(true);
-            expect(previewBtn.classList.contains('active')).toBe(false);
-        });
-    });
 });

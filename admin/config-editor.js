@@ -1,19 +1,23 @@
 /**
  * Admin Config Editor Module
- * Handles simple text field editing with auto-save
+ * Handles simple text field editing with localStorage draft
+ *
+ * Architecture:
+ * - Edits save to localStorage only (draft)
+ * - Publish commits draft to Supabase + triggers deploy
+ * - Undo clears draft, reloads from Supabase
  */
 
 import { updatePreview, updatePreviewDebounced } from './preview.js';
-import { STATUS, STORAGE_KEYS, TIMING } from './constants.js';
+import { trackChange } from './deploy.js';
+import { STORAGE_KEYS, TIMING } from './constants.js';
 
 let supabase = null;
 let config = null;
+let publishedConfig = null; // Last published state from Supabase
 let notificationConfig = null;
-let saveTimeout = null;
-let notificationSaveTimeout = null;
-const SAVE_DELAY = TIMING.SAVE_DELAY_MS;
-const BACKUP_KEY = STORAGE_KEYS.CONFIG_BACKUP;
-const NOTIFICATION_CONFIG_KEY = 'portfolio_contact_config';
+let notificationSaveTimeout = null; // Debounce notification saves
+const DRAFT_KEY = STORAGE_KEYS.CONFIG_BACKUP; // Reuse existing key for compatibility
 
 // Field mappings: HTML ID -> config path
 const FIELD_MAPPINGS = {
@@ -65,7 +69,7 @@ export async function initConfigEditor(supabaseClient) {
 }
 
 /**
- * Load portfolio_config from Supabase
+ * Load portfolio_config from Supabase, then apply localStorage draft if exists
  */
 async function loadConfig() {
     try {
@@ -76,30 +80,26 @@ async function loadConfig() {
             .single();
 
         if (error) throw error;
+
+        // Store the published state
+        publishedConfig = JSON.parse(JSON.stringify(data.setting_value));
         config = data.setting_value;
 
-        // Check for pending backup (offline changes)
-        const backup = getBackup();
-        if (backup && backup.pendingSave) {
-            // Restore pending changes
-            config = backup.config;
-            showStatus('saving', STATUS.RESTORING);
-            // Trigger save to sync with database
-            setTimeout(() => saveConfig(), 500);
+        // Apply localStorage draft if exists
+        const draft = getDraft();
+        if (draft?.config) {
+            config = draft.config;
         }
 
         populateFields();
     } catch (error) {
         console.error('Failed to load config:', error);
 
-        // Try to use backup if database unavailable
-        const backup = getBackup();
-        if (backup?.config) {
-            config = backup.config;
+        // Try to use draft if database unavailable
+        const draft = getDraft();
+        if (draft?.config) {
+            config = draft.config;
             populateFields();
-            showStatus('error', STATUS.OFFLINE);
-        } else {
-            showStatus('error', STATUS.FAILED_TO_SAVE);
         }
     }
 }
@@ -133,13 +133,14 @@ function populateFields() {
 
 /**
  * Load notification config from Supabase
+ * Note: Notification config saves immediately (not part of draft system)
  */
 async function loadNotificationConfig() {
     try {
         const { data, error } = await supabase
             .from('app_settings')
             .select('setting_value')
-            .eq('setting_key', NOTIFICATION_CONFIG_KEY)
+            .eq('setting_key', 'portfolio_contact_config')
             .single();
 
         if (error) throw error;
@@ -147,7 +148,6 @@ async function loadNotificationConfig() {
         populateNotificationFields();
     } catch (error) {
         console.error('Failed to load notification config:', error);
-        // Initialize with defaults if not found
         notificationConfig = { recipients: [], from_name: 'Frank Lisk', from_email: 'noreply@franklisk.com' };
     }
 }
@@ -173,43 +173,40 @@ function setupNotificationListener() {
 }
 
 /**
- * Handle notification email changes
+ * Handle notification email changes - debounced save to Supabase
+ * (Notification settings are operational, not part of the draft/publish flow)
  */
 function handleNotificationChange(e) {
     const value = e.target.value;
-    // Parse comma-separated emails
     const emails = value.split(',')
         .map(email => email.trim())
         .filter(email => email.length > 0);
 
+    // Store previous value for rollback
+    const previousRecipients = [...(notificationConfig.recipients || [])];
     notificationConfig.recipients = emails;
 
     // Debounced save
     clearTimeout(notificationSaveTimeout);
-    showStatus('saving');
-    notificationSaveTimeout = setTimeout(() => saveNotificationConfig(), SAVE_DELAY);
+    notificationSaveTimeout = setTimeout(async () => {
+        try {
+            const { error } = await supabase
+                .from('app_settings')
+                .update({ setting_value: notificationConfig })
+                .eq('setting_key', 'portfolio_contact_config');
+
+            if (error) throw error;
+        } catch (error) {
+            console.error('Failed to save notification config:', error);
+            // Rollback on failure
+            notificationConfig.recipients = previousRecipients;
+            e.target.value = previousRecipients.join(', ');
+        }
+    }, TIMING.SAVE_DELAY_MS);
 }
 
 /**
- * Save notification config to Supabase
- */
-async function saveNotificationConfig() {
-    try {
-        const { error } = await supabase
-            .from('app_settings')
-            .update({ setting_value: notificationConfig })
-            .eq('setting_key', NOTIFICATION_CONFIG_KEY);
-
-        if (error) throw error;
-        showStatus('saved');
-    } catch (error) {
-        console.error('Failed to save notification config:', error);
-        showStatus('error', STATUS.FAILED_TO_SAVE);
-    }
-}
-
-/**
- * Set up input listeners for auto-save
+ * Set up input listeners
  */
 function setupInputListeners() {
     for (const id of Object.keys(FIELD_MAPPINGS)) {
@@ -233,7 +230,7 @@ function setupVisibilityListeners() {
 }
 
 /**
- * Handle visibility toggle change
+ * Handle visibility toggle change - saves to localStorage draft
  */
 function handleVisibilityChange(e) {
     const id = e.target.id;
@@ -248,22 +245,23 @@ function handleVisibilityChange(e) {
     // Update local config
     setNestedValue(config, path, value);
 
-    // Backup immediately
-    saveBackup(true);
+    // Track change for publish summary
+    trackChange(path);
 
-    // Debounced save
-    clearTimeout(saveTimeout);
-    showStatus('saving');
-    saveTimeout = setTimeout(() => saveConfig(), SAVE_DELAY);
+    // Save to localStorage draft
+    saveDraft();
+
+    // Notify preview immediately (toggles should update in real-time)
+    updatePreview(path, value);
 }
 
 // Fields that sync to multiple locations
 const SYNC_FIELDS = {
-    'about.location': ['footer.location']  // about.location syncs to footer.location
+    'about.location': ['footer.location']
 };
 
 /**
- * Handle input change - update local config and trigger debounced save
+ * Handle input change - saves to localStorage draft only
  */
 function handleInputChange(e) {
     const id = e.target.id;
@@ -272,6 +270,9 @@ function handleInputChange(e) {
 
     // Update local config
     setNestedValue(config, path, value);
+
+    // Track change for publish summary
+    trackChange(path);
 
     // Sync to related fields (e.g., about.location -> footer.location)
     const syncTargets = SYNC_FIELDS[path];
@@ -290,63 +291,11 @@ function handleInputChange(e) {
         }
     }
 
-    // Backup immediately to localStorage (survives connection loss)
-    saveBackup(true);
+    // Save to localStorage draft
+    saveDraft();
 
     // Notify preview with debounce (reduces flicker during typing)
     updatePreviewDebounced(path, value);
-
-    // Debounced save
-    clearTimeout(saveTimeout);
-    showStatus('saving');
-    saveTimeout = setTimeout(() => saveConfig(), SAVE_DELAY);
-}
-
-/**
- * Save config to Supabase
- */
-async function saveConfig() {
-    try {
-        const { error } = await supabase
-            .from('app_settings')
-            .update({ setting_value: config })
-            .eq('setting_key', 'portfolio_config');
-
-        if (error) throw error;
-
-        // Clear pending flag on successful save
-        saveBackup(false);
-        showStatus('saved');
-    } catch (error) {
-        console.error('Failed to save config:', error);
-        // Keep backup with pending flag for retry
-        showStatus('error', STATUS.FAILED_TO_SAVE);
-    }
-}
-
-/**
- * Show status in status bar
- */
-function showStatus(state, message) {
-    const statusBar = document.getElementById('status-bar');
-    const statusText = document.getElementById('status-text');
-    if (!statusBar || !statusText) return;
-
-    statusBar.classList.remove('hidden', 'saving', 'saved', 'error');
-    statusBar.classList.add(state);
-
-    switch (state) {
-        case 'saving':
-            statusText.textContent = STATUS.SAVING;
-            break;
-        case 'saved':
-            statusText.textContent = `${STATUS.SAVED} · ${STATUS.PUBLISH_HINT}`;
-            setTimeout(() => statusBar.classList.add('hidden'), 4000); // Longer to read hint
-            break;
-        case 'error':
-            statusText.textContent = message || STATUS.ERROR;
-            break;
-    }
 }
 
 /**
@@ -374,43 +323,101 @@ export function getConfig() {
 }
 
 /**
- * Trigger debounced save (for array-editor)
+ * Trigger save to localStorage draft (for array-editor)
  */
 export function triggerSave() {
-    // Backup immediately (for array-editor changes)
-    saveBackup(true);
-
-    clearTimeout(saveTimeout);
-    showStatus('saving');
-    saveTimeout = setTimeout(() => saveConfig(), SAVE_DELAY);
+    saveDraft();
 }
 
 /**
- * Save config backup to localStorage
- * @param {boolean} pendingSave - Whether changes are pending database save
+ * Save current config to localStorage draft
  */
-function saveBackup(pendingSave) {
+function saveDraft() {
     try {
-        localStorage.setItem(BACKUP_KEY, JSON.stringify({
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
             config,
-            pendingSave,
             timestamp: Date.now()
         }));
     } catch (e) {
-        console.warn('Failed to save backup:', e);
+        console.warn('Failed to save draft:', e);
     }
 }
 
 /**
- * Get config backup from localStorage
- * @returns {Object|null} Backup object with config, pendingSave, timestamp
+ * Get draft from localStorage
+ * @returns {Object|null} Draft object with config, timestamp
  */
-function getBackup() {
+function getDraft() {
     try {
-        const data = localStorage.getItem(BACKUP_KEY);
+        const data = localStorage.getItem(DRAFT_KEY);
         return data ? JSON.parse(data) : null;
     } catch (e) {
-        console.warn('Failed to read backup:', e);
+        console.warn('Failed to read draft:', e);
         return null;
     }
+}
+
+/**
+ * Clear localStorage draft (called on successful publish or undo)
+ */
+export function clearDraft() {
+    try {
+        localStorage.removeItem(DRAFT_KEY);
+    } catch (e) {
+        console.warn('Failed to clear draft:', e);
+    }
+}
+
+/**
+ * Get current config for publishing to Supabase
+ * @returns {Object} Current config object
+ */
+export function getConfigForPublish() {
+    return config;
+}
+
+/**
+ * Save config to Supabase (called by deploy.js on publish)
+ * @returns {Promise<boolean>} Success status
+ */
+export async function saveConfigToSupabase() {
+    try {
+        const { error } = await supabase
+            .from('app_settings')
+            .update({ setting_value: config })
+            .eq('setting_key', 'portfolio_config');
+
+        if (error) throw error;
+
+        // Update published state
+        publishedConfig = JSON.parse(JSON.stringify(config));
+
+        // Clear draft on successful save
+        clearDraft();
+
+        return true;
+    } catch (error) {
+        console.error('Failed to save config:', error);
+        return false;
+    }
+}
+
+/**
+ * Undo all draft changes - reload from last published state
+ */
+export async function undoChanges() {
+    // Clear the draft
+    clearDraft();
+
+    // Reload from Supabase
+    await loadConfig();
+}
+
+/**
+ * Check if there are unsaved draft changes
+ * @returns {boolean}
+ */
+export function hasDraftChanges() {
+    const draft = getDraft();
+    return draft !== null;
 }

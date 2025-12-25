@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Frank Lisk | Admin</title>
+    <title>FrankLisk.com Admin Dashboard</title>
 
     <!-- Prevent iOS zoom on input focus -->
     <meta name="format-detection" content="telephone=no">
@@ -41,10 +41,19 @@
     <div id="app" class="screen hidden">
         <!-- Header -->
         <header class="app-header">
-            <h1 class="header-title">Portfolio Admin</h1>
+            <div class="header-brand">
+                <img src="/assets/images/fl-tag-black.png" alt="FL" class="header-logo">
+                <span class="header-title">FrankLisk.com Admin Dashboard</span>
+            </div>
             <div class="header-actions">
-                <button id="preview-btn" class="header-btn secondary" title="Preview site">
-                    <span class="btn-icon">&#x1F441;</span>
+                <button id="undo-btn" class="header-btn undo" title="Undo all changes">
+                    <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 7v6h6"></path>
+                        <path d="M3 13a9 9 0 1 0 2.6-6.4L3 9"></path>
+                    </svg>
+                </button>
+                <button id="preview-btn" class="header-btn preview" title="Preview site">
+                    Preview
                 </button>
                 <button id="publish-btn" class="header-btn primary">
                     Publish
@@ -52,32 +61,36 @@
             </div>
         </header>
 
-        <!-- Tab Navigation -->
+        <!-- Tab Navigation (4 SVG icons - filled style like social icons) -->
         <nav class="tab-nav" role="tablist" aria-label="Admin sections">
-            <button id="tab-btn-nav" class="tab-btn active" data-tab="nav" role="tab" aria-selected="true" aria-controls="tab-nav">Nav</button>
-            <button id="tab-btn-intro" class="tab-btn" data-tab="intro" role="tab" aria-selected="false" aria-controls="tab-intro">Intro</button>
-            <button id="tab-btn-about" class="tab-btn" data-tab="about" role="tab" aria-selected="false" aria-controls="tab-about">About</button>
-            <button id="tab-btn-social" class="tab-btn" data-tab="social" role="tab" aria-selected="false" aria-controls="tab-social">Social</button>
-            <button id="tab-btn-contact" class="tab-btn" data-tab="contact" role="tab" aria-selected="false" aria-controls="tab-contact">Contact</button>
-            <button id="tab-btn-footer" class="tab-btn" data-tab="footer" role="tab" aria-selected="false" aria-controls="tab-footer">Footer</button>
-            <button id="tab-btn-seo" class="tab-btn" data-tab="seo" role="tab" aria-selected="false" aria-controls="tab-seo">SEO</button>
+            <button id="tab-btn-mail" class="tab-btn active" data-tab="mail" role="tab" aria-selected="true" aria-controls="tab-mail" title="Mail">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                </svg>
+            </button>
+            <button id="tab-btn-edit" class="tab-btn" data-tab="edit" role="tab" aria-selected="false" aria-controls="tab-edit" title="Edit">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                </svg>
+            </button>
+            <button id="tab-btn-search" class="tab-btn" data-tab="search" role="tab" aria-selected="false" aria-controls="tab-search" title="Search">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+            </button>
+            <button id="tab-btn-analytics" class="tab-btn" data-tab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics" title="Analytics">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/>
+                </svg>
+            </button>
         </nav>
 
         <!-- Tab Content -->
         <main class="tab-content">
-            <!-- Contact Tab -->
-            <section id="tab-contact" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-contact">
-                <div class="visibility-toggle">
-                    <label class="toggle-label">
-                        <input type="checkbox" id="visibility-contact" class="toggle-input" checked>
-                        <span class="toggle-switch"></span>
-                        <span class="toggle-text">Show Contact Form</span>
-                    </label>
-                    <span class="form-hint">When off, the contact form and its nav link are hidden</span>
-                </div>
-
+            <!-- Mail Tab (terracotta backdrop) -->
+            <section id="tab-mail" class="tab-panel tab-mail active" role="tabpanel" aria-labelledby="tab-btn-mail">
                 <div class="panel-header">
-                    <h2>Contact Submissions</h2>
+                    <h2>Messages</h2>
                     <div class="filter-group">
                         <select id="contact-filter" class="filter-select" aria-label="Filter contacts">
                             <option value="all">All</option>
@@ -93,60 +106,49 @@
                 </div>
             </section>
 
-            <!-- Intro Tab -->
-            <section id="tab-intro" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-intro">
-                <div class="tab-preview">
-                    <iframe class="tab-preview-iframe" src="/#hero" title="Intro Preview"></iframe>
-                    <span class="tab-preview-label">Intro Section</span>
-                </div>
-                <h2>Intro Section</h2>
-                <p class="tab-description">The first thing visitors see. Your name, main headline, and call-to-action button.</p>
-                <form id="intro-form" class="config-form">
-                    <div class="form-group">
-                        <label for="hero-name">Name</label>
-                        <input type="text" id="hero-name" name="name" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="hero-headline">Headline</label>
-                        <input type="text" id="hero-headline" name="headline" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="hero-subtitle">Subtitle</label>
-                        <input type="text" id="hero-subtitle" name="subtitle" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="hero-tagline">Tagline</label>
-                        <input type="text" id="hero-tagline" name="tagline" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="hero-cta">CTA Button Text</label>
-                        <input type="text" id="hero-cta" name="ctaButton" class="form-input">
-                    </div>
-                </form>
-            </section>
-
-            <!-- About Tab -->
-            <section id="tab-about" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-about">
-                <div class="tab-preview">
-                    <iframe class="tab-preview-iframe" src="/#about" title="About Preview"></iframe>
-                    <span class="tab-preview-label">About Section</span>
-                </div>
-                <h2>About Section</h2>
-                <p class="tab-description">Your resume: work history, education, skills, and projects. This is what potential clients or employers see.</p>
-
-                <div class="visibility-toggle">
-                    <label class="toggle-label">
-                        <input type="checkbox" id="visibility-about" class="toggle-input" checked>
-                        <span class="toggle-switch"></span>
-                        <span class="toggle-text">Show About Section</span>
-                    </label>
-                    <span class="form-hint">When off, the About section and its nav link are hidden from visitors</span>
-                </div>
-
-                <!-- Basic Info (collapsible) -->
+            <!-- Edit Tab (terracotta-dark backdrop) -->
+            <section id="tab-edit" class="tab-panel tab-edit hidden" role="tabpanel" aria-labelledby="tab-btn-edit">
+                <!-- Intro Section -->
                 <details class="collapsible" open>
-                    <summary class="collapsible-header">Basic Info</summary>
+                    <summary class="collapsible-header">Intro</summary>
                     <div class="collapsible-content">
+                        <form id="intro-form" class="config-form">
+                            <div class="form-group">
+                                <label for="hero-name">Name</label>
+                                <input type="text" id="hero-name" name="name" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-headline">Headline</label>
+                                <input type="text" id="hero-headline" name="headline" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-subtitle">Subtitle</label>
+                                <input type="text" id="hero-subtitle" name="subtitle" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-tagline">Tagline</label>
+                                <input type="text" id="hero-tagline" name="tagline" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-cta">CTA Button Text</label>
+                                <input type="text" id="hero-cta" name="ctaButton" class="form-input">
+                            </div>
+                        </form>
+                    </div>
+                </details>
+
+                <!-- About Section -->
+                <details class="collapsible">
+                    <summary class="collapsible-header">About</summary>
+                    <div class="collapsible-content">
+                        <div class="visibility-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="visibility-about" class="toggle-input" checked>
+                                <span class="toggle-switch"></span>
+                                <span class="toggle-text">Show About Section</span>
+                            </label>
+                        </div>
+
                         <form id="about-basic-form" class="config-form">
                             <div class="form-group">
                                 <label for="about-fullName">Full Name</label>
@@ -161,221 +163,234 @@
                                 <input type="text" id="about-location" name="location" class="form-input">
                             </div>
                         </form>
+
+                        <!-- Work Experience -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Work Experience
+                                <span class="item-count" id="jobs-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="jobs-list" class="array-list">
+                                    <!-- Jobs loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="jobs">+ Add Job</button>
+                            </div>
+                        </details>
+
+                        <!-- Education -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Education
+                                <span class="item-count" id="education-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="education-list" class="array-list">
+                                    <!-- Education items loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="education">+ Add Education</button>
+                            </div>
+                        </details>
+
+                        <!-- Projects -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Projects
+                                <span class="item-count" id="projects-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="projects-list" class="array-list">
+                                    <!-- Projects loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="projects">+ Add Project</button>
+                            </div>
+                        </details>
+
+                        <!-- Skills -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Skills
+                                <span class="item-count" id="skills-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="skills-list" class="array-list simple-list">
+                                    <!-- Skills loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="skills">+ Add Skill</button>
+                            </div>
+                        </details>
+
+                        <!-- Languages -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Languages
+                                <span class="item-count" id="languages-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="languages-list" class="array-list simple-list">
+                                    <!-- Languages loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="languages">+ Add Language</button>
+                            </div>
+                        </details>
                     </div>
                 </details>
 
-                <!-- Work Experience (collapsible) -->
+                <!-- Social Section -->
                 <details class="collapsible">
-                    <summary class="collapsible-header">
-                        Work Experience
-                        <span class="item-count" id="jobs-count">0</span>
-                    </summary>
+                    <summary class="collapsible-header">Social Links</summary>
                     <div class="collapsible-content">
-                        <div id="jobs-list" class="array-list">
-                            <!-- Jobs loaded here -->
+                        <div class="visibility-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="visibility-social" class="toggle-input" checked>
+                                <span class="toggle-switch"></span>
+                                <span class="toggle-text">Show Social Links</span>
+                            </label>
                         </div>
-                        <button type="button" class="add-btn" data-array="jobs">+ Add Job</button>
+
+                        <div id="social-list" class="array-list">
+                            <!-- Social links loaded here -->
+                        </div>
+                        <button type="button" class="add-btn" data-array="social">+ Add Social Link</button>
                     </div>
                 </details>
 
-                <!-- Education (collapsible) -->
+                <!-- Contact Form Section -->
                 <details class="collapsible">
-                    <summary class="collapsible-header">
-                        Education
-                        <span class="item-count" id="education-count">0</span>
-                    </summary>
+                    <summary class="collapsible-header">Contact Form</summary>
                     <div class="collapsible-content">
-                        <div id="education-list" class="array-list">
-                            <!-- Education items loaded here -->
+                        <div class="visibility-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="visibility-contact" class="toggle-input" checked>
+                                <span class="toggle-switch"></span>
+                                <span class="toggle-text">Show Contact Form</span>
+                            </label>
                         </div>
-                        <button type="button" class="add-btn" data-array="education">+ Add Education</button>
+
+                        <form id="notifications-form" class="config-form">
+                            <div class="form-group">
+                                <label for="notification-emails">Notification Recipients</label>
+                                <input type="text" id="notification-emails" name="recipients" class="form-input"
+                                       placeholder="email@example.com">
+                                <span class="form-hint">Who gets notified when someone contacts you</span>
+                            </div>
+                        </form>
                     </div>
                 </details>
 
-                <!-- Projects (collapsible) -->
+                <!-- Navigation Section -->
                 <details class="collapsible">
-                    <summary class="collapsible-header">
-                        Projects
-                        <span class="item-count" id="projects-count">0</span>
-                    </summary>
+                    <summary class="collapsible-header">Navigation</summary>
                     <div class="collapsible-content">
-                        <div id="projects-list" class="array-list">
-                            <!-- Projects loaded here -->
-                        </div>
-                        <button type="button" class="add-btn" data-array="projects">+ Add Project</button>
+                        <details class="collapsible nested" open>
+                            <summary class="collapsible-header">Main Navigation</summary>
+                            <div class="collapsible-content">
+                                <div id="nav-list" class="array-list">
+                                    <!-- Nav links loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="nav">+ Add Nav Link</button>
+                            </div>
+                        </details>
+
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">Private Links</summary>
+                            <div class="collapsible-content">
+                                <div id="private-links-list" class="array-list">
+                                    <!-- Private links loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="privateLinks">+ Add Private Link</button>
+                            </div>
+                        </details>
                     </div>
                 </details>
 
-                <!-- Skills (collapsible) -->
+                <!-- Footer Section -->
                 <details class="collapsible">
-                    <summary class="collapsible-header">
-                        Skills
-                        <span class="item-count" id="skills-count">0</span>
-                    </summary>
+                    <summary class="collapsible-header">Footer</summary>
                     <div class="collapsible-content">
-                        <div id="skills-list" class="array-list simple-list">
-                            <!-- Skills loaded here -->
-                        </div>
-                        <button type="button" class="add-btn" data-array="skills">+ Add Skill</button>
-                    </div>
-                </details>
-
-                <!-- Languages (collapsible) -->
-                <details class="collapsible">
-                    <summary class="collapsible-header">
-                        Languages
-                        <span class="item-count" id="languages-count">0</span>
-                    </summary>
-                    <div class="collapsible-content">
-                        <div id="languages-list" class="array-list simple-list">
-                            <!-- Languages loaded here -->
-                        </div>
-                        <button type="button" class="add-btn" data-array="languages">+ Add Language</button>
+                        <form id="footer-form" class="config-form">
+                            <div class="form-group">
+                                <label for="footer-copyright">Copyright Text</label>
+                                <input type="text" id="footer-copyright" name="copyright" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="footer-copyrightUrl">Copyright URL</label>
+                                <input type="url" id="footer-copyrightUrl" name="copyrightUrl" class="form-input">
+                            </div>
+                        </form>
                     </div>
                 </details>
             </section>
 
-            <!-- Social Tab -->
-            <section id="tab-social" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-social">
-                <div class="tab-preview">
-                    <iframe class="tab-preview-iframe" src="/#social" title="Social Preview"></iframe>
-                    <span class="tab-preview-label">Social Section</span>
-                </div>
-                <h2>Social Links</h2>
-                <p class="tab-description">Links to your social media profiles. These appear at the bottom of the page so visitors can follow you.</p>
-
-                <div class="visibility-toggle">
-                    <label class="toggle-label">
-                        <input type="checkbox" id="visibility-social" class="toggle-input" checked>
-                        <span class="toggle-switch"></span>
-                        <span class="toggle-text">Show Social Links</span>
-                    </label>
-                    <span class="form-hint">When off, the social links section is hidden</span>
-                </div>
-
-                <div id="social-list" class="array-list">
-                    <!-- Social links loaded here -->
-                </div>
-                <button type="button" class="add-btn" data-array="social">+ Add Social Link</button>
-            </section>
-
-            <!-- Navigation Tab -->
-            <section id="tab-nav" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-nav">
-                <h2>Navigation</h2>
-                <p class="tab-description">The menu links in the top-right corner. "Private Links" only appear when you're viewing from your own device.</p>
-
-                <details class="collapsible" open>
-                    <summary class="collapsible-header">Main Navigation</summary>
-                    <div class="collapsible-content">
-                        <div id="nav-list" class="array-list">
-                            <!-- Nav links loaded here -->
-                        </div>
-                        <button type="button" class="add-btn" data-array="nav">+ Add Nav Link</button>
-                    </div>
-                </details>
-
-                <details class="collapsible">
-                    <summary class="collapsible-header">Private Links</summary>
-                    <div class="collapsible-content">
-                        <div id="private-links-list" class="array-list">
-                            <!-- Private links loaded here -->
-                        </div>
-                        <button type="button" class="add-btn" data-array="privateLinks">+ Add Private Link</button>
-                    </div>
-                </details>
-            </section>
-
-            <!-- SEO Tab -->
-            <section id="tab-seo" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-seo">
-                <h2>SEO Settings</h2>
-                <p class="tab-description">How your site appears in Google search results and when shared on social media. These don't show on the page itself, but help people find you.</p>
+            <!-- Search Tab (forest-600 backdrop) - Simplified SEO -->
+            <section id="tab-search" class="tab-panel tab-search hidden" role="tabpanel" aria-labelledby="tab-btn-search">
+                <h2>Search & Social</h2>
+                <p class="tab-description">How your site appears in search results and when shared on social media.</p>
 
                 <div class="visibility-toggle">
                     <label class="toggle-label">
                         <input type="checkbox" id="visibility-searchEngines" class="toggle-input" checked>
                         <span class="toggle-switch"></span>
-                        <span class="toggle-text">Visible to Search Engines</span>
+                        <span class="toggle-text">Show in Search Results</span>
                     </label>
-                    <span class="form-hint">When off, asks Google and AI crawlers not to index your site</span>
+                    <span class="form-hint">When off, asks Google not to index your site</span>
                 </div>
 
                 <form id="seo-form" class="config-form">
                     <div class="form-group">
-                        <label for="seo-title">Page Title</label>
+                        <label for="seo-title">Browser Tab Title</label>
                         <input type="text" id="seo-title" name="title" class="form-input">
+                        <span class="form-hint">What shows in the browser tab</span>
                     </div>
                     <div class="form-group">
-                        <label for="seo-description">Meta Description</label>
+                        <label for="seo-description">Search Result Description</label>
                         <textarea id="seo-description" name="description" class="form-textarea" rows="3"></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="seo-keywords">Keywords</label>
-                        <input type="text" id="seo-keywords" name="keywords" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="seo-author">Author</label>
-                        <input type="text" id="seo-author" name="author" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="seo-canonical">Canonical URL</label>
-                        <input type="url" id="seo-canonical" name="canonicalUrl" class="form-input">
-                        <span class="form-hint">The "official" URL for this page. Tells Google which version to show in search results.</span>
+                        <span class="form-hint">The text Google shows below your site link</span>
                     </div>
 
-                    <h3 class="form-section-title">Open Graph</h3>
-                    <p class="form-hint section-hint">Controls how your site looks when shared on Facebook, LinkedIn, iMessage, etc.</p>
+                    <h3 class="form-section-title">Social Sharing</h3>
+                    <p class="form-hint section-hint">How your site looks when shared on Facebook, LinkedIn, iMessage, etc.</p>
                     <div class="form-group">
-                        <label for="og-title">OG Title</label>
+                        <label for="og-title">Social Share Title</label>
                         <input type="text" id="og-title" name="og.title" class="form-input">
-                        <span class="form-hint">The bold headline shown in social media previews when someone shares your link.</span>
                     </div>
                     <div class="form-group">
-                        <label for="og-description">OG Description</label>
+                        <label for="og-description">Social Share Description</label>
                         <input type="text" id="og-description" name="og.description" class="form-input">
-                        <span class="form-hint">The short text shown below the title in social media previews.</span>
-                    </div>
-                    <div class="form-group">
-                        <label for="og-siteName">OG Site Name</label>
-                        <input type="text" id="og-siteName" name="og.siteName" class="form-input">
-                        <span class="form-hint">Your website's name as it appears in social previews (e.g. 'Frank Lisk').</span>
-                    </div>
-                    <div class="form-group">
-                        <label for="og-type">OG Type</label>
-                        <input type="text" id="og-type" name="og.type" class="form-input">
-                        <span class="form-hint">What kind of content this is. Use 'website' for a personal site or portfolio.</span>
                     </div>
                 </form>
             </section>
 
-            <!-- Footer Tab -->
-            <section id="tab-footer" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-footer">
-                <h2>Footer</h2>
-                <p class="tab-description">The copyright notice at the very bottom of the page, plus who gets notified when someone fills out your contact form.</p>
-                <form id="footer-form" class="config-form">
-                    <div class="form-group">
-                        <label for="footer-location">Location</label>
-                        <input type="text" id="footer-location" name="location" class="form-input" disabled>
-                        <span class="form-hint">Synced from About → Basic Info</span>
-                    </div>
-                    <div class="form-group">
-                        <label for="footer-copyright">Copyright Text</label>
-                        <input type="text" id="footer-copyright" name="copyright" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label for="footer-copyrightUrl">Copyright URL</label>
-                        <input type="url" id="footer-copyrightUrl" name="copyrightUrl" class="form-input">
-                    </div>
-                </form>
+            <!-- Analytics Tab (forest-900 backdrop) -->
+            <section id="tab-analytics" class="tab-panel tab-analytics hidden" role="tabpanel" aria-labelledby="tab-btn-analytics">
+                <h2>Analytics</h2>
+                <p class="tab-description">See who's visiting your site.</p>
 
-                <h3 class="form-section-title">Notifications</h3>
-                <form id="notifications-form" class="config-form">
-                    <div class="form-group">
-                        <label for="notification-emails">Contact Form Recipients</label>
-                        <input type="text" id="notification-emails" name="recipients" class="form-input"
-                               placeholder="email@example.com, other@example.com">
-                        <span class="form-hint">Comma-separated email addresses</span>
+                <div id="analytics-content">
+                    <!-- Visitors Chart -->
+                    <div class="analytics-card">
+                        <h3>Visitors (Last 7 Days)</h3>
+                        <div id="visitors-chart" class="chart-container">
+                            <div class="loading-indicator">Loading...</div>
+                        </div>
                     </div>
-                </form>
+
+                    <!-- Referral Sources -->
+                    <div class="analytics-card">
+                        <h3>Where They Came From</h3>
+                        <div id="referral-sources" class="analytics-list">
+                            <div class="loading-indicator">Loading...</div>
+                        </div>
+                    </div>
+
+                    <!-- Search Terms -->
+                    <div class="analytics-card">
+                        <h3>Search Terms</h3>
+                        <div id="search-terms" class="analytics-list">
+                            <div class="loading-indicator">Loading...</div>
+                        </div>
+                    </div>
+                </div>
             </section>
         </main>
 
@@ -384,11 +399,6 @@
             <span id="status-text">Saved</span>
         </div>
 
-        <!-- Mode Toggle Bar -->
-        <div class="mode-toggle-bar">
-            <button class="mode-toggle-btn active" data-mode="edit">Edit</button>
-            <button class="mode-toggle-btn" data-mode="preview">Preview</button>
-        </div>
     </div>
 
     <!-- Device Preview Container -->
@@ -438,6 +448,21 @@
             <div class="modal-actions">
                 <button id="reply-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
                 <button id="reply-send" class="modal-btn modal-btn-primary">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Publish Confirmation Modal -->
+    <div id="publish-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="publish-modal-title">
+        <div class="modal-content publish-modal-content">
+            <h3 id="publish-modal-title" class="modal-title">Publish Changes?</h3>
+            <p class="modal-message">The following changes will go live:</p>
+            <div id="publish-changes-list" class="publish-changes-list">
+                <!-- Changes populated by JS -->
+            </div>
+            <div class="modal-actions">
+                <button id="publish-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button id="publish-confirm" class="modal-btn modal-btn-publish">Publish Now</button>
             </div>
         </div>
     </div>

@@ -75,3 +75,60 @@ export const VISIBILITY = {
     SEARCH_ENGINES_LABEL: 'Visible to Search Engines',
     SEARCH_ENGINES_HINT: 'When off, asks Google and AI crawlers not to index your site'
 };
+
+// Analytics
+export const ANALYTICS = {
+    CHART_ERROR: 'Unable to load visitor data',
+    NO_REFERRALS: 'No referral data yet',
+    REFERRALS_ERROR: 'Unable to load referrals',
+    NO_SEARCH_TERMS: 'No search terms found',
+    SEARCH_TERMS_ERROR: 'Unable to load search terms',
+    DAYS_BACK: 6 // Query last 7 days (today + 6 days back)
+};
+
+// Deploy button text states
+export const DEPLOY = {
+    BUTTON_IDLE: 'Publish',
+    BUTTON_PUBLISHING: 'Publishing...',
+    BUTTON_SUCCESS: 'Published!',
+    BUTTON_ERROR: 'Failed',
+    NO_CHANGES: 'No changes to publish'
+};
+
+// Human-readable field labels for publish summary
+export const FIELD_LABELS = {
+    'hero.name': 'Hero Name',
+    'hero.headline': 'Headline',
+    'hero.subtitle': 'Subtitle',
+    'hero.tagline': 'Tagline',
+    'hero.ctaButton': 'CTA Button',
+    'about.fullName': 'Full Name',
+    'about.title': 'Title',
+    'about.location': 'Location',
+    'footer.location': 'Footer Location',
+    'footer.copyright': 'Copyright',
+    'footer.copyrightUrl': 'Copyright URL',
+    'seo.title': 'Browser Tab Title',
+    'seo.description': 'Search Description',
+    'seo.og.title': 'Social Share Title',
+    'seo.og.description': 'Social Share Description',
+    'visibility.about': 'About Section Visibility',
+    'visibility.contact': 'Contact Form Visibility',
+    'visibility.social': 'Social Links Visibility',
+    'visibility.searchEngines': 'Search Engine Visibility',
+    'about.jobs': 'Work Experience',
+    'about.education': 'Education',
+    'about.skills': 'Skills',
+    'about.projects': 'Projects',
+    'social.links': 'Social Links',
+    'nav.links': 'Navigation Links',
+    'nav.privateLinks': 'Private Links'
+};
+
+// Header button states per tab
+export const BUTTON_STATES = {
+    mail: { undo: false, preview: false, publish: false },
+    edit: { undo: true, preview: true, publish: true },
+    search: { undo: false, preview: true, publish: true },
+    analytics: { undo: false, preview: false, publish: false }
+};
