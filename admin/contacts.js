@@ -4,10 +4,14 @@
  */
 
 import { DOMUtils, DateUtils } from '../shared/utils.js';
+import supabaseConfig from '../js/supabase-config.js';
 
 let supabase = null;
 let contacts = [];
 let currentFilter = 'all';
+let notificationConfig = null;
+let currentReplyContact = null;
+let modalListenersInitialized = false; // Guard against re-initialization
 
 /**
  * Initialize contacts module
@@ -25,8 +29,12 @@ export async function initContacts(supabaseClient) {
     // Set up contact action delegation
     document.getElementById('contact-list')?.addEventListener('click', handleContactAction);
 
+    // Set up reply modal handlers
+    setupReplyModal();
+
     // Load initial data
     await loadContacts();
+    await loadNotificationConfig();
 }
 
 /**
@@ -62,6 +70,26 @@ async function loadContacts() {
 }
 
 /**
+ * Filter contacts by status
+ * @param {Array} contactList - Array of contact objects
+ * @param {string} filter - Filter type: 'all', 'unread', 'read', 'deleted'
+ * @returns {Array} Filtered contacts
+ */
+export function filterContacts(contactList, filter) {
+    switch (filter) {
+        case 'unread':
+            return contactList.filter(c => !c.is_read && !c.is_deleted);
+        case 'read':
+            return contactList.filter(c => c.is_read && !c.is_deleted);
+        case 'deleted':
+            return contactList.filter(c => c.is_deleted);
+        case 'all':
+        default:
+            return contactList.filter(c => !c.is_deleted);
+    }
+}
+
+/**
  * Render contacts based on current filter
  */
 function renderContacts() {
@@ -69,22 +97,7 @@ function renderContacts() {
     if (!contactList) return;
 
     // Apply filter
-    let filtered = contacts;
-    switch (currentFilter) {
-        case 'unread':
-            filtered = contacts.filter(c => !c.is_read && !c.is_deleted);
-            break;
-        case 'read':
-            filtered = contacts.filter(c => c.is_read && !c.is_deleted);
-            break;
-        case 'deleted':
-            filtered = contacts.filter(c => c.is_deleted);
-            break;
-        case 'all':
-        default:
-            filtered = contacts.filter(c => !c.is_deleted);
-            break;
-    }
+    const filtered = filterContacts(contacts, currentFilter);
 
     // Empty state
     if (filtered.length === 0) {
@@ -119,6 +132,11 @@ function renderContacts() {
                         Restore
                     </button>
                 ` : `
+                    ${contact.email ? `
+                        <button class="contact-action-btn primary" data-action="reply" data-id="${contact.id}">
+                            Reply
+                        </button>
+                    ` : ''}
                     <button class="contact-action-btn" data-action="${contact.is_read ? 'mark-unread' : 'mark-read'}" data-id="${contact.id}">
                         ${contact.is_read ? 'Mark Unread' : 'Mark Read'}
                     </button>
@@ -157,6 +175,10 @@ async function handleContactAction(e) {
             case 'restore':
                 await updateContact(id, { is_deleted: false });
                 break;
+            case 'reply':
+                btn.disabled = false;
+                openReplyModal(id);
+                return;
         }
 
     } catch (error) {
@@ -186,5 +208,162 @@ async function updateContact(id, updates) {
     }
 }
 
+/**
+ * Load notification config for reply from address
+ */
+async function loadNotificationConfig() {
+    try {
+        const { data, error } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'portfolio_contact_config')
+            .single();
+
+        if (error) throw error;
+        notificationConfig = data.setting_value;
+    } catch (error) {
+        console.error('Failed to load notification config:', error);
+        notificationConfig = { from_name: 'Frank Lisk', from_email: 'frank@franklisk.com' };
+    }
+}
+
+/**
+ * Set up reply modal event handlers
+ */
+function setupReplyModal() {
+    // Only set up listeners once to prevent memory leaks
+    if (modalListenersInitialized) return;
+
+    const modal = document.getElementById('reply-modal');
+    const cancelBtn = document.getElementById('reply-cancel');
+    const sendBtn = document.getElementById('reply-send');
+
+    if (!modal) return;
+
+    cancelBtn?.addEventListener('click', closeReplyModal);
+    sendBtn?.addEventListener('click', sendReply);
+
+    // Close on overlay click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeReplyModal();
+        }
+    });
+
+    // Close on escape key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeReplyModal();
+        }
+    });
+
+    modalListenersInitialized = true;
+}
+
+/**
+ * Open reply modal for a contact
+ */
+function openReplyModal(contactId) {
+    const contact = contacts.find(c => c.id === contactId);
+    if (!contact || !contact.email) return;
+
+    currentReplyContact = contact;
+
+    const modal = document.getElementById('reply-modal');
+    const fromInput = document.getElementById('reply-from');
+    const toInput = document.getElementById('reply-to');
+    const messageInput = document.getElementById('reply-message');
+    const sendBtn = document.getElementById('reply-send');
+
+    if (!modal) return;
+
+    // Pre-fill fields
+    fromInput.value = notificationConfig?.from_email || 'frank@franklisk.com';
+    toInput.value = contact.email;
+    messageInput.value = '';
+
+    // Reset send button
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'Send';
+
+    // Show modal
+    modal.classList.remove('hidden');
+    messageInput.focus();
+}
+
+/**
+ * Close reply modal
+ */
+function closeReplyModal() {
+    const modal = document.getElementById('reply-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+    }
+    currentReplyContact = null;
+}
+
+/**
+ * Send reply via edge function
+ */
+async function sendReply() {
+    if (!currentReplyContact) return;
+
+    const fromInput = document.getElementById('reply-from');
+    const messageInput = document.getElementById('reply-message');
+    const sendBtn = document.getElementById('reply-send');
+
+    const message = messageInput.value.trim();
+    if (!message) {
+        messageInput.focus();
+        return;
+    }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'Sending...';
+
+    try {
+        const response = await fetch(
+            `${supabaseConfig.supabaseUrl}/functions/v1/reply-portfolio-contact`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${supabaseConfig.supabaseKey}`
+                },
+                body: JSON.stringify({
+                    contactId: currentReplyContact.id,
+                    fromEmail: fromInput.value.trim(),
+                    fromName: notificationConfig?.from_name || 'Frank Lisk',
+                    message: message
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'Failed to send reply');
+        }
+
+        // Success - update local state and close modal
+        const contact = contacts.find(c => c.id === currentReplyContact.id);
+        if (contact) {
+            contact.is_read = true;
+        }
+
+        sendBtn.textContent = 'Sent!';
+        setTimeout(() => {
+            closeReplyModal();
+            renderContacts();
+        }, 1000);
+
+    } catch (error) {
+        console.error('Reply send error:', error);
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Send';
+        alert('Failed to send reply: ' + error.message);
+    }
+}
+
 // Export for testing
-export { loadContacts, renderContacts, handleContactAction };
+export { loadContacts, renderContacts, handleContactAction, openReplyModal, closeReplyModal, sendReply };
