@@ -53,6 +53,35 @@ When you do more than what was asked, you are:
 - **No implementation without an issue.** For any non-trivial task, create or reference an issue before writing code.
 - **Update the issue as you go.** If scope changes during implementation, update the issue to reflect reality.
 
+### NEVER Create Duplicate Issues
+
+**THIS IS A RECURRING PROBLEM. READ THIS CAREFULLY.**
+
+Before creating ANY new issue:
+
+1. **Search thoroughly first.** Use multiple search terms. Check closed issues too.
+2. **Look for related issues.** The work might be a subset of an existing issue.
+3. **Read through existing issues carefully.** The acceptance criteria you need might already exist.
+
+If an existing issue covers the work:
+- **Update it** instead of creating a new one
+- **Comment on it** with new information
+- **Reopen it** if it was closed prematurely
+
+**NEVER:**
+- Create 5 issues for 1 feature (split across "phases" or "parts")
+- Create a new issue because you forgot about an existing one
+- Close issues randomly when there are duplicates - ask which one to keep
+- Leave duplicate issues open creating confusion about which is canonical
+
+**One issue = one source of truth.** If you find duplicates:
+1. Identify the most complete issue (has best AC, most context)
+2. ASK the user which to keep
+3. Close the duplicate with "Duplicate of #X"
+4. Transfer any unique information to the canonical issue
+
+When in doubt: SEARCH. Then SEARCH AGAIN. Then ASK.
+
 ### Code Review BEFORE Commits
 
 - **Always review code against acceptance criteria before committing.** Check every item in the issue.
@@ -380,6 +409,7 @@ Migration files: `supabase/migrations/YYYYMMDD_description.sql`
 | `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
 | `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
 | `notify-portfolio-contact` | DB webhook | Contact form email notifications |
+| `reply-portfolio-contact` | Manual (admin) | Reply to portfolio contact submissions |
 
 ### Deployment
 
@@ -407,6 +437,7 @@ Functions are in `supabase/functions/`. Each function needs its own directory wi
 | check-function-health | SUPABASE_ANON_KEY, RESEND_API_KEY (optional for alerts) |
 | delete-newsletter-send | SUPABASE_SERVICE_ROLE_KEY |
 | notify-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| reply-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
 
 ```bash
 npx supabase secrets set <SECRET_NAME>=<value>
@@ -472,6 +503,7 @@ The build script:
 - Template literals for string interpolation
 - Async/await over `.then()` chains
 - Descriptive names: `getConditionalIframeUrl()` not `getUrl()`
+- **No hardcoded user-facing strings** - Put all UI text, messages, tooltips, and labels in a constants file (e.g., `admin/constants.js`, `stats/config.js`, `updates/config.js`)
 
 **File Organization:**
 - One module per file, exports related functionality
@@ -488,6 +520,7 @@ The build script:
 - Don't add build steps (files served directly)
 - Don't add frameworks (no React, Vue)
 - Don't add linting tools unless asked
+- **No placeholders** - Never use "coming soon", stub functions, or placeholder implementations without explicit user permission. If a feature can't be fully implemented, ask first.
 
 ---
 
