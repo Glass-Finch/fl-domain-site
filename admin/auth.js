@@ -11,9 +11,9 @@
 
 import supabaseConfig from '../js/supabase-config.js';
 import { isFrank, loadDeviceConfigs } from '../js/conditional-iframe.js';
+import { AUTH, STORAGE_KEYS } from './constants.js';
 
-// Session duration: 24 hours
-const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
+const SESSION_DURATION_MS = AUTH.SESSION_DURATION_MS;
 
 // Auth state
 let isAuthenticated = false;
@@ -34,21 +34,21 @@ export async function initAuth() {
 
     // Check for existing valid session
     if (hasValidSession()) {
-        statusEl.textContent = 'Session valid';
+        statusEl.textContent = AUTH.MESSAGES.SESSION_VALID;
         await showApp();
         return;
     }
 
     // Check if this is Frank's device (auto-authenticate)
     if (isFrank()) {
-        statusEl.textContent = 'Device recognized';
+        statusEl.textContent = AUTH.MESSAGES.DEVICE_RECOGNIZED;
         saveSession('device');
         await showApp();
         return;
     }
 
     // Not Frank's device - show password form
-    statusEl.textContent = 'Enter password to continue';
+    statusEl.textContent = AUTH.MESSAGES.ENTER_PASSWORD;
     passwordForm.classList.remove('hidden');
 
     // Handle password submission
@@ -59,7 +59,7 @@ export async function initAuth() {
         const password = document.getElementById('password').value;
         const submitBtn = passwordForm.querySelector('button[type="submit"]');
 
-        submitBtn.textContent = 'Checking...';
+        submitBtn.textContent = AUTH.MESSAGES.CHECKING;
         submitBtn.disabled = true;
 
         const isValid = await validatePassword(password);
@@ -68,8 +68,9 @@ export async function initAuth() {
             saveSession('password');
             await showApp();
         } else {
+            passwordError.textContent = `${AUTH.MESSAGES.INCORRECT_PASSWORD}. Hint: ${AUTH.PASSWORD_HINT}`;
             passwordError.classList.remove('hidden');
-            submitBtn.textContent = 'Sign In';
+            submitBtn.textContent = AUTH.MESSAGES.SIGN_IN;
             submitBtn.disabled = false;
         }
     });
@@ -81,7 +82,7 @@ export async function initAuth() {
  */
 function hasValidSession() {
     try {
-        const session = localStorage.getItem('admin_session');
+        const session = localStorage.getItem(STORAGE_KEYS.SESSION);
         if (!session) return false;
 
         const { expires, method } = JSON.parse(session);
@@ -89,7 +90,7 @@ function hasValidSession() {
 
         if (expiresDate < new Date()) {
             // Session expired
-            localStorage.removeItem('admin_session');
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
             return false;
         }
 
@@ -109,7 +110,7 @@ function saveSession(method) {
         created: new Date().toISOString(),
         expires: new Date(Date.now() + SESSION_DURATION_MS).toISOString()
     };
-    localStorage.setItem('admin_session', JSON.stringify(session));
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
     isAuthenticated = true;
 }
 
@@ -117,7 +118,7 @@ function saveSession(method) {
  * Clear session (logout)
  */
 export function clearSession() {
-    localStorage.removeItem('admin_session');
+    localStorage.removeItem(STORAGE_KEYS.SESSION);
     isAuthenticated = false;
     window.location.reload();
 }
@@ -145,10 +146,10 @@ async function validatePassword(password) {
 
         const config = data.setting_value;
 
-        // Simple password check (plaintext for MVP)
+        // Simple password check (plaintext for MVP, case-insensitive)
         // TODO: Upgrade to bcrypt hash comparison via edge function
         if (config.password) {
-            return password === config.password;
+            return password.toLowerCase() === config.password.toLowerCase();
         }
 
         // Future: bcrypt hash comparison
@@ -204,7 +205,7 @@ export function isUserAuthenticated() {
  */
 export function getSessionInfo() {
     try {
-        const session = localStorage.getItem('admin_session');
+        const session = localStorage.getItem(STORAGE_KEYS.SESSION);
         if (!session) return null;
         return JSON.parse(session);
     } catch {
