@@ -30,8 +30,8 @@
     --bg-secondary: var(--forest-800);
     --bg-card: rgba(255, 255, 255, 0.05);
     --text-primary: #ffffff;
-    --text-secondary: rgba(255, 255, 255, 0.7);
-    --text-muted: rgba(255, 255, 255, 0.5);
+    --text-secondary: rgba(255, 255, 255, 0.85); /* WCAG AA: ~5:1 contrast ratio */
+    --text-muted: rgba(255, 255, 255, 0.7); /* WCAG AA for large text: ~3.5:1 */
     --accent: var(--sand);
     --accent-hover: var(--sand-light);
     --border: rgba(255, 255, 255, 0.1);
@@ -264,6 +264,22 @@ body {
     background: rgba(255, 255, 255, 0.1);
 }
 
+/* Publish button states */
+.header-btn.publishing {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+.header-btn.success {
+    background: var(--success);
+    color: white;
+}
+
+.header-btn.error {
+    background: var(--error);
+    color: white;
+}
+
 .btn-icon {
     font-size: var(--font-size-lg);
 }
@@ -285,7 +301,7 @@ body {
 
 .tab-btn {
     flex: 0 0 auto;
-    height: 36px;
+    min-height: var(--touch-min);
     padding: 0 var(--space-md);
     font-size: var(--font-size-sm);
     font-weight: 400;
@@ -325,7 +341,14 @@ body {
 .tab-panel h2 {
     font-size: var(--font-size-xl);
     font-weight: 400;
+    margin: 0 0 var(--space-sm);
+}
+
+.tab-description {
+    font-size: var(--font-size-base);
+    color: var(--text-secondary);
     margin: 0 0 var(--space-lg);
+    line-height: 1.5;
 }
 
 @keyframes fadeIn {
@@ -379,6 +402,93 @@ body {
 .form-input::placeholder,
 .form-textarea::placeholder {
     color: var(--text-muted);
+}
+
+.form-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.form-hint {
+    font-size: var(--font-size-sm);
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* Visibility Toggle */
+.visibility-toggle {
+    margin-bottom: var(--space-lg);
+    padding: var(--space-md);
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+}
+
+.visibility-toggle .form-hint {
+    display: block;
+    margin-top: var(--space-xs);
+    margin-left: 60px; /* Align with toggle text */
+}
+
+.toggle-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    cursor: pointer;
+    min-height: var(--touch-min);
+}
+
+.toggle-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    background: var(--border);
+    border-radius: 12px;
+    transition: background var(--transition-fast);
+    flex-shrink: 0;
+}
+
+.toggle-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    background: var(--text-primary);
+    border-radius: 50%;
+    transition: transform var(--transition-fast);
+}
+
+.toggle-input:checked + .toggle-switch {
+    background: var(--success);
+}
+
+.toggle-input:checked + .toggle-switch::after {
+    transform: translateX(20px);
+}
+
+.toggle-input:focus-visible + .toggle-switch {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.toggle-text {
+    font-size: var(--font-size-base);
+    color: var(--text-primary);
+}
+
+/* Section hint (for Open Graph section) */
+.section-hint {
+    margin-top: calc(-1 * var(--space-sm));
+    margin-bottom: var(--space-md);
 }
 
 .form-textarea {
@@ -474,6 +584,11 @@ body {
     justify-content: space-between;
     min-height: var(--touch-min);
     cursor: pointer;
+    transition: transform var(--transition-fast);
+}
+
+.array-item-header:active {
+    transform: scale(0.98);
 }
 
 .array-item.editing {
@@ -520,6 +635,16 @@ body {
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
+    padding-top: var(--space-md);
+    max-height: 500px;
+    overflow: hidden;
+    transition: max-height 0.25s ease, padding-top 0.25s ease, opacity 0.2s ease;
+}
+
+.array-item-fields.hidden {
+    max-height: 0;
+    padding-top: 0;
+    opacity: 0;
 }
 
 /* Simple list items (skills, languages) */
@@ -536,6 +661,48 @@ body {
 
 .simple-list .array-item-actions {
     flex-shrink: 0;
+}
+
+/* Drag handle for reorderable items */
+.drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    margin-left: calc(-1 * var(--space-sm));
+    font-size: var(--font-size-lg);
+    color: var(--text-muted);
+    cursor: grab;
+    transition: color var(--transition-fast);
+    user-select: none;
+    touch-action: none;
+}
+
+.drag-handle:hover {
+    color: var(--text-primary);
+}
+
+.drag-handle:active {
+    cursor: grabbing;
+}
+
+/* Draggable item states */
+.array-item.draggable {
+    cursor: default;
+}
+
+.array-item.dragging {
+    opacity: 0.5;
+    border-color: var(--accent);
+}
+
+.array-item.drop-above {
+    border-top: 2px solid var(--accent);
+}
+
+.array-item.drop-below {
+    border-bottom: 2px solid var(--accent);
 }
 
 /* Add button */
@@ -574,7 +741,7 @@ body {
 }
 
 .filter-select {
-    height: 36px;
+    height: var(--touch-min); /* 44px - Apple HIG minimum */
     padding: 0 var(--space-md);
     font-size: var(--font-size-sm);
     color: var(--text-primary);
@@ -701,6 +868,117 @@ body {
 }
 
 /* ========================================
+   Mode Toggle Bar
+   ======================================== */
+
+.mode-toggle-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 99;
+    display: flex;
+    height: 56px;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border);
+}
+
+.mode-toggle-btn {
+    flex: 1;
+    font-size: var(--font-size-base);
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.mode-toggle-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-card);
+}
+
+.mode-toggle-btn.active {
+    color: var(--forest-900);
+    background: var(--accent);
+}
+
+/* Preview mode - hide edit UI, show full preview */
+body.preview-mode .tab-nav,
+body.preview-mode .tab-content,
+body.preview-mode .app-header {
+    display: none;
+}
+
+body.preview-mode .device-preview-container {
+    display: flex !important;
+    position: fixed;
+    top: 0;
+    bottom: 56px;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    background: var(--bg-primary);
+}
+
+body.preview-mode .device-preview-header {
+    display: none;
+}
+
+body.preview-mode .device-preview-frame {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+}
+
+body.preview-mode .preview-iframe {
+    width: 100%;
+    height: 100%;
+}
+
+/* Status bar positioning above toggle bar */
+.status-bar {
+    bottom: 56px;
+}
+
+/* ========================================
+   Tab Mini-Preview (section context)
+   ======================================== */
+
+.tab-preview {
+    position: relative;
+    width: 100%;
+    height: 180px;
+    margin-bottom: var(--space-md);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+}
+
+.tab-preview-iframe {
+    width: 375px;
+    height: 667px;
+    border: none;
+    transform: scale(0.48);
+    transform-origin: top left;
+    pointer-events: none;
+}
+
+.tab-preview-label {
+    position: absolute;
+    bottom: var(--space-sm);
+    left: var(--space-sm);
+    padding: var(--space-xs) var(--space-sm);
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: var(--radius-sm);
+}
+
+/* ========================================
    Device Preview (for testing)
    ======================================== */
 
@@ -728,8 +1006,8 @@ body {
 }
 
 .close-preview-btn {
-    width: 32px;
-    height: 32px;
+    width: var(--touch-min);  /* 44px - Apple HIG minimum */
+    height: var(--touch-min); /* 44px - Apple HIG minimum */
     font-size: var(--font-size-xl);
     color: #fff;
     background: transparent;
@@ -744,7 +1022,14 @@ body {
     border: 2px solid #333;
     border-top: none;
     border-radius: 0 0 var(--radius-md) var(--radius-md);
-    overflow: auto;
+    overflow: hidden;
+}
+
+.preview-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #fff;
 }
 
 /* ========================================
@@ -781,4 +1066,110 @@ body {
 
 .mb-md {
     margin-bottom: var(--space-md);
+}
+
+/* ========================================
+   Delete Confirmation Modal
+   ======================================== */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-lg);
+    background: rgba(0, 0, 0, 0.8);
+    animation: fadeIn 0.15s ease;
+}
+
+.modal-content {
+    width: 100%;
+    max-width: 320px;
+    padding: var(--space-lg);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    text-align: center;
+}
+
+.modal-title {
+    font-size: var(--font-size-xl);
+    font-weight: 500;
+    margin: 0 0 var(--space-sm);
+}
+
+.modal-message {
+    font-size: var(--font-size-base);
+    color: var(--text-secondary);
+    margin: 0 0 var(--space-lg);
+}
+
+.modal-actions {
+    display: flex;
+    gap: var(--space-md);
+}
+
+.modal-btn {
+    flex: 1;
+    height: var(--touch-min); /* 44px - Apple HIG */
+    font-size: var(--font-size-base);
+    font-weight: 500;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.modal-btn-cancel {
+    color: var(--text-primary);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+}
+
+.modal-btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.modal-btn-delete {
+    color: #fff;
+    background: var(--error);
+}
+
+.modal-btn-delete:hover {
+    background: #c0392b;
+}
+
+.modal-btn-primary {
+    color: var(--forest-900);
+    background: var(--accent);
+}
+
+.modal-btn-primary:hover {
+    background: var(--accent-hover);
+}
+
+.modal-btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Reply Modal Specific */
+.reply-modal-content {
+    max-width: 400px;
+    width: 90%;
+}
+
+.reply-form {
+    margin-bottom: var(--space-md);
+}
+
+.reply-form .form-group {
+    margin-bottom: var(--space-md);
+}
+
+.reply-form .form-textarea {
+    resize: vertical;
+    min-height: 100px;
 }

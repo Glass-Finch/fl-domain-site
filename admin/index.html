@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Styles -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="/admin/styles.css">
 </head>
 <body>
     <!-- Auth Screen (shown first) -->
@@ -53,24 +53,33 @@
         </header>
 
         <!-- Tab Navigation -->
-        <nav class="tab-nav">
-            <button class="tab-btn active" data-tab="contact">Contact</button>
-            <button class="tab-btn" data-tab="hero">Hero</button>
-            <button class="tab-btn" data-tab="about">About</button>
-            <button class="tab-btn" data-tab="social">Social</button>
-            <button class="tab-btn" data-tab="nav">Nav</button>
-            <button class="tab-btn" data-tab="seo">SEO</button>
-            <button class="tab-btn" data-tab="footer">Footer</button>
+        <nav class="tab-nav" role="tablist" aria-label="Admin sections">
+            <button id="tab-btn-nav" class="tab-btn active" data-tab="nav" role="tab" aria-selected="true" aria-controls="tab-nav">Nav</button>
+            <button id="tab-btn-intro" class="tab-btn" data-tab="intro" role="tab" aria-selected="false" aria-controls="tab-intro">Intro</button>
+            <button id="tab-btn-about" class="tab-btn" data-tab="about" role="tab" aria-selected="false" aria-controls="tab-about">About</button>
+            <button id="tab-btn-social" class="tab-btn" data-tab="social" role="tab" aria-selected="false" aria-controls="tab-social">Social</button>
+            <button id="tab-btn-contact" class="tab-btn" data-tab="contact" role="tab" aria-selected="false" aria-controls="tab-contact">Contact</button>
+            <button id="tab-btn-footer" class="tab-btn" data-tab="footer" role="tab" aria-selected="false" aria-controls="tab-footer">Footer</button>
+            <button id="tab-btn-seo" class="tab-btn" data-tab="seo" role="tab" aria-selected="false" aria-controls="tab-seo">SEO</button>
         </nav>
 
         <!-- Tab Content -->
         <main class="tab-content">
             <!-- Contact Tab -->
-            <section id="tab-contact" class="tab-panel active">
+            <section id="tab-contact" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-contact">
+                <div class="visibility-toggle">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="visibility-contact" class="toggle-input" checked>
+                        <span class="toggle-switch"></span>
+                        <span class="toggle-text">Show Contact Form</span>
+                    </label>
+                    <span class="form-hint">When off, the contact form and its nav link are hidden</span>
+                </div>
+
                 <div class="panel-header">
                     <h2>Contact Submissions</h2>
                     <div class="filter-group">
-                        <select id="contact-filter" class="filter-select">
+                        <select id="contact-filter" class="filter-select" aria-label="Filter contacts">
                             <option value="all">All</option>
                             <option value="unread">Unread</option>
                             <option value="read">Read</option>
@@ -84,10 +93,15 @@
                 </div>
             </section>
 
-            <!-- Hero Tab -->
-            <section id="tab-hero" class="tab-panel hidden">
-                <h2>Hero Section</h2>
-                <form id="hero-form" class="config-form">
+            <!-- Intro Tab -->
+            <section id="tab-intro" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-intro">
+                <div class="tab-preview">
+                    <iframe class="tab-preview-iframe" src="/#hero" title="Intro Preview"></iframe>
+                    <span class="tab-preview-label">Intro Section</span>
+                </div>
+                <h2>Intro Section</h2>
+                <p class="tab-description">The first thing visitors see. Your name, main headline, and call-to-action button.</p>
+                <form id="intro-form" class="config-form">
                     <div class="form-group">
                         <label for="hero-name">Name</label>
                         <input type="text" id="hero-name" name="name" class="form-input">
@@ -112,8 +126,22 @@
             </section>
 
             <!-- About Tab -->
-            <section id="tab-about" class="tab-panel hidden">
+            <section id="tab-about" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-about">
+                <div class="tab-preview">
+                    <iframe class="tab-preview-iframe" src="/#about" title="About Preview"></iframe>
+                    <span class="tab-preview-label">About Section</span>
+                </div>
                 <h2>About Section</h2>
+                <p class="tab-description">Your resume: work history, education, skills, and projects. This is what potential clients or employers see.</p>
+
+                <div class="visibility-toggle">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="visibility-about" class="toggle-input" checked>
+                        <span class="toggle-switch"></span>
+                        <span class="toggle-text">Show About Section</span>
+                    </label>
+                    <span class="form-hint">When off, the About section and its nav link are hidden from visitors</span>
+                </div>
 
                 <!-- Basic Info (collapsible) -->
                 <details class="collapsible" open>
@@ -208,8 +236,23 @@
             </section>
 
             <!-- Social Tab -->
-            <section id="tab-social" class="tab-panel hidden">
+            <section id="tab-social" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-social">
+                <div class="tab-preview">
+                    <iframe class="tab-preview-iframe" src="/#social" title="Social Preview"></iframe>
+                    <span class="tab-preview-label">Social Section</span>
+                </div>
                 <h2>Social Links</h2>
+                <p class="tab-description">Links to your social media profiles. These appear at the bottom of the page so visitors can follow you.</p>
+
+                <div class="visibility-toggle">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="visibility-social" class="toggle-input" checked>
+                        <span class="toggle-switch"></span>
+                        <span class="toggle-text">Show Social Links</span>
+                    </label>
+                    <span class="form-hint">When off, the social links section is hidden</span>
+                </div>
+
                 <div id="social-list" class="array-list">
                     <!-- Social links loaded here -->
                 </div>
@@ -217,8 +260,9 @@
             </section>
 
             <!-- Navigation Tab -->
-            <section id="tab-nav" class="tab-panel hidden">
+            <section id="tab-nav" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-nav">
                 <h2>Navigation</h2>
+                <p class="tab-description">The menu links in the top-right corner. "Private Links" only appear when you're viewing from your own device.</p>
 
                 <details class="collapsible" open>
                     <summary class="collapsible-header">Main Navigation</summary>
@@ -242,8 +286,19 @@
             </section>
 
             <!-- SEO Tab -->
-            <section id="tab-seo" class="tab-panel hidden">
+            <section id="tab-seo" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-seo">
                 <h2>SEO Settings</h2>
+                <p class="tab-description">How your site appears in Google search results and when shared on social media. These don't show on the page itself, but help people find you.</p>
+
+                <div class="visibility-toggle">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="visibility-searchEngines" class="toggle-input" checked>
+                        <span class="toggle-switch"></span>
+                        <span class="toggle-text">Visible to Search Engines</span>
+                    </label>
+                    <span class="form-hint">When off, asks Google and AI crawlers not to index your site</span>
+                </div>
+
                 <form id="seo-form" class="config-form">
                     <div class="form-group">
                         <label for="seo-title">Page Title</label>
@@ -264,35 +319,43 @@
                     <div class="form-group">
                         <label for="seo-canonical">Canonical URL</label>
                         <input type="url" id="seo-canonical" name="canonicalUrl" class="form-input">
+                        <span class="form-hint">The "official" URL for this page. Tells Google which version to show in search results.</span>
                     </div>
 
                     <h3 class="form-section-title">Open Graph</h3>
+                    <p class="form-hint section-hint">Controls how your site looks when shared on Facebook, LinkedIn, iMessage, etc.</p>
                     <div class="form-group">
                         <label for="og-title">OG Title</label>
                         <input type="text" id="og-title" name="og.title" class="form-input">
+                        <span class="form-hint">The bold headline shown in social media previews when someone shares your link.</span>
                     </div>
                     <div class="form-group">
                         <label for="og-description">OG Description</label>
                         <input type="text" id="og-description" name="og.description" class="form-input">
+                        <span class="form-hint">The short text shown below the title in social media previews.</span>
                     </div>
                     <div class="form-group">
                         <label for="og-siteName">OG Site Name</label>
                         <input type="text" id="og-siteName" name="og.siteName" class="form-input">
+                        <span class="form-hint">Your website's name as it appears in social previews (e.g. 'Frank Lisk').</span>
                     </div>
                     <div class="form-group">
                         <label for="og-type">OG Type</label>
                         <input type="text" id="og-type" name="og.type" class="form-input">
+                        <span class="form-hint">What kind of content this is. Use 'website' for a personal site or portfolio.</span>
                     </div>
                 </form>
             </section>
 
             <!-- Footer Tab -->
-            <section id="tab-footer" class="tab-panel hidden">
+            <section id="tab-footer" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-footer">
                 <h2>Footer</h2>
+                <p class="tab-description">The copyright notice at the very bottom of the page, plus who gets notified when someone fills out your contact form.</p>
                 <form id="footer-form" class="config-form">
                     <div class="form-group">
                         <label for="footer-location">Location</label>
-                        <input type="text" id="footer-location" name="location" class="form-input">
+                        <input type="text" id="footer-location" name="location" class="form-input" disabled>
+                        <span class="form-hint">Synced from About → Basic Info</span>
                     </div>
                     <div class="form-group">
                         <label for="footer-copyright">Copyright Text</label>
@@ -303,23 +366,79 @@
                         <input type="url" id="footer-copyrightUrl" name="copyrightUrl" class="form-input">
                     </div>
                 </form>
+
+                <h3 class="form-section-title">Notifications</h3>
+                <form id="notifications-form" class="config-form">
+                    <div class="form-group">
+                        <label for="notification-emails">Contact Form Recipients</label>
+                        <input type="text" id="notification-emails" name="recipients" class="form-input"
+                               placeholder="email@example.com, other@example.com">
+                        <span class="form-hint">Comma-separated email addresses</span>
+                    </div>
+                </form>
             </section>
         </main>
 
         <!-- Status Bar -->
-        <div id="status-bar" class="status-bar hidden">
+        <div id="status-bar" class="status-bar hidden" role="status" aria-live="polite">
             <span id="status-text">Saved</span>
+        </div>
+
+        <!-- Mode Toggle Bar -->
+        <div class="mode-toggle-bar">
+            <button class="mode-toggle-btn active" data-mode="edit">Edit</button>
+            <button class="mode-toggle-btn" data-mode="preview">Preview</button>
         </div>
     </div>
 
-    <!-- Device Preview Container (for testing) -->
+    <!-- Device Preview Container -->
     <div id="device-preview-container" class="device-preview-container hidden">
         <div class="device-preview-header">
             <span>iPhone SE Preview (375x667)</span>
             <button id="close-preview" class="close-preview-btn">&times;</button>
         </div>
         <div class="device-preview-frame">
-            <!-- Content moves here in preview mode -->
+            <iframe id="preview-iframe"
+                    src="/"
+                    class="preview-iframe"
+                    title="Portfolio Preview"></iframe>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div class="modal-content">
+            <h3 id="delete-modal-title" class="modal-title">Delete Item?</h3>
+            <p class="modal-message">This action cannot be undone.</p>
+            <div class="modal-actions">
+                <button id="delete-modal-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button id="delete-modal-confirm" class="modal-btn modal-btn-delete">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reply Modal -->
+    <div id="reply-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reply-modal-title">
+        <div class="modal-content reply-modal-content">
+            <h3 id="reply-modal-title" class="modal-title">Reply to Contact</h3>
+            <form id="reply-form" class="reply-form">
+                <div class="form-group">
+                    <label for="reply-from">From</label>
+                    <input type="email" id="reply-from" class="form-input" placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="reply-to">To</label>
+                    <input type="email" id="reply-to" class="form-input" disabled>
+                </div>
+                <div class="form-group">
+                    <label for="reply-message">Message</label>
+                    <textarea id="reply-message" class="form-textarea" rows="5" placeholder="Type your reply..."></textarea>
+                </div>
+            </form>
+            <div class="modal-actions">
+                <button id="reply-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button id="reply-send" class="modal-btn modal-btn-primary">Send</button>
+            </div>
         </div>
     </div>
 
@@ -327,7 +446,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- App Scripts -->
-    <script type="module" src="auth.js"></script>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="/admin/auth.js"></script>
+    <script type="module" src="/admin/app.js"></script>
 </body>
 </html>

@@ -7,6 +7,32 @@ Admin dashboard for Frank to manage his portfolio website (franklisk.com) withou
 - **URL:** `admin.franklisk.com`
 - **Auth:** Device detection (Frank's iPhone SE) or admin password
 
+## User Stories
+
+**As Frank, I want to:**
+- Access the admin from my phone without having to enter a password or login
+- Use a case-insensitive password with a password hint on failure
+- Stay logged in so I don't have to re-authenticate every time
+- Manage contact form submissions in one place without checking email
+- Reply to contact form submissions directly
+- Delete messages without permanently losing them
+- Change where contact form submissions get sent
+- Edit my Home section (name, headline, tagline) easily
+- Update footer info (location, copyright) in one place
+- Edit SEO settings so I can control how search engines see my page
+- Have my changes saved on my device so I don't lose work
+- Have changes auto-save with a save button that gives feedback
+- Toggle sections on/off and hide them from the menu
+- Make my site invisible to web search and AI crawlers when I want
+- Reorder navigation items by dragging instead of deleting and re-adding
+- Easily add/edit/remove items in my resume sections
+- See a preview of what I'm editing so I know which section changes
+- Read plain English descriptions of settings that aren't straightforward
+- Not deal with technical fields like anchor tags or href values
+- Toggle between editing and previewing the full site as I make changes
+- See changes reflected in real-time as I type
+- Understand what technical fields mean via inline helper text
+
 ## Features
 
 ### Contact Submissions
@@ -31,7 +57,7 @@ Admin dashboard for Frank to manage his portfolio website (franklisk.com) withou
 ### Publishing
 - Auto-save on edit (1.5s delay)
 - Publish button triggers Vercel rebuild
-- Preview button opens franklisk.com
+- Live preview with real-time updates via PostMessage
 
 ## Files
 
@@ -40,7 +66,13 @@ Admin dashboard for Frank to manage his portfolio website (franklisk.com) withou
 | `index.html` | Dashboard shell, tab structure |
 | `styles.css` | Mobile-first styles (iPhone SE) |
 | `auth.js` | Device detection + password auth |
-| `app.js` | Tab rendering, config editing, publishing |
+| `app.js` | Tab rendering, module initialization |
+| `config-editor.js` | Simple field editing with auto-save |
+| `array-editor.js` | Array CRUD (jobs, skills, social, etc.) |
+| `contacts.js` | Contact form viewer + reply |
+| `preview.js` | Live preview with PostMessage |
+| `deploy.js` | Publish button + Vercel deploy hook |
+| `constants.js` | UI strings and configuration |
 
 ## Setup Requirements
 
@@ -90,6 +122,4 @@ Add `?preview=iphone-se` to URL to simulate iPhone SE viewport.
 
 - [ ] Image/media library uploads
 - [ ] Version history with restore
-- [ ] WYSIWYG live preview
-- [ ] Reply to contact submissions
-- [ ] Drag-to-reorder for arrays
+- [ ] WYSIWYG live preview (Phase 6)

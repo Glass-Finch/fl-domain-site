@@ -1,12 +1,14 @@
 /**
- * Admin Dashboard App - Phase 1
- * Tab navigation only. Content coming in future phases.
+ * Admin Dashboard App
+ * Tab navigation, config editing, and live preview
  */
 
 import supabaseConfig from '../js/supabase-config.js';
 import { initContacts } from './contacts.js';
 import { initConfigEditor, getConfig, triggerSave } from './config-editor.js';
 import { initArrayEditor } from './array-editor.js';
+import { initPreview } from './preview.js';
+import { initDeploy } from './deploy.js';
 
 let supabase = null;
 
@@ -16,7 +18,8 @@ let supabase = null;
 async function initApp() {
     supabase = await supabaseConfig.getClient();
     initTabs();
-    initHeaderButtons();
+    initPreview();
+    initDeploy();
     await initContacts(supabase);
     await initConfigEditor(supabase);
     initArrayEditor(getConfig(), triggerSave);
@@ -32,8 +35,16 @@ function initTabs() {
     tabBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             const tabId = btn.dataset.tab;
-            tabBtns.forEach(b => b.classList.remove('active'));
+
+            // Update button states (visual + ARIA)
+            tabBtns.forEach(b => {
+                b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
+            });
             btn.classList.add('active');
+            btn.setAttribute('aria-selected', 'true');
+
+            // Update panel visibility
             tabPanels.forEach(panel => {
                 panel.classList.toggle('hidden', panel.id !== `tab-${tabId}`);
                 panel.classList.toggle('active', panel.id === `tab-${tabId}`);
@@ -42,20 +53,8 @@ function initTabs() {
     });
 }
 
-/**
- * Set up header buttons
- */
-function initHeaderButtons() {
-    // Preview button - opens portfolio site
-    document.getElementById('preview-btn')?.addEventListener('click', () => {
-        window.open('https://franklisk.com', '_blank');
-    });
-
-    // Publish button - Phase 5
-    document.getElementById('publish-btn')?.addEventListener('click', () => {
-        alert('Publishing coming soon');
-    });
-}
-
 // Initialize on auth event
 window.addEventListener('admin:authenticated', initApp);
+
+// Export for testing
+export { initTabs };
