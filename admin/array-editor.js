@@ -18,14 +18,14 @@ let initialized = false; // Guard against re-initialization
 const ARRAY_CONFIG = {
     jobs: {
         path: 'about.workExperience.jobs',
-        fields: ['dates', 'title', 'company'],
+        fields: ['dates', 'title', 'company', 'location'],
         displayField: 'title',
         listId: 'jobs-list',
         countId: 'jobs-count'
     },
     education: {
         path: 'about.education.items',
-        fields: ['dates', 'title', 'institution', 'honors'],
+        fields: ['dates', 'title', 'institution', 'location', 'honors'],
         displayField: 'title',
         listId: 'education-list',
         countId: 'education-count'
