@@ -48,22 +48,8 @@ class AnalyticsTracker {
     }
 
     generateSessionId() {
-        // Check if session already exists (within 30 minutes)
-        const sessionData = StorageUtils.getItem('analytics_session', null);
-        const sessionTimeout = 30 * 60 * 1000; // 30 minutes
-
-        if (sessionData && Date.now() - sessionData.timestamp < sessionTimeout) {
-            return sessionData.sessionId;
-        }
-
-        // Generate new session ID
-        const sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-        StorageUtils.setItem('analytics_session', {
-            sessionId: sessionId,
-            timestamp: Date.now()
-        });
-
-        return sessionId;
+        // Each page load = new session (no caching)
+        return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
     }
 
     checkReturningVisitor() {
@@ -147,7 +133,7 @@ class AnalyticsTracker {
             const { error } = await this.supabase
                 .from('visitor_sessions')
                 .insert([sessionData]);
-            
+
             if (error) {
                 console.error('Error tracking session:', error);
             }

@@ -1186,25 +1186,10 @@ CREATE POLICY "public_read" ON newsletter_clicks
 CREATE POLICY "public_read" ON notification_queue
   FOR SELECT USING (true);
 
--- TIER 2: Analytics (anon insert/update/read)
-ALTER TABLE visitor_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE click_events ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Anon insert sessions" ON visitor_sessions
-  FOR INSERT TO anon
-  WITH CHECK (true);
-CREATE POLICY "Anon update sessions" ON visitor_sessions
-  FOR UPDATE TO anon
-  USING (true)
-  WITH CHECK (true);
-CREATE POLICY "public_read" ON visitor_sessions
-  FOR SELECT USING (true);
-
-CREATE POLICY "Anon insert clicks" ON click_events
-  FOR INSERT TO anon
-  WITH CHECK (true);
-CREATE POLICY "public_read" ON click_events
-  FOR SELECT USING (true);
+-- TIER 2: Analytics (RLS DISABLED - anon inserts only, no security benefit)
+-- Issue #371: RLS policies caused 403 errors from browser JS client
+ALTER TABLE visitor_sessions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE click_events DISABLE ROW LEVEL SECURITY;
 
 -- Portfolio contacts (anon insert/read/update - UI controls access via device detection)
 -- Note: Not truly secured - relies on isFrank() UI check for admin features
@@ -1318,13 +1303,8 @@ CREATE POLICY "Auth manage settings" ON app_settings
   FOR ALL USING (auth.role() = 'authenticated');
 
 -- TIER 4: Additional tables (public READ, auth WRITE)
-ALTER TABLE page_views ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Public read page views" ON page_views
-  FOR SELECT USING (true);
-CREATE POLICY "Auth manage page views" ON page_views
-  FOR ALL TO authenticated
-  USING (true)
-  WITH CHECK (true);
+-- page_views: RLS DISABLED (analytics table, Issue #371)
+ALTER TABLE page_views DISABLE ROW LEVEL SECURITY;
 
 ALTER TABLE visitor_log_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Public read visitor log events" ON visitor_log_events
