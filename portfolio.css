@@ -241,6 +241,11 @@
     color: rgba(193, 156, 65, 0.9);
 }
 
+/* Social Icons */
+.social-icon {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
 /* ========================================
    Custom List Styling
    ======================================== */

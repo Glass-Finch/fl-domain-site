@@ -220,6 +220,7 @@ function renderAboutSection() {
         <div>
             <h4 class="text-lg font-medium text-sand-light">${job.title}</h4>
             <p class="text-white">${job.company}</p>
+            ${job.location ? `<p class="text-white/80">${job.location}</p>` : ''}
             <p class="text-sm text-white/70 italic">${job.dates}</p>
         </div>
     `).join('');
@@ -229,6 +230,7 @@ function renderAboutSection() {
         <div>
             <h4 class="text-lg font-medium text-sand-light">${item.title}</h4>
             <p class="text-white">${item.institution}</p>
+            ${item.location ? `<p class="text-white/80">${item.location}</p>` : ''}
             <p class="text-sm text-white/70 italic">${item.dates}</p>
             ${item.honors ? `<p class="text-sm text-sand/80">${item.honors}</p>` : ''}
         </div>
@@ -416,7 +418,7 @@ function renderSocialSection() {
     const linksHtml = social.links.map(link => `
         <a href="${link.url}" target="_blank" rel="noopener noreferrer"
            class="group flex flex-col items-center gap-2 p-4 rounded-lg hover:bg-white/10 transition-all duration-300">
-            <svg class="w-8 h-8 text-sand-light group-hover:scale-110 transition-transform" fill="currentColor" viewBox="0 0 24 24">
+            <svg class="w-8 h-8 text-sand-light group-hover:scale-110 transition-transform social-icon" fill="currentColor" viewBox="0 0 24 24">
                 ${SOCIAL_ICONS[link.icon]}
             </svg>
             <span class="text-sm text-white/90 group-hover:text-white">${link.name}</span>

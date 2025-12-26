@@ -97,13 +97,15 @@ export const PORTFOLIO_CONFIG = {
                 {
                     "dates": "March 2015 – 2018",
                     "title": "Journeyman Electrician Program",
-                    "institution": "ABC Iowa (Associated Builders and Contractors), Des Moines, Iowa"
+                    "institution": "ABC Iowa (Associated Builders and Contractors)",
+                    "location": "Des Moines, Iowa"
                 },
                 {
                     "dates": "May 2011 – March 2015",
                     "title": "High School Diploma",
                     "honors": "High School Advanced Placement Honors",
-                    "institution": "Kennedy High School, Cedar Rapids, Iowa"
+                    "institution": "Kennedy High School",
+                    "location": "Cedar Rapids, Iowa"
                 }
             ],
             "heading": "Education"
@@ -122,17 +124,20 @@ export const PORTFOLIO_CONFIG = {
                 {
                     "dates": "April 2023 – February 2025",
                     "title": "Wire Harness Assembly",
-                    "company": "OHE Industries, Cedar Rapids, Iowa"
+                    "company": "OHE Industries",
+                    "location": "Cedar Rapids, Iowa"
                 },
                 {
                     "dates": "April 2021 – January 2023",
                     "title": "ACM Installer",
-                    "company": "Metal Design Systems Inc. (MDSI), Cedar Rapids, Iowa"
+                    "company": "Metal Design Systems Inc. (MDSI)",
+                    "location": "Cedar Rapids, Iowa"
                 },
                 {
                     "dates": "April 2015 – January 2021",
                     "title": "Electrician",
-                    "company": "Price Electric, Robins, Iowa"
+                    "company": "Price Electric",
+                    "location": "Robins, Iowa"
                 }
             ],
             "heading": "Work Experience"
