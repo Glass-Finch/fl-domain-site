@@ -198,46 +198,30 @@ export const LocationUtils = {
     // Get IPv4 location with robust fallback
     async getIPv4Location() {
         try {
-            // Try multiple IPv4-specific services
             let data = null;
 
-            // Method 1: ipv4.ipapi.co (forces IPv4)
+            // Primary: api.ipify.org for IPv4, then ipapi.co for location
             try {
-                const ipv4Response = await fetch('https://ipv4.ipapi.co/json/');
-                data = await ipv4Response.json();
+                const ipResponse = await fetch('https://api.ipify.org?format=json');
+                const ipData = await ipResponse.json();
 
-                // Verify it's actually IPv4
-                if (!data.ip || !this.isIPv4(data.ip)) {
-                    data = null;
+                if (ipData.ip && this.isIPv4(ipData.ip)) {
+                    // Get location data from ipapi with the IPv4 address
+                    const locationResponse = await fetch(`https://ipapi.co/${ipData.ip}/json/`);
+                    const locationData = await locationResponse.json();
+
+                    data = {
+                        ip: ipData.ip,
+                        country_name: locationData.country_name,
+                        region: locationData.region,
+                        city: locationData.city
+                    };
                 }
-            } catch (ipv4Error) {
-                // IPv4 endpoint failed, try alternative
+            } catch (primaryError) {
+                // Primary method failed, try fallback
             }
 
-            // Method 2: Fallback to alternative IPv4 service
-            if (!data) {
-                try {
-                    const altResponse = await fetch('https://api.ipify.org?format=json');
-                    const altData = await altResponse.json();
-
-                    if (altData.ip && this.isIPv4(altData.ip)) {
-                        // Get location data from ipapi with the IPv4 address
-                        const locationResponse = await fetch(`https://ipapi.co/${altData.ip}/json/`);
-                        const locationData = await locationResponse.json();
-
-                        data = {
-                            ip: altData.ip,
-                            country_name: locationData.country_name,
-                            region: locationData.region,
-                            city: locationData.city
-                        };
-                    }
-                } catch (altError) {
-                    // Alternative service failed
-                }
-            }
-
-            // Method 3: Final fallback to general endpoint
+            // Fallback: ipapi.co direct (may return IPv6)
             if (!data) {
                 const response = await fetch('https://ipapi.co/json/');
                 data = await response.json();
