@@ -108,13 +108,14 @@ async function init() {
     setupSmoothScroll();
     setupScrollEffects();
 
-    // Load device configurations (non-blocking)
+    // Load device configurations (non-blocking, fail-safe)
     try {
         await loadDeviceConfigs();
-        setupBlogLink();
     } catch (e) {
-        console.warn('Device config not loaded:', e);
+        console.warn('Device config not loaded, using defaults:', e);
     }
+    // ALWAYS run setupBlogLink - device detection works with hardcoded defaults
+    setupBlogLink();
 }
 
 /**

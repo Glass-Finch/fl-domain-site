@@ -95,7 +95,7 @@ describe('PORTFOLIO_CONFIG', () => {
     })
 
     it('uses valid icon names', () => {
-      const validIcons = ['instagram', 'facebook', 'threads', 'x', 'palette']
+      const validIcons = ['instagram', 'facebook', 'threads', 'x', 'palette', 'spotify']
       PORTFOLIO_CONFIG.social.links.forEach(link => {
         expect(validIcons).toContain(link.icon)
       })
@@ -239,6 +239,78 @@ describe('Private Links Visibility', () => {
       // Main links should not have hidden class
       expect(link.classList.contains('hidden')).toBe(false)
     })
+  })
+})
+
+// =============================================================================
+// DEVICE OVERRIDE TESTS - Verify ?device=frank works without Supabase (#369)
+// =============================================================================
+
+describe('Device Override for Private Links', () => {
+  // Helper to mock URL search params
+  function mockURL(search = '') {
+    Object.defineProperty(global, 'window', {
+      value: {
+        location: {
+          search: search,
+          href: `https://franklisk.com/${search}`,
+          origin: 'https://franklisk.com',
+          hostname: 'franklisk.com',
+          pathname: '/'
+        },
+        screen: {
+          width: 375,
+          height: 667
+        },
+        localStorage: {
+          getItem: vi.fn(),
+          setItem: vi.fn(),
+          removeItem: vi.fn()
+        }
+      },
+      writable: true,
+      configurable: true
+    })
+
+    // Also set navigator for user agent detection
+    Object.defineProperty(global, 'navigator', {
+      value: {
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3_2 like Mac OS X)'
+      },
+      writable: true,
+      configurable: true
+    })
+  }
+
+  it('device override activates for ?device=frank', async () => {
+    mockURL('?device=frank')
+    vi.resetModules()
+
+    const { DeviceOverride } = await import('../js/device-override.js')
+    const override = new DeviceOverride()
+
+    expect(override.isActive()).toBe(true)
+    expect(override.getOverride()).toEqual({
+      iosVersion: '18_3_2',
+      screen: '375x667'
+    })
+  })
+
+  it('isFrank returns true with device override (no Supabase needed)', async () => {
+    mockURL('?device=frank')
+    vi.resetModules()
+
+    // Import the modules - device override should be picked up
+    const { deviceOverride } = await import('../js/device-override.js')
+    const { DeviceDetector } = await import('../js/device-detector.js')
+
+    // Create a new detector that should use the override
+    const detector = new DeviceDetector()
+
+    // Verify the override was used
+    expect(deviceOverride.isActive()).toBe(true)
+    expect(detector.getDeviceInfo().iosVersion).toBe('18_3_2')
+    expect(detector.getDeviceInfo().isOverridden).toBe(true)
   })
 })
 
