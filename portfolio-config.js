@@ -145,7 +145,7 @@ export const PORTFOLIO_CONFIG = {
     },
     "footer": {
         "location": "Cedar Rapids, Iowa",
-        "copyright": "2026 Blue Bee Island",
+        "copyright": "2026 Blue Bee Island Company",
         "copyrightUrl": "https://bluebeeisland.com/"
     },
     "social": {

@@ -59,12 +59,18 @@ describe('Array Editor Utils', () => {
             expect(ARRAY_CONFIG.jobs.fields).toContain('dates');
             expect(ARRAY_CONFIG.jobs.fields).toContain('title');
             expect(ARRAY_CONFIG.jobs.fields).toContain('company');
+            expect(ARRAY_CONFIG.jobs.fields).toContain('location');
             expect(ARRAY_CONFIG.jobs.displayField).toBe('title');
         });
 
         it('has education config with correct path', () => {
             expect(ARRAY_CONFIG.education).toBeDefined();
             expect(ARRAY_CONFIG.education.path).toBe('about.education.items');
+        });
+
+        it('education config has location field', () => {
+            expect(ARRAY_CONFIG.education.fields).toContain('institution');
+            expect(ARRAY_CONFIG.education.fields).toContain('location');
         });
 
         it('has skills config as simple string array', () => {
