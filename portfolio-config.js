@@ -43,7 +43,7 @@ export const PORTFOLIO_CONFIG = {
         "canonicalUrl": "https://franklisk.com"
     },
     "hero": {
-        "name": "Frank Lisk",
+        "name": "Frank Lisk ",
         "tagline": "Illuminating lives with line, light, and wire.",
         "headline": "I'm Frank Lisk,",
         "subtitle": "Electrician & Artist.",
@@ -140,7 +140,7 @@ export const PORTFOLIO_CONFIG = {
     },
     "footer": {
         "location": "Cedar Rapids, Iowa",
-        "copyright": "2026 Blue Bee Island Company",
+        "copyright": "2026 Blue Bee Island",
         "copyrightUrl": "https://bluebeeisland.com/"
     },
     "social": {
@@ -149,6 +149,11 @@ export const PORTFOLIO_CONFIG = {
                 "url": "https://www.instagram.com/9egative_art",
                 "icon": "palette",
                 "name": "Art"
+            },
+            {
+                "url": "https://open.spotify.com/user/1242084433?si=af659de3aa4c4754",
+                "icon": "spotify",
+                "name": "Spotify"
             },
             {
                 "url": "https://www.instagram.com/l9negative1",
@@ -190,6 +195,10 @@ export const PORTFOLIO_CONFIG = {
         "heading": "Get in Touch",
         "description": "Have a question or want to work together? Send me a message.",
         "sectionLabel": "Contact"
+    },
+    "visibility": {
+        "social": true,
+        "contact": true
     },
     "privateLinks": {
         "links": [
