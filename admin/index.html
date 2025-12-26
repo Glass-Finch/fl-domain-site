@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FrankLisk.com Admin Dashboard</title>
+
+    <!-- Prevent iOS zoom on input focus -->
+    <meta name="format-detection" content="telephone=no">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="/admin/styles.css">
+</head>
+<body>
+    <!-- Auth Screen (shown first) -->
+    <div id="auth-screen" class="screen">
+        <div class="auth-container">
+            <img src="/assets/images/fl-tag-cream.png" alt="FL" class="auth-logo">
+            <h1 class="auth-title">Admin</h1>
+            <p id="auth-status" class="auth-status">Checking device...</p>
+
+            <!-- Password form (hidden by default, shown if not Frank's device) -->
+            <form id="password-form" class="password-form hidden">
+                <label for="password" class="password-label">Password</label>
+                <input type="password" id="password" name="password"
+                       class="password-input"
+                       placeholder="Enter admin password"
+                       autocomplete="current-password">
+                <button type="submit" class="password-submit">Sign In</button>
+                <p id="password-error" class="password-error hidden">Incorrect password</p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App (hidden until authenticated) -->
+    <div id="app" class="screen hidden">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-brand">
+                <img src="/assets/images/fl-tag-black.png" alt="FL" class="header-logo">
+                <span class="header-title">FrankLisk.com Admin Dashboard</span>
+            </div>
+            <div class="header-actions">
+                <button id="undo-btn" class="header-btn undo" title="Undo all changes">
+                    <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 7v6h6"></path>
+                        <path d="M3 13a9 9 0 1 0 2.6-6.4L3 9"></path>
+                    </svg>
+                </button>
+                <button id="preview-btn" class="header-btn preview" title="Preview site">
+                    Preview
+                </button>
+                <button id="publish-btn" class="header-btn primary">
+                    Publish
+                </button>
+            </div>
+        </header>
+
+        <!-- Tab Navigation (4 SVG icons - filled style like social icons) -->
+        <nav class="tab-nav" role="tablist" aria-label="Admin sections">
+            <button id="tab-btn-mail" class="tab-btn active" data-tab="mail" role="tab" aria-selected="true" aria-controls="tab-mail" title="Mail">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                </svg>
+            </button>
+            <button id="tab-btn-edit" class="tab-btn" data-tab="edit" role="tab" aria-selected="false" aria-controls="tab-edit" title="Edit">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                </svg>
+            </button>
+            <button id="tab-btn-search" class="tab-btn" data-tab="search" role="tab" aria-selected="false" aria-controls="tab-search" title="Search">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+            </button>
+            <button id="tab-btn-analytics" class="tab-btn" data-tab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics" title="Analytics">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/>
+                </svg>
+            </button>
+        </nav>
+
+        <!-- Tab Content -->
+        <main class="tab-content">
+            <!-- Mail Tab (terracotta backdrop) -->
+            <section id="tab-mail" class="tab-panel tab-mail active" role="tabpanel" aria-labelledby="tab-btn-mail">
+                <div class="panel-header">
+                    <h2>Messages</h2>
+                    <div class="filter-group">
+                        <select id="contact-filter" class="filter-select" aria-label="Filter contacts">
+                            <option value="all">All</option>
+                            <option value="unread">Unread</option>
+                            <option value="read">Read</option>
+                            <option value="deleted">Deleted</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="contact-list" class="contact-list">
+                    <!-- Contact submissions loaded here -->
+                    <div class="loading-indicator">Loading...</div>
+                </div>
+            </section>
+
+            <!-- Edit Tab (terracotta-dark backdrop) -->
+            <section id="tab-edit" class="tab-panel tab-edit hidden" role="tabpanel" aria-labelledby="tab-btn-edit">
+                <!-- Intro Section -->
+                <details class="collapsible" open>
+                    <summary class="collapsible-header">Intro</summary>
+                    <div class="collapsible-content">
+                        <form id="intro-form" class="config-form">
+                            <div class="form-group">
+                                <label for="hero-name">Name</label>
+                                <input type="text" id="hero-name" name="name" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-headline">Headline</label>
+                                <input type="text" id="hero-headline" name="headline" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-subtitle">Subtitle</label>
+                                <input type="text" id="hero-subtitle" name="subtitle" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-tagline">Tagline</label>
+                                <input type="text" id="hero-tagline" name="tagline" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="hero-cta">CTA Button Text</label>
+                                <input type="text" id="hero-cta" name="ctaButton" class="form-input">
+                            </div>
+                        </form>
+                    </div>
+                </details>
+
+                <!-- About Section -->
+                <details class="collapsible">
+                    <summary class="collapsible-header">About</summary>
+                    <div class="collapsible-content">
+                        <div class="visibility-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="visibility-about" class="toggle-input" checked>
+                                <span class="toggle-switch"></span>
+                                <span class="toggle-text">Show About Section</span>
+                            </label>
+                        </div>
+
+                        <form id="about-basic-form" class="config-form">
+                            <div class="form-group">
+                                <label for="about-fullName">Full Name</label>
+                                <input type="text" id="about-fullName" name="fullName" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="about-title">Title</label>
+                                <input type="text" id="about-title" name="title" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="about-location">Location</label>
+                                <input type="text" id="about-location" name="location" class="form-input">
+                            </div>
+                        </form>
+
+                        <!-- Work Experience -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Work Experience
+                                <span class="item-count" id="jobs-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="jobs-list" class="array-list">
+                                    <!-- Jobs loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="jobs">+ Add Job</button>
+                            </div>
+                        </details>
+
+                        <!-- Education -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Education
+                                <span class="item-count" id="education-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="education-list" class="array-list">
+                                    <!-- Education items loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="education">+ Add Education</button>
+                            </div>
+                        </details>
+
+                        <!-- Projects -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Projects
+                                <span class="item-count" id="projects-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="projects-list" class="array-list">
+                                    <!-- Projects loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="projects">+ Add Project</button>
+                            </div>
+                        </details>
+
+                        <!-- Skills -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Skills
+                                <span class="item-count" id="skills-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="skills-list" class="array-list simple-list">
+                                    <!-- Skills loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="skills">+ Add Skill</button>
+                            </div>
+                        </details>
+
+                        <!-- Languages -->
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">
+                                Languages
+                                <span class="item-count" id="languages-count">0</span>
+                            </summary>
+                            <div class="collapsible-content">
+                                <div id="languages-list" class="array-list simple-list">
+                                    <!-- Languages loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="languages">+ Add Language</button>
+                            </div>
+                        </details>
+                    </div>
+                </details>
+
+                <!-- Social Section -->
+                <details class="collapsible">
+                    <summary class="collapsible-header">Social Links</summary>
+                    <div class="collapsible-content">
+                        <div class="visibility-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="visibility-social" class="toggle-input" checked>
+                                <span class="toggle-switch"></span>
+                                <span class="toggle-text">Show Social Links</span>
+                            </label>
+                        </div>
+
+                        <div id="social-list" class="array-list">
+                            <!-- Social links loaded here -->
+                        </div>
+                        <button type="button" class="add-btn" data-array="social">+ Add Social Link</button>
+                    </div>
+                </details>
+
+                <!-- Contact Form Section -->
+                <details class="collapsible">
+                    <summary class="collapsible-header">Contact Form</summary>
+                    <div class="collapsible-content">
+                        <div class="visibility-toggle">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="visibility-contact" class="toggle-input" checked>
+                                <span class="toggle-switch"></span>
+                                <span class="toggle-text">Show Contact Form</span>
+                            </label>
+                        </div>
+
+                        <form id="notifications-form" class="config-form">
+                            <div class="form-group">
+                                <label for="notification-emails">Notification Recipients</label>
+                                <input type="text" id="notification-emails" name="recipients" class="form-input"
+                                       placeholder="email@example.com">
+                                <span class="form-hint">Who gets notified when someone contacts you</span>
+                            </div>
+                        </form>
+                    </div>
+                </details>
+
+                <!-- Navigation Section -->
+                <details class="collapsible">
+                    <summary class="collapsible-header">Navigation</summary>
+                    <div class="collapsible-content">
+                        <details class="collapsible nested" open>
+                            <summary class="collapsible-header">Main Navigation</summary>
+                            <div class="collapsible-content">
+                                <div id="nav-list" class="array-list">
+                                    <!-- Nav links loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="nav">+ Add Nav Link</button>
+                            </div>
+                        </details>
+
+                        <details class="collapsible nested">
+                            <summary class="collapsible-header">Private Links</summary>
+                            <div class="collapsible-content">
+                                <div id="private-links-list" class="array-list">
+                                    <!-- Private links loaded here -->
+                                </div>
+                                <button type="button" class="add-btn" data-array="privateLinks">+ Add Private Link</button>
+                            </div>
+                        </details>
+                    </div>
+                </details>
+
+                <!-- Footer Section -->
+                <details class="collapsible">
+                    <summary class="collapsible-header">Footer</summary>
+                    <div class="collapsible-content">
+                        <form id="footer-form" class="config-form">
+                            <div class="form-group">
+                                <label for="footer-copyright">Copyright Text</label>
+                                <input type="text" id="footer-copyright" name="copyright" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="footer-copyrightUrl">Copyright URL</label>
+                                <input type="url" id="footer-copyrightUrl" name="copyrightUrl" class="form-input">
+                            </div>
+                        </form>
+                    </div>
+                </details>
+            </section>
+
+            <!-- Search Tab (forest-600 backdrop) - Simplified SEO -->
+            <section id="tab-search" class="tab-panel tab-search hidden" role="tabpanel" aria-labelledby="tab-btn-search">
+                <h2>Search & Social</h2>
+                <p class="tab-description">How your site appears in search results and when shared on social media.</p>
+
+                <div class="visibility-toggle">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="visibility-searchEngines" class="toggle-input" checked>
+                        <span class="toggle-switch"></span>
+                        <span class="toggle-text">Show in Search Results</span>
+                    </label>
+                    <span class="form-hint">When off, asks Google not to index your site</span>
+                </div>
+
+                <form id="seo-form" class="config-form">
+                    <div class="form-group">
+                        <label for="seo-title">Browser Tab Title</label>
+                        <input type="text" id="seo-title" name="title" class="form-input">
+                        <span class="form-hint">What shows in the browser tab</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="seo-description">Search Result Description</label>
+                        <textarea id="seo-description" name="description" class="form-textarea" rows="3"></textarea>
+                        <span class="form-hint">The text Google shows below your site link</span>
+                    </div>
+
+                    <h3 class="form-section-title">Social Sharing</h3>
+                    <p class="form-hint section-hint">How your site looks when shared on Facebook, LinkedIn, iMessage, etc.</p>
+                    <div class="form-group">
+                        <label for="og-title">Social Share Title</label>
+                        <input type="text" id="og-title" name="og.title" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="og-description">Social Share Description</label>
+                        <input type="text" id="og-description" name="og.description" class="form-input">
+                    </div>
+                </form>
+            </section>
+
+            <!-- Analytics Tab (forest-900 backdrop) -->
+            <section id="tab-analytics" class="tab-panel tab-analytics hidden" role="tabpanel" aria-labelledby="tab-btn-analytics">
+                <h2>Analytics</h2>
+                <p class="tab-description">See who's visiting your site.</p>
+
+                <div id="analytics-content">
+                    <!-- Visitors Chart -->
+                    <div class="analytics-card">
+                        <h3>Visitors (Last 7 Days)</h3>
+                        <div id="visitors-chart" class="chart-container">
+                            <div class="loading-indicator">Loading...</div>
+                        </div>
+                    </div>
+
+                    <!-- Referral Sources -->
+                    <div class="analytics-card">
+                        <h3>Where They Came From</h3>
+                        <div id="referral-sources" class="analytics-list">
+                            <div class="loading-indicator">Loading...</div>
+                        </div>
+                    </div>
+
+                    <!-- Search Terms -->
+                    <div class="analytics-card">
+                        <h3>Search Terms</h3>
+                        <div id="search-terms" class="analytics-list">
+                            <div class="loading-indicator">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Status Bar -->
+        <div id="status-bar" class="status-bar hidden" role="status" aria-live="polite">
+            <span id="status-text">Saved</span>
+        </div>
+
+    </div>
+
+    <!-- Device Preview Container -->
+    <div id="device-preview-container" class="device-preview-container hidden">
+        <div class="device-preview-header">
+            <span>iPhone SE Preview (375x667)</span>
+            <button id="close-preview" class="close-preview-btn">&times;</button>
+        </div>
+        <div class="device-preview-frame">
+            <iframe id="preview-iframe"
+                    src="/"
+                    class="preview-iframe"
+                    title="Portfolio Preview"></iframe>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div class="modal-content">
+            <h3 id="delete-modal-title" class="modal-title">Delete Item?</h3>
+            <p class="modal-message">This action cannot be undone.</p>
+            <div class="modal-actions">
+                <button id="delete-modal-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button id="delete-modal-confirm" class="modal-btn modal-btn-delete">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reply Modal -->
+    <div id="reply-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reply-modal-title">
+        <div class="modal-content reply-modal-content">
+            <h3 id="reply-modal-title" class="modal-title">Reply to Contact</h3>
+            <form id="reply-form" class="reply-form">
+                <div class="form-group">
+                    <label for="reply-from">From</label>
+                    <input type="email" id="reply-from" class="form-input" placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="reply-to">To</label>
+                    <input type="email" id="reply-to" class="form-input" disabled>
+                </div>
+                <div class="form-group">
+                    <label for="reply-message">Message</label>
+                    <textarea id="reply-message" class="form-textarea" rows="5" placeholder="Type your reply..."></textarea>
+                </div>
+            </form>
+            <div class="modal-actions">
+                <button id="reply-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button id="reply-send" class="modal-btn modal-btn-primary">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Publish Confirmation Modal -->
+    <div id="publish-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="publish-modal-title">
+        <div class="modal-content publish-modal-content">
+            <h3 id="publish-modal-title" class="modal-title">Publish Changes?</h3>
+            <p class="modal-message">The following changes will go live:</p>
+            <div id="publish-changes-list" class="publish-changes-list">
+                <!-- Changes populated by JS -->
+            </div>
+            <div class="modal-actions">
+                <button id="publish-cancel" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button id="publish-confirm" class="modal-btn modal-btn-publish">Publish Now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- App Scripts -->
+    <script type="module" src="/admin/auth.js"></script>
+    <script type="module" src="/admin/app.js"></script>
+</body>
+</html>

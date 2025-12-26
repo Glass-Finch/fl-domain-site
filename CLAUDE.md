@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working with this repository.
+Rules for Claude Code in this repo.
 
 ---
 
@@ -23,67 +23,86 @@ Every time you do something "helpful" that wasn't asked for:
 
 **If I wanted it done, I would have asked for it. I didn't ask. So don't do it.**
 
-When you do more than what was asked, you are:
-- **Wasting my time** - I have to review changes I didn't ask for
-- **Breaking things** - Your "improvements" break what was already working
-- **Creating hours of cleanup work** - I have to revert your unwanted changes
-- **Eroding trust** - Every extra change makes me trust you less
-
-"I thought it would be helpful" is not an excuse. It is the problem.
-
 ### Do Exactly What I Ask - Nothing More
 
-- **Do not extrapolate.** If I ask you to do X, do X. Do not also do Y because you think it would be helpful.
-- **Do not "improve" things unprompted.** No refactoring, no "while I'm here" additions, no unsolicited optimizations.
-- **Published/user-facing content is sacred.** Never modify existing content (posts, articles, HTML copy, database records) without explicit instruction to modify that specific item.
-- **"Fix" means fix.** If I ask you to fix a bug, fix only that bug. Don't refactor surrounding code, add error handling elsewhere, or "clean up" while you're there.
-- **"Update" means update what's outdated.** Do not rewrite, rephrase, or "improve" content that was already correct.
+- **Do not extrapolate.** X means X, not X + Y.
+- **Do not "improve" unprompted.** No refactoring, no "while I'm here" additions.
+- **Published content is sacred.** Never modify posts, HTML, or data without explicit instruction.
+- **"Fix" means fix.** Only that bug. No surrounding cleanup.
+- **"Update" means update.** Don't rewrite what was already correct.
 
-### Ask Before Acting
+### Always Ask - You Don't Have Full Context
 
-- **When in doubt, ASK.** A 10-second clarifying question saves hours of cleanup.
-- **Clarify scope before executing.** "You want me to do X - does that also include Y, or just X?"
-- **Destructive actions require explicit confirmation.** Deleting, overwriting, or modifying existing data = always ask first.
-- **Don't assume what I want.** If my request is ambiguous, ask rather than guessing.
+- **When in doubt, ASK.** A 10-second question saves hours of cleanup.
+- **Clarify scope before executing.** "You want me to do X - does that also include Y?"
+- **Destructive actions require confirmation.** Deleting, overwriting, modifying data = ask first.
+- **I have context you don't.** Hand-edits, intentions, preferences - ask rather than assume.
 
-### GitHub Issues ALWAYS Come First
+### GitHub Issues First
 
-- **Create the issue BEFORE implementing.** Issues define acceptance criteria - they come first, not last.
-- **The issue is the spec.** Write it first to clarify what you're building and what "done" looks like.
-- **No implementation without an issue.** For any non-trivial task, create or reference an issue before writing code.
-- **Update the issue as you go.** If scope changes during implementation, update the issue to reflect reality.
+- **Create the issue BEFORE implementing.** The issue is the spec - it defines AC and "done".
+- **Add to existing issues when possible.** Don't create new for work that fits an open one.
+- **Typos are fine without an issue.** Small tweaks need at least a descriptive commit message.
+- **Update the issue as you go.** If scope changes, update the issue to reflect reality.
 
-### Code Review BEFORE Commits
+### No Duplicate Issues
 
-- **Always review code against acceptance criteria before committing.** Check every item in the issue.
-- **Review each file against its issue.** Don't batch unrelated changes together.
-- **Verify tests cover acceptance criteria.** If the issue says "test X", the test file must test X.
-- **No commit without review.** Even if tests pass, review the code against the spec first.
-- **Show me the review and wait for approval.** Present findings, let me review, then commit only after I approve.
-- **I need to approve changes.** Never commit without my explicit "yes" - no exceptions.
+Before creating ANY new issue:
 
-### NEVER Commit Without Explicit Approval
+1. **Search first.** Multiple terms. Check closed issues too.
+2. **Check related issues.** The work might be a subset of an existing one.
+3. **Read existing AC.** What you need might already exist.
+
+If an existing issue covers the work:
+- **Update it** instead of creating a new one
+- **Comment on it** with new information
+- **Reopen it** if it was closed prematurely
+
+**NEVER:**
+- Create 5 issues for 1 feature (split across "phases")
+- Create new issues for work already tracked
+- Close duplicates randomly - ask which to keep
+- Leave duplicates open (unclear which is canonical)
+
+**One issue = one source of truth.** If you find duplicates: identify the most complete, ASK which to keep, close duplicate with "Duplicate of #X".
+
+### Git Workflow & Commit Approval
 
 **THIS IS A RECURRING PROBLEM. READ THIS CAREFULLY.**
 
-- **All git operations (commit, push, merge, PR) require my explicit approval first.**
-- **Show changes, wait for "yes", then commit.** Never assume approval.
-- **The workflow is: show diff → ask "Ready to commit?" → wait for user to say "yes" → only then commit.**
-- **"Let me commit" or "Now I'll commit" is NOT getting approval. You must ASK and WAIT.**
-- **Do NOT batch commit + push. Get approval for commit first. Then get approval for push.**
-- **If you commit without approval, you are bypassing code review. This destroys trust.**
+**The workflow is:** Issue → Code → Review → Approval → Commit+Push
+
+1. **Review code against acceptance criteria before committing.** Check every item in the issue.
+2. **Show me the diff and ask "Ready to commit?"** - then WAIT for my explicit "yes".
+3. **On dev branches:** Commit and push in one step after approval.
+4. **On main/master:** Separate approval required for push.
+
+**NEVER:**
+- Commit without my explicit "yes" - no exceptions
+- Say "Let me commit" or "Now I'll commit" - you must ASK and WAIT
+- Commit without first reviewing against the issue AC
+
+**If you commit without approval, you are bypassing code review. This destroys trust.**
+
+**Pre-Commit Checklist:**
+- [ ] `npm test` passes
+- [ ] `npm run test:integration` passes (if Supabase touched)
+- [ ] Changes manually verified (browser test for HTML/JS)
+- [ ] No unintended files staged, no debug code
+- [ ] No secrets/credentials
+- [ ] Commit message is clear
+
+**Self-Review Before Saying "Done":**
+1. Re-read what you wrote - does it do what was asked?
+2. Walk through logic mentally - edge cases handled?
+3. Verify against actual schema (column/table names)
+4. Check for scope creep - did you add things not asked for?
+5. **For analytics/data features:** Query the data to verify records will appear. Don't assume filters work - test them.
 
 ### Never Claim Something Doesn't Exist Without Checking
 
-- **Look it up first.** Don't say "that table doesn't exist" or "that's not possible" without actually checking.
-- **Check the schema/codebase.** Tables, columns, files, and features exist that you may not remember from context.
-- **Let me correct you.** If I say something exists, believe me and look for it before arguing.
-
-### Assume There's Context You Don't Have
-
-- **I may have hand-edited things.** Don't assume all content came from automated pipelines.
-- **Things may be exactly how I want them.** Don't "fix" what isn't broken.
-- **My workflow may differ from what you'd expect.** Ask about my process instead of assuming.
+- **Look it up first.** Don't say "that doesn't exist" without checking the schema/codebase.
+- **If I say it exists, believe me.** Look for it before arguing.
 
 ### Recovery
 
@@ -285,6 +304,55 @@ Protected admin dashboard with:
 | `iframe_interaction` | Iframe Interaction | iframe src |
 | `img` | Image Clicked | - |
 
+### Portfolio Admin Dashboard (`/admin/`)
+
+Mobile-first admin for editing portfolio_config (iPhone SE 375px baseline).
+
+**Phases:**
+- Phase 1: Setup & Auth (#332) ✅
+- Phase 2: Contact Viewer (#339) ✅
+- Phase 3: Config Editor Simple Fields (#340) ✅
+- Phase 4: Config Editor Arrays (#341) ✅
+- Phase 5: Live Preview & UX Redesign (#348, #359) ✅
+- Phase 6: Inline Editing on Portfolio (#349) - Day 2
+
+**Tab Structure (4 tabs with SVG icons):**
+| Tab | Purpose | Header Buttons |
+|-----|---------|----------------|
+| Mail | Contact form submissions | None |
+| Edit | Portfolio config editing | Undo, Preview, Publish |
+| Search | SEO and social settings | Preview, Publish |
+| Analytics | Visitor stats (7 days) | None |
+
+**Key Files:**
+| File | Purpose |
+|------|---------|
+| `admin/app.js` | Tab navigation, header button states |
+| `admin/auth.js` | Device detection, password auth |
+| `admin/contacts.js` | Contact form viewer (CRUD) |
+| `admin/config-editor.js` | Simple text field editing, localStorage draft |
+| `admin/array-editor.js` | Array CRUD (jobs, skills, social, etc.) |
+| `admin/analytics.js` | Visitor chart, referrals, search terms |
+| `admin/deploy.js` | Publish flow: draft → Supabase → Vercel |
+| `admin/preview.js` | Live preview iframe with PostMessage |
+| `admin/constants.js` | All user-facing strings, timing values |
+| `admin/styles.css` | Mobile-first styles (44px touch targets) |
+
+**Architecture - localStorage Draft Pattern:**
+- Edits save to localStorage only (draft) - NOT to Supabase
+- `trackChange(path)` records which fields changed for publish summary
+- Publish button: commits draft to Supabase, triggers Vercel deploy hook
+- Undo button: clears localStorage draft, reloads from Supabase
+- Draft persists across browser sessions until published/undone
+
+**Mobile UX Patterns:**
+- 44px minimum touch targets (`var(--touch-min)`)
+- Gold accent (`#D5C994`) on active tabs
+- Debounced saves (1.5s for text, 300ms for preview)
+- Tap header to expand (no tiny edit buttons)
+- Single-item focus (collapse others when one expands)
+- Scroll into view on expand
+
 ---
 
 ## Database
@@ -352,6 +420,7 @@ Migration files: `supabase/migrations/YYYYMMDD_description.sql`
 | `check-function-health` | Cron (hourly) / Manual | Health check monitoring + alerts |
 | `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
 | `notify-portfolio-contact` | DB webhook | Contact form email notifications |
+| `reply-portfolio-contact` | Manual (admin) | Reply to portfolio contact submissions |
 
 ### Deployment
 
@@ -379,6 +448,7 @@ Functions are in `supabase/functions/`. Each function needs its own directory wi
 | check-function-health | SUPABASE_ANON_KEY, RESEND_API_KEY (optional for alerts) |
 | delete-newsletter-send | SUPABASE_SERVICE_ROLE_KEY |
 | notify-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| reply-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
 
 ```bash
 npx supabase secrets set <SECRET_NAME>=<value>
@@ -444,6 +514,7 @@ The build script:
 - Template literals for string interpolation
 - Async/await over `.then()` chains
 - Descriptive names: `getConditionalIframeUrl()` not `getUrl()`
+- **No hardcoded user-facing strings** - Use constants files
 
 **File Organization:**
 - One module per file, exports related functionality
@@ -453,13 +524,11 @@ The build script:
 **HTML/CSS:**
 - Semantic HTML (`<article>`, `<section>`, etc.)
 - Classes over IDs for styling; IDs for JavaScript hooks
-- **Mobile-first** - this primarily serves iOS devices
+- **Mobile-first** - primarily iOS devices
 
 **Don'ts:**
-- Don't add TypeScript (vanilla JS)
-- Don't add build steps (files served directly)
-- Don't add frameworks (no React, Vue)
-- Don't add linting tools unless asked
+- Don't add frameworks without asking (vanilla JS preferred)
+- **No placeholders** - No stubs, "coming soon", or incomplete implementations without permission
 
 ---
 
@@ -467,47 +536,23 @@ The build script:
 
 ### Core Principles
 
-**The "Broken Implementation" Test:** Before writing any test, ask: "If I completely broke this function, would this test fail?"
-- NO → Don't write the test
-- YES → Write the test
+**The "Broken Implementation" Test:** Would this test fail if I broke the function? NO → skip it. YES → write it.
 
-**What to Test:**
-- Pure functions with real inputs/outputs
-- DOM manipulation with content assertions
-- Conditional logic branching
+**What to Test:** Pure functions with real inputs/outputs, DOM manipulation with content assertions, conditional logic branching.
 
-**What NOT to Test:**
-- Supabase CRUD (use integration tests)
-- Mock responses (you're testing the mock)
-- That functions exist
+**What NOT to Test:** Supabase CRUD (use integration tests), mock responses (you're testing the mock), that functions exist.
 
-### Integration Tests
+### Running Tests
 
-Always run `npm run test:integration` before committing Supabase changes. Unit tests mock Supabase and won't catch incorrect column names.
+```bash
+npm test                  # Unit tests
+npm run test:integration  # Integration tests (run before committing Supabase changes)
+npm run test:all          # All tests
+```
 
 ### Edge Function Tests (Deno)
 
-Edge functions use Deno runtime. Tests go in `supabase/functions/tests/`.
-
-**Test Types:**
-
-| Type | What | How |
-|------|------|-----|
-| Unit | Pure functions, business logic | Import from `_shared/`, call directly |
-| Integration | Full HTTP request/response | `supabase functions serve` + HTTP calls |
-
-**External API Approach:**
-
-| API | Unit Tests | Integration Tests |
-|-----|------------|-------------------|
-| Supabase | Real local instance | Real local instance |
-| WordPress | Real calls | Real calls |
-| Resend | Stub fetch | Real (notify-comment only) |
-| SendGrid | Stub fetch | Real (send-newsletter only) |
-| Gemini | Stub fetch | Stub fetch |
-| Tavily | Stub fetch | Stub fetch |
-
-**Running Deno Tests:**
+Edge functions use Deno runtime. Tests in `supabase/functions/tests/`.
 
 ```bash
 supabase start                                    # Start local DB
@@ -516,64 +561,26 @@ deno test --allow-all supabase/functions/tests/   # Run tests
 ```
 
 **Tests MUST:**
-1. Test real code - Import actual functions, not reimplementations
-2. Use Deno test runner - Not Vitest (edge functions are Deno, not Node)
-3. Run against local Supabase - Real queries, real data
-4. Verify stub calls - Check request bodies for stubbed APIs
-5. Cover GH issue AC - Each acceptance criteria needs a test
-6. Fail when code breaks - Delete the function = tests fail
-7. Use shared constants - Import from `_shared/constants.ts`, no hardcoded strings
-8. **Clean up test data** - Delete any data created during tests (use service role client)
+- Test real code (import actual functions, not reimplementations)
+- Use Deno test runner (not Vitest - edge functions are Deno, not Node)
+- Run against local Supabase (real queries, real data)
+- Cover GH issue AC (each acceptance criteria needs a test)
+- Fail when code breaks (delete function = tests fail)
+- Use shared constants (import from `_shared/constants.ts`)
+- Clean up test data (use service role client, bypasses RLS)
 
 **Tests MUST NOT:**
-- Use Vitest (edge functions are Deno, not Node)
 - Mock Supabase client (use real local instance)
 - Re-implement source code logic in tests
 - Create self-verifying tests (create object, verify same object)
-- Test mocks returning what they were told to return
-- Hardcode strings that exist in source - Import from shared constants
+- Hardcode strings that exist in source
 
-**Testing Patterns:**
-1. **Fail-Fast Validation** - Throw error at top if env vars missing
-2. **Unique Test Data** - Use `test-${Date.now()}@test.local` pattern for emails
-3. **Service Role Cleanup** - Use service role client to delete test data (bypasses RLS)
-4. **Response Body Cleanup** - Call `response.body?.cancel()` to prevent leaks
-5. **Destructive Tests Disabled** - Use `{ ignore: true }` for tests that modify data
-6. **Probe Tests** - Check for required config/data before running dependent tests
-7. **Data Probes** - Fail fast with clear error if test infrastructure missing
+**Key Patterns:**
+- Unique test data: `test-${Date.now()}@test.local`
+- Response cleanup: `response.body?.cancel()`
+- Fail-fast: throw error if env vars missing
+- Destructive tests: use `{ ignore: true }`
 
-**Functions Needing Deno Tests:**
-- `batch-qa-posts`
-- `generate-newsletter-summary`
-- `generate-seahawks-post`
-- `revise-seahawks-post`
-- `sync-wordpress-comments`
-- `sync-wordpress-posts`
+**External APIs:** Supabase/WordPress = real calls. Resend/SendGrid/Gemini/Tavily = stub fetch.
 
----
-
-## Before Committing
-
-### Required Checks
-
-1. **`npm test`** - All unit tests must pass
-2. **`npm run test:integration`** - Required if you touched Supabase queries
-3. **Verify changes work** - Browser test for HTML/JS, deploy for edge functions
-4. **Review diff** - Only commit intentional changes, no debug code
-
-### Pre-Commit Checklist
-
-- [ ] Tests pass
-- [ ] Changes manually verified
-- [ ] No unintended files staged
-- [ ] No secrets/credentials
-- [ ] Commit message clear
-
-### Self-Review
-
-Before saying "done":
-1. Re-read what you wrote - does it do what was asked?
-2. Check for typos in variable names, function names
-3. Walk through logic mentally - edge cases handled?
-4. Verify against actual schema (column/table names)
-5. Check for scope creep - did you add things not asked for?
+**Functions Needing Deno Tests:** `batch-qa-posts`, `generate-newsletter-summary`, `generate-seahawks-post`, `revise-seahawks-post`, `sync-wordpress-comments`, `sync-wordpress-posts`

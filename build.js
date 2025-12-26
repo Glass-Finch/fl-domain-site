@@ -198,12 +198,20 @@ export async function build() {
     console.log(`\nDomain routing extracted: ${routes.length} routes`);
     routes.forEach(r => console.log(`  ${r.domain} → ${r.basePath}`));
 
+    // Generate robots meta tag if search engines are hidden
+    const visibility = config.visibility || {};
+    const showToSearchEngines = visibility.searchEngines !== false;
+    const robotsMeta = showToSearchEngines
+        ? ''
+        : '    <meta name="robots" content="noindex, nofollow">';
+
     // Replace placeholders
     let output = template
         .replace('{{SEO_TITLE}}', seo.title)
         .replace('{{SEO_DESCRIPTION}}', seo.description)
         .replace('{{SEO_KEYWORDS}}', seo.keywords)
         .replace('{{SEO_AUTHOR}}', seo.author)
+        .replace('{{ROBOTS_META}}', robotsMeta)
         .replace(/\{\{SEO_CANONICAL\}\}/g, seo.canonicalUrl)
         .replace('{{OG_TITLE}}', seo.og.title)
         .replace('{{OG_DESCRIPTION}}', seo.og.description)

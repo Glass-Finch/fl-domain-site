@@ -73,12 +73,34 @@ async function getSupabase() {
  * Initialize portfolio functionality
  */
 async function init() {
-    // Render content from config
+    // Get visibility settings (default all to true)
+    const visibility = PORTFOLIO_CONFIG.visibility || {};
+    const showAbout = visibility.about !== false;
+    const showContact = visibility.contact !== false;
+    const showSocial = visibility.social !== false;
+
+    // Render content from config (conditionally)
     renderHeroContent();
-    renderNavLinks();
-    renderAboutSection();
-    renderContactSection();
-    renderSocialSection();
+    renderNavLinks(showAbout, showContact, showSocial);
+
+    if (showAbout) {
+        renderAboutSection();
+    } else {
+        hideSection('about');
+    }
+
+    if (showContact) {
+        renderContactSection();
+    } else {
+        hideSection('contact');
+    }
+
+    if (showSocial) {
+        renderSocialSection();
+    } else {
+        hideSection('social');
+    }
+
     renderFooter();
 
     // Setup interactions
@@ -86,12 +108,23 @@ async function init() {
     setupSmoothScroll();
     setupScrollEffects();
 
-    // Load device configurations (non-blocking)
+    // Load device configurations (non-blocking, fail-safe)
     try {
         await loadDeviceConfigs();
-        setupBlogLink();
     } catch (e) {
-        console.warn('Device config not loaded:', e);
+        console.warn('Device config not loaded, using defaults:', e);
+    }
+    // ALWAYS run setupBlogLink - device detection works with hardcoded defaults
+    setupBlogLink();
+}
+
+/**
+ * Hide a section and remove from DOM
+ */
+function hideSection(sectionId) {
+    const section = document.getElementById(sectionId);
+    if (section) {
+        section.style.display = 'none';
     }
 }
 
@@ -107,10 +140,10 @@ function renderHeroContent() {
     heroContent.innerHTML = `
         <div class="max-w-4xl mx-auto text-center">
             <h1 class="hero-title font-medium leading-[1.15] tracking-tight text-white mb-0">
-                ${hero.headline}<br>
-                <span class="text-sand-light">${hero.subtitle}</span>
+                <span data-preview="hero.headline">${hero.headline}</span><br>
+                <span class="text-sand-light" data-preview="hero.subtitle">${hero.subtitle}</span>
             </h1>
-            <p class="mt-1 sm:mt-1.5 text-base sm:text-lg md:text-xl font-light text-white">
+            <p class="mt-1 sm:mt-1.5 text-base sm:text-lg md:text-xl font-light text-white" data-preview="hero.tagline">
                 ${hero.tagline}
             </p>
             <button class="cta-btn mt-4 px-5 py-2
@@ -118,7 +151,8 @@ function renderHeroContent() {
                            text-forest-900 text-sm sm:text-base font-medium tracking-wide
                            rounded-full
                            transition-all duration-300 hover:shadow-lg hover:shadow-black/20
-                           transform hover:-translate-y-0.5">
+                           transform hover:-translate-y-0.5"
+                    data-preview="hero.ctaButton">
                 ${hero.ctaButton}
             </button>
         </div>
@@ -127,14 +161,25 @@ function renderHeroContent() {
 
 /**
  * Render navigation links
+ * @param {boolean} showAbout - Whether About section is visible
+ * @param {boolean} showContact - Whether Contact section is visible
+ * @param {boolean} showSocial - Whether Social section is visible
  */
-function renderNavLinks() {
+function renderNavLinks(showAbout = true, showContact = true, showSocial = true) {
     const { nav, privateLinks } = PORTFOLIO_CONFIG;
 
     const navContainer = document.getElementById('nav-links');
     if (!navContainer) return;
 
-    const linksHtml = nav.links.map(link => `
+    // Filter out nav links for hidden sections
+    const visibleLinks = nav.links.filter(link => {
+        if (link.href === '#about' && !showAbout) return false;
+        if (link.href === '#contact' && !showContact) return false;
+        if (link.href === '#social' && !showSocial) return false;
+        return true;
+    });
+
+    const linksHtml = visibleLinks.map(link => `
         <a href="${link.href}" class="nav-link main-link">
             ${link.label}
         </a>
@@ -220,18 +265,18 @@ function renderAboutSection() {
             <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/70">
                 ${about.sectionLabel}
             </span>
-            <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white">
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white" data-preview="about.fullName">
                 ${about.fullName}
             </h2>
-            <p class="mt-2 text-lg sm:text-xl text-sand-light">
+            <p class="mt-2 text-lg sm:text-xl text-sand-light" data-preview="about.title">
                 ${about.title}
             </p>
-            <p class="text-white/80">${about.location}</p>
+            <p class="text-white/80" data-preview="about.location">${about.location}</p>
         </div>
 
         <!-- Work Experience -->
         <div class="mb-12">
-            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
+            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.workExperience.heading">
                 ${about.workExperience.heading}
             </h3>
             <div class="space-y-6">
@@ -241,7 +286,7 @@ function renderAboutSection() {
 
         <!-- Education -->
         <div class="mb-12">
-            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
+            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.education.heading">
                 ${about.education.heading}
             </h3>
             <div class="space-y-6">
@@ -252,7 +297,7 @@ function renderAboutSection() {
         <!-- Skills & Languages -->
         <div class="grid sm:grid-cols-2 gap-8 mb-12">
             <div>
-                <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
+                <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.skills.heading">
                     ${about.skills.heading}
                 </h3>
                 <ul class="styled-list space-y-2 text-white">
@@ -260,7 +305,7 @@ function renderAboutSection() {
                 </ul>
             </div>
             <div>
-                <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
+                <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.languages.heading">
                     ${about.languages.heading}
                 </h3>
                 <ul class="styled-list space-y-2 text-white">
@@ -271,7 +316,7 @@ function renderAboutSection() {
 
         <!-- Notable Projects -->
         <div>
-            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2">
+            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.projects.heading">
                 ${about.projects.heading}
             </h3>
             <div class="space-y-6">
@@ -292,13 +337,13 @@ function renderContactSection() {
     if (!contactContent) return;
 
     contactContent.innerHTML = `
-        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80">
+        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80" data-preview="contact.sectionLabel">
             ${contact.sectionLabel}
         </span>
-        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-4">
+        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-4" data-preview="contact.heading">
             ${contact.heading}
         </h2>
-        <p class="text-lg text-white/90 mb-8">
+        <p class="text-lg text-white/90 mb-8" data-preview="contact.description">
             ${contact.description}
         </p>
 
@@ -379,10 +424,10 @@ function renderSocialSection() {
     `).join('');
 
     socialContent.innerHTML = `
-        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80">
+        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80" data-preview="social.sectionLabel">
             ${social.sectionLabel}
         </span>
-        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-12">
+        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-12" data-preview="social.heading">
             ${social.heading}
         </h2>
         <div class="grid grid-cols-3 md:grid-cols-6 gap-6 sm:gap-8 justify-items-center max-w-md md:max-w-none mx-auto">
@@ -401,11 +446,11 @@ function renderFooter() {
     if (!footerContent) return;
 
     footerContent.innerHTML = `
-        <p class="text-sm text-white">
+        <p class="text-sm text-white" data-preview="footer.location">
             ${footer.location}
         </p>
         <p class="text-xs text-white/80 mt-2">
-            &copy; <a href="${footer.copyrightUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">${footer.copyright}</a>
+            &copy; <a href="${footer.copyrightUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors" data-preview="footer.copyright">${footer.copyright}</a>
         </p>
     `;
 }
@@ -620,5 +665,47 @@ function setupScrollEffects() {
     }
 }
 
+/**
+ * Scroll to hash anchor on page load (after content is rendered)
+ */
+function scrollToHash() {
+    const hash = window.location.hash;
+    if (!hash) return;
+
+    // Small delay to ensure content is rendered
+    requestAnimationFrame(() => {
+        const target = document.querySelector(hash);
+        if (target) {
+            target.scrollIntoView({ behavior: 'instant' });
+        }
+    });
+}
+
 // Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+    init();
+    // Scroll to hash after content is rendered
+    scrollToHash();
+});
+
+// Live preview support (when embedded in admin iframe)
+if (window.parent !== window) {
+    // Allowed origins for preview PostMessage
+    const ALLOWED_ORIGINS = [
+        window.location.origin,
+        'https://franklisk.com',
+        'https://admin.franklisk.com'
+    ];
+
+    window.addEventListener('message', (e) => {
+        // Verify origin for security
+        if (!ALLOWED_ORIGINS.includes(e.origin)) return;
+        if (e.data?.type !== 'config-update') return;
+
+        const { path, value } = e.data;
+        const element = document.querySelector(`[data-preview="${path}"]`);
+        if (element) {
+            element.textContent = value;
+        }
+    });
+}

@@ -25,9 +25,26 @@ class SupabaseConfig {
             script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
             document.head.appendChild(script);
 
-            await new Promise((resolve) => {
-                script.onload = resolve;
-            });
+            // Add timeout and error handling (5 second timeout)
+            try {
+                await new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => {
+                        reject(new Error('Supabase CDN timeout'));
+                    }, 5000);
+
+                    script.onload = () => {
+                        clearTimeout(timeout);
+                        resolve();
+                    };
+                    script.onerror = () => {
+                        clearTimeout(timeout);
+                        reject(new Error('Supabase CDN failed'));
+                    };
+                });
+            } catch (e) {
+                console.warn('Supabase CDN load failed:', e.message);
+                return; // Exit early, client stays null
+            }
         }
 
         // Initialize Supabase client with explicit auth config

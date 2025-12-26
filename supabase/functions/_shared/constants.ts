@@ -82,6 +82,15 @@ export const PORTFOLIO_NOTIFICATION = {
 } as const
 
 /**
+ * Portfolio reply constants (reply-portfolio-contact edge function)
+ */
+export const PORTFOLIO_REPLY = {
+    DEFAULT_FROM_EMAIL: 'frank@franklisk.com',
+    DEFAULT_FROM_NAME: 'Frank Lisk',
+    SUBJECT_PREFIX: 'Re: Your message on FrankLisk.com'
+} as const
+
+/**
  * Test email detection and sink address
  * Used to redirect integration test emails away from real inbox
  */
