@@ -429,7 +429,7 @@ function renderSocialSection() {
         <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-12" data-preview="social.heading">
             ${social.heading}
         </h2>
-        <div class="flex flex-wrap justify-center gap-6 sm:gap-8">
+        <div class="grid grid-cols-3 md:grid-cols-6 gap-6 sm:gap-8 justify-items-center max-w-md md:max-w-none mx-auto">
             ${linksHtml}
         </div>
     `;
