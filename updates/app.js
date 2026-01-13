@@ -1666,6 +1666,14 @@ async function init() {
     // This ensures toggle visibility works even if DB has different devices than defaults
     await loadDeviceConfigs();
 
+    // Frank starts in Maki mode by default (everyone else stays Maqqi)
+    if (isFrank()) {
+        currentMode = 'maki';
+        const checkbox = document.getElementById('mode-toggle');
+        if (checkbox) checkbox.checked = true;
+        console.log('🎭 Frank detected - starting in Maki mode');
+    }
+
     // Initialize toggle (needs device configs loaded first)
     initToggle();
 

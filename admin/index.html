@@ -42,8 +42,8 @@
         <!-- Header -->
         <header class="app-header">
             <div class="header-brand">
-                <img src="/assets/images/fl-tag-black.png" alt="FL" class="header-logo">
-                <span class="header-title">FrankLisk.com Admin Dashboard</span>
+                <img src="/assets/images/fl-tag-cream.png" alt="FL" class="header-logo">
+                <span class="header-label">Admin Dashboard</span>
             </div>
             <div class="header-actions">
                 <button id="undo-btn" class="header-btn undo" title="Undo all changes">
@@ -128,10 +128,12 @@
                             <div class="form-group">
                                 <label for="hero-tagline">Tagline</label>
                                 <input type="text" id="hero-tagline" name="tagline" class="form-input">
+                                <span class="form-hint">A short phrase that describes you</span>
                             </div>
                             <div class="form-group">
-                                <label for="hero-cta">CTA Button Text</label>
+                                <label for="hero-cta">Button Text</label>
                                 <input type="text" id="hero-cta" name="ctaButton" class="form-input">
+                                <span class="form-hint">What the button says (e.g., "Get in Touch")</span>
                             </div>
                         </form>
                     </div>
@@ -147,6 +149,7 @@
                                 <span class="toggle-switch"></span>
                                 <span class="toggle-text">Show About Section</span>
                             </label>
+                            <span class="form-hint">When off, the About section and its nav link are hidden from visitors</span>
                         </div>
 
                         <form id="about-basic-form" class="config-form">
@@ -161,6 +164,7 @@
                             <div class="form-group">
                                 <label for="about-location">Location</label>
                                 <input type="text" id="about-location" name="location" class="form-input">
+                                <span class="form-hint">Where you're based (also shows in footer)</span>
                             </div>
                         </form>
 
@@ -246,6 +250,7 @@
                                 <span class="toggle-switch"></span>
                                 <span class="toggle-text">Show Social Links</span>
                             </label>
+                            <span class="form-hint">When off, the social links section is hidden</span>
                         </div>
 
                         <div id="social-list" class="array-list">
@@ -265,6 +270,7 @@
                                 <span class="toggle-switch"></span>
                                 <span class="toggle-text">Show Contact Form</span>
                             </label>
+                            <span class="form-hint">When off, the contact form and its nav link are hidden</span>
                         </div>
 
                         <form id="notifications-form" class="config-form">
@@ -314,8 +320,9 @@
                                 <input type="text" id="footer-copyright" name="copyright" class="form-input">
                             </div>
                             <div class="form-group">
-                                <label for="footer-copyrightUrl">Copyright URL</label>
+                                <label for="footer-copyrightUrl">Link URL</label>
                                 <input type="url" id="footer-copyrightUrl" name="copyrightUrl" class="form-input">
+                                <span class="form-hint">Where the copyright text links to</span>
                             </div>
                         </form>
                     </div>
@@ -393,26 +400,33 @@
                 </div>
             </section>
         </main>
-
-        <!-- Status Bar -->
-        <div id="status-bar" class="status-bar hidden" role="status" aria-live="polite">
-            <span id="status-text">Saved</span>
-        </div>
-
     </div>
 
     <!-- Device Preview Container -->
     <div id="device-preview-container" class="device-preview-container hidden">
-        <div class="device-preview-header">
-            <span>iPhone SE Preview (375x667)</span>
-            <button id="close-preview" class="close-preview-btn">&times;</button>
+        <div class="preview-header">
+            <div class="preview-devices">
+                <button class="preview-device-btn active" data-w="375" data-h="667">SE</button>
+                <button class="preview-device-btn" data-w="393" data-h="852">Pro</button>
+                <button class="preview-device-btn" data-w="768" data-h="1024">iPad</button>
+                <button class="preview-device-btn" data-w="1280" data-h="800">Desktop</button>
+            </div>
+            <label class="preview-autofit-toggle">
+                <input type="checkbox" id="preview-autofit" checked>
+                <span class="toggle-switch"></span>
+                <span class="toggle-text">Auto-fit</span>
+            </label>
+            <button id="close-preview" class="preview-close-btn" aria-label="Close preview">×</button>
         </div>
-        <div class="device-preview-frame">
-            <iframe id="preview-iframe"
-                    src="/"
-                    class="preview-iframe"
-                    title="Portfolio Preview"></iframe>
+        <div class="preview-body">
+            <div class="device-preview-frame" id="preview-frame">
+                <iframe id="preview-iframe"
+                        src="/"
+                        class="preview-iframe"
+                        title="Portfolio Preview"></iframe>
+            </div>
         </div>
+        <button id="preview-publish-btn" class="preview-fab-publish">Publish</button>
     </div>
 
     <!-- Delete Confirmation Modal -->

@@ -9,7 +9,7 @@
  */
 
 import supabaseConfig from '../js/supabase-config.js';
-import { saveConfigToSupabase, clearDraft } from './config-editor.js';
+import { saveConfigToSupabase, clearDraft, getNestedValue, getConfig, getPublishedConfig } from './config-editor.js';
 import { TIMING, DEPLOY, FIELD_LABELS } from './constants.js';
 
 // Deploy states
@@ -78,12 +78,22 @@ export function clearTrackedChanges() {
 function showConfirmModal() {
     if (currentState === STATES.PUBLISHING) return;
 
-    // Populate changes list
+    // Populate changes list - filter to actual value changes
     if (changesListEl) {
-        if (changedFields.size === 0) {
+        const config = getConfig();
+        const published = getPublishedConfig();
+
+        // Filter to fields where value actually differs from published
+        const actualChanges = Array.from(changedFields).filter(path => {
+            const current = getNestedValue(config, path);
+            const pub = getNestedValue(published, path);
+            return JSON.stringify(current) !== JSON.stringify(pub);
+        });
+
+        if (actualChanges.length === 0) {
             changesListEl.innerHTML = `<div class="publish-no-changes">${DEPLOY.NO_CHANGES}</div>`;
         } else {
-            const changeItems = Array.from(changedFields).map(path => {
+            const changeItems = actualChanges.map(path => {
                 const label = FIELD_LABELS[path] || path;
                 return `<div class="publish-change-item">${label}</div>`;
             }).join('');
