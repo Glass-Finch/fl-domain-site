@@ -20,10 +20,7 @@ vi.mock('../../js/supabase-config.js', () => ({
 // Mock config-editor to avoid needing real Supabase client
 vi.mock('../../admin/config-editor.js', () => ({
     saveConfigToSupabase: vi.fn(),
-    clearDraft: vi.fn(),
-    getNestedValue: vi.fn((obj, path) => path.split('.').reduce((o, k) => o?.[k], obj)),
-    getConfig: vi.fn(() => ({})),
-    getPublishedConfig: vi.fn(() => ({}))
+    clearDraft: vi.fn()
 }));
 
 // Mock fetch globally
