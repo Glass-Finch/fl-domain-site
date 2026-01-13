@@ -1,23 +1,16 @@
 /**
  * Admin Preview Module
  * Handles live preview iframe with PostMessage communication
- * Supports device presets and auto-fit scaling
+ * Mobile-first design for iPhone SE (375x667)
  */
 
 import { TIMING } from './constants.js';
 
 let previewIframe = null;
 let previewContainer = null;
-let previewFrame = null;
-let previewBody = null;
 let previewDebounceTimeout = null;
-let initialized = false;
+let initialized = false; // Guard against re-initialization
 const PREVIEW_DEBOUNCE_MS = TIMING.PREVIEW_DEBOUNCE_MS;
-
-// Current preview state
-let currentWidth = 375;
-let currentHeight = 667;
-let autoFit = true;
 
 /**
  * Initialize preview module
@@ -25,8 +18,6 @@ let autoFit = true;
 export function initPreview() {
     previewIframe = document.getElementById('preview-iframe');
     previewContainer = document.getElementById('device-preview-container');
-    previewFrame = document.getElementById('preview-frame');
-    previewBody = document.querySelector('.preview-body');
 
     // Only set up event listeners once to prevent memory leaks
     if (initialized) return;
@@ -37,72 +28,7 @@ export function initPreview() {
     // Close button
     document.getElementById('close-preview')?.addEventListener('click', closePreview);
 
-    // FAB Publish button - triggers the main publish button
-    document.getElementById('preview-publish-btn')?.addEventListener('click', () => {
-        document.getElementById('publish-btn')?.click();
-    });
-
-    // Device preset buttons
-    document.querySelectorAll('.preview-device-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            // Update active state
-            document.querySelectorAll('.preview-device-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-
-            // Update size
-            currentWidth = parseInt(btn.dataset.w, 10);
-            currentHeight = parseInt(btn.dataset.h, 10);
-            updatePreviewSize();
-        });
-    });
-
-    // Auto-fit toggle
-    const autoFitCheckbox = document.getElementById('preview-autofit');
-    if (autoFitCheckbox) {
-        autoFitCheckbox.addEventListener('change', () => {
-            autoFit = autoFitCheckbox.checked;
-            updatePreviewSize();
-        });
-    }
-
-    // Window resize (only matters when auto-fit is on)
-    window.addEventListener('resize', () => {
-        if (autoFit && !previewContainer?.classList.contains('hidden')) {
-            updatePreviewSize();
-        }
-    });
-
     initialized = true;
-}
-
-/**
- * Update preview frame size based on current settings
- */
-function updatePreviewSize() {
-    if (!previewFrame || !previewBody) return;
-
-    // Set the frame to the device size
-    previewFrame.style.width = `${currentWidth}px`;
-    previewFrame.style.height = `${currentHeight}px`;
-
-    if (autoFit) {
-        // Calculate scale to fit in viewport
-        const bodyRect = previewBody.getBoundingClientRect();
-        const availableWidth = bodyRect.width - 32; // padding
-        const availableHeight = bodyRect.height - 32;
-
-        const scaleX = availableWidth / currentWidth;
-        const scaleY = availableHeight / currentHeight;
-        const scale = Math.min(scaleX, scaleY, 1); // Don't scale up, only down
-
-        previewFrame.style.transform = `scale(${scale})`;
-        previewFrame.style.transformOrigin = 'center center';
-        previewBody.style.overflow = 'hidden';
-    } else {
-        // Show at actual size, allow scrolling
-        previewFrame.style.transform = 'none';
-        previewBody.style.overflow = 'auto';
-    }
 }
 
 /**
@@ -110,12 +36,6 @@ function updatePreviewSize() {
  */
 export function togglePreview() {
     previewContainer?.classList.toggle('hidden');
-
-    // Calculate size when showing
-    if (!previewContainer?.classList.contains('hidden')) {
-        // Small delay to allow DOM to update
-        requestAnimationFrame(() => updatePreviewSize());
-    }
 }
 
 /**

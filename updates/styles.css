@@ -28,8 +28,8 @@
 }
 
 @keyframes subtlePulse {
-    0%, 100% { box-shadow: 0 0 5px 1px rgba(102, 217, 239, 0.45); }
-    50% { box-shadow: 0 0 9px 2px rgba(102, 217, 239, 0.65); }
+    0%, 100% { box-shadow: 0 0 4px 0px rgba(102, 217, 239, 0.3); }
+    50% { box-shadow: 0 0 7px 1px rgba(102, 217, 239, 0.45); }
 }
 
 html {
@@ -293,9 +293,9 @@ body {
     background-color: var(--bg-elevated);
     transition: 0.3s;
     border-radius: 20px;
-    border: 1px solid rgba(102, 217, 239, 0.55);
-    box-shadow: 0 0 5px 1px rgba(102, 217, 239, 0.45);
-    animation: subtlePulse 2.8s ease-in-out infinite;
+    border: 1px solid rgba(102, 217, 239, 0.4);
+    box-shadow: 0 0 5px 0px rgba(102, 217, 239, 0.35);
+    animation: subtlePulse 3s ease-in-out infinite;
 }
 
 .toggle-slider:before {

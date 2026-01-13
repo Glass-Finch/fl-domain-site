@@ -38,8 +38,13 @@ const FIELD_MAPPINGS = {
     // SEO
     'seo-title': 'seo.title',
     'seo-description': 'seo.description',
+    'seo-keywords': 'seo.keywords',
+    'seo-author': 'seo.author',
+    'seo-canonical': 'seo.canonicalUrl',
     'og-title': 'seo.og.title',
-    'og-description': 'seo.og.description'
+    'og-description': 'seo.og.description',
+    'og-siteName': 'seo.og.siteName',
+    'og-type': 'seo.og.type'
 };
 
 // Visibility toggle mappings: checkbox ID -> config path
@@ -369,14 +374,6 @@ export function clearDraft() {
  */
 export function getConfigForPublish() {
     return config;
-}
-
-/**
- * Get last published config (for diff comparison)
- * @returns {Object} Published config object
- */
-export function getPublishedConfig() {
-    return publishedConfig;
 }
 
 /**
