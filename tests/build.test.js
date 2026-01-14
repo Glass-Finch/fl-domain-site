@@ -92,9 +92,10 @@ describe('extractDomainRoutes', () => {
         const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
         const routes = extractDomainRoutes(routingContent);
 
-        expect(routes).toHaveLength(2);
+        expect(routes).toHaveLength(3);
         expect(routes[0]).toEqual({ domain: 'fucktheseahawks.com', basePath: '/updates/' });
         expect(routes[1]).toEqual({ domain: 'catmoodyisabusive.com', basePath: '/blog/' });
+        expect(routes[2]).toEqual({ domain: 'notfranklisk.com', basePath: '/not-frank.html' });
     });
 
     test('returns empty array for content with no routes', () => {

@@ -43,7 +43,7 @@ export const PORTFOLIO_CONFIG = {
         "canonicalUrl": "https://franklisk.com"
     },
     "hero": {
-        "name": "Frank Lisk ",
+        "name": "Frank Lisk",
         "tagline": "Illuminating lives with line, light, and wire.",
         "headline": "I'm Frank Lisk,",
         "subtitle": "Electrician & Artist.",
@@ -97,15 +97,13 @@ export const PORTFOLIO_CONFIG = {
                 {
                     "dates": "March 2015 – 2018",
                     "title": "Journeyman Electrician Program",
-                    "institution": "ABC Iowa (Associated Builders and Contractors)",
-                    "location": "Des Moines, Iowa"
+                    "institution": "ABC Iowa (Associated Builders and Contractors), Des Moines, Iowa"
                 },
                 {
                     "dates": "May 2011 – March 2015",
                     "title": "High School Diploma",
                     "honors": "High School Advanced Placement Honors",
-                    "institution": "Kennedy High School",
-                    "location": "Cedar Rapids, Iowa"
+                    "institution": "Kennedy High School, Cedar Rapids, Iowa"
                 }
             ],
             "heading": "Education"
@@ -124,20 +122,17 @@ export const PORTFOLIO_CONFIG = {
                 {
                     "dates": "April 2023 – February 2025",
                     "title": "Wire Harness Assembly",
-                    "company": "OHE Industries",
-                    "location": "Cedar Rapids, Iowa"
+                    "company": "OHE Industries, Cedar Rapids, Iowa"
                 },
                 {
                     "dates": "April 2021 – January 2023",
                     "title": "ACM Installer",
-                    "company": "Metal Design Systems Inc. (MDSI)",
-                    "location": "Cedar Rapids, Iowa"
+                    "company": "Metal Design Systems Inc. (MDSI), Cedar Rapids, Iowa"
                 },
                 {
                     "dates": "April 2015 – January 2021",
                     "title": "Electrician",
-                    "company": "Price Electric",
-                    "location": "Robins, Iowa"
+                    "company": "Price Electric, Robins, Iowa"
                 }
             ],
             "heading": "Work Experience"
@@ -154,11 +149,6 @@ export const PORTFOLIO_CONFIG = {
                 "url": "https://www.instagram.com/9egative_art",
                 "icon": "palette",
                 "name": "Art"
-            },
-            {
-                "url": "https://open.spotify.com/user/1242084433?si=af659de3aa4c4754",
-                "icon": "spotify",
-                "name": "Spotify"
             },
             {
                 "url": "https://www.instagram.com/l9negative1",

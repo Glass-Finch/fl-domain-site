@@ -106,17 +106,27 @@ export function extractSeoFromConfig(config) {
 export function extractDomainRoutes(moduleContent) {
     const routes = [];
 
-    // Match patterns like: if (hostname.includes('domain.com')) { return ... '/path/' }
+    // Match patterns like: if (hostname.includes('domain.com')) { return ... '/path/' or '/file.html' }
     const regex = /if\s*\(hostname\.includes\(['"]([^'"]+)['"]\)\)\s*\{[\s\S]*?['"`]([^'"`]+)['"`:]/g;
     let match;
 
     while ((match = regex.exec(moduleContent)) !== null) {
         const domain = match[1];
-        const pathMatch = moduleContent.slice(match.index).match(/['"`]\/([^'":`]+)\//);
-        if (pathMatch) {
+        const codeBlock = moduleContent.slice(match.index, match.index + 200);
+
+        // Try matching paths ending in / (directories) or .html (files)
+        const dirMatch = codeBlock.match(/['"`]\/([^'":`]+)\//);
+        const htmlMatch = codeBlock.match(/['"`](\/[^'":`]+\.html)/);
+
+        if (htmlMatch) {
             routes.push({
                 domain,
-                basePath: `/${pathMatch[1]}/`
+                basePath: htmlMatch[1]
+            });
+        } else if (dirMatch) {
+            routes.push({
+                domain,
+                basePath: `/${dirMatch[1]}/`
             });
         }
     }

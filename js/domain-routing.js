@@ -33,6 +33,11 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
         return deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
     }
 
+    // notfranklisk.com → /not-frank.html
+    if (hostname.includes('notfranklisk.com')) {
+        return deviceParam ? `/not-frank.html?device=${deviceParam}` : '/not-frank.html';
+    }
+
     // franklisk.com and others → no redirect (show portfolio)
     return null;
 }
