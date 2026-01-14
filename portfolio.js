@@ -436,6 +436,27 @@ function renderSocialSection() {
             ${linksHtml}
         </div>
     `;
+
+    // Setup social link click tracking
+    setupSocialTracking(socialContent);
+}
+
+/**
+ * Setup click tracking for social links
+ */
+function setupSocialTracking(container) {
+    container.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+        if (!link) return;
+
+        const url = link.getAttribute('href');
+        const name = link.querySelector('span')?.textContent?.trim() || 'unknown';
+
+        window.trackCustomEvent?.('portfolio_social_click', {
+            social_name: name,
+            social_url: url
+        });
+    });
 }
 
 /**
@@ -592,6 +613,9 @@ function openMenu(toggle, drawer, overlay) {
         overlay.classList.add('active');
     }
     document.body.style.overflow = 'hidden';
+
+    // Track menu open
+    window.trackCustomEvent?.('portfolio_menu_open', {});
 }
 
 /**
@@ -604,6 +628,9 @@ function closeMenu(toggle, drawer, overlay) {
         overlay.classList.remove('active');
     }
     document.body.style.overflow = '';
+
+    // Track menu close
+    window.trackCustomEvent?.('portfolio_menu_close', {});
 }
 
 /**

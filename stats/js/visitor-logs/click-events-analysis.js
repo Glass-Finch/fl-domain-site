@@ -386,7 +386,17 @@ export function getEventBadgeColor(eventType) {
         'blog_post_expand': 'bg-brand-blue',
         'blog_mode_toggle': 'bg-brand-purple',
         // Media events
-        'img': 'bg-brand-yellow'
+        'img': 'bg-brand-yellow',
+        // NotFrank events
+        'notfrank_door_open': 'bg-brand-yellow',
+        'notfrank_door_close': 'bg-brand-yellow',
+        'notfrank_riddle_appear': 'bg-brand-purple',
+        'notfrank_riddle_grow': 'bg-brand-pink',
+        'notfrank_reset': 'bg-dark-muted',
+        // Portfolio events
+        'portfolio_menu_open': 'bg-brand-green',
+        'portfolio_menu_close': 'bg-brand-green',
+        'portfolio_social_click': 'bg-brand-blue'
     };
 
     return colorMap[eventType] || 'bg-dark-border';
@@ -410,7 +420,17 @@ export function getEventDisplayName(eventType) {
         'blog_post_expand': 'Post Expanded',
         'blog_mode_toggle': 'Mode Toggle',
         // Media events
-        'img': 'Image Clicked'
+        'img': 'Image Clicked',
+        // NotFrank events
+        'notfrank_door_open': 'Door Opened',
+        'notfrank_door_close': 'Door Closed',
+        'notfrank_riddle_appear': 'Riddle Appeared',
+        'notfrank_riddle_grow': 'Riddle Grew',
+        'notfrank_reset': 'Riddle Reset',
+        // Portfolio events
+        'portfolio_menu_open': 'Menu Opened',
+        'portfolio_menu_close': 'Menu Closed',
+        'portfolio_social_click': 'Social Click'
     };
 
     return nameMap[eventType] || eventType;
