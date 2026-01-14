@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>???</title>
+
+    <!-- Prevent indexing -->
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- Twemoji Lemon favicon -->
+    <link rel="icon" href="/assets/images/lemon.svg" type="image/svg+xml">
+
+    <!-- Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@1&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100dvh;
+            font-family: 'Georgia', serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .door-container {
+            position: relative;
+            max-width: 90vw;
+            max-height: 75vh;
+            cursor: pointer;
+        }
+
+        .door-img {
+            position: relative;
+            z-index: 1;
+            max-width: 90vw;
+            max-height: 75vh;
+            object-fit: contain;
+            transition: opacity 0.4s ease, transform 0.35s ease;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        /* Switching animation */
+        .door-img.switching {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        /* Riddle overlay - mysterious styling */
+        .riddle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.95);
+            z-index: 2;
+            background: #8BA4B4;
+            padding: 24px 28px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 0, 0, 0.15);
+            max-width: 300px;
+            text-align: center;
+            color: #1a1a1a;
+            font-family: 'IM Fell English', serif;
+            font-size: 17px;
+            font-style: italic;
+            line-height: 1.5;
+            letter-spacing: 0.01em;
+            opacity: 0;
+            transition: opacity 1.2s ease, transform 1.2s ease;
+            pointer-events: none;
+            box-shadow:
+                0 0 40px rgba(0, 0, 0, 0.4),
+                0 0 80px rgba(0, 0, 0, 0.2);
+        }
+
+        .riddle.visible {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: auto;
+        }
+
+        .riddle.visible::before {
+            content: '?';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'IM Fell English', serif;
+            font-size: 14px;
+            font-style: normal;
+            color: rgba(0, 0, 0, 0.4);
+            letter-spacing: 0.3em;
+        }
+
+        /* Subtle pulse hint on first load */
+        @keyframes subtleHint {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.015); }
+        }
+
+        .door-img.hint {
+            animation: subtleHint 2.5s ease-in-out 1;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .door-img, .riddle, .tendril {
+                transition: none;
+                animation: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="door-container">
+        <img
+            id="door"
+            class="door-img hint"
+            src="/assets/images/door-closed.png"
+            alt="?"
+        >
+
+        <div id="riddle" class="riddle">
+            If a lemon falls in a cornfield and no one is around to taste it, does the door still exist?
+        </div>
+    </div>
+
+    <!-- Creaky door sound -->
+    <audio id="creak" preload="auto">
+        <source src="/assets/audio/door-creak.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const door = document.getElementById('door');
+        const riddle = document.getElementById('riddle');
+        const creak = document.getElementById('creak');
+        const closedSrc = '/assets/images/door-closed.png';
+        const openSrc = '/assets/images/door-open.png';
+
+        let isOpen = false;
+        let clicks = 0;
+        let isAnimating = false;
+        let lastCreakTime = 0;
+        const CREAK_COOLDOWN = 10000; // 10 seconds
+
+        // Preload open door image
+        const preload = new Image();
+        preload.src = openSrc;
+
+        // Set sound volume
+        creak.volume = 0.5;
+
+        door.addEventListener('click', () => {
+            if (isAnimating) return;
+            isAnimating = true;
+            clicks++;
+
+            const now = Date.now();
+
+            // Only creak when opening, with 10s cooldown
+            if (!isOpen && (now - lastCreakTime) >= CREAK_COOLDOWN) {
+                creak.currentTime = 0;
+                creak.play().catch(() => {});
+                lastCreakTime = now;
+            }
+
+            // Start switching animation
+            door.classList.add('switching');
+
+            setTimeout(() => {
+                // Toggle image
+                isOpen = !isOpen;
+                door.src = isOpen ? openSrc : closedSrc;
+
+                // Animate back in
+                door.classList.remove('switching');
+                isAnimating = false;
+
+                // Show and grow riddle after 3 clicks (only when door is open)
+                if (clicks >= 3 && isOpen) {
+                    if (!riddle.classList.contains('visible')) {
+                        riddle.classList.add('visible');
+                    }
+                    // Grow riddle with every click after 3rd - no cap
+                    const growthLevel = clicks - 3;
+                    const scale = 1 + (growthLevel * 0.2);
+                    riddle.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                }
+            }, 400);
+        });
+
+        // Remove hint animation class after it plays
+        door.addEventListener('animationend', (e) => {
+            if (e.animationName === 'subtleHint') {
+                door.classList.remove('hint');
+            }
+        });
+
+        // Click outside riddle to reset
+        document.addEventListener('click', (e) => {
+            if (riddle.classList.contains('visible') && !riddle.contains(e.target) && e.target !== door) {
+                // Reset everything
+                riddle.classList.remove('visible');
+                riddle.style.transform = '';
+                clicks = 0;
+            }
+        });
+    </script>
+</body>
+</html>
