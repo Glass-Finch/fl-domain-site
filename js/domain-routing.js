@@ -38,6 +38,11 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
         return deviceParam ? `/not-frank.html?device=${deviceParam}` : '/not-frank.html';
     }
 
+    // summersavefile.com → /blog/
+    if (hostname.includes('summersavefile.com')) {
+        return deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
+    }
+
     // franklisk.com and others → no redirect (show portfolio)
     return null;
 }

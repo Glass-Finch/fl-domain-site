@@ -37,12 +37,31 @@
         // when the browser first sees it, before any rendering occurs
         (function() {
             var hostname = window.location.hostname.toLowerCase();
-            var title = hostname === 'catmoodyisabusive.com'
-                ? 'The Cat Moody Experience'
-                : 'Letters from a Ghost | C.H.A.O.S. for Survival';
+            var title, siteName, canonical, description;
+
+            if (hostname === 'catmoodyisabusive.com') {
+                title = 'The Cat Moody Experience';
+                siteName = 'CatMoodyIsAbusive.com';
+                canonical = 'https://catmoodyisabusive.com';
+                description = 'Resources and information.';
+            } else if (hostname === 'summersavefile.com') {
+                title = 'Letters from a Ghost | SummerSaveFile.com';
+                siteName = 'SummerSaveFile.com';
+                canonical = 'https://summersavefile.com';
+                description = 'Stories from an island near Seattle.';
+            } else {
+                title = 'Letters from a Ghost | C.H.A.O.S. for Survival';
+                siteName = 'FrankLisk.com';
+                canonical = 'https://franklisk.com/blog';
+                description = 'This website has no affliation with Frank (Franklin Gerald Lisk) or Cat (Catherine Diane Moody).';
+            }
+
             document.title = title;
             // Store for later use by loadSEOData
             window.__PAGE_TITLE__ = title;
+            window.__SITE_NAME__ = siteName;
+            window.__CANONICAL__ = canonical;
+            window.__DESCRIPTION__ = description;
         })();
     </script>
     <title>Letters from a Ghost | C.H.A.O.S. for Survival</title>
@@ -58,7 +77,7 @@
     <meta property="og:description" id="og-description" content="">
     <meta property="og:type" id="og-type" content="">
     <meta property="og:url" id="og-url" content="">
-    <meta property="og:site_name" content="FrankLisk.com">
+    <meta property="og:site_name" id="og-site-name" content="FrankLisk.com">
     
     <!-- Twitter Card Tags - Dynamically loaded -->
     <meta name="twitter:card" content="summary_large_image">
@@ -142,26 +161,30 @@
         function loadSEOData() {
             const seo = SEO_CONFIG.seo;
 
-            // Use the title set by the inline script in <head>
+            // Use domain-specific values set by the inline script in <head>
             const domainTitle = window.__PAGE_TITLE__ || 'Letters from a Ghost | C.H.A.O.S. for Survival';
+            const siteName = window.__SITE_NAME__ || 'FrankLisk.com';
+            const canonical = window.__CANONICAL__ || seo.canonicalUrl;
+            const description = window.__DESCRIPTION__ || seo.description;
 
             // Reinforce document.title (in case anything else changed it)
             document.title = domainTitle;
 
-            document.getElementById('meta-description').setAttribute('content', seo.description);
+            document.getElementById('meta-description').setAttribute('content', description);
             document.getElementById('meta-keywords').setAttribute('content', seo.keywords.join(', '));
             document.getElementById('meta-author').setAttribute('content', SEO_CONFIG.primaryName);
-            document.getElementById('canonical-url').setAttribute('href', seo.canonicalUrl);
+            document.getElementById('canonical-url').setAttribute('href', canonical);
 
             // Update Open Graph tags
             document.getElementById('og-title').setAttribute('content', domainTitle);
-            document.getElementById('og-description').setAttribute('content', seo.description);
+            document.getElementById('og-description').setAttribute('content', description);
             document.getElementById('og-type').setAttribute('content', seo.ogType);
-            document.getElementById('og-url').setAttribute('content', seo.canonicalUrl);
+            document.getElementById('og-url').setAttribute('content', canonical);
+            document.getElementById('og-site-name').setAttribute('content', siteName);
 
             // Update Twitter tags
             document.getElementById('twitter-title').setAttribute('content', domainTitle);
-            document.getElementById('twitter-description').setAttribute('content', seo.description);
+            document.getElementById('twitter-description').setAttribute('content', description);
 
             // Load structured data
             document.getElementById('person-schema').textContent = JSON.stringify(seo.personSchema);
