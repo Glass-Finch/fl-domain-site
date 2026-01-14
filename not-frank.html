@@ -147,6 +147,9 @@
         <source src="/assets/audio/door-creak.mp3" type="audio/mpeg">
     </audio>
 
+    <!-- Analytics -->
+    <script type="module" src="/analytics.js"></script>
+
     <script>
         const door = document.getElementById('door');
         const riddle = document.getElementById('riddle');
@@ -189,18 +192,36 @@
                 isOpen = !isOpen;
                 door.src = isOpen ? openSrc : closedSrc;
 
+                // Track door toggle
+                window.trackCustomEvent?.(isOpen ? 'notfrank_door_open' : 'notfrank_door_close', {
+                    click_count: clicks
+                });
+
                 // Animate back in
                 door.classList.remove('switching');
                 isAnimating = false;
 
                 // Show and grow riddle after 3 clicks (only when door is open)
                 if (clicks >= 3 && isOpen) {
-                    if (!riddle.classList.contains('visible')) {
-                        riddle.classList.add('visible');
-                    }
-                    // Grow riddle with every click after 3rd - no cap
+                    const wasHidden = !riddle.classList.contains('visible');
                     const growthLevel = clicks - 3;
                     const scale = 1 + (growthLevel * 0.2);
+
+                    if (wasHidden) {
+                        riddle.classList.add('visible');
+                        // Track riddle first appearance
+                        window.trackCustomEvent?.('notfrank_riddle_appear', {
+                            click_count: clicks
+                        });
+                    } else {
+                        // Track riddle growth
+                        window.trackCustomEvent?.('notfrank_riddle_grow', {
+                            click_count: clicks,
+                            scale: scale
+                        });
+                    }
+
+                    // Grow riddle with every click after 3rd - no cap
                     riddle.style.transform = `translate(-50%, -50%) scale(${scale})`;
                 }
             }, 400);
@@ -216,6 +237,11 @@
         // Click outside riddle to reset
         document.addEventListener('click', (e) => {
             if (riddle.classList.contains('visible') && !riddle.contains(e.target) && e.target !== door) {
+                // Track reset before clearing state
+                window.trackCustomEvent?.('notfrank_reset', {
+                    final_click_count: clicks,
+                    final_scale: 1 + ((clicks - 3) * 0.2)
+                });
                 // Reset everything
                 riddle.classList.remove('visible');
                 riddle.style.transform = '';
