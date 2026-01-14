@@ -3,10 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>???</title>
+    <title>NotFrankLisk.com | ???</title>
 
-    <!-- Prevent indexing -->
-    <meta name="robots" content="noindex, nofollow">
+    <!-- SEO -->
+    <meta name="description" content="A door. A riddle. A lemon in a cornfield.">
+    <link rel="canonical" href="https://notfranklisk.com">
+    <meta property="og:title" content="NotFrankLisk.com | ???">
+    <meta property="og:description" content="A door. A riddle. A lemon in a cornfield.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://notfranklisk.com">
+    <meta property="og:site_name" content="NotFrankLisk.com">
 
     <!-- Twemoji Lemon favicon -->
     <link rel="icon" href="/assets/images/lemon.svg" type="image/svg+xml">
@@ -41,17 +47,15 @@
 
         .door-container {
             position: relative;
-            max-width: 90vw;
-            max-height: 75vh;
             cursor: pointer;
+            transform: translateX(12%);
         }
 
         .door-img {
             position: relative;
             z-index: 1;
-            max-width: 90vw;
-            max-height: 75vh;
-            object-fit: contain;
+            height: clamp(300px, 70vh, 550px);
+            width: auto;
             transition: opacity 0.4s ease, transform 0.35s ease;
             user-select: none;
             -webkit-user-drag: none;
@@ -63,13 +67,13 @@
             transform: scale(0.95);
         }
 
-        /* Riddle overlay - mysterious styling */
+        /* Riddle overlay - centered on viewport */
         .riddle {
-            position: absolute;
+            position: fixed;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%) scale(0.95);
-            z-index: 2;
+            z-index: 10;
             background: #8BA4B4;
             padding: 24px 28px;
             border-radius: 4px;
@@ -83,8 +87,9 @@
             line-height: 1.5;
             letter-spacing: 0.01em;
             opacity: 0;
-            transition: opacity 1.2s ease, transform 1.2s ease;
+            transition: opacity 1.2s ease, transform 0.4s ease;
             pointer-events: none;
+            cursor: pointer;
             box-shadow:
                 0 0 40px rgba(0, 0, 0, 0.4),
                 0 0 80px rgba(0, 0, 0, 0.2);
@@ -136,10 +141,10 @@
             src="/assets/images/door-closed.png"
             alt="?"
         >
+    </div>
 
-        <div id="riddle" class="riddle">
-            If a lemon falls in a cornfield and no one is around to taste it, does the door still exist?
-        </div>
+    <div id="riddle" class="riddle">
+        If a lemon falls in a cornfield and no one is around to taste it, does the door still exist?
     </div>
 
     <!-- Creaky door sound -->
@@ -158,7 +163,8 @@
         const openSrc = '/assets/images/door-open.png';
 
         let isOpen = false;
-        let clicks = 0;
+        let doorClicks = 0;
+        let riddleScale = 1;
         let isAnimating = false;
         let lastCreakTime = 0;
         const CREAK_COOLDOWN = 10000; // 10 seconds
@@ -170,10 +176,30 @@
         // Set sound volume
         creak.volume = 0.5;
 
+        // Grow riddle function - used by both door and riddle clicks
+        function growRiddle() {
+            riddleScale += 0.3;
+            riddle.style.transform = `translate(-50%, -50%) scale(${riddleScale})`;
+
+            // Check if riddle exceeds 2x viewport size
+            const rect = riddle.getBoundingClientRect();
+            if (rect.width > window.innerWidth * 2 || rect.height > window.innerHeight * 2) {
+                window.trackCustomEvent?.('notfrank_riddle_reset', {
+                    final_scale: riddleScale
+                });
+                riddleScale = 1;
+                riddle.style.transform = 'translate(-50%, -50%) scale(1)';
+            } else {
+                window.trackCustomEvent?.('notfrank_riddle_grow', {
+                    scale: riddleScale
+                });
+            }
+        }
+
         door.addEventListener('click', () => {
             if (isAnimating) return;
             isAnimating = true;
-            clicks++;
+            doorClicks++;
 
             const now = Date.now();
 
@@ -194,37 +220,31 @@
 
                 // Track door toggle
                 window.trackCustomEvent?.(isOpen ? 'notfrank_door_open' : 'notfrank_door_close', {
-                    click_count: clicks
+                    click_count: doorClicks
                 });
 
                 // Animate back in
                 door.classList.remove('switching');
                 isAnimating = false;
 
-                // Show and grow riddle after 3 clicks (only when door is open)
-                if (clicks >= 3 && isOpen) {
-                    const wasHidden = !riddle.classList.contains('visible');
-                    const growthLevel = clicks - 3;
-                    const scale = 1 + (growthLevel * 0.2);
-
-                    if (wasHidden) {
-                        riddle.classList.add('visible');
-                        // Track riddle first appearance
-                        window.trackCustomEvent?.('notfrank_riddle_appear', {
-                            click_count: clicks
-                        });
-                    } else {
-                        // Track riddle growth
-                        window.trackCustomEvent?.('notfrank_riddle_grow', {
-                            click_count: clicks,
-                            scale: scale
-                        });
-                    }
-
-                    // Grow riddle with every click after 3rd - no cap
-                    riddle.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                // Show riddle after 3 clicks (only when door is open)
+                if (doorClicks >= 3 && isOpen && !riddle.classList.contains('visible')) {
+                    riddle.classList.add('visible');
+                    window.trackCustomEvent?.('notfrank_riddle_appear', {
+                        click_count: doorClicks
+                    });
+                }
+                // If riddle already visible, grow it
+                else if (riddle.classList.contains('visible')) {
+                    growRiddle();
                 }
             }, 400);
+        });
+
+        // Clicking riddle also grows it
+        riddle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            growRiddle();
         });
 
         // Remove hint animation class after it plays
@@ -234,18 +254,16 @@
             }
         });
 
-        // Click outside riddle to reset
+        // Click outside riddle/door to hide riddle and reset
         document.addEventListener('click', (e) => {
             if (riddle.classList.contains('visible') && !riddle.contains(e.target) && e.target !== door) {
-                // Track reset before clearing state
                 window.trackCustomEvent?.('notfrank_reset', {
-                    final_click_count: clicks,
-                    final_scale: 1 + ((clicks - 3) * 0.2)
+                    final_scale: riddleScale
                 });
-                // Reset everything
                 riddle.classList.remove('visible');
                 riddle.style.transform = '';
-                clicks = 0;
+                riddleScale = 1;
+                doorClicks = 0;
             }
         });
     </script>
