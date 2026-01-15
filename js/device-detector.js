@@ -97,6 +97,21 @@ export class DeviceDetector {
     }
 
     /**
+     * Get browser name for device matching
+     * @returns {string} 'chrome', 'safari', or 'other'
+     */
+    getBrowser() {
+        if (this.isChrome()) {
+            return 'chrome';
+        }
+        // Safari on iOS (but not Chrome which also contains Safari)
+        if (this.userAgent.includes('Safari') && !this.userAgent.includes('CriOS') && !this.userAgent.includes('Chrome')) {
+            return 'safari';
+        }
+        return 'other';
+    }
+
+    /**
      * Get formatted iOS version for display
      * @returns {string} Formatted version like "18.3.2" or "N/A"
      */
@@ -118,6 +133,7 @@ export class DeviceDetector {
             fingerprint: this.fingerprint,
             isIOS: this.isIOS(),
             isChrome: this.isChrome(),
+            browser: this.getBrowser(),
             isOverridden: this.isOverridden || false
         };
     }

@@ -142,3 +142,5 @@ vite.config.ts.timestamp-*
 updates/images/maqqi-old1.png
 sendgrid.env
 assets/images/resume-site-1.png
+.vercel
+.env*.local

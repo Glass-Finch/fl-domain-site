@@ -230,14 +230,16 @@ Examples of good search terms: "sipping tea smugly", "villain laugh evil", "dram
 
 // Device detection defaults (fallback if database unavailable)
 // Primary config stored in app_settings table with key 'iframe_urls'
-// Matching is by iosVersion only (screen is optional for stricter matching)
+// Matching: iosVersion (required), screen (optional), browser (optional)
+// Browser values: 'chrome', 'safari', 'other'
 export const DEVICE_DEFAULTS = {
     // Device arrays - each person can have multiple devices
     frank_devices: [
-        { iosVersion: '18_3_2' }  // Frank's iPhone SE/8/7
+        { iosVersion: '18_3_2', browser: 'chrome' }  // Frank's iPhone SE/8/7 - must use Chrome
     ],
     cat_devices: [
-        { iosVersion: '18_7_1' }  // Cat's iPhone XR/11
+        { iosVersion: '18_7_1' },  // Cat's iPhone XR/11 (any browser)
+        { iosVersion: '18_3_2', browser: 'safari' }  // Cat using Safari on Frank's phone
     ],
     // URLs
     frank_url: 'https://franklisk.shubadub.com',
