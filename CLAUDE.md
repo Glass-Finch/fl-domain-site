@@ -127,13 +127,16 @@ A multi-domain personal website serving different content based on device identi
 
 ### Device Routing
 
-Devices identified by **iOS version + screen resolution** (persists across networks):
+Devices identified by **iOS version + screen resolution + browser** (persists across networks):
 
-| Device | iOS | Screen | Behavior |
-|--------|-----|--------|----------|
-| Frank | 18_3_2 | 375x667 | Full access, sees Maki mode toggle |
-| Cat | 18_7_1 | 414x896 | Redirected to resources, increments escape fund |
-| Others | - | - | Default iframe content |
+| Device | iOS | Screen | Browser | Behavior |
+|--------|-----|--------|---------|----------|
+| Frank | 18_3_2 | 375x667 | Chrome | Full access, sees Maki mode toggle |
+| Cat (own phone) | 18_7_1 | 414x896 | * | Redirected to resources, increments escape fund |
+| Cat (Frank's phone) | 18_3_2 | 375x667 | Safari | Redirected to resources |
+| Others | * | * | * | Default iframe content |
+
+**Browser values:** `chrome`, `safari`, `other` (configured in `DEVICE_DEFAULTS` or database)
 
 **Testing device routing:**
 

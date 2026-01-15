@@ -79,10 +79,12 @@ async function loadIframeUrls() {
 /**
  * Check if current device matches any device in an array
  * Filters out expired test devices
+ * Checks: iosVersion (required), screen (optional), browser (optional)
  * @param {Array} deviceArray - Array of device configs
+ * @param {boolean} skipBrowserCheck - Skip browser matching (for testing overrides)
  * @returns {boolean} True if current device matches any non-expired device in array
  */
-function matchesAnyDevice(deviceArray) {
+function matchesAnyDevice(deviceArray, skipBrowserCheck = false) {
     if (!deviceArray || !Array.isArray(deviceArray)) {
         return false;
     }
@@ -98,58 +100,51 @@ function matchesAnyDevice(deviceArray) {
                 return false;
             }
         }
-        // Check if iOS version matches (screen is optional for stricter matching)
-        return device.iosVersion === deviceInfo.iosVersion &&
-               (!device.screen || device.screen === deviceInfo.screen);
+
+        // Check iOS version (required)
+        if (device.iosVersion !== deviceInfo.iosVersion) {
+            return false;
+        }
+
+        // Check screen (optional - for stricter matching)
+        if (device.screen && device.screen !== deviceInfo.screen) {
+            return false;
+        }
+
+        // Check browser (optional - for Chrome/Safari differentiation)
+        // Skip browser check during testing overrides
+        if (!skipBrowserCheck && device.browser && device.browser !== deviceInfo.browser) {
+            return false;
+        }
+
+        return true;
     });
 }
 
 /**
  * Check if current device is Frank
- * Requires BOTH device match AND Chrome browser for extra security
- * (Cat has been using Safari on Frank's phone)
- * Note: Chrome check is bypassed when using ?device=frank override for testing
+ * Device config includes browser requirement (e.g., { iosVersion: "18_3_2", browser: "chrome" })
+ * Browser check is skipped when using ?device=frank override for testing
  * @returns {boolean}
  */
 export function isFrank() {
-    const deviceMatch = matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
     const deviceInfo = deviceDetector.getDeviceInfo();
-
-    // Skip Chrome check if using device override (for testing)
-    if (deviceInfo.isOverridden) {
-        return deviceMatch;
-    }
-
-    // Real devices must use Chrome
-    const isChrome = deviceDetector.isChrome();
-    return deviceMatch && isChrome;
+    const skipBrowserCheck = deviceInfo.isOverridden;
+    return matchesAnyDevice(DEVICE_CONFIGS.frank_devices, skipBrowserCheck);
 }
 
 /**
  * Check if current device is Cat
- * Returns true if:
- * - Device matches Cat's device profile, OR
- * - Device matches Frank's profile but using Safari (Cat borrowing Frank's phone)
+ * Returns true if device matches any entry in cat_devices config
+ * Cat config can include: her own device, OR Frank's device with Safari
+ * e.g., [{ iosVersion: "18_7_1" }, { iosVersion: "18_3_2", browser: "safari" }]
+ * Browser check is skipped when using ?device=cat override for testing
  * @returns {boolean}
  */
 export function isCat() {
-    // Direct match on Cat's device
-    if (matchesAnyDevice(DEVICE_CONFIGS.cat_devices)) {
-        return true;
-    }
-
-    // Frank's device but using Safari = Cat borrowing his phone
     const deviceInfo = deviceDetector.getDeviceInfo();
-    if (deviceInfo.isOverridden) {
-        // Don't apply Safari=Cat logic during testing
-        return false;
-    }
-
-    const isFrankDevice = matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
-    const isChrome = deviceDetector.isChrome();
-
-    // Frank's device + NOT Chrome = Cat
-    return isFrankDevice && !isChrome;
+    const skipBrowserCheck = deviceInfo.isOverridden;
+    return matchesAnyDevice(DEVICE_CONFIGS.cat_devices, skipBrowserCheck);
 }
 
 /**
