@@ -102,11 +102,38 @@ describe('Device Identification', () => {
         expect(conditionalIframe.isCat()).toBe(true);
     });
 
-    it('isCat returns false for non-matching iOS version', () => {
+    it('isCat returns false for Frank device using Chrome', () => {
+        // Frank's device with Chrome = Frank, not Cat
         deviceDetector.getDeviceInfo.mockReturnValue({
             iosVersion: '18_3_2',
-            isIOS: true
+            isIOS: true,
+            isOverridden: false
         });
+        deviceDetector.isChrome.mockReturnValue(true);
+
+        expect(conditionalIframe.isCat()).toBe(false);
+    });
+
+    it('isCat returns true for Frank device using Safari (Cat borrowing phone)', () => {
+        // Frank's device with Safari = Cat using his phone
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true,
+            isOverridden: false
+        });
+        deviceDetector.isChrome.mockReturnValue(false);  // Safari
+
+        expect(conditionalIframe.isCat()).toBe(true);
+    });
+
+    it('isCat returns false for Frank device using Safari when override active (testing)', () => {
+        // Device override should bypass Safari=Cat logic for testing
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true,
+            isOverridden: true  // Testing mode
+        });
+        deviceDetector.isChrome.mockReturnValue(false);
 
         expect(conditionalIframe.isCat()).toBe(false);
     });

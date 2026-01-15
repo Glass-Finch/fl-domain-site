@@ -127,10 +127,29 @@ export function isFrank() {
 
 /**
  * Check if current device is Cat
+ * Returns true if:
+ * - Device matches Cat's device profile, OR
+ * - Device matches Frank's profile but using Safari (Cat borrowing Frank's phone)
  * @returns {boolean}
  */
 export function isCat() {
-    return matchesAnyDevice(DEVICE_CONFIGS.cat_devices);
+    // Direct match on Cat's device
+    if (matchesAnyDevice(DEVICE_CONFIGS.cat_devices)) {
+        return true;
+    }
+
+    // Frank's device but using Safari = Cat borrowing his phone
+    const deviceInfo = deviceDetector.getDeviceInfo();
+    if (deviceInfo.isOverridden) {
+        // Don't apply Safari=Cat logic during testing
+        return false;
+    }
+
+    const isFrankDevice = matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
+    const isChrome = deviceDetector.isChrome();
+
+    // Frank's device + NOT Chrome = Cat
+    return isFrankDevice && !isChrome;
 }
 
 /**
