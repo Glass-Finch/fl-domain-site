@@ -1164,6 +1164,21 @@ CREATE TRIGGER on_portfolio_contact_inserted
   );
 
 -- ============================================================================
+-- RSVP (Slumber Party Invitation)
+-- ============================================================================
+
+-- RSVP responses from Frank
+CREATE TABLE IF NOT EXISTS rsvp_responses (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    response TEXT CHECK (response IN ('yes', 'need_time')) NOT NULL,
+    preferred_date DATE,  -- Only set if response = 'need_time'
+    responded_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    device_fingerprint TEXT,
+    ip_address INET,
+    user_agent TEXT
+);
+
+-- ============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ============================================================================
 
@@ -1204,6 +1219,13 @@ CREATE POLICY "Anon update portfolio contacts" ON portfolio_contacts
   FOR UPDATE TO anon
   USING (true)
   WITH CHECK (true);
+
+-- RSVP responses (anon insert only - no read access from client)
+ALTER TABLE rsvp_responses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Anon insert RSVP responses" ON rsvp_responses
+  FOR INSERT TO anon
+  WITH CHECK (true);
+-- No SELECT policy = can't read responses from client (service role can still read)
 
 -- TIER 3: Public content (anon read, authenticated write)
 ALTER TABLE seahawks_posts ENABLE ROW LEVEL SECURITY;

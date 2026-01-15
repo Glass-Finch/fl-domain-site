@@ -99,3 +99,17 @@ export const TEST_EMAIL = {
     USER_AGENT_PATTERN: 'Vitest',
     SINK_ADDRESS: 'delivered@resend.dev'
 } as const
+
+/**
+ * RSVP notification constants (notify-rsvp edge function)
+ * Yu-Gi-Oh themed slumber party invitation responses
+ */
+export const RSVP_NOTIFICATION = {
+    EMOJI_YES: '🎉',
+    EMOJI_NEED_TIME: '🤔',
+    FROM_EMAIL: 'frank@summersavefile.com',
+    FROM_NAME: 'RSVP Bot',
+    RECIPIENT: 'makijurowski@gmail.com',
+    DEADLINE: '2026-01-22',
+    EVENT_DATE: '2026-02-03'
+} as const
