@@ -106,10 +106,23 @@ function matchesAnyDevice(deviceArray) {
 
 /**
  * Check if current device is Frank
+ * Requires BOTH device match AND Chrome browser for extra security
+ * (Cat has been using Safari on Frank's phone)
+ * Note: Chrome check is bypassed when using ?device=frank override for testing
  * @returns {boolean}
  */
 export function isFrank() {
-    return matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
+    const deviceMatch = matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
+    const deviceInfo = deviceDetector.getDeviceInfo();
+
+    // Skip Chrome check if using device override (for testing)
+    if (deviceInfo.isOverridden) {
+        return deviceMatch;
+    }
+
+    // Real devices must use Chrome
+    const isChrome = deviceDetector.isChrome();
+    return deviceMatch && isChrome;
 }
 
 /**

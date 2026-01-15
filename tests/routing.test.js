@@ -8,7 +8,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // Mock device-detector
 vi.mock('../js/device-detector.js', () => ({
     deviceDetector: {
-        getDeviceInfo: vi.fn()
+        getDeviceInfo: vi.fn(),
+        isChrome: vi.fn(() => true) // Default to Chrome for Frank tests
     }
 }));
 
@@ -34,6 +35,8 @@ describe('Device Identification', () => {
         vi.resetModules();
         const detectorModule = await import('../js/device-detector.js');
         deviceDetector = detectorModule.deviceDetector;
+        // Reset isChrome to return true by default (Frank uses Chrome)
+        deviceDetector.isChrome.mockReturnValue(true);
         conditionalIframe = await import('../js/conditional-iframe.js');
     });
 
@@ -53,6 +56,41 @@ describe('Device Identification', () => {
         });
 
         expect(conditionalIframe.isFrank()).toBe(false);
+    });
+
+    it('isFrank returns false when using Safari (not Chrome) on real device', () => {
+        // Frank's device but not Chrome - should fail (Cat using Safari on Frank's phone)
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true,
+            isOverridden: false  // Real device, not override
+        });
+        deviceDetector.isChrome.mockReturnValue(false);
+
+        expect(conditionalIframe.isFrank()).toBe(false);
+    });
+
+    it('isFrank returns true when using Chrome on Frank device', () => {
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true,
+            isOverridden: false
+        });
+        deviceDetector.isChrome.mockReturnValue(true);
+
+        expect(conditionalIframe.isFrank()).toBe(true);
+    });
+
+    it('isFrank returns true with device override even without Chrome (for testing)', () => {
+        // When using ?device=frank, Chrome check is bypassed
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            isIOS: true,
+            isOverridden: true  // Device override active
+        });
+        deviceDetector.isChrome.mockReturnValue(false);  // Not Chrome
+
+        expect(conditionalIframe.isFrank()).toBe(true);  // Still returns true!
     });
 
     it('isCat returns true for matching iOS version', () => {
@@ -82,6 +120,8 @@ describe('URL Routing', () => {
         vi.resetModules();
         const detectorModule = await import('../js/device-detector.js');
         deviceDetector = detectorModule.deviceDetector;
+        // Reset isChrome to return true by default (Frank uses Chrome)
+        deviceDetector.isChrome.mockReturnValue(true);
         conditionalIframe = await import('../js/conditional-iframe.js');
     });
 

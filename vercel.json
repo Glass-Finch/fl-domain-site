@@ -10,6 +10,11 @@
       "destination": "/admin/$1"
     },
     {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "rsvp.franklisk.com" }],
+      "destination": "/rsvp/$1"
+    },
+    {
       "source": "/stats",
       "destination": "/stats/index.html"
     },

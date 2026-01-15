@@ -121,6 +121,7 @@ A multi-domain personal website serving different content based on device identi
 | Domain | Purpose |
 |--------|---------|
 | FrankLisk.com | Primary domain (Frank's personal site) |
+| rsvp.franklisk.com | Private RSVP page (Frank only, 404 for others) |
 | FuckTheSeahawks.com | AI-powered Seahawks hate blog with dual personas |
 | catmoodyisabusive.com | Redirects Cat's device to domestic violence resources |
 
@@ -226,6 +227,8 @@ Ideas identified but need review before implementing:
 /blog/                  # Original iframe+blog content (moved from root)
   index.html            # Banner quotes + conditional iframe
   seo-config.js         # Blog-specific SEO (canonical: /blog)
+/rsvp/                  # Private RSVP page (Frank only)
+  index.html            # Invitation page with flight details
 /js/                    # Core modules (device detection, routing, quotes)
 /updates/               # Football blog system (Maqqi/Maki)
   /posts/               # Individual post pages
@@ -270,6 +273,7 @@ Ideas identified but need review before implementing:
 |-------|---------|-----------------|
 | `/` | Portfolio homepage | All visitors see portfolio; Frank sees blog link in nav |
 | `/blog` | Original iframe+banner | Frank → personal content; Cat → resources; Others → default iframe |
+| `/rsvp/` | Private invitation page | Frank → RSVP form; Others → generic 404 |
 | `/updates/` | Seahawks football blog | Mode toggle for Frank only |
 | `/stats/` | Admin dashboard | All visitors (no auth) |
 
@@ -377,6 +381,7 @@ Mobile-first admin for editing portfolio_config (iPhone SE 375px baseline).
 | `newsletter_clicks` | Individual click events (SendGrid webhook) |
 | `notification_queue` | Queued open/click events for batch notification emails |
 | `portfolio_contacts` | Contact form submissions from portfolio |
+| `rsvp_responses` | RSVP responses from Frank (yes/need_time + preferred date) |
 
 ### Schema Reference
 
@@ -421,6 +426,7 @@ Migration files: `supabase/migrations/YYYYMMDD_description.sql`
 | `delete-newsletter-send` | Manual (admin) | Atomic deletion of newsletter send + related records |
 | `notify-portfolio-contact` | DB webhook | Contact form email notifications |
 | `reply-portfolio-contact` | Manual (admin) | Reply to portfolio contact submissions |
+| `notify-rsvp` | API call | RSVP email notifications + database storage |
 
 ### Deployment
 
@@ -429,10 +435,11 @@ npx supabase functions deploy <function-name>       # Deploy single function
 npx supabase functions deploy                        # Deploy all functions
 npx supabase functions logs <function-name>          # View logs
 
-# Webhook functions need --no-verify-jwt (SendGrid doesn't send JWT)
+# Webhook/public functions need --no-verify-jwt
 npx supabase functions deploy newsletter-webhook --no-verify-jwt
 npx supabase functions deploy track-open --no-verify-jwt
 npx supabase functions deploy notify-comment --no-verify-jwt
+npx supabase functions deploy notify-rsvp --no-verify-jwt
 ```
 
 Functions are in `supabase/functions/`. Each function needs its own directory with `index.ts`.
@@ -449,6 +456,7 @@ Functions are in `supabase/functions/`. Each function needs its own directory wi
 | delete-newsletter-send | SUPABASE_SERVICE_ROLE_KEY |
 | notify-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
 | reply-portfolio-contact | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
+| notify-rsvp | RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY |
 
 ```bash
 npx supabase secrets set <SECRET_NAME>=<value>

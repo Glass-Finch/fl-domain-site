@@ -16,6 +16,7 @@ A sophisticated multi-domain web application featuring device-based access contr
 | Domain | Purpose |
 |--------|---------|
 | **FrankLisk.com** | Primary personal site |
+| **rsvp.franklisk.com** | Private RSVP page (Frank only) |
 | **FuckTheSeahawks.com** | Public blog with hidden private messaging layer |
 | **CatMoodyIsAbusive.com** | Conditional redirect system based on visitor identity |
 
@@ -169,6 +170,9 @@ fl-domain-site/
 │   ├── colors.js           # Color utilities
 │   └── table-styles.js     # Table styling utilities
 │
+├── rsvp/                   # Private RSVP page (see rsvp/README.md)
+│   └── index.html          # Frank-only invitation page
+│
 ├── updates/                # Blog system (see updates/README.md)
 │   ├── index.html          # Blog listing
 │   ├── app.js              # Dual-mode application
@@ -296,6 +300,7 @@ Schema source of truth: `setup.sql` at project root.
 | **Quotes & Banners** | `quotes`, `quote_settings`, `quote_rotation_history`, `user_banner_text` |
 | **Configuration** | `app_settings`, `escape_fund`, `frank_comments`, `data_source_updates` |
 | **Portfolio** | `portfolio_contacts` |
+| **RSVP** | `rsvp_responses` |
 
 ## Edge Functions
 
@@ -315,6 +320,7 @@ Schema source of truth: `setup.sql` at project root.
 | `track-open` | Email pixel | Custom open tracking |
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 | `notify-portfolio-contact` | DB webhook | Portfolio contact form email notifications |
+| `notify-rsvp` | API call | RSVP email notifications (stores response, sends email) |
 
 ## For Developers
 

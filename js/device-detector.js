@@ -86,6 +86,17 @@ export class DeviceDetector {
     }
 
     /**
+     * Check if browser is Chrome (on iOS uses CriOS identifier)
+     * Used to add extra layer of security for Frank detection
+     * @returns {boolean}
+     */
+    isChrome() {
+        // CriOS = Chrome on iOS, Chrome = Chrome on desktop
+        return this.userAgent.includes('CriOS') ||
+               (this.userAgent.includes('Chrome') && !this.userAgent.includes('Edg'));
+    }
+
+    /**
      * Get formatted iOS version for display
      * @returns {string} Formatted version like "18.3.2" or "N/A"
      */
@@ -106,6 +117,7 @@ export class DeviceDetector {
             screen: this.screenResolution,
             fingerprint: this.fingerprint,
             isIOS: this.isIOS(),
+            isChrome: this.isChrome(),
             isOverridden: this.isOverridden || false
         };
     }
