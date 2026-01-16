@@ -471,7 +471,7 @@
                 <!-- Date Picker (hidden by default) -->
                 <div id="date-picker" class="date-picker-section">
                     <label for="preferred-date">When would work better?</label>
-                    <input type="date" id="preferred-date" min="2026-02-01" max="2026-02-28">
+                    <input type="date" id="preferred-date">
                     <button id="btn-submit-date" class="btn btn-submit-date">Send Preferred Date</button>
                 </div>
             </div>
@@ -546,33 +546,46 @@
             if (isYes) {
                 confirmationMessage.innerHTML = "You pressed the button. No take-backs.<br><br>(Okay fine, there are take-backs, but please don't.)<br><br>See you soon, love.";
             } else {
-                // Calculate difference from original date (Feb 3rd)
+                // Original planned date is Feb 3rd
                 const originalDate = new Date('2026-02-03T00:00:00');
                 const selectedDate = new Date(preferredDateStr + 'T00:00:00');
                 const diffMs = selectedDate - originalDate;
                 const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
-                // Format the wait time naturally
-                let waitTime;
-                if (diffDays <= 0) {
-                    waitTime = 'a bit longer';
-                } else if (diffDays === 1) {
-                    waitTime = 'one more day';
-                } else if (diffDays < 7) {
-                    waitTime = `${diffDays} more days`;
-                } else if (diffDays < 10) {
-                    waitTime = 'one more week';
-                } else if (diffDays < 14) {
-                    waitTime = 'another week or so';
-                } else if (diffDays < 18) {
-                    waitTime = 'two more weeks';
-                } else if (diffDays < 24) {
-                    waitTime = 'three more weeks';
+                if (diffDays < 0) {
+                    // Selected date is BEFORE Feb 3rd - earlier arrival!
+                    const daysEarlier = Math.abs(diffDays);
+                    let earlierTime;
+                    if (daysEarlier === 1) {
+                        earlierTime = 'a day earlier';
+                    } else if (daysEarlier < 7) {
+                        earlierTime = `${daysEarlier} days earlier`;
+                    } else {
+                        earlierTime = 'even sooner';
+                    }
+                    confirmationMessage.innerHTML = `Wait, ${earlierTime}? You're not messing with me?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.`;
                 } else {
-                    waitTime = 'a few more weeks';
+                    // Selected date is Feb 3rd or later - countdown message
+                    let waitTime;
+                    if (diffDays === 0) {
+                        waitTime = 'a bit longer';
+                    } else if (diffDays === 1) {
+                        waitTime = 'one more day';
+                    } else if (diffDays < 7) {
+                        waitTime = `${diffDays} more days`;
+                    } else if (diffDays < 10) {
+                        waitTime = 'one more week';
+                    } else if (diffDays < 14) {
+                        waitTime = 'another week or so';
+                    } else if (diffDays < 18) {
+                        waitTime = 'two more weeks';
+                    } else if (diffDays < 24) {
+                        waitTime = 'three more weeks';
+                    } else {
+                        waitTime = 'a few more weeks';
+                    }
+                    confirmationMessage.innerHTML = `I've waited 5 months—what's ${waitTime}?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.`;
                 }
-
-                confirmationMessage.innerHTML = `I've waited 5 months—what's ${waitTime}?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.`;
             }
             confirmation.classList.add('visible');
         }
@@ -646,8 +659,27 @@
             }
         });
 
-        // Set default date to Feb 3rd (event date)
-        preferredDate.value = '2026-02-03';
+        // Set date picker range dynamically
+        // Min: 2 days from now (48-hour notice)
+        // Max: End of February 2026
+        // Default: Feb 3rd (ticket date)
+        function initDatePicker() {
+            const today = new Date();
+            const minDate = new Date(today);
+            minDate.setDate(minDate.getDate() + 2); // 48-hour minimum notice
+
+            const maxDate = new Date('2026-02-28');
+
+            // Format dates as YYYY-MM-DD for input
+            const formatDate = (d) => d.toISOString().split('T')[0];
+
+            preferredDate.min = formatDate(minDate);
+            preferredDate.max = formatDate(maxDate);
+
+            // Default to Feb 3rd (ticket date)
+            preferredDate.value = '2026-02-03';
+        }
+        initDatePicker();
 
         init();
 
