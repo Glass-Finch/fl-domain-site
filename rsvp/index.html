@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Page Not Found</title>
+    <title></title>
     <meta name="robots" content="noindex, nofollow">
 
     <!-- Fonts: Nunito for warm readability, Caveat for handwritten notes -->
@@ -11,465 +11,54 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        :root {
-            --touch-min: 44px;
-            /* Light teal palette */
-            --bg-light: #e8f4f3;
-            --teal-soft: #b8d9d6;
-            --teal-mid: #7eb8b3;
-            --teal-dark: #4a9690;
-            /* Cream from card's text box */
-            --cream: #f5ebe0;
-            --cream-dark: #e8dcc8;
-            /* Text */
-            --text-dark: #2d4a48;
-            --text-muted: #5a7876;
-        }
-
-        html, body {
-            min-height: 100%;
-        }
-
-        /* ==================== */
-        /* Generic 404 Page     */
-        /* ==================== */
-        .page-404 {
-            display: none;
-            padding: 20px;
-        }
-
-        body.show-404 .page-404 {
-            display: block;
-        }
-
-        /* ==================== */
-        /* RSVP Content (Frank) */
-        /* ==================== */
-        body.show-rsvp {
-            background: var(--bg-light);
-            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
-            color: var(--text-dark);
-            min-height: 100vh;
-        }
-
-        .rsvp-content {
-            display: none;
-        }
-
-        body.show-rsvp .rsvp-content {
-            display: block;
-        }
-
-        /* Card Hero - FULL BLEED */
-        .card-hero {
-            width: 100%;
-            line-height: 0; /* Remove any gap below image */
-        }
-
-        .card-hero img {
-            width: 100%;
-            height: auto;
-            display: block;
-        }
-
-        /* Content below card */
-        .rsvp-body {
-            padding: 0 20px 40px;
-            max-width: 500px;
-            margin: 0 auto;
-            position: relative;
-        }
-
-        /* Post-it Note for Flight Details */
-        .sticky-postit {
-            position: relative;
-            z-index: 10;
-            background: #fff9c4; /* Pastel yellow */
-            border-radius: 1px;
-            padding: 20px 18px 16px;
-            margin: 50px auto 20px;
-            max-width: 260px;
-            box-shadow:
-                0 4px 8px rgba(0, 0, 0, 0.12),
-                0 1px 3px rgba(0, 0, 0, 0.08);
-            transform: rotate(-1.5deg);
-        }
-
-        /* Tape effect */
-        .sticky-postit::before {
-            content: '';
-            position: absolute;
-            top: -8px;
-            left: 50%;
-            transform: translateX(-50%) rotate(1deg);
-            width: 50px;
-            height: 18px;
-            background: rgba(255, 255, 255, 0.6);
-            border-radius: 1px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-        }
-
-        .postit-date {
-            font-family: 'Caveat', cursive;
-            font-size: 20px;
-            font-weight: 600;
-            color: #333;
-            margin-bottom: 12px;
-        }
-
-        .postit-flight {
-            font-family: 'Caveat', cursive;
-            font-size: 18px;
-            color: #333;
-            line-height: 1.5;
-            margin-bottom: 12px;
-        }
-
-        .postit-signature {
-            font-family: 'Caveat', cursive;
-            font-size: 18px;
-            color: #333;
-            text-align: right;
-            margin-top: 16px;
-        }
-
-        /* Invite Details Section (collapsible) */
-        .faq-section {
-            padding-top: 40px;
-            margin-bottom: 24px;
-        }
-
-        .faq-header {
-            font-family: 'Nunito', sans-serif;
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--teal-dark);
-            margin-bottom: 16px;
-        }
-
-
-        .faq-item {
-            margin-bottom: 16px;
-        }
-
-        .faq-question {
-            font-family: 'Nunito', sans-serif;
-            font-size: 15px;
-            font-weight: 600;
-            color: var(--text-dark);
-            margin-bottom: 6px;
-        }
-
-        .faq-answer {
-            font-family: 'Nunito', sans-serif;
-            font-size: 14px;
-            color: var(--text-muted);
-            line-height: 1.5;
-        }
-
-        /* RSVP Deadline */
-        .rsvp-deadline {
-            text-align: center;
-            margin-bottom: 24px;
-            padding: 16px;
-            background: var(--teal-soft);
-            border-radius: 8px;
-        }
-
-        .rsvp-deadline-label {
-            font-size: 12px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            color: var(--teal-dark);
-            margin-bottom: 4px;
-        }
-
-        .rsvp-deadline-date {
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--text-dark);
-        }
-
-        /* RSVP Actions */
-        .rsvp-actions {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .btn {
-            min-height: var(--touch-min);
-            padding: 14px 24px;
-            border: none;
-            border-radius: 8px;
-            font-family: 'Nunito', sans-serif;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.15s ease, opacity 0.15s ease;
-        }
-
-        .btn:active {
-            transform: scale(0.98);
-        }
-
-        .btn-yes {
-            background: var(--teal-dark);
-            color: white;
-        }
-
-        .btn-yes:hover {
-            background: var(--teal-mid);
-        }
-
-        .btn-time {
-            background: transparent;
-            color: var(--teal-dark);
-            border: 2px solid var(--teal-mid);
-        }
-
-        .btn-time:hover {
-            background: var(--teal-soft);
-        }
-
-        /* Date picker section - gray style */
-        .date-picker-section {
-            display: none;
-            background: #4a4a4a;
-            border-radius: 8px;
-            padding: 20px;
-            margin-top: 16px;
-            overflow: hidden;
-        }
-
-        .date-picker-section.visible {
-            display: block;
-        }
-
-        .date-picker-section label {
-            display: block;
-            font-size: 14px;
-            font-weight: 600;
-            color: #f5f5f5;
-            margin-bottom: 8px;
-            text-align: center;
-        }
-
-        .date-picker-section input[type="date"] {
-            width: 100%;
-            max-width: 100%;
-            box-sizing: border-box;
-            min-height: var(--touch-min);
-            padding: 12px;
-            font-family: 'Nunito', sans-serif;
-            font-size: 16px;
-            border: 1px solid #666;
-            border-radius: 8px;
-            background: #5a5a5a;
-            color: #f5f5f5;
-            margin-bottom: 12px;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-
-        .date-picker-section input[type="date"]:focus {
-            outline: none;
-            border-color: #888;
-        }
-
-        .btn-submit-date {
-            width: 100%;
-            background: #f5f5f5;
-            color: #3a3a3a;
-        }
-
-        .btn-submit-date:hover {
-            background: #fff;
-        }
-
-        /* Loading state */
-        .btn.loading {
-            opacity: 0.6;
-            pointer-events: none;
-        }
-
-        /* Confirmation overlay */
-        .confirmation {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: var(--bg-light);
-            z-index: 100;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            padding: 24px;
-        }
-
-        .confirmation.visible {
-            display: flex;
-        }
-
-        .confirmation-image {
-            width: 150px;
-            height: auto;
-            margin-bottom: 24px;
-        }
-
-        .confirmation p {
-            font-size: 16px;
-            color: var(--text-dark);
-            width: 90%;
-            max-width: 400px;
-            line-height: 1.6;
-        }
-
-        .confirmation .btn-back {
-            margin-top: 32px;
-            background: transparent;
-            color: var(--teal-dark);
-            border: 2px solid var(--teal-mid);
-            padding: 12px 32px;
-            font-family: 'Nunito', sans-serif;
-            font-size: 14px;
-            font-weight: 600;
-            border-radius: 8px;
-            cursor: pointer;
-        }
-
-        .confirmation .btn-back:hover {
-            background: var(--teal-soft);
-        }
-
-        /* Desktop - limit card width but keep proportions */
-        @media (min-width: 600px) {
-            .card-hero {
-                max-width: 500px;
-                margin: 0 auto;
-                padding-top: 20px;
-            }
-
-            .card-hero img {
-                border-radius: 12px;
-                box-shadow: 0 8px 32px rgba(74, 150, 144, 0.2);
-            }
-
-            .rsvp-body {
-                padding-top: 32px;
-            }
-        }
-    </style>
+    <!-- Page styles -->
+    <link rel="stylesheet" href="/rsvp/rsvp.css">
 </head>
 <body>
-    <!-- Generic 404 Page (shown to non-Frank visitors) -->
+    <!-- Generic 404 Page (shown to non-Frank visitors, text populated from config) -->
     <div class="page-404">
-        <h1>Not Found</h1>
-        <p>The requested URL was not found on this server.</p>
+        <h1 id="page-404-heading"></h1>
+        <p id="page-404-message"></p>
     </div>
 
     <!-- RSVP Content (shown only to Frank) -->
     <div class="rsvp-content">
         <!-- Card Hero - Full Bleed -->
         <div class="card-hero">
-            <img src="/assets/images/Vashon-Island-Slumber-Party-Card.png" alt="Vashon Island Pajama Party">
+            <img id="card-image" src="/assets/images/Vashon-Island-Slumber-Party-Card.png" alt="">
         </div>
 
-        <!-- Post-it Note (overlaps card) -->
+        <!-- Post-it Note (overlaps card) - content populated from config -->
         <div class="sticky-postit">
-            <div class="postit-date">Feb 3, 2026</div>
-            <div class="postit-flight">
-                <strong>Flight 1:</strong> UA514<br>
-                Cedar Rapids to Denver<br>
-                4:33 PM → 5:57 PM (Seat 30A)
-            </div>
-            <div class="postit-flight">
-                <strong>Flight 2:</strong> UA1865<br>
-                Denver to Seattle<br>
-                7:08 PM → 9:15 PM (Seat 35A)
-            </div>
-            <div class="postit-signature">We can sit together - Maki</div>
+            <div class="postit-date" id="postit-date"></div>
+            <div id="postit-flights"></div>
+            <div class="postit-signature" id="postit-signature"></div>
         </div>
 
         <!-- Content -->
         <div class="rsvp-body">
-            <!-- Pajama Party Q&A Section -->
-            <div class="faq-section">
-                <h2 class="faq-header">Pajama Party Q&A</h2>
-
-                <div class="faq-item">
-                    <div class="faq-question">Is this real?</div>
-                    <div class="faq-answer">Yes.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">You actually bought a plane ticket?</div>
-                    <div class="faq-answer">Yes, using flight credit leftover from Tony flaking on me. No new monies were harmed in the making of this reservation.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">What if that date doesn't work for me?</div>
-                    <div class="faq-answer">That's what the "I Need More Time..." button is for. Use it to pick any date through end of February, as long as it's at least 48 hours away.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">What if I'm not up for traveling alone?</div>
-                    <div class="faq-answer">Good news: I'm flying in the day before so I can go say sup grandma and fly back with you. All you have to do is meet me with whatever you want to bring.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">What about my stuff in Iowa?</div>
-                    <div class="faq-answer">We'll figure it out. Ship it, store it, set it on fire ceremonially. Whatever you need.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">Where would I stay?</div>
-                    <div class="faq-answer">With me, I'd hope, but I can help you get a place of your own if that would make you more comfortable.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">What if I'm scared?</div>
-                    <div class="faq-answer">Nothing good ever came from staying in your comfort zone. Also I'm scared too. We'll be scared together (in a blanket fort).</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">What about Cat?</div>
-                    <div class="faq-answer">I'm not going to pretend there's a perfect solution for this. I'll follow your lead but I'm also here to help you figure it out.</div>
-                </div>
-
-                <div class="faq-item">
-                    <div class="faq-question">What do you actually want from me?</div>
-                    <div class="faq-answer">You. Just you. We already covered this in the approximately 4,827,293 words I've written across 52 websites and pixel-art email threads in the past five months.</div>
-                </div>
+            <!-- Pajama Party Q&A Section (populated from config) -->
+            <div class="faq-section" id="faq-section">
+                <h2 class="faq-header" id="faq-header"></h2>
+                <!-- FAQ items rendered by JavaScript -->
             </div>
 
             <!-- RSVP Deadline -->
             <div class="rsvp-deadline">
-                <div class="rsvp-deadline-label">RSVP BY DEADLINE PHASE</div>
-                <div class="rsvp-deadline-date">January 22nd</div>
+                <div class="rsvp-deadline-label" id="deadline-label"></div>
+                <div class="rsvp-deadline-date" id="deadline-date"></div>
             </div>
 
-            <!-- RSVP Buttons -->
+            <!-- RSVP Buttons (text populated from config) -->
             <div class="rsvp-actions">
-                <button id="btn-yes" class="btn btn-yes">I'm Ready, Mr. Miyagi!</button>
-                <button id="btn-time" class="btn btn-time">I Need More Time...</button>
+                <button id="btn-yes" class="btn btn-yes"></button>
+                <button id="btn-time" class="btn btn-time"></button>
 
                 <!-- Date Picker (hidden by default) -->
                 <div id="date-picker" class="date-picker-section">
-                    <label for="preferred-date">When would work better?</label>
+                    <label for="preferred-date" id="date-picker-label"></label>
                     <input type="date" id="preferred-date">
-                    <button id="btn-submit-date" class="btn btn-submit-date">Send Preferred Date</button>
+                    <button id="btn-submit-date" class="btn btn-submit-date"></button>
                 </div>
             </div>
         </div>
@@ -477,9 +66,9 @@
 
     <!-- Confirmation Overlay -->
     <div id="confirmation" class="confirmation">
-        <img src="/assets/images/plane.png" alt="Airplane sketch" class="confirmation-image">
+        <img id="plane-image" src="/assets/images/plane.png" alt="" class="confirmation-image">
         <p id="confirmation-message"></p>
-        <button id="btn-back" class="btn-back">Go Back</button>
+        <button id="btn-back" class="btn-back"></button>
     </div>
 
     <!-- Analytics -->
@@ -488,8 +77,8 @@
     <!-- Main Script -->
     <script type="module">
         import { isFrank, loadDeviceConfigs } from '/js/conditional-iframe.js';
-
-        const SUPABASE_FUNCTION_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/notify-rsvp';
+        import { RSVP_DEFAULTS, RSVP_FUNCTION_URL } from '/js/supabase-config.js';
+        import { generateConfirmationMessage } from '/rsvp/rsvp-utils.js';
 
         // Elements
         const confirmation = document.getElementById('confirmation');
@@ -500,14 +89,67 @@
         const preferredDate = document.getElementById('preferred-date');
         const btnSubmitDate = document.getElementById('btn-submit-date');
 
+        // Render UI from config
+        function renderFromConfig() {
+            const s = RSVP_DEFAULTS.strings;
+            const p = RSVP_DEFAULTS.postit;
+
+            // 404 page
+            document.getElementById('page-404-heading').textContent = s.page404Heading;
+            document.getElementById('page-404-message').textContent = s.page404Message;
+
+            // Alt text for images
+            document.getElementById('card-image').alt = s.cardAlt;
+            document.getElementById('plane-image').alt = s.planeAlt;
+
+            // Post-it note content
+            document.getElementById('postit-date').textContent = p.date;
+            document.getElementById('postit-signature').textContent = p.signature;
+
+            // Render flights
+            const flightsContainer = document.getElementById('postit-flights');
+            p.flights.forEach((flight, i) => {
+                const div = document.createElement('div');
+                div.className = 'postit-flight';
+                div.innerHTML = `<strong>${p.flightLabel} ${i + 1}:</strong> ${flight.number}<br>${flight.route}<br>${flight.time} (Seat ${flight.seat})`;
+                flightsContainer.appendChild(div);
+            });
+
+            // FAQ header
+            document.getElementById('faq-header').textContent = RSVP_DEFAULTS.faqHeader;
+
+            // FAQ items
+            const faqSection = document.getElementById('faq-section');
+            RSVP_DEFAULTS.faq.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'faq-item';
+                div.innerHTML = `<div class="faq-question">${item.q}</div><div class="faq-answer">${item.a}</div>`;
+                faqSection.appendChild(div);
+            });
+
+            // Deadline
+            document.getElementById('deadline-label').textContent = s.deadlineLabel;
+            document.getElementById('deadline-date').textContent = RSVP_DEFAULTS.deadline;
+
+            // Date picker label
+            document.getElementById('date-picker-label').textContent = s.datePickerLabel;
+
+            // Button defaults
+            btnYes.textContent = s.btnYesDefault;
+            btnTime.textContent = s.btnTimeDefault;
+            btnSubmitDate.textContent = s.btnSubmitDefault;
+            document.getElementById('btn-back').textContent = s.btnBack;
+        }
+
         // Initialize
         async function init() {
+            renderFromConfig();
             await loadDeviceConfigs();
 
             if (isFrank()) {
                 document.body.classList.remove('show-404');
                 document.body.classList.add('show-rsvp');
-                document.title = "You're Invited!";
+                document.title = RSVP_DEFAULTS.strings.pageTitle;
                 // Create infinity favicon for Frank
                 let favicon = document.querySelector('link[rel="icon"]');
                 if (!favicon) {
@@ -519,6 +161,7 @@
             } else {
                 document.body.classList.add('show-404');
                 document.body.classList.remove('show-rsvp');
+                document.title = RSVP_DEFAULTS.strings.page404Title;
             }
         }
 
@@ -531,7 +174,7 @@
                 user_agent: navigator.userAgent
             };
 
-            const res = await fetch(SUPABASE_FUNCTION_URL, {
+            const res = await fetch(RSVP_FUNCTION_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -544,50 +187,7 @@
 
         // Show confirmation
         function showConfirmation(isYes, preferredDateStr = null) {
-            if (isYes) {
-                confirmationMessage.innerHTML = "You pressed the button. No take-backs.<br><br>(Okay fine, there are take-backs, but please don't.)<br><br>See you soon, love.";
-            } else {
-                // Original planned date is Feb 3rd
-                const originalDate = new Date('2026-02-03T00:00:00');
-                const selectedDate = new Date(preferredDateStr + 'T00:00:00');
-                const diffMs = selectedDate - originalDate;
-                const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
-                if (diffDays < 0) {
-                    // Selected date is BEFORE Feb 3rd - earlier arrival!
-                    const daysEarlier = Math.abs(diffDays);
-                    let earlierTime;
-                    if (daysEarlier === 1) {
-                        earlierTime = 'a day earlier';
-                    } else if (daysEarlier < 7) {
-                        earlierTime = `${daysEarlier} days earlier`;
-                    } else {
-                        earlierTime = 'even sooner';
-                    }
-                    confirmationMessage.innerHTML = `Wait, ${earlierTime}? You're not messing with me?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.`;
-                } else {
-                    // Selected date is Feb 3rd or later - countdown message
-                    let waitTime;
-                    if (diffDays === 0) {
-                        waitTime = 'a bit longer';
-                    } else if (diffDays === 1) {
-                        waitTime = 'one more day';
-                    } else if (diffDays < 7) {
-                        waitTime = `${diffDays} more days`;
-                    } else if (diffDays < 10) {
-                        waitTime = 'one more week';
-                    } else if (diffDays < 14) {
-                        waitTime = 'another week or so';
-                    } else if (diffDays < 18) {
-                        waitTime = 'two more weeks';
-                    } else if (diffDays < 24) {
-                        waitTime = 'three more weeks';
-                    } else {
-                        waitTime = 'a few more weeks';
-                    }
-                    confirmationMessage.innerHTML = `I've waited 5 months—what's ${waitTime}?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.`;
-                }
-            }
+            confirmationMessage.innerHTML = generateConfirmationMessage(isYes, preferredDateStr);
             confirmation.classList.add('visible');
         }
 
@@ -596,9 +196,9 @@
             confirmation.classList.remove('visible');
             // Reset button states
             btnYes.classList.remove('loading');
-            btnYes.textContent = "I'm Ready, Mr. Miyagi!";
+            btnYes.textContent = RSVP_DEFAULTS.strings.btnYesDefault;
             btnSubmitDate.classList.remove('loading');
-            btnSubmitDate.textContent = 'Send Preferred Date';
+            btnSubmitDate.textContent = RSVP_DEFAULTS.strings.btnSubmitDefault;
         });
 
         // Event handlers
@@ -607,7 +207,7 @@
                 window.trackCustomEvent('rsvp_button_click', { button: 'yes' });
             }
             btnYes.classList.add('loading');
-            btnYes.textContent = 'Sending...';
+            btnYes.textContent = RSVP_DEFAULTS.strings.btnYesLoading;
             try {
                 await submitRSVP('yes');
                 if (window.trackCustomEvent) {
@@ -618,7 +218,7 @@
                 if (window.trackCustomEvent) {
                     window.trackCustomEvent('rsvp_error', { response: 'yes', error: error.message });
                 }
-                btnYes.textContent = 'Error - Try Again';
+                btnYes.textContent = RSVP_DEFAULTS.strings.btnYesError;
                 btnYes.classList.remove('loading');
             }
         });
@@ -630,8 +230,8 @@
             }
             datePicker.classList.toggle('visible');
             btnTime.textContent = datePicker.classList.contains('visible')
-                ? 'Never mind'
-                : 'I Need More Time...';
+                ? RSVP_DEFAULTS.strings.btnTimeCancel
+                : RSVP_DEFAULTS.strings.btnTimeDefault;
         });
 
         btnSubmitDate.addEventListener('click', async () => {
@@ -644,7 +244,7 @@
                 window.trackCustomEvent('rsvp_button_click', { button: 'submit_date', preferred_date: dateValue });
             }
             btnSubmitDate.classList.add('loading');
-            btnSubmitDate.textContent = 'Sending...';
+            btnSubmitDate.textContent = RSVP_DEFAULTS.strings.btnSubmitLoading;
             try {
                 await submitRSVP('need_time', dateValue);
                 if (window.trackCustomEvent) {
@@ -655,21 +255,18 @@
                 if (window.trackCustomEvent) {
                     window.trackCustomEvent('rsvp_error', { response: 'need_time', error: error.message });
                 }
-                btnSubmitDate.textContent = 'Error - Try Again';
+                btnSubmitDate.textContent = RSVP_DEFAULTS.strings.btnSubmitError;
                 btnSubmitDate.classList.remove('loading');
             }
         });
 
-        // Set date picker range dynamically
-        // Min: 2 days from now (48-hour notice)
-        // Max: End of February 2026
-        // Default: Feb 3rd (ticket date)
+        // Set date picker range dynamically from RSVP_DEFAULTS config
         function initDatePicker() {
             const today = new Date();
             const minDate = new Date(today);
-            minDate.setDate(minDate.getDate() + 2); // 48-hour minimum notice
+            minDate.setDate(minDate.getDate() + RSVP_DEFAULTS.minNoticeDays);
 
-            const maxDate = new Date('2026-02-28');
+            const maxDate = new Date(RSVP_DEFAULTS.maxDate);
 
             // Format dates as YYYY-MM-DD for input
             const formatDate = (d) => d.toISOString().split('T')[0];
@@ -677,8 +274,8 @@
             preferredDate.min = formatDate(minDate);
             preferredDate.max = formatDate(maxDate);
 
-            // Default to Feb 3rd (ticket date)
-            preferredDate.value = '2026-02-03';
+            // Default to event date (ticket date)
+            preferredDate.value = RSVP_DEFAULTS.eventDate;
         }
         initDatePicker();
 

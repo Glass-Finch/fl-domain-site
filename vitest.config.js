@@ -9,7 +9,7 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             reporter: ['text', 'html'],
-            include: ['js/**/*.js', 'stats/js/**/*.js', 'shared/**/*.js'],
+            include: ['js/**/*.js', 'stats/js/**/*.js', 'shared/**/*.js', 'rsvp/**/*.js'],
             exclude: ['node_modules/**', 'tests/**', '**/*.config.js']
         }
     }

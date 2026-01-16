@@ -110,6 +110,11 @@ export const RSVP_NOTIFICATION = {
     FROM_EMAIL: 'frank@summersavefile.com',
     FROM_NAME: 'RSVP Bot',
     RECIPIENT: 'makijurowski@gmail.com',
+    // Raw date values (ISO format)
     DEADLINE: '2026-01-22',
-    EVENT_DATE: '2026-02-03'
+    EVENT_DATE: '2026-02-03',
+    // Display strings for email templates
+    DISPLAY_DATE: 'February 3rd, 2026',
+    DISPLAY_DEADLINE: 'January 22nd',
+    DISPLAY_LOCATION: 'Vashon, WA'
 } as const

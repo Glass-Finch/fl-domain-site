@@ -6,7 +6,6 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { escapeHtml } from '../_shared/email-utils.ts'
 import { RSVP_NOTIFICATION, TEST_EMAIL } from '../_shared/constants.ts'
 import { handleHealthCheck } from '../_shared/health-utils.ts'
 
@@ -140,9 +139,9 @@ serve(async (req) => {
               <div style="background-color:#b8d9d6;border-radius:8px;padding:20px;">
                 <p style="margin:0 0 8px;color:#4a9690;font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:600;">Event Details</p>
                 <p style="margin:0;color:#2d4a48;font-size:15px;line-height:1.6;">
-                  <strong>Date:</strong> February 3rd, 2026<br>
-                  <strong>Location:</strong> Vashon, WA<br>
-                  <strong>RSVP Deadline:</strong> January 22nd
+                  <strong>Date:</strong> ${RSVP_NOTIFICATION.DISPLAY_DATE}<br>
+                  <strong>Location:</strong> ${RSVP_NOTIFICATION.DISPLAY_LOCATION}<br>
+                  <strong>RSVP Deadline:</strong> ${RSVP_NOTIFICATION.DISPLAY_DEADLINE}
                 </p>
               </div>
             </td>

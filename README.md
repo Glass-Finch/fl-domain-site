@@ -170,8 +170,10 @@ fl-domain-site/
 │   ├── colors.js           # Color utilities
 │   └── table-styles.js     # Table styling utilities
 │
-├── rsvp/                   # Private RSVP page (see rsvp/README.md)
-│   └── index.html          # Frank-only invitation page
+├── rsvp/                   # Private RSVP page (Frank only, 404 for others)
+│   ├── index.html          # Invitation page with device detection
+│   ├── rsvp-utils.js       # Date calculation utilities
+│   └── rsvp.css            # Page styles
 │
 ├── updates/                # Blog system (see updates/README.md)
 │   ├── index.html          # Blog listing
@@ -207,6 +209,8 @@ fl-domain-site/
 │   │   ├── newsletter-webhook/       # SendGrid click/bounce tracking
 │   │   ├── notify-comment/           # Email notifications (webhook)
 │   │   ├── notify-portfolio-contact/ # Portfolio contact emails (webhook)
+│   │   ├── notify-rsvp/              # RSVP email notifications (API call)
+│   │   ├── reply-portfolio-contact/  # Reply to portfolio contacts
 │   │   ├── preview-newsletter-content/   # HTML processing for email
 │   │   ├── process-notification-batches/ # Batch notification emails
 │   │   ├── revise-seahawks-post/     # Pipeline controls (Writer/Editor/QA)
@@ -220,6 +224,7 @@ fl-domain-site/
 ├── tests/                  # Test suite
 │   ├── setup.js            # Test configuration
 │   ├── integration/        # Integration tests (real API calls)
+│   ├── rsvp/               # RSVP page tests (device detection)
 │   ├── stats/              # Dashboard tests
 │   └── updates/            # Blog tests
 │

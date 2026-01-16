@@ -258,6 +258,97 @@ export const DEVICE_DEFAULTS = {
     default_url: 'https://franklisk.shubadub.com'
 };
 
+// RSVP function URL (centralized to avoid duplication)
+export const RSVP_FUNCTION_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/notify-rsvp';
+
+// RSVP page defaults (slumber party invitation)
+export const RSVP_DEFAULTS = {
+    // Dates
+    eventDate: '2026-02-03',      // Original planned date (ticket date)
+    maxDate: '2026-02-28',        // Last selectable date
+    minNoticeDays: 2,             // Minimum days notice required (48 hours)
+    deadline: 'January 22nd',     // RSVP deadline display text
+    faqHeader: 'Pajama Party Q&A',
+
+    // UI strings
+    strings: {
+        // Page
+        pageTitle: "You're Invited!",
+        page404Title: 'Page Not Found',
+        page404Heading: 'Not Found',
+        page404Message: 'The requested URL was not found on this server.',
+        // Buttons
+        btnYesDefault: "I'm Ready, Mr. Miyagi!",
+        btnYesLoading: 'Sending...',
+        btnYesError: 'Error - Try Again',
+        btnTimeDefault: 'I Need More Time...',
+        btnTimeCancel: 'Never mind',
+        btnSubmitDefault: 'Send Preferred Date',
+        btnSubmitLoading: 'Sending...',
+        btnSubmitError: 'Error - Try Again',
+        btnBack: 'Go Back',
+        // Labels
+        deadlineLabel: 'RSVP BY DEADLINE PHASE',
+        datePickerLabel: 'When would work better?',
+        // Alt text
+        cardAlt: 'Vashon Island Pajama Party',
+        planeAlt: 'Airplane sketch'
+    },
+
+    // Post-it note content
+    postit: {
+        date: 'Feb 3, 2026',
+        flightLabel: 'Flight',
+        flights: [
+            {
+                number: 'UA514',
+                route: 'Cedar Rapids to Denver',
+                time: '4:33 PM → 5:57 PM',
+                seat: '30A'
+            },
+            {
+                number: 'UA1865',
+                route: 'Denver to Seattle',
+                time: '7:08 PM → 9:15 PM',
+                seat: '35A'
+            }
+        ],
+        signature: 'We can sit together -Maki'
+    },
+
+    // Confirmation messages
+    messages: {
+        yesResponse: "You pressed the button. No take-backs.<br><br>(Okay fine, there are take-backs, but please don't.)<br><br>See you soon, love.",
+        earlierTemplate: "Wait, {time}? You're not messing with me?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.",
+        laterTemplate: "I've waited 5 months—what's {time}?<br><br>I'll be in touch with logistics.<br><br>See you soon, love.",
+        // Wait time labels
+        aDayEarlier: 'a day earlier',
+        daysEarlier: '{n} days earlier',
+        evenSooner: 'even sooner',
+        aBitLonger: 'a bit longer',
+        oneMoreDay: 'one more day',
+        moreDays: '{n} more days',
+        oneMoreWeek: 'one more week',
+        anotherWeekOrSo: 'another week or so',
+        twoMoreWeeks: 'two more weeks',
+        threeMoreWeeks: 'three more weeks',
+        aFewMoreWeeks: 'a few more weeks'
+    },
+
+    // FAQ content
+    faq: [
+        { q: 'Is this real?', a: 'Yes.' },
+        { q: 'You actually bought a plane ticket?', a: 'Yes, using flight credit leftover from Tony flaking on me. No new monies were harmed in the making of this reservation.' },
+        { q: "What if that date doesn't work for me?", a: 'That\'s what the "I Need More Time..." button is for. Use it to pick any date through end of February, as long as it\'s at least 48 hours away.' },
+        { q: "What if I'm not up for traveling alone?", a: "Good news: I'm flying in the day before so I can go say sup grandma and fly back with you. All you have to do is meet me with whatever you want to bring." },
+        { q: 'What about my stuff in Iowa?', a: "We'll figure it out. Ship it, store it, set it on fire ceremonially. Whatever you need." },
+        { q: 'Where would I stay?', a: "With me, I'd hope, but I can help you get a place of your own if that would make you more comfortable." },
+        { q: "What if I'm scared?", a: "Nothing good ever came from staying in your comfort zone. Also I'm scared too. We'll be scared together (in a blanket fort)." },
+        { q: 'What about Cat?', a: "I'm not going to pretend there's a perfect solution for this. I'll follow your lead but I'm also here to help you figure it out." },
+        { q: 'What do you actually want from me?', a: "You. Just you. We already covered this in the approximately 4,827,293 words I've written across 52 websites and pixel-art email threads in the past five months." }
+    ]
+};
+
 // Also attach to the instance for consistency
 supabaseConfig.dashboard = DASHBOARD_CONFIG;
 supabaseConfig.sportsBlogDefaults = SPORTS_BLOG_DEFAULTS;

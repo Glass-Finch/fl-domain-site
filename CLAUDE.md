@@ -526,6 +526,7 @@ The build script:
 - Async/await over `.then()` chains
 - Descriptive names: `getConditionalIframeUrl()` not `getUrl()`
 - **No hardcoded user-facing strings** - Use constants files
+- **UTC for date math** - Use `new Date('2026-02-03T00:00:00Z')` not `T00:00:00` to avoid timezone drift
 
 **File Organization:**
 - One module per file, exports related functionality
@@ -593,5 +594,7 @@ deno test --allow-all supabase/functions/tests/   # Run tests
 - Destructive tests: use `{ ignore: true }`
 
 **External APIs:** Supabase/WordPress = real calls. Resend/SendGrid/Gemini/Tavily = stub fetch.
+
+**No Silent Skips:** Tests must not silently pass when dependencies aren't configured. If a test requires an external service (Resend, etc.), make that dependency **required** and fail loudly if missing. Never use `if (!API_KEY) return` patterns that let tests pass without validating anything.
 
 **Functions Needing Deno Tests:** `batch-qa-posts`, `generate-newsletter-summary`, `generate-seahawks-post`, `revise-seahawks-post`, `sync-wordpress-comments`, `sync-wordpress-posts`
