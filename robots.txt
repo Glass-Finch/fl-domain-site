@@ -11,6 +11,9 @@ Crawl-delay: 1
 Disallow: /config.js
 Disallow: /seo-config.js
 
+# Private RSVP page - do not index
+Disallow: /rsvp/
+
 # Allow indexing of main content
 Allow: /styles.css
 Allow: /sitemap.xml
