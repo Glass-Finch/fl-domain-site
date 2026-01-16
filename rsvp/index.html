@@ -6,9 +6,6 @@
     <title>Page Not Found</title>
     <meta name="robots" content="noindex, nofollow">
 
-    <!-- Favicon: Infinity symbol -->
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>∞</text></svg>">
-
     <!-- Fonts: Nunito for warm readability, Caveat for handwritten notes -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -511,10 +508,14 @@
                 document.body.classList.remove('show-404');
                 document.body.classList.add('show-rsvp');
                 document.title = "You're Invited!";
-                const favicon = document.querySelector('link[rel="icon"]');
-                if (favicon) {
-                    favicon.href = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎴</text></svg>";
+                // Create infinity favicon for Frank
+                let favicon = document.querySelector('link[rel="icon"]');
+                if (!favicon) {
+                    favicon = document.createElement('link');
+                    favicon.rel = 'icon';
+                    document.head.appendChild(favicon);
                 }
+                favicon.href = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>∞</text></svg>";
             } else {
                 document.body.classList.add('show-404');
                 document.body.classList.remove('show-rsvp');
