@@ -151,6 +151,11 @@ export const PORTFOLIO_CONFIG = {
                 "name": "Art"
             },
             {
+                "url": "https://open.spotify.com/user/1242084433?si=af659de3aa4c4754",
+                "icon": "spotify",
+                "name": "Spotify"
+            },
+            {
                 "url": "https://www.instagram.com/l9negative1",
                 "icon": "instagram",
                 "name": "Instagram"
