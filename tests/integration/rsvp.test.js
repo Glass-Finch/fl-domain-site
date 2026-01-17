@@ -4,11 +4,13 @@
  * Per GH #399 - Integration tests for RSVP feature:
  * - Full flow: submit RSVP → record in database
  * - Verify data integrity
+ * - Config fetch from app_settings
  *
  * Runs against real Supabase instance (not mocked)
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { supabase, env } from './setup.js';
+import { RSVP_DEFAULTS } from '../../js/supabase-config.js';
 
 const FUNCTION_URL = `${env.SUPABASE_URL}/functions/v1/notify-rsvp`;
 
@@ -45,30 +47,19 @@ async function submitRSVP(payload) {
     };
 }
 
-/**
- * Check if email sending should be skipped (Resend not configured)
- */
-function shouldSkipEmailTest(body) {
-    if (body.error?.includes('RESEND_API_KEY') || body.error?.includes('not configured')) {
-        console.log('SKIP: Resend not configured -', body.error);
-        return true;
-    }
-    if (body.error?.includes('rate_limit')) {
-        console.log('SKIP: Resend rate limited');
-        return true;
-    }
-    if (body.error?.includes('only send testing emails') || body.error?.includes('verify a domain')) {
-        console.log('SKIP: Resend in test mode');
-        return true;
-    }
-    return false;
-}
-
 describe('RSVP Integration', () => {
     beforeAll(() => {
         // Verify we have the required environment variables
         if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
             throw new Error('Missing required environment variables for integration tests');
+        }
+        // RSVP tests require Resend - edge function throws before DB insert if not configured
+        // Per CLAUDE.md: "No Silent Skips" - tests must fail loudly if dependencies missing
+        if (!process.env.RESEND_API_KEY) {
+            throw new Error(
+                'RESEND_API_KEY required for RSVP integration tests. ' +
+                'The notify-rsvp edge function requires Resend to be configured.'
+            );
         }
     });
 
@@ -96,10 +87,6 @@ describe('RSVP Integration', () => {
                 response: 'yes',
                 device_fingerprint: fingerprint
             });
-
-            if (shouldSkipEmailTest(body)) {
-                return;
-            }
 
             expect(response.ok).toBe(true);
             expect(body.success).toBe(true);
@@ -131,10 +118,6 @@ describe('RSVP Integration', () => {
                 preferred_date: preferredDate,
                 device_fingerprint: fingerprint
             });
-
-            if (shouldSkipEmailTest(body)) {
-                return;
-            }
 
             expect(response.ok).toBe(true);
             expect(body.success).toBe(true);
@@ -168,20 +151,12 @@ describe('RSVP Integration', () => {
                 device_fingerprint: fingerprint1
             });
 
-            if (shouldSkipEmailTest(body1)) {
-                return;
-            }
-
             // Submit second response
             const { body: body2 } = await submitRSVP({
                 response: 'need_time',
                 preferred_date: '2026-02-20',
                 device_fingerprint: fingerprint2
             });
-
-            if (shouldSkipEmailTest(body2)) {
-                return;
-            }
 
             // Wait for DB commits
             await new Promise(r => setTimeout(r, 300));
@@ -217,10 +192,6 @@ describe('RSVP Integration', () => {
                 // preferred_date is optional
                 device_fingerprint: fingerprint
             });
-
-            if (shouldSkipEmailTest(body)) {
-                return;
-            }
 
             expect(response.ok).toBe(true);
             expect(body.success).toBe(true);
@@ -267,6 +238,86 @@ describe('RSVP Integration', () => {
 
             expect(response.ok).toBe(false);
             expect(body.error).toBeDefined();
+        });
+    });
+
+    describe('rsvp_config in app_settings', () => {
+        it('rsvp_config exists in Supabase', async () => {
+            const { data, error } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'rsvp_config')
+                .single();
+
+            expect(error).toBeNull();
+            expect(data).toBeDefined();
+            expect(data.setting_value).toBeDefined();
+        });
+
+        it('rsvp_config has required fields', async () => {
+            const { data } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'rsvp_config')
+                .single();
+
+            const config = data.setting_value;
+
+            // Check top-level required fields
+            expect(config.eventDate).toBeDefined();
+            expect(config.maxDate).toBeDefined();
+            expect(config.minNoticeDays).toBeDefined();
+            expect(config.deadline).toBeDefined();
+            expect(config.faqHeader).toBeDefined();
+
+            // Check nested objects
+            expect(config.strings).toBeDefined();
+            expect(config.strings.pageTitle).toBeDefined();
+            expect(config.strings.btnYesDefault).toBeDefined();
+
+            expect(config.postit).toBeDefined();
+            expect(config.postit.flights).toBeInstanceOf(Array);
+            expect(config.postit.flights.length).toBeGreaterThan(0);
+
+            expect(config.messages).toBeDefined();
+            expect(config.messages.yesResponse).toBeDefined();
+            expect(config.messages.earlierTemplate).toBeDefined();
+            expect(config.messages.laterTemplate).toBeDefined();
+
+            expect(config.faq).toBeInstanceOf(Array);
+            expect(config.faq.length).toBeGreaterThan(0);
+        });
+
+        it('rsvp_config eventDate matches hardcoded RSVP_DEFAULTS', async () => {
+            const { data } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'rsvp_config')
+                .single();
+
+            // Critical field - event date should always match
+            expect(data.setting_value.eventDate).toBe(RSVP_DEFAULTS.eventDate);
+        });
+
+        it('rsvp_config can be fetched with anon key (RLS allows read)', async () => {
+            // This simulates what the frontend does - using the anon key
+            // SUPABASE_ANON_KEY is now required in setup.js (per "No Silent Skips" policy)
+            const response = await fetch(
+                `${env.SUPABASE_URL}/rest/v1/app_settings?setting_key=eq.rsvp_config&select=setting_value`,
+                {
+                    headers: {
+                        'apikey': env.SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${env.SUPABASE_ANON_KEY}`
+                    }
+                }
+            );
+
+            expect(response.ok).toBe(true);
+
+            const data = await response.json();
+            expect(data).toBeInstanceOf(Array);
+            expect(data.length).toBe(1);
+            expect(data[0].setting_value).toBeDefined();
         });
     });
 });

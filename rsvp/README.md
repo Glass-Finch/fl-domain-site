@@ -72,10 +72,39 @@ CREATE TABLE rsvp_responses (
 - **Date picker**: Dark gray (`#4a4a4a`) with light button
 - **Buttons**: Teal primary, outlined secondary
 
+## Configuration
+
+RSVP content is stored in Supabase `app_settings` table with key `rsvp_config`:
+
+```javascript
+// Config includes:
+{
+    eventDate: '2026-02-03',     // Original ticket date
+    maxDate: '2026-02-28',       // Last selectable date
+    minNoticeDays: 2,            // 48hr minimum notice
+    deadline: 'January 22nd',   // Display text
+    faqHeader: 'Pajama Party Q&A',
+    strings: { ... },           // UI strings (buttons, labels)
+    postit: { ... },            // Flight details
+    messages: { ... },          // Confirmation messages
+    faq: [ ... ]                // Q&A content
+}
+```
+
+**To update config:**
+1. Edit `rsvp_config` in Supabase `app_settings` table
+2. Run `npm run build` (generates `/rsvp-config.js`)
+3. Commit the regenerated file
+
+The page loads instantly with defaults, then fetches fresh config from Supabase in the background.
+
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `rsvp/index.html` | Main RSVP page (HTML, CSS, JS inline) |
+| `/rsvp/index.html` | Main RSVP page with async config loading |
+| `/rsvp/rsvp-utils.js` | Pure utility functions (accept config parameter) |
+| `/rsvp/rsvp.css` | Page styles |
+| `/rsvp-config.js` | ⚠️ AUTO-GENERATED from Supabase `rsvp_config` |
 | `supabase/functions/notify-rsvp/index.ts` | Email notification function |
 | `supabase/migrations/*_rsvp_responses.sql` | Database migration |
