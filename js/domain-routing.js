@@ -28,8 +28,10 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
         return deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
     }
 
-    // catmoodyisabusive.com → handled by conditional-iframe.js (device-specific routing)
-    // No redirect here - let the page load and conditional-iframe.js handles it
+    // catmoodyisabusive.com → /blog/ (handled by conditional-iframe.js)
+    if (hostname.includes('catmoodyisabusive.com')) {
+        return deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
+    }
 
     // notfranklisk.com → /not-frank.html
     if (hostname.includes('notfranklisk.com')) {

@@ -100,12 +100,13 @@ describe('extractDomainRoutes', () => {
         const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
         const routes = extractDomainRoutes(routingContent);
 
-        // cat_redirect_domain no longer has a domain redirect - handled by conditional-iframe.js
-        expect(routes).toHaveLength(4);
+        // cat_redirect_domain now redirects to /blog/ where conditional-iframe.js handles device routing
+        expect(routes).toHaveLength(5);
         expect(routes[0]).toEqual({ domain: SEAHAWKS, basePath: '/updates/' });
-        expect(routes[1]).toEqual({ domain: 'notfranklisk.com', basePath: '/not-frank.html' });
-        expect(routes[2]).toEqual({ domain: SUMMER_SAVE, basePath: '/blog/' });
-        expect(routes[3]).toEqual({ domain: `rsvp.${FRANK_PRIMARY}`, basePath: '/rsvp/' });
+        expect(routes[1]).toEqual({ domain: CAT_REDIRECT, basePath: '/blog/' });
+        expect(routes[2]).toEqual({ domain: 'notfranklisk.com', basePath: '/not-frank.html' });
+        expect(routes[3]).toEqual({ domain: SUMMER_SAVE, basePath: '/blog/' });
+        expect(routes[4]).toEqual({ domain: `rsvp.${FRANK_PRIMARY}`, basePath: '/rsvp/' });
     });
 
     test('returns empty array for content with no routes', () => {
@@ -156,9 +157,9 @@ describe('generateDomainRoutingScript', () => {
         const script = generateDomainRoutingScript(routingContent);
 
         // These should come from the parsed source file
-        // cat_redirect_domain no longer has a domain redirect - handled by conditional-iframe.js
         expect(script).toContain(`hostname.includes('${SEAHAWKS}')`);
         expect(script).toContain('/updates/');
+        expect(script).toContain(`hostname.includes('${CAT_REDIRECT}')`);
         expect(script).toContain(`hostname.includes('${SUMMER_SAVE}')`);
         expect(script).toContain('/blog/');
     });
