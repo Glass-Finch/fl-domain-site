@@ -4,10 +4,14 @@
  * Tests the confirmation message generation based on:
  * - "Yes" response (immediate confirmation)
  * - "Need time" response with preferred date (relative to Feb 3rd original date)
+ *
+ * Functions now accept config as optional parameter:
+ * - When called without config, uses RSVP_DEFAULTS
+ * - Tests can pass custom config to verify different scenarios
  */
 
 import { describe, it, expect } from 'vitest';
-import { calculateWaitTime, generateConfirmationMessage, ORIGINAL_DATE } from '../../rsvp/rsvp-utils.js';
+import { calculateWaitTime, generateConfirmationMessage, getEventDate, RSVP_DEFAULTS } from '../../rsvp/rsvp-utils.js';
 
 describe('RSVP Confirmation Messages', () => {
 
@@ -195,10 +199,44 @@ describe('RSVP Confirmation Messages', () => {
         });
     });
 
-    describe('ORIGINAL_DATE constant', () => {
+    describe('getEventDate', () => {
 
-        it('is Feb 3rd, 2026', () => {
-            expect(ORIGINAL_DATE).toBe('2026-02-03');
+        it('returns Feb 3rd, 2026 from default config', () => {
+            expect(getEventDate()).toBe('2026-02-03');
+        });
+
+        it('returns event date from custom config', () => {
+            const customConfig = { eventDate: '2026-03-15' };
+            expect(getEventDate(customConfig)).toBe('2026-03-15');
+        });
+    });
+
+    describe('custom config support', () => {
+
+        it('calculateWaitTime uses custom event date', () => {
+            // Custom config with event date of March 15
+            const customConfig = {
+                eventDate: '2026-03-15',
+                messages: RSVP_DEFAULTS.messages
+            };
+
+            // March 14 is 1 day earlier than March 15
+            const result = calculateWaitTime('2026-03-14', customConfig);
+            expect(result.isEarlier).toBe(true);
+            expect(result.message).toBe('a day earlier');
+        });
+
+        it('generateConfirmationMessage uses custom messages', () => {
+            const customConfig = {
+                eventDate: '2026-02-03',
+                messages: {
+                    ...RSVP_DEFAULTS.messages,
+                    yesResponse: 'Custom yes response!'
+                }
+            };
+
+            const message = generateConfirmationMessage(true, null, customConfig);
+            expect(message).toBe('Custom yes response!');
         });
     });
 });

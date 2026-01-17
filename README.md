@@ -124,9 +124,11 @@ Edge functions for syncing content from external WordPress sites:
 fl-domain-site/
 ├── index.html              # Portfolio homepage
 ├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
-├── portfolio-config.js     # Centralized portfolio config strings
+├── portfolio-config.js     # ⚠️ AUTO-GENERATED from Supabase portfolio_config
+├── rsvp-config.js          # ⚠️ AUTO-GENERATED from Supabase rsvp_config
+├── device-config.js        # ⚠️ AUTO-GENERATED from Supabase iframe_urls
 ├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
-├── build.js                # Build script - generates index.html from config
+├── build.js                # Build script - generates config files from Supabase
 ├── index.template.html     # HTML template with placeholders for SEO/routing
 ├── favicon.ico             # FL tag logo favicon
 ├── cat-terms.html          # Static page (served at /cat-terms)
