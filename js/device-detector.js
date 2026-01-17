@@ -20,9 +20,10 @@ export class DeviceDetector {
             };
             this.iosVersion = override.iosVersion;
             this.screenResolution = override.screen;
+            this.browserOverride = override.browser || null; // Use browser from override if provided
             this.fingerprint = this.generateFingerprint();
             this.isOverridden = true;
-            console.log('🔧 Using device override:', { iosVersion: this.iosVersion, screen: this.screenResolution });
+            console.log('🔧 Using device override:', { iosVersion: this.iosVersion, screen: this.screenResolution, browser: this.browserOverride });
         } else {
             // Use actual device characteristics
             this.userAgent = navigator.userAgent;
@@ -32,6 +33,7 @@ export class DeviceDetector {
             };
             this.iosVersion = this.parseIOSVersion();
             this.screenResolution = `${this.screen.width}x${this.screen.height}`;
+            this.browserOverride = null; // No override - will parse from userAgent
             this.fingerprint = this.generateFingerprint();
             this.isOverridden = false;
         }
@@ -98,9 +100,14 @@ export class DeviceDetector {
 
     /**
      * Get browser name for device matching
+     * Uses override browser if set, otherwise parses from userAgent
      * @returns {string} 'chrome', 'safari', or 'other'
      */
     getBrowser() {
+        // Use browser from override if available
+        if (this.browserOverride) {
+            return this.browserOverride;
+        }
         if (this.isChrome()) {
             return 'chrome';
         }

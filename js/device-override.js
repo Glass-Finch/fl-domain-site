@@ -31,9 +31,9 @@ export class DeviceOverride {
             }
 
             const presets = {
-                'frank': { iosVersion: '18_3_2', screen: '375x667' },
-                'cat': { iosVersion: '18_7_1', screen: '414x896' },
-                'cat-instagram': { iosVersion: '18_7_1', screen: '828x1792' }
+                'frank': { iosVersion: '18_3_2', screen: '375x667', browser: 'chrome' },
+                'cat': { iosVersion: '18_7_1', screen: '414x896', browser: 'safari' },
+                'cat-instagram': { iosVersion: '18_7_1', screen: '828x1792', browser: 'safari' }
             };
 
             if (presets[devicePreset]) {

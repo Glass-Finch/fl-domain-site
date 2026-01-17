@@ -207,10 +207,12 @@ describe('RSVP Device Detection', () => {
             vi.resetModules();
 
             // Mock the override to simulate ?device=frank
+            // Overrides now include browser for correct device matching
             const overrideModule = await import('../../js/device-override.js');
             overrideModule.deviceOverride.getOverride = vi.fn(() => ({
                 iosVersion: '18_3_2',
-                screen: '375x667'
+                screen: '375x667',
+                browser: 'chrome'
             }));
 
             const module = await import('../../js/conditional-iframe.js');
@@ -227,10 +229,12 @@ describe('RSVP Device Detection', () => {
             vi.resetModules();
 
             // Mock the override to simulate ?device=cat
+            // Overrides now include browser for correct device matching
             const overrideModule = await import('../../js/device-override.js');
             overrideModule.deviceOverride.getOverride = vi.fn(() => ({
                 iosVersion: '18_7_1',
-                screen: '414x896'
+                screen: '414x896',
+                browser: 'safari'
             }));
 
             const module = await import('../../js/conditional-iframe.js');

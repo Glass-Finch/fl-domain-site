@@ -1,6 +1,7 @@
 // Test Setup File
 // Mocks for Supabase, navigator, and screen
 import { vi } from 'vitest';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Mock Supabase client
 export const mockSupabase = {
@@ -51,7 +52,7 @@ export function mockScreen(width, height) {
 }
 
 // Mock window.location
-export function mockLocation(hostname = 'franklisk.com', pathname = '/', search = '') {
+export function mockLocation(hostname = DOMAIN_ROUTING_CONFIG.frank_primary_domain, pathname = '/', search = '') {
     Object.defineProperty(global, 'location', {
         value: {
             hostname: hostname,
