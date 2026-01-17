@@ -5,6 +5,9 @@
  * No mocks needed - this is pure JavaScript logic.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
 
 describe('DeviceOverride', () => {
     let DeviceOverride;
@@ -15,8 +18,8 @@ describe('DeviceOverride', () => {
             value: {
                 location: {
                     search: search,
-                    href: `https://franklisk.com/${search}`,
-                    origin: 'https://franklisk.com'
+                    href: `https://${FRANK_PRIMARY}/${search}`,
+                    origin: `https://${FRANK_PRIMARY}`
                 }
             },
             writable: true,
@@ -41,7 +44,8 @@ describe('DeviceOverride', () => {
 
             expect(override.getOverride()).toEqual({
                 iosVersion: '18_3_2',
-                screen: '375x667'
+                screen: '375x667',
+                browser: 'chrome'
             });
         });
 

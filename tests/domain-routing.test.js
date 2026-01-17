@@ -2,104 +2,113 @@
  * Domain Routing Tests
  *
  * Tests the domain routing logic used in index.html to redirect
- * visitors from fucktheseahawks.com and catmoodyisabusive.com.
+ * visitors based on domain. Uses DOMAIN_ROUTING_CONFIG as source of truth.
  */
 
 import { describe, it, expect } from 'vitest'
 import { getDomainRedirect } from '../js/domain-routing.js'
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js'
+
+// Shorthand for readability
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.cat_redirect_domain
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain
+const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.summer_save_file_domain
 
 describe('Domain Routing', () => {
 
-    describe('fucktheseahawks.com', () => {
+    describe('seahawks_domain', () => {
 
         it('redirects homepage to /updates/', () => {
-            const result = getDomainRedirect('fucktheseahawks.com', '/', null)
+            const result = getDomainRedirect(SEAHAWKS, '/', null)
             expect(result).toBe('/updates/')
         })
 
         it('redirects www subdomain homepage to /updates/', () => {
-            const result = getDomainRedirect('www.fucktheseahawks.com', '/', null)
+            const result = getDomainRedirect(`www.${SEAHAWKS}`, '/', null)
             expect(result).toBe('/updates/')
         })
 
         it('preserves device param on redirect', () => {
-            const result = getDomainRedirect('fucktheseahawks.com', '/', 'frank')
+            const result = getDomainRedirect(SEAHAWKS, '/', 'frank')
             expect(result).toBe('/updates/?device=frank')
         })
 
         it('does not redirect /updates/ path', () => {
-            const result = getDomainRedirect('fucktheseahawks.com', '/updates/', null)
+            const result = getDomainRedirect(SEAHAWKS, '/updates/', null)
             expect(result).toBeNull()
         })
 
         it('does not redirect /stats/ path', () => {
-            const result = getDomainRedirect('fucktheseahawks.com', '/stats/', null)
+            const result = getDomainRedirect(SEAHAWKS, '/stats/', null)
             expect(result).toBeNull()
         })
 
         it('handles uppercase hostname', () => {
-            const result = getDomainRedirect('FUCKTHESEAHAWKS.COM', '/', null)
+            const result = getDomainRedirect(SEAHAWKS.toUpperCase(), '/', null)
             expect(result).toBe('/updates/')
         })
     })
 
-    describe('catmoodyisabusive.com', () => {
+    describe('cat_redirect_domain (no redirect - handled by conditional-iframe.js)', () => {
+        // cat_redirect_domain routing is handled by conditional-iframe.js
+        // which does device-specific routing (Cat sees iframe, others redirect to frank_primary_domain)
 
-        it('redirects homepage to /blog/', () => {
-            const result = getDomainRedirect('catmoodyisabusive.com', '/', null)
-            expect(result).toBe('/blog/')
-        })
-
-        it('redirects www subdomain homepage to /blog/', () => {
-            const result = getDomainRedirect('www.catmoodyisabusive.com', '/', null)
-            expect(result).toBe('/blog/')
-        })
-
-        it('preserves device param on redirect', () => {
-            const result = getDomainRedirect('catmoodyisabusive.com', '/', 'frank')
-            expect(result).toBe('/blog/?device=frank')
-        })
-
-        it('preserves device param for cat device', () => {
-            const result = getDomainRedirect('catmoodyisabusive.com', '/', 'cat')
-            expect(result).toBe('/blog/?device=cat')
-        })
-
-        it('does not redirect /blog/ path', () => {
-            const result = getDomainRedirect('catmoodyisabusive.com', '/blog/', null)
+        it('does not redirect homepage (handled by conditional-iframe.js)', () => {
+            const result = getDomainRedirect(CAT_REDIRECT, '/', null)
             expect(result).toBeNull()
         })
 
-        it('handles uppercase hostname', () => {
-            const result = getDomainRedirect('CATMOODYISABUSIVE.COM', '/', null)
-            expect(result).toBe('/blog/')
-        })
-    })
-
-    describe('franklisk.com (no redirect)', () => {
-
-        it('does not redirect homepage', () => {
-            const result = getDomainRedirect('franklisk.com', '/', null)
-            expect(result).toBeNull()
-        })
-
-        it('does not redirect www subdomain', () => {
-            const result = getDomainRedirect('www.franklisk.com', '/', null)
-            expect(result).toBeNull()
-        })
-
-        it('does not redirect /blog/ path', () => {
-            const result = getDomainRedirect('franklisk.com', '/blog/', null)
-            expect(result).toBeNull()
-        })
-
-        it('does not redirect /updates/ path', () => {
-            const result = getDomainRedirect('franklisk.com', '/updates/', null)
+        it('does not redirect www subdomain homepage', () => {
+            const result = getDomainRedirect(`www.${CAT_REDIRECT}`, '/', null)
             expect(result).toBeNull()
         })
 
         it('does not redirect with device param', () => {
-            const result = getDomainRedirect('franklisk.com', '/', 'frank')
+            const result = getDomainRedirect(CAT_REDIRECT, '/', 'frank')
+            expect(result).toBeNull()
+        })
+
+        it('does not redirect with cat device param', () => {
+            const result = getDomainRedirect(CAT_REDIRECT, '/', 'cat')
+            expect(result).toBeNull()
+        })
+
+        it('does not redirect /blog/ path', () => {
+            const result = getDomainRedirect(CAT_REDIRECT, '/blog/', null)
+            expect(result).toBeNull()
+        })
+
+        it('handles uppercase hostname (no redirect)', () => {
+            const result = getDomainRedirect(CAT_REDIRECT.toUpperCase(), '/', null)
+            expect(result).toBeNull()
+        })
+    })
+
+    describe('frank_primary_domain (no redirect)', () => {
+
+        it('does not redirect homepage', () => {
+            const result = getDomainRedirect(FRANK_PRIMARY, '/', null)
+            expect(result).toBeNull()
+        })
+
+        it('does not redirect www subdomain', () => {
+            const result = getDomainRedirect(`www.${FRANK_PRIMARY}`, '/', null)
+            expect(result).toBeNull()
+        })
+
+        it('does not redirect /blog/ path', () => {
+            const result = getDomainRedirect(FRANK_PRIMARY, '/blog/', null)
+            expect(result).toBeNull()
+        })
+
+        it('does not redirect /updates/ path', () => {
+            const result = getDomainRedirect(FRANK_PRIMARY, '/updates/', null)
+            expect(result).toBeNull()
+        })
+
+        it('does not redirect with device param', () => {
+            const result = getDomainRedirect(FRANK_PRIMARY, '/', 'frank')
             expect(result).toBeNull()
         })
     })
@@ -132,18 +141,18 @@ describe('Domain Routing', () => {
 
         it('handles empty pathname', () => {
             // Empty pathname shouldn't match '/'
-            const result = getDomainRedirect('fucktheseahawks.com', '', null)
+            const result = getDomainRedirect(SEAHAWKS, '', null)
             expect(result).toBeNull()
         })
 
         it('handles undefined device param', () => {
-            const result = getDomainRedirect('fucktheseahawks.com', '/', undefined)
+            const result = getDomainRedirect(SEAHAWKS, '/', undefined)
             expect(result).toBe('/updates/')
         })
 
         it('handles empty string device param', () => {
             // Empty string is falsy, should not append to URL
-            const result = getDomainRedirect('fucktheseahawks.com', '/', '')
+            const result = getDomainRedirect(SEAHAWKS, '/', '')
             expect(result).toBe('/updates/')
         })
     })
@@ -155,7 +164,7 @@ describe('Domain Routing', () => {
 
         it('sessionStorage format matches analytics.js expectations', () => {
             // Simulate what index.html inline script stores
-            const hostname = 'fucktheseahawks.com'
+            const hostname = SEAHAWKS
             const redirectUrl = getDomainRedirect(hostname, '/', null)
             const storedData = JSON.stringify({ from: hostname, to: redirectUrl })
 
@@ -166,7 +175,7 @@ describe('Domain Routing', () => {
         })
 
         it('sessionStorage format works with device param', () => {
-            const hostname = 'catmoodyisabusive.com'
+            const hostname = SUMMER_SAVE
             const deviceParam = 'frank'
             const redirectUrl = getDomainRedirect(hostname, '/', deviceParam)
             const storedData = JSON.stringify({ from: hostname, to: redirectUrl })

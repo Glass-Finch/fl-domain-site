@@ -5,6 +5,9 @@
  * All CRUD operations are thin Supabase wrappers - tested via integration tests.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
 
 // Mock supabase-config
 vi.mock('../js/supabase-config.js', () => ({
@@ -60,7 +63,7 @@ describe('getDailyQuote fallback chain', () => {
         const result = await quotesAPI.getDailyQuote();
 
         // Should return the hardcoded fallback
-        expect(result.text).toContain('Contact admin@franklisk.com');
+        expect(result.text).toContain(`Contact ${ADMIN_EMAIL}`);
         expect(result.type).toBe('fallback');
     });
 
@@ -76,7 +79,7 @@ describe('getDailyQuote fallback chain', () => {
 
         const result = await quotesAPI.getDailyQuote();
 
-        expect(result.text).toContain('Contact admin@franklisk.com');
+        expect(result.text).toContain(`Contact ${ADMIN_EMAIL}`);
         expect(result.type).toBe('fallback');
     });
 

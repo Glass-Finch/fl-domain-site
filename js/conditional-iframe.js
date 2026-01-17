@@ -15,11 +15,13 @@
 
 import { deviceDetector } from './device-detector.js';
 import supabaseConfig, { DEVICE_DEFAULTS } from './supabase-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
-// Domain configuration
-const CAT_REDIRECT_DOMAIN = 'catmoodyisabusive.com';
-const FRANK_PRIMARY_DOMAIN = 'franklisk.com';
-const SEAHAWKS_DOMAIN = 'fucktheseahawks.com';
+// Domain configuration (from Supabase domain_routing_config)
+const CAT_REDIRECT_DOMAIN = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
+const FRANK_PRIMARY_DOMAIN = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
+const SEAHAWKS_DOMAIN = DOMAIN_ROUTING_CONFIG.seahawks_domain;
+const SUMMER_SAVE_FILE_DOMAIN = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
 
 // Active configuration (loaded from database or DEVICE_DEFAULTS from supabase-config.js)
 let DEVICE_CONFIGS = { ...DEVICE_DEFAULTS };
@@ -81,10 +83,9 @@ async function loadIframeUrls() {
  * Filters out expired test devices
  * Checks: iosVersion (required), screen (optional), browser (optional)
  * @param {Array} deviceArray - Array of device configs
- * @param {boolean} skipBrowserCheck - Skip browser matching (for testing overrides)
  * @returns {boolean} True if current device matches any non-expired device in array
  */
-function matchesAnyDevice(deviceArray, skipBrowserCheck = false) {
+function matchesAnyDevice(deviceArray) {
     if (!deviceArray || !Array.isArray(deviceArray)) {
         return false;
     }
@@ -112,8 +113,8 @@ function matchesAnyDevice(deviceArray, skipBrowserCheck = false) {
         }
 
         // Check browser (optional - for Chrome/Safari differentiation)
-        // Skip browser check during testing overrides
-        if (!skipBrowserCheck && device.browser && device.browser !== deviceInfo.browser) {
+        // Overrides now provide browser value, so always check
+        if (device.browser && device.browser !== deviceInfo.browser) {
             return false;
         }
 
@@ -124,13 +125,11 @@ function matchesAnyDevice(deviceArray, skipBrowserCheck = false) {
 /**
  * Check if current device is Frank
  * Device config includes browser requirement (e.g., { iosVersion: "18_3_2", browser: "chrome" })
- * Browser check is skipped when using ?device=frank override for testing
+ * Overrides provide browser value, so browser check always runs
  * @returns {boolean}
  */
 export function isFrank() {
-    const deviceInfo = deviceDetector.getDeviceInfo();
-    const skipBrowserCheck = deviceInfo.isOverridden;
-    return matchesAnyDevice(DEVICE_CONFIGS.frank_devices, skipBrowserCheck);
+    return matchesAnyDevice(DEVICE_CONFIGS.frank_devices);
 }
 
 /**
@@ -138,13 +137,11 @@ export function isFrank() {
  * Returns true if device matches any entry in cat_devices config
  * Cat config can include: her own device, OR Frank's device with Safari
  * e.g., [{ iosVersion: "18_7_1" }, { iosVersion: "18_3_2", browser: "safari" }]
- * Browser check is skipped when using ?device=cat override for testing
+ * Overrides provide browser value, so browser check always runs
  * @returns {boolean}
  */
 export function isCat() {
-    const deviceInfo = deviceDetector.getDeviceInfo();
-    const skipBrowserCheck = deviceInfo.isOverridden;
-    return matchesAnyDevice(DEVICE_CONFIGS.cat_devices, skipBrowserCheck);
+    return matchesAnyDevice(DEVICE_CONFIGS.cat_devices);
 }
 
 /**
@@ -229,21 +226,11 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         return;
     }
 
-    // Cat's device redirect logic
-    if (isCatDevice) {
-        // If Cat is on any domain OTHER than catmoodyisabusive.com, redirect there
-        if (!isCatDomain) {
-            const deviceParam = urlParams.get('device');
-            const catRedirectUrl = deviceParam
-                ? `https://${CAT_REDIRECT_DOMAIN}?source=frank&device=${deviceParam}`
-                : `https://${CAT_REDIRECT_DOMAIN}?source=frank`;
-            redirectTo(catRedirectUrl);
-            return;
-        }
-        // Cat on catmoodyisabusive.com gets the iframe experience
-    }
+    // Check summersavefile.com domain
+    const isSummerSaveFileDomain = hostname.includes(SUMMER_SAVE_FILE_DOMAIN);
+
     // Frank's device redirect logic
-    else if (isFrankDevice) {
+    if (isFrankDevice) {
         // If Frank is on catmoodyisabusive.com, redirect to configured URL (if set)
         if (isCatDomain) {
             const frankRedirectUrl = DEVICE_CONFIGS.frank_redirect_from_cat_domain;
@@ -257,6 +244,21 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
             }
         }
         // Frank on other domains gets normal iframe experience
+    }
+    // Cat's device redirect logic
+    else if (isCatDevice) {
+        // Cat on summersavefile.com → redirect to catmoodyisabusive.com
+        // Cat can access other domains (including fucktheseahawks.com) normally
+        if (isSummerSaveFileDomain) {
+            const deviceParam = urlParams.get('device');
+            const catRedirectUrl = deviceParam
+                ? `https://${CAT_REDIRECT_DOMAIN}?source=frank&device=${deviceParam}`
+                : `https://${CAT_REDIRECT_DOMAIN}?source=frank`;
+            redirectTo(catRedirectUrl);
+            return;
+        }
+        // Cat on catmoodyisabusive.com gets the iframe experience
+        // Cat on fucktheseahawks.com and other domains gets normal experience
     }
     // Other visitor redirect logic
     else {

@@ -32,7 +32,7 @@ export const DEVICE_CONFIG = {
         "https://catmoodyisabusive.com/cat-terms"
     ],
     "default_url": "https://franklisk.shubadub.com",
-    "other_direct_cat_domain": "https://catmoodyisabusive.com/flying-monkey",
+    "other_direct_cat_domain": "https://franklisk.com",
     "other_direct_other_domains": "",
     "frank_redirect_from_cat_domain": "https://franklisk.com"
 };

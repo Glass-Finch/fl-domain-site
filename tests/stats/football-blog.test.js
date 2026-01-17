@@ -5,6 +5,9 @@
  * Supabase operations are tested via integration tests.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
 
 // Mock data
 const MOCK_POSTS = [
@@ -157,7 +160,7 @@ describe('Football Blog Module', () => {
             footballBlog.openEditModal(1);
 
             const link = document.getElementById('viewOnSiteLink');
-            expect(link.href).toBe('https://fucktheseahawks.com/updates/posts/test-post-1');
+            expect(link.href).toBe(`https://${SEAHAWKS}/updates/posts/test-post-1`);
         });
 
         it('closes modal', async () => {

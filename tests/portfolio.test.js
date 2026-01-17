@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { PORTFOLIO_CONFIG } from '../portfolio-config.js'
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js'
 
 // =============================================================================
 // CONFIG TESTS
@@ -248,14 +249,15 @@ describe('Private Links Visibility', () => {
 
 describe('Device Override for Private Links', () => {
   // Helper to mock URL search params
+  const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
   function mockURL(search = '') {
     Object.defineProperty(global, 'window', {
       value: {
         location: {
           search: search,
-          href: `https://franklisk.com/${search}`,
-          origin: 'https://franklisk.com',
-          hostname: 'franklisk.com',
+          href: `https://${FRANK_PRIMARY}/${search}`,
+          origin: `https://${FRANK_PRIMARY}`,
+          hostname: FRANK_PRIMARY,
           pathname: '/'
         },
         screen: {
@@ -292,7 +294,8 @@ describe('Device Override for Private Links', () => {
     expect(override.isActive()).toBe(true)
     expect(override.getOverride()).toEqual({
       iosVersion: '18_3_2',
-      screen: '375x667'
+      screen: '375x667',
+      browser: 'chrome'
     })
   })
 

@@ -10,6 +10,9 @@
  * not duplicated logic. This ensures the actual code is tested.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
 
 // Mock browser globals
 const mockBannerElement = {
@@ -271,6 +274,6 @@ describe('BannerQuotes.loadQuote() - Core Business Logic', () => {
 
         // Should fall back to default, NOT show escape fund
         expect(bannerQuotes.currentQuote.text).not.toContain('{{total_amount}}');
-        expect(bannerQuotes.currentQuote.text).toBe('Contact admin@franklisk.com to claim this domain');
+        expect(bannerQuotes.currentQuote.text).toBe(`Contact ${ADMIN_EMAIL} to claim this domain`);
     });
 });

@@ -10,6 +10,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+
+const NOREPLY_EMAIL = DOMAIN_ROUTING_CONFIG.noreply_email;
 
 // Event type constants (matching _shared/constants.ts)
 const EVENT_TYPES = {
@@ -339,14 +342,14 @@ describe('process-notification-batches Edge Function', () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    from: 'noreply@summersavefile.com',
+                    from: '${NOREPLY_EMAIL}',
                     to: 'admin@example.com',
                     subject: 'Digest',
                     html: '<html></html>'
                 })
             });
 
-            expect(mockCalls.resendCalls[0].body.from).toBe('noreply@summersavefile.com');
+            expect(mockCalls.resendCalls[0].body.from).toBe('${NOREPLY_EMAIL}');
         });
 
         it('includes to address in request body', async () => {

@@ -2,8 +2,18 @@
  * Tests for Device Routing Logic (js/conditional-iframe.js)
  *
  * Tests the device identification and domain detection logic.
+ * Uses DEVICE_CONFIG from device-config.js and DOMAIN_ROUTING_CONFIG
+ * from domain-routing-config.js as the source of truth.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DEVICE_CONFIG } from '../device-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+// Shorthand for domain config (naming convention: UPPER_SNAKE matching config key suffix)
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
+const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
 
 // Mock device-detector
 vi.mock('../js/device-detector.js', () => ({
@@ -14,21 +24,28 @@ vi.mock('../js/device-detector.js', () => ({
     }
 }));
 
-// Mock supabase-config with DEVICE_DEFAULTS export
-// Browser field: 'chrome', 'safari', 'other'
+// Hoist DEVICE_CONFIG import so it can be used in vi.mock factory
+const hoistedConfig = vi.hoisted(() => {
+    // Import synchronously for mock factory
+    // This runs at module load time, before tests execute
+    return require('../device-config.js').DEVICE_CONFIG;
+});
+
+// Mock supabase-config with DEVICE_DEFAULTS from device-config.js (source of truth)
+// This ensures tests use the same config values as production
 vi.mock('../js/supabase-config.js', () => ({
     default: {
         getClient: vi.fn(() => Promise.resolve(null))
     },
     DEVICE_DEFAULTS: {
-        frank_devices: [{ iosVersion: '18_3_2', browser: 'chrome' }],
-        cat_devices: [
-            { iosVersion: '18_7_1' },  // Cat's own device (any browser)
-            { iosVersion: '18_3_2', browser: 'safari' }  // Cat using Frank's phone with Safari
-        ],
-        frank_url: 'https://franklisk.shubadub.com',
-        cat_urls: ['https://example.com/cat-resource'],
-        default_url: 'https://franklisk.shubadub.com'
+        frank_devices: hoistedConfig.frank_devices,
+        cat_devices: hoistedConfig.cat_devices,
+        frank_url: hoistedConfig.frank_url,
+        cat_urls: hoistedConfig.cat_urls,
+        default_url: hoistedConfig.default_url,
+        other_direct_cat_domain: hoistedConfig.other_direct_cat_domain,
+        other_direct_other_domains: hoistedConfig.other_direct_other_domains,
+        frank_redirect_from_cat_domain: hoistedConfig.frank_redirect_from_cat_domain
     }
 }));
 
@@ -77,13 +94,14 @@ describe('Device Identification', () => {
         expect(conditionalIframe.isFrank()).toBe(false);
     });
 
-    it('isFrank returns true with device override (browser check skipped)', () => {
-        // When using ?device=frank, browser check is bypassed for testing
+    it('isFrank returns true with device override (override provides browser)', () => {
+        // When using ?device=frank, override now includes browser: 'chrome'
+        // Browser check always runs - overrides are semantically complete
         deviceDetector.getDeviceInfo.mockReturnValue({
             iosVersion: '18_3_2',
-            browser: 'safari',  // Would normally fail
+            browser: 'chrome',  // Override provides correct browser
             isIOS: true,
-            isOverridden: true  // Override active - skips browser check
+            isOverridden: true
         });
 
         expect(conditionalIframe.isFrank()).toBe(true);
@@ -124,19 +142,17 @@ describe('Device Identification', () => {
         expect(conditionalIframe.isCat()).toBe(true);
     });
 
-    it('isCat returns false for Frank device + Safari when override active', () => {
-        // Device override skips browser check, so only matches if no browser in config
-        // Cat's config has { iosVersion: '18_3_2', browser: 'safari' } which won't match
-        // when browser check is skipped (because we need explicit browser: 'safari' match)
+    it('isCat returns true for Cat override (override provides browser)', () => {
+        // When using ?device=cat, override includes browser: 'safari'
+        // Browser check always runs - Cat config { iosVersion: '18_7_1' } has no browser req
         deviceDetector.getDeviceInfo.mockReturnValue({
-            iosVersion: '18_3_2',
-            browser: 'safari',
+            iosVersion: '18_7_1',
+            browser: 'safari',  // Override provides browser
             isIOS: true,
             isOverridden: true
         });
 
-        // With override, browser field is skipped, so { iosVersion: '18_3_2', browser: 'safari' }
-        // will match on iosVersion alone. This test should actually return TRUE now.
+        // Cat's device config has no browser requirement, so any browser matches
         expect(conditionalIframe.isCat()).toBe(true);
     });
 });
@@ -160,7 +176,7 @@ describe('URL Routing', () => {
             isOverridden: false
         });
 
-        expect(conditionalIframe.getConditionalIframeUrl()).toBe('https://franklisk.shubadub.com');
+        expect(conditionalIframe.getConditionalIframeUrl()).toBe(DEVICE_CONFIG.frank_url);
     });
 
     it('Cat device gets a cat_url', () => {
@@ -172,7 +188,7 @@ describe('URL Routing', () => {
         });
 
         const url = conditionalIframe.getConditionalIframeUrl();
-        expect(url).not.toBe('https://franklisk.shubadub.com');
+        expect(url).not.toBe(DEVICE_CONFIG.frank_url);
         expect(url).toMatch(/^https?:\/\//);
     });
 
@@ -185,7 +201,7 @@ describe('URL Routing', () => {
         });
 
         const url = conditionalIframe.getConditionalIframeUrl();
-        expect(url).not.toBe('https://franklisk.shubadub.com');
+        expect(url).not.toBe(DEVICE_CONFIG.frank_url);
         expect(url).toMatch(/^https?:\/\//);
     });
 });
@@ -205,15 +221,224 @@ describe('Domain Detection', () => {
         conditionalIframe = await import('../js/conditional-iframe.js');
     });
 
-    it('isSeahawksDomain correctly identifies fucktheseahawks.com', () => {
-        expect(conditionalIframe.isSeahawksDomain('fucktheseahawks.com')).toBe(true);
-        expect(conditionalIframe.isSeahawksDomain('www.fucktheseahawks.com')).toBe(true);
-        expect(conditionalIframe.isSeahawksDomain('franklisk.com')).toBe(false);
+    it('isSeahawksDomain correctly identifies seahawks domain', () => {
+        expect(conditionalIframe.isSeahawksDomain(SEAHAWKS)).toBe(true);
+        expect(conditionalIframe.isSeahawksDomain(`www.${SEAHAWKS}`)).toBe(true);
+        expect(conditionalIframe.isSeahawksDomain(FRANK_PRIMARY)).toBe(false);
     });
 
-    it('isFrankPrimaryDomain correctly identifies franklisk.com', () => {
-        expect(conditionalIframe.isFrankPrimaryDomain('franklisk.com')).toBe(true);
-        expect(conditionalIframe.isFrankPrimaryDomain('www.franklisk.com')).toBe(true);
-        expect(conditionalIframe.isFrankPrimaryDomain('fucktheseahawks.com')).toBe(false);
+    it('isFrankPrimaryDomain correctly identifies frank primary domain', () => {
+        expect(conditionalIframe.isFrankPrimaryDomain(FRANK_PRIMARY)).toBe(true);
+        expect(conditionalIframe.isFrankPrimaryDomain(`www.${FRANK_PRIMARY}`)).toBe(true);
+        expect(conditionalIframe.isFrankPrimaryDomain(SEAHAWKS)).toBe(false);
+    });
+});
+
+/**
+ * Device-Specific Redirect Logic Tests (Issue #421)
+ *
+ * These tests verify the redirect behavior in initConditionalIframe() for
+ * different device/domain combinations. This tests the routing matrix:
+ *
+ * | Domain                  | Frank          | Cat                          | Other                |
+ * |-------------------------|----------------|------------------------------|----------------------|
+ * | summer_save_file_domain | No redirect    | Redirect to cat_redirect...  | No redirect          |
+ * | cat_redirect_domain     | Redirect to FL | No redirect (shows iframe)   | Redirect to FL       |
+ * | seahawks_domain         | /updates/      | /updates/                    | /updates/            |
+ */
+describe('Device-Specific Redirect Logic (Issue #421)', () => {
+    let deviceDetector;
+    let originalLocation;
+    let mockIframe;
+    let redirectUrl;
+
+    beforeEach(async () => {
+        vi.resetModules();
+
+        // Track redirects
+        redirectUrl = null;
+
+        // Mock window.location (use config as source of truth)
+        originalLocation = window.location;
+        delete window.location;
+        window.location = {
+            hostname: SUMMER_SAVE,
+            pathname: '/',
+            search: '',
+            href: `https://${SUMMER_SAVE}/`,
+        };
+
+        // Mock redirect
+        Object.defineProperty(window.location, 'href', {
+            set: (url) => { redirectUrl = url; },
+            get: () => `https://${window.location.hostname}${window.location.pathname}${window.location.search}`
+        });
+
+        // Mock iframe element
+        mockIframe = { src: null };
+        vi.spyOn(document, 'getElementById').mockImplementation((id) => {
+            if (id === 'embedded-content') return mockIframe;
+            if (id === 'loading-overlay') return { classList: { add: vi.fn(), contains: vi.fn(() => false) } };
+            return null;
+        });
+
+        const detectorModule = await import('../js/device-detector.js');
+        deviceDetector = detectorModule.deviceDetector;
+    });
+
+    afterEach(() => {
+        window.location = originalLocation;
+        vi.restoreAllMocks();
+    });
+
+    describe('summer_save_file_domain routing', () => {
+        beforeEach(() => {
+            window.location.hostname = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
+            window.location.pathname = '/';
+            window.location.search = '';
+        });
+
+        it('Frank on summer_save_file_domain does NOT redirect (shows blog)', async () => {
+            // AC: summer_save_file_domain/?device=frank → shows blog (NOT redirect)
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: '18_3_2',
+                browser: 'chrome',
+                isIOS: true,
+                isOverridden: true
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            expect(redirectUrl).toBeNull();
+            expect(mockIframe.src).toBe(DEVICE_CONFIG.frank_url);
+        });
+
+        it('Cat on summer_save_file_domain redirects to cat_redirect_domain', async () => {
+            // AC: summer_save_file_domain/?device=cat → redirects to cat_redirect_domain
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: '18_7_1',
+                browser: 'safari',
+                isIOS: true,
+                isOverridden: true
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            expect(redirectUrl).toContain(DOMAIN_ROUTING_CONFIG.cat_redirect_domain);
+            expect(redirectUrl).toContain('source=frank');
+        });
+
+        it('Other visitor on summer_save_file_domain does NOT redirect', async () => {
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: null,
+                browser: 'other',
+                isIOS: false,
+                isOverridden: false
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            // other_direct_other_domains is empty string, so no redirect
+            expect(redirectUrl).toBeNull();
+            expect(mockIframe.src).toBe(DEVICE_CONFIG.frank_url);
+        });
+    });
+
+    describe('cat_redirect_domain routing', () => {
+        beforeEach(() => {
+            window.location.hostname = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
+            window.location.pathname = '/';
+            window.location.search = '';
+        });
+
+        it('Cat on cat_redirect_domain does NOT redirect (shows iframe)', async () => {
+            // AC: cat_redirect_domain/?device=cat → shows iframe
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: '18_7_1',
+                browser: 'safari',
+                isIOS: true,
+                isOverridden: true
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            expect(redirectUrl).toBeNull();
+            // Cat gets cat_urls (mocked as example.com/cat-resource in test mock)
+            expect(mockIframe.src).not.toBe(DEVICE_CONFIG.frank_url);
+        });
+
+        it('Frank on cat_redirect_domain redirects to frank_primary_domain', async () => {
+            // AC: cat_redirect_domain/?device=frank → redirects to frank_primary_domain
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: '18_3_2',
+                browser: 'chrome',
+                isIOS: true,
+                isOverridden: true
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            expect(redirectUrl).toBe(DEVICE_CONFIG.frank_redirect_from_cat_domain);
+        });
+
+        it('Other visitor on cat_redirect_domain redirects to frank_primary_domain', async () => {
+            // AC: cat_redirect_domain (other) → redirects to frank_primary_domain
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: null,
+                browser: 'other',
+                isIOS: false,
+                isOverridden: false
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            expect(redirectUrl).toBe(DEVICE_CONFIG.other_direct_cat_domain);
+        });
+    });
+
+    describe('seahawks_domain routing', () => {
+        beforeEach(() => {
+            window.location.hostname = DOMAIN_ROUTING_CONFIG.seahawks_domain;
+            window.location.pathname = '/';
+            window.location.search = '';
+        });
+
+        it('Cat on seahawks_domain redirects to /updates/ (NOT blocked)', async () => {
+            // AC: seahawks_domain/?device=cat → shows /updates/
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: '18_7_1',
+                browser: 'safari',
+                isIOS: true,
+                isOverridden: true
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            // Seahawks domain homepage redirects to /updates/ regardless of device
+            expect(redirectUrl).toBe('/updates/');
+        });
+
+        it('Cat on seahawks_domain with device param preserves param', async () => {
+            window.location.search = '?device=cat';
+
+            deviceDetector.getDeviceInfo.mockReturnValue({
+                iosVersion: '18_7_1',
+                browser: 'safari',
+                isIOS: true,
+                isOverridden: true
+            });
+
+            const conditionalIframe = await import('../js/conditional-iframe.js');
+            await conditionalIframe.initConditionalIframe('embedded-content');
+
+            expect(redirectUrl).toBe('/updates/?device=cat');
+        });
     });
 });
