@@ -50,28 +50,28 @@ describe('Domain Routing', () => {
         })
     })
 
-    describe('cat_redirect_domain (no redirect - handled by conditional-iframe.js)', () => {
-        // cat_redirect_domain routing is handled by conditional-iframe.js
-        // which does device-specific routing (Cat sees iframe, others redirect to frank_primary_domain)
+    describe('cat_redirect_domain (redirects to /blog/ for conditional-iframe.js)', () => {
+        // cat_redirect_domain redirects homepage to /blog/ where conditional-iframe.js
+        // handles device-specific routing (Cat sees iframe, others redirect to frank_primary_domain)
 
-        it('does not redirect homepage (handled by conditional-iframe.js)', () => {
+        it('redirects homepage to /blog/', () => {
             const result = getDomainRedirect(CAT_REDIRECT, '/', null)
-            expect(result).toBeNull()
+            expect(result).toBe('/blog/')
         })
 
-        it('does not redirect www subdomain homepage', () => {
+        it('redirects www subdomain homepage to /blog/', () => {
             const result = getDomainRedirect(`www.${CAT_REDIRECT}`, '/', null)
-            expect(result).toBeNull()
+            expect(result).toBe('/blog/')
         })
 
-        it('does not redirect with device param', () => {
+        it('preserves device param on redirect', () => {
             const result = getDomainRedirect(CAT_REDIRECT, '/', 'frank')
-            expect(result).toBeNull()
+            expect(result).toBe('/blog/?device=frank')
         })
 
-        it('does not redirect with cat device param', () => {
+        it('preserves cat device param on redirect', () => {
             const result = getDomainRedirect(CAT_REDIRECT, '/', 'cat')
-            expect(result).toBeNull()
+            expect(result).toBe('/blog/?device=cat')
         })
 
         it('does not redirect /blog/ path', () => {
@@ -79,9 +79,9 @@ describe('Domain Routing', () => {
             expect(result).toBeNull()
         })
 
-        it('handles uppercase hostname (no redirect)', () => {
+        it('handles uppercase hostname', () => {
             const result = getDomainRedirect(CAT_REDIRECT.toUpperCase(), '/', null)
-            expect(result).toBeNull()
+            expect(result).toBe('/blog/')
         })
     })
 
