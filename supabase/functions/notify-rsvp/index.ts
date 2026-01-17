@@ -108,7 +108,7 @@ serve(async (req) => {
           <tr>
             <td style="background:#4a9690;padding:24px 32px;text-align:center;">
               <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;">
-                ${isYes ? "He pressed the button!" : "He needs more time..."}
+                ${isYes ? "He pressed the button!" : "He picked a date!"}
               </h1>
             </td>
           </tr>
@@ -119,7 +119,7 @@ serve(async (req) => {
               <p style="margin:0;color:#2d4a48;font-size:18px;line-height:1.6;">
                 ${isYes
                   ? "Frank said yes to Vashon Island."
-                  : "Frank needs a bit more time to decide."}
+                  : "Frank selected a preferred departure date."}
               </p>
               ${!isYes && payload.preferred_date ? `
                 <p style="margin:20px 0 0;color:#4a9690;font-size:16px;font-weight:600;">
