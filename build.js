@@ -430,54 +430,92 @@ export function showDiff(expected, actual) {
 }
 
 /**
- * Validate staged portfolio-config.js against Supabase
+ * Validate staged generated config files against Supabase
  * Used by pre-commit hook to ensure only build-generated content is committed
  */
 export async function validate() {
     const { execSync } = await import('child_process');
 
-    // Get staged content
-    let stagedContent;
-    try {
-        stagedContent = execSync('git show :portfolio-config.js', { encoding: 'utf8' });
-    } catch {
-        console.error('portfolio-config.js is not staged');
-        process.exit(1);
+    // Config files to validate: { filename, supabaseKey, generator }
+    const configs = [
+        {
+            file: 'portfolio-config.js',
+            key: 'portfolio_config',
+            generate: generatePortfolioConfigJS
+        },
+        {
+            file: 'rsvp-config.js',
+            key: 'rsvp_config',
+            generate: generateRsvpConfigJS
+        },
+        {
+            file: 'device-config.js',
+            key: 'iframe_urls',
+            generate: generateDeviceConfigJS
+        }
+    ];
+
+    // Find which generated configs are staged
+    const stagedConfigs = [];
+    for (const cfg of configs) {
+        try {
+            const content = execSync(`git show :${cfg.file}`, { encoding: 'utf8' });
+            stagedConfigs.push({ ...cfg, stagedContent: content });
+        } catch {
+            // File not staged - skip
+        }
     }
 
-    // Fetch from Supabase and generate expected content
-    let config;
-    try {
-        console.log('Fetching config from Supabase...');
-        config = await fetchPortfolioConfig();
-    } catch (err) {
-        // Network failure - warn but allow commit
-        console.warn('\n⚠️  Could not reach Supabase to verify portfolio-config.js');
-        console.warn(`   Error: ${err.message}`);
-        console.warn('\n   Proceeding anyway. Run "npm run build" before pushing to ensure sync.\n');
-        process.exit(0);  // Allow commit with warning
-    }
-
-    const expectedContent = generatePortfolioConfigJS(config);
-
-    // Compare
-    if (stagedContent === expectedContent) {
-        console.log('✓ portfolio-config.js matches Supabase');
+    if (stagedConfigs.length === 0) {
+        console.log('No generated config files are staged');
         process.exit(0);
-    } else {
-        console.error('\n❌ portfolio-config.js does NOT match Supabase!\n');
-        console.error('This file is auto-generated. To fix:\n');
-        console.error('  1. Discard your local changes: git checkout portfolio-config.js');
-        console.error('  2. Run: npm run build');
-        console.error('  3. Stage and commit the regenerated file\n');
-        console.error('Or bypass with: git commit --no-verify\n');
+    }
 
-        // Show diff (what changed)
-        console.error('--- Expected (from Supabase) vs +++ Staged ---\n');
-        showDiff(expectedContent, stagedContent);
+    console.log(`Validating ${stagedConfigs.length} generated config(s) against Supabase...`);
 
+    // Fetch configs from Supabase and validate each
+    let allValid = true;
+    for (const cfg of stagedConfigs) {
+        try {
+            console.log(`\nChecking ${cfg.file}...`);
+            const supabaseConfig = await fetchAppSetting(cfg.key);
+
+            if (!supabaseConfig) {
+                console.warn(`⚠️  ${cfg.key} not found in Supabase - skipping validation`);
+                continue;
+            }
+
+            const expectedContent = cfg.generate(supabaseConfig);
+
+            if (cfg.stagedContent === expectedContent) {
+                console.log(`✓ ${cfg.file} matches Supabase`);
+            } else {
+                console.error(`\n❌ ${cfg.file} does NOT match Supabase!\n`);
+                console.error('This file is auto-generated. To fix:\n');
+                console.error(`  1. Discard your local changes: git checkout ${cfg.file}`);
+                console.error('  2. Run: npm run build');
+                console.error('  3. Stage and commit the regenerated file\n');
+
+                // Show diff (what changed)
+                console.error('--- Expected (from Supabase) vs +++ Staged ---\n');
+                showDiff(expectedContent, cfg.stagedContent);
+
+                allValid = false;
+            }
+        } catch (err) {
+            // Network failure - warn but allow commit
+            console.warn(`\n⚠️  Could not reach Supabase to verify ${cfg.file}`);
+            console.warn(`   Error: ${err.message}`);
+            console.warn('\n   Proceeding anyway. Run "npm run build" before pushing to ensure sync.\n');
+        }
+    }
+
+    if (!allValid) {
+        console.error('\nOr bypass with: git commit --no-verify\n');
         process.exit(1);
     }
+
+    process.exit(0);
 }
 
 // Run if executed directly

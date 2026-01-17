@@ -4,9 +4,20 @@
 #
 # Install: npm run setup:hooks (or manually copy to .git/hooks/pre-commit)
 
-# Check if portfolio-config.js is staged for commit
-if git diff --cached --name-only | grep -q "^portfolio-config.js$"; then
-    echo "Validating portfolio-config.js against Supabase..."
+# Generated config files that should only be modified via build
+GENERATED_FILES="portfolio-config.js rsvp-config.js device-config.js"
+
+# Check if any generated config is staged for commit
+STAGED_CONFIGS=""
+for file in $GENERATED_FILES; do
+    if git diff --cached --name-only | grep -q "^${file}$"; then
+        STAGED_CONFIGS="$STAGED_CONFIGS $file"
+    fi
+done
+
+# If any generated configs are staged, validate them against Supabase
+if [ -n "$STAGED_CONFIGS" ]; then
+    echo "Validating generated configs against Supabase:$STAGED_CONFIGS"
 
     # Run validation (fetches from Supabase, compares to staged content)
     if ! node build.js --validate; then
