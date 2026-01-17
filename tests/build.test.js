@@ -7,11 +7,12 @@
  * - index.template.html (HTML template)
  */
 
-import { describe, test, expect, beforeAll, afterAll } from 'vitest';
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, extractDomainRoutes, generatePortfolioConfigJS } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, extractDomainRoutes, generatePortfolioConfigJS, showDiff, checkForLocalChanges } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -224,8 +225,8 @@ describe('generatePortfolioConfigJS', () => {
         const config = { seo: { title: 'Test' } };
         const output = generatePortfolioConfigJS(config);
 
-        expect(output).toContain('AUTO-GENERATED');
-        expect(output).toContain('Do not edit directly');
+        expect(output).toContain('AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY');
+        expect(output).toContain('WILL BE OVERWRITTEN on next build');
     });
 
     test('produces valid JSON structure', () => {
@@ -240,5 +241,128 @@ describe('generatePortfolioConfigJS', () => {
         const parsed = JSON.parse(jsonMatch[1]);
         expect(parsed.seo.title).toBe('Test "quoted"');
         expect(parsed.hero.name).toBe("Frank's Site");
+    });
+});
+
+describe('showDiff', () => {
+    let consoleErrorSpy;
+
+    beforeEach(() => {
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        consoleErrorSpy.mockRestore();
+    });
+
+    test('shows no output for identical content', () => {
+        const content = 'line 1\nline 2\nline 3';
+        showDiff(content, content);
+        expect(consoleErrorSpy).not.toHaveBeenCalled();
+    });
+
+    test('shows changed lines with -/+ prefix', () => {
+        const expected = 'line 1\nline 2\nline 3';
+        const actual = 'line 1\nchanged line\nline 3';
+        showDiff(expected, actual);
+
+        // Should show removed line and added line
+        expect(consoleErrorSpy).toHaveBeenCalledWith('- line 2');
+        expect(consoleErrorSpy).toHaveBeenCalledWith('+ changed line');
+    });
+
+    test('handles added lines', () => {
+        const expected = 'line 1\nline 2';
+        const actual = 'line 1\nline 2\nline 3';
+        showDiff(expected, actual);
+
+        // Line 3 only exists in actual
+        expect(consoleErrorSpy).toHaveBeenCalledWith('+ line 3');
+    });
+
+    test('handles removed lines', () => {
+        const expected = 'line 1\nline 2\nline 3';
+        const actual = 'line 1\nline 2';
+        showDiff(expected, actual);
+
+        // Line 3 only exists in expected
+        expect(consoleErrorSpy).toHaveBeenCalledWith('- line 3');
+    });
+
+    test('truncates at 20 lines with continuation message', () => {
+        // Create content with more than 20 differing lines
+        const expectedLines = Array.from({ length: 30 }, (_, i) => `expected line ${i}`);
+        const actualLines = Array.from({ length: 30 }, (_, i) => `actual line ${i}`);
+
+        showDiff(expectedLines.join('\n'), actualLines.join('\n'));
+
+        // Should show truncation message
+        const calls = consoleErrorSpy.mock.calls.flat();
+        const truncationCall = calls.find(call => call.includes('more lines differ'));
+        expect(truncationCall).toBeTruthy();
+    });
+});
+
+describe('checkForLocalChanges', () => {
+    let consoleWarnSpy;
+    let consoleErrorSpy;
+    let tempDir;
+    let tempFilePath;
+
+    beforeEach(() => {
+        consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        // Create a temp directory for test files
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-test-'));
+        tempFilePath = path.join(tempDir, 'test-config.js');
+    });
+
+    afterEach(() => {
+        consoleWarnSpy.mockRestore();
+        consoleErrorSpy.mockRestore();
+        // Clean up temp files
+        if (fs.existsSync(tempFilePath)) {
+            fs.unlinkSync(tempFilePath);
+        }
+        if (fs.existsSync(tempDir)) {
+            fs.rmdirSync(tempDir);
+        }
+    });
+
+    test('does nothing if file does not exist', () => {
+        const nonExistentPath = path.join(tempDir, 'nonexistent.js');
+        checkForLocalChanges('new content', nonExistentPath);
+
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
+    });
+
+    test('does nothing if content matches', () => {
+        const content = 'matching content';
+        fs.writeFileSync(tempFilePath, content);
+
+        checkForLocalChanges(content, tempFilePath);
+
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
+    });
+
+    test('warns if content differs', () => {
+        fs.writeFileSync(tempFilePath, 'local content');
+
+        checkForLocalChanges('new content from supabase', tempFilePath);
+
+        // Should show warning
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('WARNING'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('OVERWRITTEN'));
+    });
+
+    test('shows diff when content differs', () => {
+        fs.writeFileSync(tempFilePath, 'local line 1\nlocal line 2');
+
+        checkForLocalChanges('new line 1\nnew line 2', tempFilePath);
+
+        // Should show diff header
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('What will be lost'));
+        // showDiff outputs to console.error
+        expect(consoleErrorSpy).toHaveBeenCalled();
     });
 });

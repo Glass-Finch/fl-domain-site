@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+# Pre-commit hook to prevent direct edits to auto-generated files
+#
+# Install: npm run setup:hooks (or manually copy to .git/hooks/pre-commit)
+
+# Check if portfolio-config.js is staged for commit
+if git diff --cached --name-only | grep -q "^portfolio-config.js$"; then
+    echo "Validating portfolio-config.js against Supabase..."
+
+    # Run validation (fetches from Supabase, compares to staged content)
+    if ! node build.js --validate; then
+        exit 1
+    fi
+fi
+
+exit 0
