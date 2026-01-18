@@ -76,7 +76,7 @@
 
     <!-- Main Script -->
     <script type="module">
-        import { isFrank, loadDeviceConfigs } from '/js/conditional-iframe.js';
+        import { isFrank } from '/js/conditional-iframe.js';
         import supabaseConfig, { RSVP_DEFAULTS, RSVP_FUNCTION_URL } from '/js/supabase-config.js';
         import { generateConfirmationMessage } from '/rsvp/rsvp-utils.js';
 
@@ -185,7 +185,7 @@
         async function init() {
             renderFromConfig();           // Immediate render with defaults
             loadRsvpConfig();             // Fetch fresh config in background (no await - non-blocking)
-            await loadDeviceConfigs();
+            // Device configs loaded from generated device-config.js - no async call needed
 
             if (isFrank()) {
                 document.body.classList.remove('show-404');

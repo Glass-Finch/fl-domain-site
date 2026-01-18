@@ -5,7 +5,8 @@
 # Install: npm run setup:hooks (or manually copy to .git/hooks/pre-commit)
 
 # Generated config files that should only be modified via build
-GENERATED_FILES="portfolio-config.js rsvp-config.js device-config.js"
+# These are auto-generated from Supabase by `npm run build`
+GENERATED_FILES="portfolio-config.js rsvp-config.js device-config.js domain-routing-config.js supabase/functions/_shared/domain-config.ts"
 
 # Check if any generated config is staged for commit
 STAGED_CONFIGS=""

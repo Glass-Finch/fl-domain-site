@@ -10,7 +10,7 @@
 
 import { PORTFOLIO_CONFIG } from './portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from './domain-routing-config.js';
-import { isFrank, loadDeviceConfigs } from '/js/conditional-iframe.js';
+import { isFrank } from '/js/conditional-iframe.js';
 
 // Centralized domain config for PostMessage security
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
@@ -113,13 +113,8 @@ async function init() {
     setupSmoothScroll();
     setupScrollEffects();
 
-    // Load device configurations (non-blocking, fail-safe)
-    try {
-        await loadDeviceConfigs();
-    } catch (e) {
-        console.warn('Device config not loaded, using defaults:', e);
-    }
-    // ALWAYS run setupBlogLink - device detection works with hardcoded defaults
+    // Device configs loaded from generated device-config.js at import time
+    // No async loading needed - isFrank() works immediately
     setupBlogLink();
 }
 
