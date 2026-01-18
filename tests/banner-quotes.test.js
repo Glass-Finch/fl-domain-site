@@ -12,7 +12,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
-const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
 
 // Mock browser globals
 const mockBannerElement = {

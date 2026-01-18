@@ -12,15 +12,15 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, extractDomainRoutes, generatePortfolioConfigJS, showDiff, checkForLocalChanges } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Shorthand for domain config (naming convention: UPPER_SNAKE matching config key suffix)
-const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
-const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
-const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
-const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
+const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.domains.summer_save;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,68 +95,18 @@ describe('extractSeoFromConfig', () => {
     });
 });
 
-describe('extractDomainRoutes', () => {
-    test('extracts routes from domain-routing.js', () => {
-        const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
-        const routes = extractDomainRoutes(routingContent);
-
-        // cat_redirect_domain now redirects to /blog/ where conditional-iframe.js handles device routing
-        expect(routes).toHaveLength(5);
-        expect(routes[0]).toEqual({ domain: SEAHAWKS, basePath: '/updates/' });
-        expect(routes[1]).toEqual({ domain: CAT_REDIRECT, basePath: '/blog/' });
-        expect(routes[2]).toEqual({ domain: 'notfranklisk.com', basePath: '/not-frank.html' });
-        expect(routes[3]).toEqual({ domain: SUMMER_SAVE, basePath: '/blog/' });
-        expect(routes[4]).toEqual({ domain: `rsvp.${FRANK_PRIMARY}`, basePath: '/rsvp/' });
-    });
-
-    test('returns empty array for content with no routes', () => {
-        const routes = extractDomainRoutes('export function foo() { return null; }');
-        expect(routes).toHaveLength(0);
-    });
-
-    test('handles malformed hostname.includes pattern without crashing', () => {
-        const content = `if (hostname.includes('broken)) {`;  // missing quote
-        const routes = extractDomainRoutes(content);
-        expect(routes).toHaveLength(0);
-    });
-
-    test('handles route with no path', () => {
-        const content = `if (hostname.includes('test.com')) { return null; }`;
-        const routes = extractDomainRoutes(content);
-        expect(routes).toHaveLength(0);
-    });
-
-    test('extracts route when path uses template literals', () => {
-        const content = `if (hostname.includes('test.com')) {
-            return \`/path/\`;
-        }`;
-        const routes = extractDomainRoutes(content);
-        expect(routes).toContainEqual({ domain: 'test.com', basePath: '/path/' });
-    });
-
-    test('handles domain with hyphens', () => {
-        const content = `if (hostname.includes('my-site.com')) {
-            return '/hyphen-path/';
-        }`;
-        const routes = extractDomainRoutes(content);
-        expect(routes).toContainEqual({ domain: 'my-site.com', basePath: '/hyphen-path/' });
-    });
-});
-
 describe('generateDomainRoutingScript', () => {
     test('generates IIFE wrapper', () => {
-        const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
-        const script = generateDomainRoutingScript(routingContent);
+        const script = generateDomainRoutingScript(DOMAIN_ROUTING_CONFIG);
 
         expect(script).toContain('(function()');
         expect(script).toContain('})();');
     });
 
-    test('includes routes extracted from source file', () => {
-        const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
-        const script = generateDomainRoutingScript(routingContent);
+    test('includes routes from config', () => {
+        const script = generateDomainRoutingScript(DOMAIN_ROUTING_CONFIG);
 
-        // These should come from the parsed source file
+        // These should come from the config routes
         expect(script).toContain(`hostname.includes('${SEAHAWKS}')`);
         expect(script).toContain('/updates/');
         expect(script).toContain(`hostname.includes('${CAT_REDIRECT}')`);
@@ -165,47 +115,51 @@ describe('generateDomainRoutingScript', () => {
     });
 
     test('includes sessionStorage tracking', () => {
-        const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
-        const script = generateDomainRoutingScript(routingContent);
+        const script = generateDomainRoutingScript(DOMAIN_ROUTING_CONFIG);
 
         expect(script).toContain("sessionStorage.setItem('domain_redirect'");
     });
 
     test('includes device parameter handling', () => {
-        const routingContent = fs.readFileSync(path.join(ROOT, 'js', 'domain-routing.js'), 'utf8');
-        const script = generateDomainRoutingScript(routingContent);
+        const script = generateDomainRoutingScript(DOMAIN_ROUTING_CONFIG);
 
         expect(script).toContain("params.get('device')");
         expect(script).toContain('deviceParam');
     });
 
     test('throws error if no routes found', () => {
-        expect(() => generateDomainRoutingScript('export function foo() {}')).toThrow('No domain routes found');
+        expect(() => generateDomainRoutingScript({ routes: {} })).toThrow('No routes found');
     });
 
     test('generates correct script for single route', () => {
-        const content = `if (hostname.includes('test.com')) {
-            return '/single/';
-        }`;
-        const script = generateDomainRoutingScript(content);
+        const config = {
+            routes: {
+                test_route: { domain: 'test.com', path: '/single/' }
+            }
+        };
+        const script = generateDomainRoutingScript(config);
         expect(script).toContain("hostname.includes('test.com')");
         expect(script).toContain('/single/');
         expect(script).toContain('window.location.replace(url)');
     });
 
     test('handles domain with hyphens in generated script', () => {
-        const content = `if (hostname.includes('my-hyphen-site.com')) {
-            return '/path/';
-        }`;
-        const script = generateDomainRoutingScript(content);
+        const config = {
+            routes: {
+                hyphen_route: { domain: 'my-hyphen-site.com', path: '/path/' }
+            }
+        };
+        const script = generateDomainRoutingScript(config);
         expect(script).toContain("hostname.includes('my-hyphen-site.com')");
     });
 
     test('includes pathname check in generated script', () => {
-        const content = `if (hostname.includes('test.com')) {
-            return '/path/';
-        }`;
-        const script = generateDomainRoutingScript(content);
+        const config = {
+            routes: {
+                test_route: { domain: 'test.com', path: '/path/' }
+            }
+        };
+        const script = generateDomainRoutingScript(config);
         expect(script).toContain("pathname === '/'");
     });
 });

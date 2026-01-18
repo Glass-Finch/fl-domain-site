@@ -52,7 +52,7 @@ export function mockScreen(width, height) {
 }
 
 // Mock window.location
-export function mockLocation(hostname = DOMAIN_ROUTING_CONFIG.frank_primary_domain, pathname = '/', search = '') {
+export function mockLocation(hostname = DOMAIN_ROUTING_CONFIG.domains.frank_primary, pathname = '/', search = '') {
     Object.defineProperty(global, 'location', {
         value: {
             hostname: hostname,

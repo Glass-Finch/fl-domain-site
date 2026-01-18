@@ -9,7 +9,12 @@
  */
 
 import { PORTFOLIO_CONFIG } from './portfolio-config.js';
+import { DOMAIN_ROUTING_CONFIG } from './domain-routing-config.js';
 import { isFrank, loadDeviceConfigs } from '/js/conditional-iframe.js';
+
+// Centralized domain config for PostMessage security
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const ADMIN_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.admin;
 
 // SVG Icons for social links
 const SOCIAL_ICONS = {
@@ -719,11 +724,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Live preview support (when embedded in admin iframe)
 if (window.parent !== window) {
-    // Allowed origins for preview PostMessage
+    // Allowed origins for preview PostMessage (using centralized config)
     const ALLOWED_ORIGINS = [
         window.location.origin,
-        'https://franklisk.com',
-        'https://admin.franklisk.com'
+        `https://${FRANK_PRIMARY}`,
+        `https://${ADMIN_SUBDOMAIN}`
     ];
 
     window.addEventListener('message', (e) => {

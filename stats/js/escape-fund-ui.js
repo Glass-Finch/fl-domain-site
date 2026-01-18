@@ -5,6 +5,10 @@
 
 import { state } from './utils.js';
 import { getEscapeFund, replaceTemplateVariables } from '../../js/escape-fund.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+
+// Centralized domain config
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
 
 /**
  * Load escape fund data and populate UI
@@ -201,7 +205,7 @@ export async function saveEscapeFundBanner() {
 
 /**
  * Open a test URL with device override parameter
- * @param {string} domain - 'franklisk.com' or 'catmoodyisabusive.com'
+ * @param {string} domain - 'franklisk.com' or CAT_REDIRECT
  * @param {string} persona - 'frank' or 'cat'
  */
 function openTestUrl(domain, persona) {
@@ -240,7 +244,7 @@ async function loadIframeSettings() {
  * Shows what Frank, Cat, and Others will see - all values from database
  */
 function getHelperTextForDomain(domain) {
-    const isCatDomain = domain === 'catmoodyisabusive.com';
+    const isCatDomain = domain === CAT_REDIRECT;
 
     // Get URLs from database settings
     const frankUrl = iframeSettings?.frank || 'Not set';
@@ -265,7 +269,7 @@ function getHelperTextForDomain(domain) {
     } else {
         // On other domains: Frank stays, Cat redirects to catmoodyisabusive.com
         frankText = `Frank → ${frankUrl}`;
-        catText = `Cat → Redirects to https://catmoodyisabusive.com`;
+        catText = `Cat → Redirects to https://${CAT_REDIRECT}`;
         // Others: use other-domains-specific redirect, or default iframe
         otherText = otherRedirectOtherDomains
             ? `Others → Redirects to ${otherRedirectOtherDomains}`

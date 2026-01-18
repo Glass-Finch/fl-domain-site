@@ -18,10 +18,10 @@ import supabaseConfig, { DEVICE_DEFAULTS } from './supabase-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Domain configuration (from Supabase domain_routing_config)
-const CAT_REDIRECT_DOMAIN = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
-const FRANK_PRIMARY_DOMAIN = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
-const SEAHAWKS_DOMAIN = DOMAIN_ROUTING_CONFIG.seahawks_domain;
-const SUMMER_SAVE_FILE_DOMAIN = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
+const CAT_REDIRECT_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
+const FRANK_PRIMARY_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const SEAHAWKS_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const SUMMER_SAVE_FILE_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.summer_save;
 
 // Active configuration (loaded from database or DEVICE_DEFAULTS from supabase-config.js)
 let DEVICE_CONFIGS = { ...DEVICE_DEFAULTS };

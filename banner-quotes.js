@@ -4,6 +4,10 @@ import quotesAPI from './js/quotes.js';
 import { quoteModal } from './components/quote-modal.js';
 import { bannerEditModal } from './components/banner-edit-modal.js';
 import { getEscapeFund, handleCatVisit, isCat, isEscapeFundBannerEnabled, replaceTemplateVariables } from './js/escape-fund.js';
+import { DOMAIN_ROUTING_CONFIG } from './domain-routing-config.js';
+
+// Centralized email config
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
 
 class BannerQuotes {
     constructor() {
@@ -160,7 +164,7 @@ class BannerQuotes {
                         q.active && q.type === 'quote'
                     );
                     quote = regularQuotes[0] || {
-                        text: 'Contact admin@franklisk.com to claim this domain',
+                        text: `Contact ${ADMIN_EMAIL} to claim this domain`,
                         author: null
                     };
                 }
@@ -172,7 +176,7 @@ class BannerQuotes {
             this.displayQuote();
         } catch (error) {
             // Fallback to default text
-            this.currentQuote = { text: 'Contact admin@franklisk.com to claim this domain', author: null };
+            this.currentQuote = { text: `Contact ${ADMIN_EMAIL} to claim this domain`, author: null };
             this.displayQuote();
         }
     }

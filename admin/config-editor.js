@@ -11,6 +11,10 @@
 import { updatePreview, updatePreviewDebounced } from './preview.js';
 import { trackChange } from './deploy.js';
 import { STORAGE_KEYS, TIMING } from './constants.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+// Centralized email config
+const NOREPLY_EMAIL = DOMAIN_ROUTING_CONFIG.emails.noreply;
 
 let supabase = null;
 let config = null;
@@ -148,7 +152,7 @@ async function loadNotificationConfig() {
         populateNotificationFields();
     } catch (error) {
         console.error('Failed to load notification config:', error);
-        notificationConfig = { recipients: [], from_name: 'Frank Lisk', from_email: 'noreply@franklisk.com' };
+        notificationConfig = { recipients: [], from_name: 'Frank Lisk', from_email: NOREPLY_EMAIL };
     }
 }
 

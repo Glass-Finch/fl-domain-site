@@ -5,6 +5,10 @@
 
 import { DOMUtils, DateUtils } from '../shared/utils.js';
 import supabaseConfig from '../js/supabase-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+// Centralized email config
+const CONTACT_EMAIL = DOMAIN_ROUTING_CONFIG.emails.contact;
 
 let supabase = null;
 let contacts = [];
@@ -223,7 +227,7 @@ async function loadNotificationConfig() {
         notificationConfig = data.setting_value;
     } catch (error) {
         console.error('Failed to load notification config:', error);
-        notificationConfig = { from_name: 'Frank Lisk', from_email: 'frank@franklisk.com' };
+        notificationConfig = { from_name: 'Frank Lisk', from_email: CONTACT_EMAIL };
     }
 }
 
@@ -278,7 +282,7 @@ function openReplyModal(contactId) {
     if (!modal) return;
 
     // Pre-fill fields
-    fromInput.value = notificationConfig?.from_email || 'frank@franklisk.com';
+    fromInput.value = notificationConfig?.from_email || CONTACT_EMAIL;
     toInput.value = contact.email;
     messageInput.value = '';
 
