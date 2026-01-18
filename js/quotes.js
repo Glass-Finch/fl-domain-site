@@ -1,6 +1,10 @@
 // Quotes API - Handles fetching and managing quotes from Supabase
 
 import supabaseConfig from './supabase-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+// Centralized email config
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
 
 class QuotesAPI {
     constructor() {
@@ -34,12 +38,12 @@ class QuotesAPI {
                     .limit(1)
                     .single();
 
-                return fallback || { text: 'Contact admin@franklisk.com to claim this domain', author: null, type: 'fallback' };
+                return fallback || { text: `Contact ${ADMIN_EMAIL} to claim this domain`, author: null, type: 'fallback' };
             }
 
             return display;
         } catch (error) {
-            return { text: 'Contact admin@franklisk.com to claim this domain', author: null, type: 'fallback' };
+            return { text: `Contact ${ADMIN_EMAIL} to claim this domain`, author: null, type: 'fallback' };
         }
     }
 

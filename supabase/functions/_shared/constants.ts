@@ -3,6 +3,8 @@
  * Centralizes magic strings to prevent typos and improve maintainability
  */
 
+import { DOMAIN_CONFIG } from './domain-config.ts'
+
 /**
  * Newsletter/webhook event types
  */
@@ -42,12 +44,13 @@ export const CONFIG_KEYS = {
 /**
  * Default values for notification emails
  * Centralized to avoid hardcoded strings in notification-utils.ts
+ * Uses DOMAIN_CONFIG from generated domain-config.ts
  */
 export const NOTIFICATION_DEFAULTS = {
-    FROM_EMAIL: 'noreply@summersavefile.com',
+    FROM_EMAIL: DOMAIN_CONFIG.emails.noreply,
     FROM_NAME: 'Mail Bot',
-    BANNER_URL: 'https://summersavefile.com/assets/images/summer_save_file_banner.png',
-    BANNER_LINK: 'https://www.summersavefile.com/updates',
+    BANNER_URL: DOMAIN_CONFIG.urls.newsletter_banner,
+    BANNER_LINK: DOMAIN_CONFIG.urls.summer_blog,
     FOOTER_TEXT: 'This is an admin notification from your newsletter system.'
 } as const
 
@@ -67,8 +70,8 @@ export const COMMENT_NOTIFICATION = {
     // Skip response keys
     SKIP_SOFT_DELETE: 'soft_delete',
     SKIP_NO_MESSAGE_CHANGE: 'no_message_change',
-    // From address
-    FROM_EMAIL: 'notify@summersavefile.com',
+    // From address (from centralized config)
+    FROM_EMAIL: DOMAIN_CONFIG.emails.notify,
     FROM_NAME: 'FuckTheSeahawks'
 } as const
 
@@ -77,7 +80,7 @@ export const COMMENT_NOTIFICATION = {
  */
 export const PORTFOLIO_NOTIFICATION = {
     EMOJI: '📬',
-    FROM_EMAIL: 'frank@summersavefile.com',
+    FROM_EMAIL: DOMAIN_CONFIG.emails.frank_summer,
     FROM_NAME: 'FrankLisk.com Contact Form'
 } as const
 
@@ -85,7 +88,7 @@ export const PORTFOLIO_NOTIFICATION = {
  * Portfolio reply constants (reply-portfolio-contact edge function)
  */
 export const PORTFOLIO_REPLY = {
-    DEFAULT_FROM_EMAIL: 'frank@franklisk.com',
+    DEFAULT_FROM_EMAIL: DOMAIN_CONFIG.emails.contact,
     DEFAULT_FROM_NAME: 'Frank Lisk',
     SUBJECT_PREFIX: 'Re: Your message on FrankLisk.com'
 } as const
@@ -107,7 +110,7 @@ export const TEST_EMAIL = {
 export const RSVP_NOTIFICATION = {
     EMOJI_YES: '🎉',
     EMOJI_NEED_TIME: '🤔',
-    FROM_EMAIL: 'frank@summersavefile.com',
+    FROM_EMAIL: DOMAIN_CONFIG.emails.frank_summer,
     FROM_NAME: 'RSVP Bot',
     RECIPIENT: 'makijurowski@gmail.com',
     // Raw date values (ISO format)

@@ -2,13 +2,17 @@
  * Domain Routing Module
  *
  * Determines redirect URLs based on the current domain.
- * This is the SOURCE OF TRUTH for domain routing.
+ * Routes are defined in Supabase domain_routing_config and
+ * loaded via domain-routing-config.js.
  *
- * The build script (npm run build) extracts routes from this file
- * and generates the inline script in index.html automatically.
+ * This module is used by:
+ * - build.js to generate inline routing script in index.html
+ * - Tests to verify routing behavior
  *
- * After editing this file, run: npm run build
+ * After changing routes in Supabase, run: npm run build
  */
+
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 /**
  * Determine redirect URL based on domain
@@ -23,29 +27,12 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
     // Only redirect homepage
     if (pathname !== '/') return null;
 
-    // fucktheseahawks.com → /updates/
-    if (hostname.includes('fucktheseahawks.com')) {
-        return deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
-    }
-
-    // catmoodyisabusive.com → /blog/ (handled by conditional-iframe.js)
-    if (hostname.includes('catmoodyisabusive.com')) {
-        return deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
-    }
-
-    // notfranklisk.com → /not-frank.html
-    if (hostname.includes('notfranklisk.com')) {
-        return deviceParam ? `/not-frank.html?device=${deviceParam}` : '/not-frank.html';
-    }
-
-    // summersavefile.com → /blog/
-    if (hostname.includes('summersavefile.com')) {
-        return deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
-    }
-
-    // rsvp.franklisk.com → /rsvp/
-    if (hostname.includes('rsvp.franklisk.com')) {
-        return deviceParam ? `/rsvp/?device=${deviceParam}` : '/rsvp/';
+    // Loop through configured routes
+    const routes = DOMAIN_ROUTING_CONFIG.routes || {};
+    for (const [key, route] of Object.entries(routes)) {
+        if (hostname.includes(route.domain)) {
+            return deviceParam ? `${route.path}?device=${deviceParam}` : route.path;
+        }
     }
 
     // franklisk.com and others → no redirect (show portfolio)

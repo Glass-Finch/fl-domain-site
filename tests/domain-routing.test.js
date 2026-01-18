@@ -10,10 +10,10 @@ import { getDomainRedirect } from '../js/domain-routing.js'
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js'
 
 // Shorthand for readability
-const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain
-const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.cat_redirect_domain
-const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain
-const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.summer_save_file_domain
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary
+const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.domains.summer_save
 
 describe('Domain Routing', () => {
 

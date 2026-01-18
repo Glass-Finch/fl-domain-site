@@ -10,10 +10,10 @@ import { DEVICE_CONFIG } from '../device-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Shorthand for domain config (naming convention: UPPER_SNAKE matching config key suffix)
-const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
-const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
-const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
-const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
+const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.domains.summer_save;
 
 // Mock device-detector
 vi.mock('../js/device-detector.js', () => ({
@@ -246,6 +246,116 @@ describe('Domain Detection', () => {
  * | cat_redirect_domain     | Redirect to FL | No redirect (shows iframe)   | Redirect to FL       |
  * | seahawks_domain         | /updates/      | /updates/                    | /updates/            |
  */
+/**
+ * Expired Device Filtering Tests
+ *
+ * Tests that the matchesAnyDevice function correctly filters out
+ * test devices with expired `expires` dates. This prevents stale
+ * test device entries from affecting production routing.
+ */
+describe('Expired Device Filtering', () => {
+    let deviceDetector;
+    let conditionalIframe;
+
+    beforeEach(async () => {
+        vi.resetModules();
+
+        // Mock DEVICE_DEFAULTS with an expired test device
+        const expiredDate = new Date();
+        expiredDate.setDate(expiredDate.getDate() - 1); // Yesterday (expired)
+
+        const futureDate = new Date();
+        futureDate.setDate(futureDate.getDate() + 7); // Next week (valid)
+
+        vi.doMock('../js/supabase-config.js', () => ({
+            default: {
+                getClient: vi.fn(() => Promise.resolve(null))
+            },
+            DEVICE_DEFAULTS: {
+                frank_devices: [
+                    // Real Frank device (no expiry)
+                    { iosVersion: '18_3_2', browser: 'chrome' },
+                    // Expired test device - should be filtered out
+                    { iosVersion: '99_0_0', browser: 'chrome', expires: expiredDate.toISOString() },
+                    // Valid test device with future expiry
+                    { iosVersion: '98_0_0', browser: 'chrome', expires: futureDate.toISOString() }
+                ],
+                cat_devices: [{ iosVersion: '18_7_1' }],
+                frank_url: 'https://example.com/frank',
+                cat_urls: ['https://example.com/cat'],
+                default_url: 'https://example.com/default',
+                other_direct_cat_domain: 'https://franklisk.com',
+                other_direct_other_domains: '',
+                frank_redirect_from_cat_domain: 'https://franklisk.com'
+            }
+        }));
+
+        const detectorModule = await import('../js/device-detector.js');
+        deviceDetector = detectorModule.deviceDetector;
+        conditionalIframe = await import('../js/conditional-iframe.js');
+    });
+
+    afterAll(async () => {
+        // Restore the original mock for subsequent test suites
+        // Re-register the static mock with the hoisted config
+        vi.doMock('../js/supabase-config.js', () => ({
+            default: {
+                getClient: vi.fn(() => Promise.resolve(null))
+            },
+            DEVICE_DEFAULTS: {
+                frank_devices: hoistedConfig.frank_devices,
+                cat_devices: hoistedConfig.cat_devices,
+                frank_url: hoistedConfig.frank_url,
+                cat_urls: hoistedConfig.cat_urls,
+                default_url: hoistedConfig.default_url,
+                other_direct_cat_domain: hoistedConfig.other_direct_cat_domain,
+                other_direct_other_domains: hoistedConfig.other_direct_other_domains,
+                frank_redirect_from_cat_domain: hoistedConfig.frank_redirect_from_cat_domain
+            }
+        }));
+        vi.resetModules();
+    });
+
+    it('filters out expired test devices from matching', () => {
+        // Simulate the expired test device (iOS 99_0_0)
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '99_0_0',
+            browser: 'chrome',
+            isIOS: true,
+            isOverridden: false
+        });
+
+        // Should NOT match Frank because this device entry has expired
+        expect(conditionalIframe.isFrank()).toBe(false);
+    });
+
+    it('allows non-expired test devices to match', () => {
+        // Simulate the valid test device (iOS 98_0_0 with future expiry)
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '98_0_0',
+            browser: 'chrome',
+            isIOS: true,
+            isOverridden: false
+        });
+
+        // Should match Frank because this device entry is still valid
+        expect(conditionalIframe.isFrank()).toBe(true);
+    });
+
+    it('allows devices without expiry field to always match', () => {
+        // Simulate real Frank device (no expires field)
+        deviceDetector.getDeviceInfo.mockReturnValue({
+            iosVersion: '18_3_2',
+            browser: 'chrome',
+            isIOS: true,
+            isOverridden: false
+        });
+
+        // Should match Frank - no expiry means always valid
+        expect(conditionalIframe.isFrank()).toBe(true);
+    });
+});
+
 describe('Device-Specific Redirect Logic (Issue #421)', () => {
     let deviceDetector;
     let originalLocation;
@@ -293,7 +403,7 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
 
     describe('summer_save_file_domain routing', () => {
         beforeEach(() => {
-            window.location.hostname = DOMAIN_ROUTING_CONFIG.summer_save_file_domain;
+            window.location.hostname = DOMAIN_ROUTING_CONFIG.domains.summer_save;
             window.location.pathname = '/';
             window.location.search = '';
         });
@@ -326,7 +436,7 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
             const conditionalIframe = await import('../js/conditional-iframe.js');
             await conditionalIframe.initConditionalIframe('embedded-content');
 
-            expect(redirectUrl).toContain(DOMAIN_ROUTING_CONFIG.cat_redirect_domain);
+            expect(redirectUrl).toContain(DOMAIN_ROUTING_CONFIG.domains.cat_redirect);
             expect(redirectUrl).toContain('source=frank');
         });
 
@@ -349,7 +459,7 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
 
     describe('cat_redirect_domain routing', () => {
         beforeEach(() => {
-            window.location.hostname = DOMAIN_ROUTING_CONFIG.cat_redirect_domain;
+            window.location.hostname = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
             window.location.pathname = '/';
             window.location.search = '';
         });
@@ -404,7 +514,7 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
 
     describe('seahawks_domain routing', () => {
         beforeEach(() => {
-            window.location.hostname = DOMAIN_ROUTING_CONFIG.seahawks_domain;
+            window.location.hostname = DOMAIN_ROUTING_CONFIG.domains.seahawks;
             window.location.pathname = '/';
             window.location.search = '';
         });

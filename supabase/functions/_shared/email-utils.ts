@@ -4,6 +4,8 @@
  * and generate-newsletter-summary edge functions
  */
 
+import { DOMAIN_CONFIG } from './domain-config.ts'
+
 /**
  * Escape HTML special characters to prevent XSS and broken markup
  */
@@ -372,10 +374,11 @@ export async function buildEmailHtml(
     ].filter(Boolean).join('<br>')
 
     // URLs from config with fallbacks (add UTM tracking if postSlug provided)
-    const bannerImageUrl = config.banner_image_url || 'https://summersavefile.com/assets/images/summer_save_file_banner.png'
-    const bannerLinkBase = config.banner_link_url || 'https://www.summersavefile.com/updates'
+    // Using centralized DOMAIN_CONFIG for correct URLs (was /updates, should be /blog)
+    const bannerImageUrl = config.banner_image_url || DOMAIN_CONFIG.urls.newsletter_banner
+    const bannerLinkBase = config.banner_link_url || DOMAIN_CONFIG.urls.summer_blog
     const bannerLinkUrl = postSlug ? addUtmTracking(bannerLinkBase, postSlug, 'banner') : bannerLinkBase
-    const unsubscribeBase = config.unsubscribe_url || 'https://www.summersavefile.com/updates'
+    const unsubscribeBase = config.unsubscribe_url || DOMAIN_CONFIG.urls.summer_blog
     const unsubscribeUrl = postSlug ? addUtmTracking(unsubscribeBase, postSlug, 'unsubscribe') : unsubscribeBase
 
     // Using hybrid email approach for maximum compatibility

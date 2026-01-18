@@ -12,10 +12,54 @@
  */
 
 export const DOMAIN_ROUTING_CONFIG = {
-    "cat_redirect_domain": "catmoodyisabusive.com",
-    "frank_primary_domain": "franklisk.com",
-    "seahawks_domain": "fucktheseahawks.com",
-    "summer_save_file_domain": "summersavefile.com",
-    "admin_email": "admin@franklisk.com",
-    "noreply_email": "noreply@summersavefile.com"
+    "domains": {
+        "seahawks": "fucktheseahawks.com",
+        "not_frank": "notfranklisk.com",
+        "frank_typo": "franklinlisk.com",
+        "summer_save": "summersavefile.com",
+        "cat_redirect": "catmoodyisabusive.com",
+        "frank_primary": "franklisk.com",
+        "force_meets_object": "forcemeetsobject.com"
+    },
+    "subdomains": {
+        "rsvp": "rsvp.franklisk.com",
+        "admin": "admin.franklisk.com"
+    },
+    "emails": {
+        "admin": "admin@franklisk.com",
+        "notify": "notify@summersavefile.com",
+        "contact": "frank@franklisk.com",
+        "noreply": "noreply@summersavefile.com",
+        "frank_summer": "frank@summersavefile.com"
+    },
+    "routes": {
+        "rsvp": {
+            "path": "/rsvp/",
+            "domain": "rsvp.franklisk.com"
+        },
+        "cat_blog": {
+            "path": "/blog/",
+            "domain": "catmoodyisabusive.com"
+        },
+        "not_frank": {
+            "path": "/not-frank.html",
+            "domain": "notfranklisk.com"
+        },
+        "summer_blog": {
+            "path": "/blog/",
+            "domain": "summersavefile.com"
+        },
+        "seahawks_blog": {
+            "path": "/updates/",
+            "domain": "fucktheseahawks.com"
+        }
+    },
+    "urls": {
+        "cat_terms": "https://catmoodyisabusive.com/cat-terms",
+        "portfolio": "https://franklisk.com",
+        "summer_blog": "https://summersavefile.com/blog/",
+        "seahawks_blog": "https://fucktheseahawks.com/updates/",
+        "admin_dashboard": "https://admin.franklisk.com",
+        "newsletter_banner": "https://summersavefile.com/assets/images/summer_save_file_banner.png"
+    }
 };

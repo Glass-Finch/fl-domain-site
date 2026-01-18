@@ -249,7 +249,7 @@ describe('Private Links Visibility', () => {
 
 describe('Device Override for Private Links', () => {
   // Helper to mock URL search params
-  const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
+  const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
   function mockURL(search = '') {
     Object.defineProperty(global, 'window', {
       value: {

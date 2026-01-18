@@ -6,6 +6,11 @@
  * Database config stored in: app_settings table with key 'sports_blog_config'
  */
 
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+// Centralized URL config
+const SEAHAWKS_BLOG_URL = DOMAIN_ROUTING_CONFIG.urls.seahawks_blog;
+
 export const BLOG_CONFIG = {
     // Debug mode - set to true to show error messages on screen
     debug: false,
@@ -13,7 +18,7 @@ export const BLOG_CONFIG = {
     // Site info
     siteName: 'Fuck The Seahawks',
     siteTitle: 'FuckTheSeahawks.com | Daily NFL Updates',
-    siteUrl: 'https://fucktheseahawks.com',
+    siteUrl: SEAHAWKS_BLOG_URL,
 
     // Supabase connection (same as js/supabase-config.js)
     supabase: {

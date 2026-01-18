@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
 
-const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
 
 // Mock data
 const MOCK_POSTS = [

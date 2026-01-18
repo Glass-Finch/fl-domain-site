@@ -5,6 +5,11 @@
  */
 
 import { ANALYTICS } from './constants.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+
+// Centralized domain config
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const FRANK_TYPO = DOMAIN_ROUTING_CONFIG.domains.frank_typo;
 
 let supabase = null;
 
@@ -47,7 +52,7 @@ async function loadVisitorChart() {
             .select('created_at')
             .gte('created_at', startDate.toISOString())
             .lte('created_at', endDate.toISOString())
-            .or('landing_page.ilike.%franklisk.com%,landing_page.ilike.%franklinlisk.com%');
+            .or(`landing_page.ilike.%${FRANK_PRIMARY}%,landing_page.ilike.%${FRANK_TYPO}%`);
 
         if (error) throw error;
 
@@ -109,7 +114,7 @@ async function loadReferralSources() {
             .from('visitor_sessions')
             .select('referrer')
             .gte('created_at', startDate.toISOString())
-            .or('landing_page.ilike.%franklisk.com%,landing_page.ilike.%franklinlisk.com%')
+            .or(`landing_page.ilike.%${FRANK_PRIMARY}%,landing_page.ilike.%${FRANK_TYPO}%`)
             .not('referrer', 'is', null)
             .not('referrer', 'eq', '');
 
@@ -169,7 +174,7 @@ async function loadSearchTerms() {
             .from('visitor_sessions')
             .select('referrer')
             .gte('created_at', startDate.toISOString())
-            .or('landing_page.ilike.%franklisk.com%,landing_page.ilike.%franklinlisk.com%')
+            .or(`landing_page.ilike.%${FRANK_PRIMARY}%,landing_page.ilike.%${FRANK_TYPO}%`)
             .or('referrer.ilike.%google.%,referrer.ilike.%bing.%,referrer.ilike.%duckduckgo.%');
 
         if (error) throw error;

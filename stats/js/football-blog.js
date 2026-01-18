@@ -6,6 +6,10 @@ import { isMobile } from './table-utils.js';
 import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import supabaseConfig from '../../js/supabase-config.js';
 import DASHBOARD_CONFIG from '../config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+
+// Centralized URL config
+const SEAHAWKS_BLOG_URL = DOMAIN_ROUTING_CONFIG.urls.seahawks_blog;
 
 // UI strings from config
 const STRINGS = DASHBOARD_CONFIG.strings;
@@ -683,7 +687,7 @@ export function openEditModal(postId) {
 
     // Set view on site link
     const viewLink = document.getElementById('viewOnSiteLink');
-    viewLink.href = `https://fucktheseahawks.com/updates/posts/${post.slug}`;
+    viewLink.href = `${SEAHAWKS_BLOG_URL}posts/${post.slug}`;
 
     // Set dropdown to loading state, then fetch history
     const dropdown = document.getElementById('versionHistoryDropdown');

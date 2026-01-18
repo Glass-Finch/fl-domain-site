@@ -13,9 +13,9 @@
         const params = new URLSearchParams(window.location.search);
         const deviceParam = params.get('device');
 
-        // fucktheseahawks.com → /updates/
-        if (hostname.includes('fucktheseahawks.com') && pathname === '/') {
-            const url = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
+        // rsvp.franklisk.com → /rsvp/ (handles Cat/Frank/Other logic there)
+        if (hostname.includes('rsvp.franklisk.com') && pathname === '/') {
+            const url = deviceParam ? `/rsvp/?device=${deviceParam}` : '/rsvp/';
             sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;
@@ -45,9 +45,9 @@
             return;
         }
 
-        // rsvp.franklisk.com → /rsvp/ (handles Cat/Frank/Other logic there)
-        if (hostname.includes('rsvp.franklisk.com') && pathname === '/') {
-            const url = deviceParam ? `/rsvp/?device=${deviceParam}` : '/rsvp/';
+        // fucktheseahawks.com → /updates/
+        if (hostname.includes('fucktheseahawks.com') && pathname === '/') {
+            const url = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
             sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;

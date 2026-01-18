@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
-const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
 
 describe('DeviceOverride', () => {
     let DeviceOverride;
