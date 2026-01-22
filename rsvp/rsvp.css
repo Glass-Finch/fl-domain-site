@@ -361,3 +361,198 @@ body.show-rsvp .rsvp-content {
         padding-top: 32px;
     }
 }
+
+/* ==================== */
+/* Trip Updates Section */
+/* ==================== */
+.trip-updates-section {
+    padding-top: 40px;
+    margin-bottom: 24px;
+}
+
+.updates-header {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--teal-dark);
+    margin-bottom: 16px;
+}
+
+.update-card {
+    padding: 16px 0;
+    border-bottom: 1px solid #e0e0e0;
+    opacity: 1;
+    max-height: 1000px;
+    overflow: hidden;
+    transition: opacity 300ms ease, max-height 300ms ease, padding 300ms ease;
+}
+
+.update-card:last-child {
+    border-bottom: none;
+}
+
+.update-card.hidden {
+    opacity: 0;
+    max-height: 0;
+    padding: 0;
+    border-bottom: none;
+}
+
+.update-date {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.update-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 8px;
+}
+
+.update-content {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.update-content p {
+    margin: 0 0 8px 0;
+}
+
+.update-content p:last-child {
+    margin-bottom: 0;
+}
+
+/* Image grid container (matches Seahawks blog gallery pattern) */
+.update-images {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin-top: 12px;
+}
+
+/* Image wrapper with aspect ratio and caption positioning */
+.update-image-wrapper {
+    position: relative;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+    border-radius: 6px;
+}
+
+/* Last odd image spans full width */
+.update-image-wrapper:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+.update-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    cursor: pointer;
+}
+
+/* Caption overlay - frosted glass with gradient */
+.update-caption {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 0.75rem 0.5rem 0.35rem;
+    background: linear-gradient(to top,
+        rgba(230, 230, 230, 0.95) 0%,
+        rgba(230, 230, 230, 0.8) 70%,
+        rgba(230, 230, 230, 0) 100%
+    );
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    font-family: 'Nunito', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: #333;
+    text-align: center;
+    cursor: pointer;
+    /* Truncate long captions on mobile */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.show-all-link {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    background: none;
+    border: none;
+    font-family: 'Nunito', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--teal-dark);
+    cursor: pointer;
+    text-align: center;
+}
+
+.show-all-link:hover {
+    text-decoration: underline;
+}
+
+/* ==================== */
+/* Lightbox             */
+/* ==================== */
+.lightbox {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.92);
+    z-index: 200;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    opacity: 0;
+    transition: opacity 200ms ease;
+}
+
+.lightbox.visible {
+    display: flex;
+    opacity: 1;
+}
+
+.lightbox-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 32px;
+    cursor: pointer;
+    z-index: 201;
+}
+
+.lightbox-close:hover {
+    opacity: 0.8;
+}
+
+.lightbox img {
+    max-width: 90vw;
+    max-height: 85vh;
+    object-fit: contain;
+}
+
+.lightbox-caption {
+    color: white;
+    font-size: 14px;
+    text-align: center;
+    max-width: 600px;
+    margin-top: 16px;
+    padding: 0 20px;
+}
