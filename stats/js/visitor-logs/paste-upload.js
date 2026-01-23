@@ -2,7 +2,7 @@
 // Handles pasting visit logs, parsing, and uploading to database
 
 import supabaseConfig from '../../../js/supabase-config.js';
-import { detectSessions, normalizeTimestampWithTimezone } from './session-detection.js';
+import { normalizeTimestampWithTimezone } from './session-detection.js';
 import { runSnapshotDeduplication } from './upload-shared.js';
 
 /**
@@ -154,7 +154,7 @@ function parseAbsoluteTimestamp(dateStr, timeStr) {
         throw new Error(`Invalid time format: ${timeStr}`);
     }
 
-    let [, hours, minutes, seconds, period] = timeParts;
+    const [, hours, minutes, seconds, period] = timeParts;
     let hour = parseInt(hours);
 
     // Convert to 24-hour format

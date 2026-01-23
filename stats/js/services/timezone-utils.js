@@ -108,15 +108,17 @@ export function formatTimezone(date, timezone = 'CT', format = 'time') {
             // Just date: "10/9/2025"
             return dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
 
-        case 'datetime':
+        case 'datetime': {
             // Date and time: "10/9/2025, 3:45pm"
             const dateStr = dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
             return `${dateStr}, ${formatTime()}`;
+        }
 
-        case 'full':
+        case 'full': {
             // Full with timezone: "10/9/2025, 3:45pm CT"
             const fullDateStr = dateObj.toLocaleDateString('en-US', { timeZone: ianaTimezone });
             return `${fullDateStr}, ${formatTime()} ${timezone}`;
+        }
 
         default:
             return formatTime();
@@ -135,13 +137,12 @@ export function calculateHoursSince(timestamp) {
 }
 
 /**
- * Parse date/time string with timezone
+ * Parse date/time string
  * @param {string} dateStr - Date string (e.g., "2025-01-15")
  * @param {string} timeStr - Time string (e.g., "14:30")
- * @param {string} timezone - Timezone abbreviation
  * @returns {Date} Date object
  */
-export function parseTimestampWithTZ(dateStr, timeStr, timezone = 'PT') {
+export function parseTimestampWithTZ(dateStr, timeStr) {
     const dateTimeStr = `${dateStr} ${timeStr}`;
     const date = new Date(dateTimeStr);
 

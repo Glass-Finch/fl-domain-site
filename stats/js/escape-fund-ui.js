@@ -42,7 +42,7 @@ export async function loadEscapeFundUI() {
 async function loadEscapeFundBanner() {
     try {
         // Get the escape fund quote/notification from database
-        const { data, error } = await state.supabase
+        const { data } = await state.supabase
             .from('quotes')
             .select('*')
             .eq('type', 'notification')
@@ -79,7 +79,6 @@ async function updateBannerPreview() {
  */
 export async function updateEscapeFundTotal() {
     const input = document.getElementById('escapeFundTotalInput');
-    const status = document.getElementById('escapeFundStatus');
 
     if (!input || !input.value) {
         showStatus('Please enter an amount', 'error');
@@ -114,7 +113,6 @@ export async function updateEscapeFundTotal() {
  */
 export async function updateEscapeFundCat() {
     const input = document.getElementById('escapeFundCatInput');
-    const status = document.getElementById('escapeFundStatus');
 
     if (!input || !input.value) {
         showStatus('Please enter an amount', 'error');
@@ -372,7 +370,7 @@ function showStatus(message, type = 'success') {
  */
 export async function loadEscapeFundBannerToggle() {
     try {
-        const { data, error } = await state.supabase
+        const { data } = await state.supabase
             .from('app_settings')
             .select('setting_value')
             .eq('setting_key', 'escape_fund_settings')

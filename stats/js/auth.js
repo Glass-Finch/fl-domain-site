@@ -5,9 +5,10 @@ import { state, showError } from './utils.js';
 import { refreshSupabaseSession } from './services/state-manager.js';
 import DASHBOARD_CONFIG from '../config.js';
 import supabaseConfig from '../../js/supabase-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
 
 // Only these emails can access the dashboard
-const ALLOWED_EMAILS = ['makijurowski@gmail.com'];
+const ALLOWED_EMAILS = [DOMAIN_ROUTING_CONFIG.emails.dashboard_auth];
 
 export function setupAuth() {
     const loginForm = document.getElementById('loginForm');
@@ -31,7 +32,7 @@ async function checkSession() {
         const { data: { session } } = await supabase.auth.getSession();
 
         if (session && ALLOWED_EMAILS.includes(session.user.email)) {
-            showDashboard(session.user);
+            showDashboard();
         }
     } catch (error) {
         console.error('Session check failed:', error);
@@ -70,7 +71,7 @@ async function handleLogin() {
             return;
         }
 
-        showDashboard(data.user);
+        showDashboard();
     } catch (error) {
         console.error('Login error:', error);
         showError('Login failed. Please try again.');
@@ -95,7 +96,7 @@ export async function logout() {
     document.getElementById('dashboard').classList.add('hidden');
 }
 
-export async function showDashboard(user) {
+export async function showDashboard() {
     document.getElementById('loginContainer').classList.add('hidden');
     document.getElementById('dashboard').classList.remove('hidden');
 

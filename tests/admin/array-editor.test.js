@@ -111,7 +111,7 @@ describe('Array Editor Utils', () => {
         });
 
         it('non-simple configs have displayField', () => {
-            Object.entries(ARRAY_CONFIG).forEach(([key, cfg]) => {
+            Object.entries(ARRAY_CONFIG).forEach(([, cfg]) => {
                 if (!cfg.isSimple) {
                     expect(cfg.displayField).toBeDefined();
                 }

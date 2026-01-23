@@ -23,7 +23,7 @@ let isLoading = false;
 // Pipeline state
 let currentPipelinePostId = null;
 let currentPipelineStep = null;
-let pendingPipelineRequests = new Map(); // Track background requests
+const pendingPipelineRequests = new Map(); // Track background requests
 let isPipelineProcessing = false; // Global processing flag
 let lastPipelineContext = null; // Saved context for retry { postId, step, feedback, chainSteps }
 let pipelineAbortController = null; // For cancelling fetch requests
@@ -42,7 +42,7 @@ const DRAFT_DEBOUNCE_MS = 1000;
 let draftDebounceTimer = null;
 
 // Supabase function URL (from config)
-const SUPABASE_FUNCTIONS_URL = 'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1';
+const SUPABASE_FUNCTIONS_URL = supabaseConfig.supabaseUrl + '/functions/v1';
 
 // Use shared utilities
 const escapeHtml = DOMUtils.escapeHtml;
@@ -1297,7 +1297,6 @@ export async function submitPipeline() {
 
     // Show progress area (clear any previous error panels)
     const progressArea = document.getElementById('pipelineProgress');
-    const progressSteps = document.getElementById('pipelineProgressSteps');
     progressArea.classList.remove('hidden');
     // Reset to just the steps container (removes any error panels from previous attempts)
     progressArea.innerHTML = '<div id="pipelineProgressSteps" class="space-y-1"></div>';

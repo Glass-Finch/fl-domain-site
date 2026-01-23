@@ -5,8 +5,8 @@ import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Mock Supabase client
 export const mockSupabase = {
-    from: (table) => ({
-        select: (columns) => ({
+    from: () => ({
+        select: () => ({
             eq: () => ({ data: [], error: null, single: () => ({ data: null, error: null }) }),
             in: () => ({ data: [], error: null }),
             gte: () => ({ data: [], error: null }),

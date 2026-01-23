@@ -109,7 +109,7 @@ export async function loadVisitorMap() {
 
 function addMapLegend(map) {
     const legend = L.control({ position: 'bottomright' });
-    legend.onAdd = function(map) {
+    legend.onAdd = function() {
         const div = L.DomUtil.create('div', 'info legend');
         div.style.background = 'rgba(45, 45, 48, 0.9)';
         div.style.color = '#CCCCCC';

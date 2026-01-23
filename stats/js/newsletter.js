@@ -922,7 +922,7 @@ export function parseUtmContent(url) {
             };
             return labels[utmContent] || utmContent;
         }
-    } catch (e) {
+    } catch {
         // Invalid URL, ignore
     }
     return null;
@@ -955,7 +955,7 @@ function renderRecentClicks() {
             try {
                 const urlObj = new URL(click.url);
                 displayUrl = urlObj.pathname + urlObj.search;
-            } catch (e) {
+            } catch {
                 // Keep original if not a valid URL
             }
             displayContent = `<span class="text-xs text-brand-purple truncate" title="${escapeHtml(click.url)}">${escapeHtml(displayUrl)}</span>`;
@@ -1070,7 +1070,6 @@ function updateActivitySortIndicators() {
  */
 export async function loadActivityLog(direction) {
     const resultsEl = document.getElementById('activityLogResults');
-    const paginationEl = document.getElementById('activityLogPagination');
 
     // Handle pagination direction
     if (direction === 'prev' && activityLogPage > 0) {
@@ -1189,7 +1188,7 @@ function renderActivityLog() {
                 try {
                     const urlObj = new URL(event.url);
                     displayUrl = urlObj.pathname.slice(0, 30) + (urlObj.pathname.length > 30 ? '...' : '');
-                } catch (e) { /* keep original */ }
+                } catch { /* keep original */ }
                 details = `<span class="text-xs text-dark-muted truncate" title="${escapeHtml(event.url)}">${escapeHtml(displayUrl)}</span>`;
             }
         }

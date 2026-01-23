@@ -190,7 +190,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             });
         });
 
-        let ipConnectionLabels = {};
+        const ipConnectionLabels = {};
         if (allMatchedIPs.size > 0) {
             const { data: ipData, error: ipError } = await supabase
                 .from('visitor_sessions')
@@ -208,7 +208,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
         }
 
         // Update session metadata with IPs, labels, and extended end times
-        Object.entries(sessionMetadata).forEach(([sessionNum, session]) => {
+        Object.entries(sessionMetadata).forEach(([, session]) => {
             if (session.matchedClicks.length > 0) {
                 // Get IP from first click (could also use most common)
                 const firstClick = session.matchedClicks[0];

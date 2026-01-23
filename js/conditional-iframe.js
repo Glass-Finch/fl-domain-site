@@ -167,7 +167,6 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     const hostname = window.location.hostname;
     const pathname = window.location.pathname;
     const urlParams = new URLSearchParams(window.location.search);
-    const hasSourceParam = urlParams.has('source');
     const isCatDomain = hostname.includes(CAT_REDIRECT_DOMAIN);
     const isSeahawksDomain = hostname.includes(SEAHAWKS_DOMAIN);
     const isHomepage = pathname === '/';
@@ -235,7 +234,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
                         redirectTo(otherDirectUrl);
                         return;
                     }
-                } catch (e) {
+                } catch {
                     // Invalid redirect URL - stay on page
                 }
             }
@@ -267,17 +266,16 @@ function trackIframeRedirect(url, deviceInfo) {
             screen_resolution: deviceInfo.screen,
             fingerprint: deviceInfo.fingerprint,
             is_override: deviceInfo.isOverridden || false,
-            device_type: determineDeviceType(deviceInfo)
+            device_type: determineDeviceType()
         });
     }
 }
 
 /**
- * Determine device type (Frank/Cat/Other) from device info
- * @param {Object} deviceInfo - Device information
+ * Determine device type (Frank/Cat/Other)
  * @returns {string} Device type
  */
-function determineDeviceType(deviceInfo) {
+function determineDeviceType() {
     // Use the isFrank/isCat functions which check against device arrays
     if (isFrank()) {
         return 'frank';

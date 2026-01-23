@@ -7,7 +7,7 @@
  * - index.template.html (HTML template)
  */
 
-import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -331,9 +331,6 @@ describe('checkForLocalChanges', () => {
 });
 
 describe('generateTripUpdatesConfigJS', () => {
-    let existsSyncSpy;
-    let readdirSyncSpy;
-    let readFileSyncSpy;
     let consoleLogSpy;
     let consoleWarnSpy;
 
@@ -350,7 +347,7 @@ describe('generateTripUpdatesConfigJS', () => {
 
     describe('directory handling', () => {
         test('generates empty config when rsvp/updates directory does not exist', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return false;
                 return fs.existsSync.wrappedMethod.call(fs, p);
             });
@@ -362,11 +359,11 @@ describe('generateTripUpdatesConfigJS', () => {
         });
 
         test('generates empty config when directory exists but has no markdown files', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return true;
                 return fs.existsSync.wrappedMethod.call(fs, p);
             });
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['readme.txt', 'image.png'];
                 return fs.readdirSync.wrappedMethod.call(fs, p);
             });
@@ -380,12 +377,12 @@ describe('generateTripUpdatesConfigJS', () => {
 
     describe('frontmatter validation', () => {
         test('skips files missing date field in frontmatter', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['missing-date.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('missing-date.md')) {
                     return `---
 title: "Test Update"
@@ -403,12 +400,12 @@ Content here.`;
         });
 
         test('skips files missing title field in frontmatter', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['missing-title.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('missing-title.md')) {
                     return `---
 date: 2026-01-20
@@ -426,12 +423,12 @@ Content here.`;
         });
 
         test('skips files with invalid date format', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['invalid-date.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('invalid-date.md')) {
                     return `---
 date: "not-a-real-date"
@@ -452,12 +449,12 @@ Content here.`;
 
     describe('image handling', () => {
         test('parses images array format correctly', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['with-images.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('with-images.md')) {
                     return `---
 date: 2026-01-20
@@ -483,12 +480,12 @@ Content here.`;
         });
 
         test('converts single image shorthand to array', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['single-image.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('single-image.md')) {
                     return `---
 date: 2026-01-20
@@ -511,12 +508,12 @@ Content here.`;
         });
 
         test('handles update with no images', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['no-images.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('no-images.md')) {
                     return `---
 date: 2026-01-20
@@ -536,12 +533,12 @@ Just text content here.`;
 
     describe('markdown processing', () => {
         test('converts markdown content to HTML', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['markdown.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('markdown.md')) {
                     return `---
 date: 2026-01-20
@@ -560,12 +557,12 @@ This has **bold** and *italic* text.`;
         });
 
         test('handles special characters in content', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['special.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('special.md')) {
                     return `---
 date: 2026-01-20
@@ -590,12 +587,12 @@ Content with "quotes" and <html> entities & ampersands.`;
 
     describe('sorting', () => {
         test('sorts updates by date descending (newest first)', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['old.md', 'new.md', 'middle.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('old.md')) {
                     return `---
 date: 2026-01-10
@@ -634,12 +631,12 @@ Middle content.`;
 
     describe('date formatting', () => {
         test('formats date as "Jan 20" style', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['dated.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('dated.md')) {
                     return `---
 date: 2026-02-03
@@ -656,12 +653,12 @@ Content.`;
         });
 
         test('preserves date in output (gray-matter converts to ISO format)', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['dated.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('dated.md')) {
                     return `---
 date: 2026-02-03
@@ -681,12 +678,12 @@ Content.`;
 
     describe('output format', () => {
         test('includes auto-generated header comment', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['test.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('test.md')) {
                     return `---
 date: 2026-01-20
@@ -704,12 +701,12 @@ Content.`;
         });
 
         test('exports TRIP_UPDATES_CONFIG constant', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['test.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('test.md')) {
                     return `---
 date: 2026-01-20
@@ -728,12 +725,12 @@ Content.`;
 
     describe('error handling', () => {
         test('logs warning and continues when file has malformed YAML', () => {
-            existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            readdirSyncSpy = vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
+            vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+            vi.spyOn(fs, 'readdirSync').mockImplementation((p) => {
                 if (p === UPDATES_DIR) return ['malformed.md', 'good.md'];
                 return [];
             });
-            readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((p, encoding) => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
                 if (p.endsWith('malformed.md')) {
                     // Malformed YAML that will cause gray-matter to throw
                     return `---
@@ -855,15 +852,12 @@ describe('generateBlogSeoConfigJS', () => {
 });
 
 describe('generateUpdatesIndexHTML', () => {
-    let existsSyncSpy;
-    let readFileSyncSpy;
-
     afterEach(() => {
         vi.restoreAllMocks();
     });
 
     test('returns null if template missing', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(false);
 
         const result = generateUpdatesIndexHTML(DOMAIN_ROUTING_CONFIG);
 
@@ -871,8 +865,8 @@ describe('generateUpdatesIndexHTML', () => {
     });
 
     test('replaces SEAHAWKS_URL placeholder with domain from config', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(
             '<link rel="canonical" href="{{SEAHAWKS_URL}}">'
         );
 
@@ -885,15 +879,13 @@ describe('generateUpdatesIndexHTML', () => {
 
 describe('generateNotFrankHTML', () => {
     const NOT_FRANK = DOMAIN_ROUTING_CONFIG.domains.not_frank;
-    let existsSyncSpy;
-    let readFileSyncSpy;
 
     afterEach(() => {
         vi.restoreAllMocks();
     });
 
     test('returns null if template missing', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(false);
 
         const result = generateNotFrankHTML(DOMAIN_ROUTING_CONFIG);
 
@@ -901,8 +893,8 @@ describe('generateNotFrankHTML', () => {
     });
 
     test('replaces NOT_FRANK_URL placeholder with domain from config', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(
             '<link rel="canonical" href="{{NOT_FRANK_URL}}">'
         );
 
@@ -914,15 +906,12 @@ describe('generateNotFrankHTML', () => {
 });
 
 describe('generateBlogIndexHTML', () => {
-    let existsSyncSpy;
-    let readFileSyncSpy;
-
     afterEach(() => {
         vi.restoreAllMocks();
     });
 
     test('returns null if template missing', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(false);
 
         const result = generateBlogIndexHTML(DOMAIN_ROUTING_CONFIG);
 
@@ -930,8 +919,8 @@ describe('generateBlogIndexHTML', () => {
     });
 
     test('replaces domain placeholders with values from config', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(
             `if (hostname === '{{CAT_REDIRECT_DOMAIN}}') {
                 canonical = 'https://{{CAT_REDIRECT_DOMAIN}}';
             } else if (hostname === '{{SUMMER_SAVE_DOMAIN}}') {
@@ -955,8 +944,8 @@ describe('generateBlogIndexHTML', () => {
     });
 
     test('replaces SEO placeholders', () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(
             `<meta name="description" content="{{DEFAULT_DESCRIPTION}}">
             <meta name="keywords" content="{{DEFAULT_KEYWORDS}}">
             <meta name="author" content="{{DEFAULT_AUTHOR}}">`
@@ -975,11 +964,7 @@ describe('generateBlogIndexHTML', () => {
 });
 
 describe('generateStaticPostPages', () => {
-    let existsSyncSpy;
-    let readFileSyncSpy;
     let writeFileSyncSpy;
-    let fetchSpy;
-    let consoleLogSpy;
     let consoleWarnSpy;
 
     const mockTemplate = `<!DOCTYPE html>
@@ -1025,7 +1010,7 @@ describe('generateStaticPostPages', () => {
     ];
 
     beforeEach(() => {
-        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+        vi.spyOn(console, 'log').mockImplementation(() => {});
         consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     });
 
@@ -1034,7 +1019,7 @@ describe('generateStaticPostPages', () => {
     });
 
     test('returns 0 if template missing', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(false);
 
         const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
 
@@ -1043,9 +1028,9 @@ describe('generateStaticPostPages', () => {
     });
 
     test('returns 0 if no posts found', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([])
         });
@@ -1057,10 +1042,10 @@ describe('generateStaticPostPages', () => {
     });
 
     test('generates HTML files for each post', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {});
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve(mockPosts)
         });
@@ -1072,13 +1057,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('replaces title placeholder', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('test-post-slug')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[0]])
         });
@@ -1090,13 +1075,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('replaces preview/description placeholder', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('test-post-slug')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[0]])
         });
@@ -1108,13 +1093,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('generates canonical URL using seahawks domain', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('test-post-slug')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[0]])
         });
@@ -1126,13 +1111,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('includes read time estimate', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('test-post-slug')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[0]])
         });
@@ -1144,13 +1129,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('includes relative date', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('test-post-slug')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[0]])
         });
@@ -1163,13 +1148,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('generates featured image HTML when present', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('featured-image-post')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[1]])
         });
@@ -1182,13 +1167,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('omits featured image HTML when not present', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             if (path.includes('test-post-slug')) writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([mockPosts[0]])
         });
@@ -1211,13 +1196,13 @@ describe('generateStaticPostPages', () => {
             featured_media: {} // Empty object, not null
         };
 
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([postWithEmptyMedia])
         });
@@ -1240,13 +1225,13 @@ describe('generateStaticPostPages', () => {
             featured_media: null
         };
 
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenContent = '';
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
             writtenContent = content;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([postWithSpecialChars])
         });
@@ -1269,13 +1254,13 @@ describe('generateStaticPostPages', () => {
             featured_media: null
         };
 
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         let writtenPath = '';
-        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
-            writtenPath = path;
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((p) => {
+            writtenPath = p;
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve([postWithoutSlug])
         });
@@ -1286,9 +1271,9 @@ describe('generateStaticPostPages', () => {
     });
 
     test('handles fetch error gracefully', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
-        fetchSpy = vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Network error'));
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Network error'));
 
         const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
 
@@ -1297,9 +1282,9 @@ describe('generateStaticPostPages', () => {
     });
 
     test('handles non-OK fetch response', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: false,
             status: 500
         });
@@ -1311,13 +1296,13 @@ describe('generateStaticPostPages', () => {
     });
 
     test('writes files to correct directory', async () => {
-        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
         const writtenPaths = [];
         writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((filePath) => {
             writtenPaths.push(filePath);
         });
-        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        vi.spyOn(global, 'fetch').mockResolvedValue({
             ok: true,
             json: () => Promise.resolve(mockPosts)
         });

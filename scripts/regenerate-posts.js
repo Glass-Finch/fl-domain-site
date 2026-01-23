@@ -248,7 +248,7 @@ ${draftContent}
         parsed.sign_off = parsed.sign_off || 'Unknown'
         parsed.embedded_media = parsed.embedded_media || []
         return parsed
-    } catch (e) {
+    } catch {
         console.error('Failed to parse editor response:', response)
         throw new Error('Failed to edit post content')
     }
@@ -303,7 +303,7 @@ HAS GIF: ${hasGif ? 'Yes' : 'No'}`
         parsed.issues = parsed.issues || []
         parsed.positives = parsed.positives || []
         return parsed
-    } catch (e) {
+    } catch {
         console.error('Failed to parse QA response:', response)
         return { passed: true, needs_rewrite: false, issues: [], positives: [] }
     }

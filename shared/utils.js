@@ -217,7 +217,7 @@ export const LocationUtils = {
                         city: locationData.city
                     };
                 }
-            } catch (primaryError) {
+            } catch {
                 // Primary method failed, try fallback
             }
 
@@ -233,7 +233,7 @@ export const LocationUtils = {
                 region: data.region,
                 city: data.city
             };
-        } catch (error) {
+        } catch {
             return {
                 ip_address: null,
                 country: null,

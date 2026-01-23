@@ -18,7 +18,6 @@ const NOREPLY_EMAIL = DOMAIN_ROUTING_CONFIG.emails.noreply;
 
 let supabase = null;
 let config = null;
-let publishedConfig = null; // Last published state from Supabase
 let notificationConfig = null;
 let notificationSaveTimeout = null; // Debounce notification saves
 const DRAFT_KEY = STORAGE_KEYS.CONFIG_BACKUP; // Reuse existing key for compatibility
@@ -85,8 +84,6 @@ async function loadConfig() {
 
         if (error) throw error;
 
-        // Store the published state
-        publishedConfig = JSON.parse(JSON.stringify(data.setting_value));
         config = data.setting_value;
 
         // Apply localStorage draft if exists
@@ -392,9 +389,6 @@ export async function saveConfigToSupabase() {
             .eq('setting_key', 'portfolio_config');
 
         if (error) throw error;
-
-        // Update published state
-        publishedConfig = JSON.parse(JSON.stringify(config));
 
         // Clear draft on successful save
         clearDraft();

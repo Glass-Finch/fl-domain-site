@@ -1,8 +1,23 @@
 #!/bin/sh
 #
-# Pre-commit hook to prevent direct edits to auto-generated files
+# Pre-commit hook for fl-domain-site
+# - Runs ESLint on staged JS files
+# - Validates auto-generated config files
 #
 # Install: npm run setup:hooks (or manually copy to .git/hooks/pre-commit)
+
+# Run ESLint on staged .js files
+STAGED_JS=$(git diff --cached --name-only --diff-filter=ACM | grep '\.js$' | grep -v node_modules || true)
+if [ -n "$STAGED_JS" ]; then
+    echo "Running ESLint on staged files..."
+    # shellcheck disable=SC2086
+    npx eslint $STAGED_JS
+    if [ $? -ne 0 ]; then
+        echo "❌ ESLint found errors. Fix them before committing."
+        exit 1
+    fi
+    echo "✓ ESLint passed"
+fi
 
 # Generated config files that should only be modified via build
 # These are auto-generated from Supabase by `npm run build`

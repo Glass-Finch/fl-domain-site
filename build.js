@@ -430,7 +430,7 @@ export function generateDomainRoutingScript(domainRouting) {
     }
 
     // Generate route checks from config
-    const routeChecks = routeEntries.map(([key, route]) => {
+    const routeChecks = routeEntries.map(([, route]) => {
         const { domain, path } = route;
         // Determine comment based on path
         const comment = path === '/updates/'
@@ -1306,10 +1306,9 @@ export function buildCommentThread(comments) {
 /**
  * Generate static HTML pages for all WordPress blog posts
  * Creates {slug}.html files for each post for Wayback Machine archivability
- * @param {Object} domainRouting - Domain routing config from Supabase
  * @returns {Promise<number>} Number of posts generated
  */
-export async function generateStaticWordPressPosts(domainRouting) {
+export async function generateStaticWordPressPosts() {
     console.log('\nGenerating static WordPress blog post pages...');
 
     // Use the same template as Seahawks posts - it's the same blog, different data source
@@ -1884,7 +1883,7 @@ export async function build() {
     const routingScript = generateDomainRoutingScript(domainRouting);
     const routes = Object.entries(domainRouting.routes || {});
     console.log(`\nDomain routing from config: ${routes.length} routes`);
-    routes.forEach(([_key, r]) => console.log(`  ${r.domain} → ${r.path}`));
+    routes.forEach(([, r]) => console.log(`  ${r.domain} → ${r.path}`));
 
     // Generate robots meta tag if search engines are hidden
     const visibility = config.visibility || {};
@@ -1904,7 +1903,7 @@ export async function build() {
     console.log('  Pre-rendered: hero, nav, about, contact, social, footer');
 
     // Replace placeholders
-    let output = template
+    const output = template
         .replace('{{SEO_TITLE}}', seo.title)
         .replace('{{SEO_DESCRIPTION}}', seo.description)
         .replace('{{SEO_KEYWORDS}}', seo.keywords)
@@ -1999,7 +1998,7 @@ export async function build() {
     await generateStaticPostPages(domainRouting);
 
     // Generate static WordPress blog post pages with comments (archivability)
-    await generateStaticWordPressPosts(domainRouting);
+    await generateStaticWordPressPosts();
 
     // Generate sitemap.xml (from domain config, not hardcoded)
     console.log('\nGenerating sitemap.xml...');

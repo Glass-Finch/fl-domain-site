@@ -7,7 +7,7 @@
  * If these tests fail, the cron jobs may need to be re-enabled in Supabase.
  */
 import { describe, it, expect } from 'vitest';
-import { supabase, hoursAgo, daysAgo } from './setup.js';
+import { supabase, daysAgo } from './setup.js';
 
 describe('Seahawks Post Generation Cron', () => {
     it('posts are being generated automatically', async () => {

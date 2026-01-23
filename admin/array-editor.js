@@ -11,7 +11,6 @@ import { DOMUtils } from '../shared/utils.js';
 
 let config = null;
 let saveConfigFn = null;
-let deleteResolve = null; // For modal promise resolution
 let initialized = false; // Guard against re-initialization
 
 // Array configurations
@@ -237,8 +236,7 @@ function handleArrayClick(e) {
     // Header tap (full row) - toggle expand/collapse
     if (e.target.closest('.array-item-header')) {
         const item = e.target.closest('.array-item');
-        const key = item.dataset.array;
-        toggleItem(item, key);
+        toggleItem(item);
         return;
     }
 }
@@ -246,7 +244,7 @@ function handleArrayClick(e) {
 /**
  * Toggle item expand/collapse with single-focus behavior
  */
-function toggleItem(item, key) {
+function toggleItem(item) {
     const fields = item.querySelector('.array-item-fields');
     const wasHidden = fields?.classList.contains('hidden');
 
@@ -354,8 +352,6 @@ function showDeleteConfirmation() {
             return;
         }
 
-        deleteResolve = resolve;
-
         // Show modal
         modal.classList.remove('hidden');
 
@@ -390,7 +386,6 @@ function showDeleteConfirmation() {
             confirmBtn.removeEventListener('click', handleConfirm);
             modal.removeEventListener('click', handleOverlayClick);
             document.removeEventListener('keydown', handleEscape);
-            deleteResolve = null;
         };
 
         cancelBtn.addEventListener('click', handleCancel);
@@ -452,7 +447,7 @@ function handleDragOver(e) {
 /**
  * Handle drag end - cleanup
  */
-function handleDragEnd(e) {
+function handleDragEnd() {
     if (draggedItem) {
         draggedItem.classList.remove('dragging');
     }

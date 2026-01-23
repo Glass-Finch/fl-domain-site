@@ -42,7 +42,7 @@ function createMockProcessWordPressContent(options = {}) {
 }
 
 // Mock addUtmTracking function
-function createMockAddUtmTracking(options = {}) {
+function createMockAddUtmTracking() {
     return vi.fn((url, campaign, content) => {
         mockCalls.addUtmTracking.push({ url, campaign, content });
         if (!url) return url;

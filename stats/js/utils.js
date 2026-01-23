@@ -100,7 +100,7 @@ export function processTimeSeriesData(data, days) {
     
     data?.forEach(item => {
         const date = new Date(item.created_at).toLocaleDateString();
-        if (result.hasOwnProperty(date)) result[date]++;
+        if (Object.hasOwn(result, date)) result[date]++;
     });
     
     return result;
@@ -110,7 +110,7 @@ export function processDeviceData(data) {
     const counts = { mobile: 0, desktop: 0, tablet: 0 };
     data?.forEach(session => {
         const device = session.device_type || 'desktop';
-        if (counts.hasOwnProperty(device)) counts[device]++;
+        if (Object.hasOwn(counts, device)) counts[device]++;
     });
     return counts;
 }
@@ -249,7 +249,6 @@ export function updateLastUpdated() {
  */
 export function populateDomainDropdowns() {
     const domains = DOMAIN_ROUTING_CONFIG.domains || {};
-    const subdomains = DOMAIN_ROUTING_CONFIG.subdomains || {};
 
     // Collect all domains in a consistent order
     const allDomains = [
@@ -337,7 +336,7 @@ export async function exportToCSV() {
         } else {
             // Handle special cases that need custom logic
             switch(section) {
-                case 'quotes':
+                case 'quotes': {
                     const { data: quotes } = await state.supabase
                         .from('quotes')
                         .select('*')
@@ -355,132 +354,134 @@ export async function exportToCSV() {
                     headers = ['ID', 'Text', 'Author', 'Type', 'Active', 'Weight', 'Created At'];
                     filename = `quotes-${getDateString()}.csv`;
                     break;
-
-                case 'settings':
-                // Export comprehensive analytics data with all related tables
-                const settingsSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
-                const { data: settingsSessions } = await settingsSessionsQuery;
-
-                if (!settingsSessions || settingsSessions.length === 0) {
-                    data = [];
-                    break;
                 }
 
-                // Fetch related data for all sessions
-                const sessionIds = settingsSessions.map(s => s.session_id);
-                const ipAddresses = [...new Set(settingsSessions.map(s => s.ip_address).filter(ip => ip))];
+                case 'settings': {
+                    // Export comprehensive analytics data with all related tables
+                    const settingsSessionsQuery = await getFilteredData('visitor_sessions', 'created_at', null, 'ip_address');
+                    const { data: settingsSessions } = await settingsSessionsQuery;
 
-                // Get page views for all sessions
-                const { data: allPageViews } = await state.supabase
-                    .from('page_views')
-                    .select('session_id, page_url, timestamp')
-                    .in('session_id', sessionIds)
-                    .order('timestamp', { ascending: true });
+                    if (!settingsSessions || settingsSessions.length === 0) {
+                        data = [];
+                        break;
+                    }
 
-                // Get click events for all sessions
-                const { data: allClickEvents } = await state.supabase
-                    .from('click_events')
-                    .select('session_id, element_type, element_text, timestamp')
-                    .in('session_id', sessionIds)
-                    .order('timestamp', { ascending: true });
+                    // Fetch related data for all sessions
+                    const sessionIds = settingsSessions.map(s => s.session_id);
+                    const ipAddresses = [...new Set(settingsSessions.map(s => s.ip_address).filter(ip => ip))];
 
-                // Get banner edits for matching IPs
-                const { data: allBannerEdits } = ipAddresses.length > 0
-                    ? await state.supabase
-                        .from('user_banner_text')
-                        .select('ip_address, text, created_at')
-                        .in('ip_address', ipAddresses)
-                        .order('created_at', { ascending: true })
-                    : { data: [] };
+                    // Get page views for all sessions
+                    const { data: allPageViews } = await state.supabase
+                        .from('page_views')
+                        .select('session_id, page_url, timestamp')
+                        .in('session_id', sessionIds)
+                        .order('timestamp', { ascending: true });
 
-                // Group related data by session/IP
-                const pageViewsBySession = {};
-                const clickEventsBySession = {};
-                const bannerEditsByIP = {};
+                    // Get click events for all sessions
+                    const { data: allClickEvents } = await state.supabase
+                        .from('click_events')
+                        .select('session_id, element_type, element_text, timestamp')
+                        .in('session_id', sessionIds)
+                        .order('timestamp', { ascending: true });
 
-                allPageViews?.forEach(pv => {
-                    if (!pageViewsBySession[pv.session_id]) pageViewsBySession[pv.session_id] = [];
-                    pageViewsBySession[pv.session_id].push(pv);
-                });
+                    // Get banner edits for matching IPs
+                    const { data: allBannerEdits } = ipAddresses.length > 0
+                        ? await state.supabase
+                            .from('user_banner_text')
+                            .select('ip_address, text, created_at')
+                            .in('ip_address', ipAddresses)
+                            .order('created_at', { ascending: true })
+                        : { data: [] };
 
-                allClickEvents?.forEach(ce => {
-                    if (!clickEventsBySession[ce.session_id]) clickEventsBySession[ce.session_id] = [];
-                    clickEventsBySession[ce.session_id].push(ce);
-                });
+                    // Group related data by session/IP
+                    const pageViewsBySession = {};
+                    const clickEventsBySession = {};
+                    const bannerEditsByIP = {};
 
-                allBannerEdits?.forEach(be => {
-                    if (!bannerEditsByIP[be.ip_address]) bannerEditsByIP[be.ip_address] = [];
-                    bannerEditsByIP[be.ip_address].push(be);
-                });
-
-                headers = [
-                    'Session ID', 'IP Address', 'Connection Label', 'User Agent', 'Browser', 'OS', 'Device Type',
-                    'Screen Resolution', 'Language', 'Timezone', 'Country', 'Region', 'City',
-                    'Referrer', 'Landing Page', 'Is Returning Visitor', 'Session Start', 'Session End',
-                    'Total Time (s)', 'Page Views Count', 'Created At', 'Updated At',
-                    'Page URLs Visited', 'Click Count', 'Click Elements', 'Banner Edit Text', 'Banner Edit Time'
-                ];
-                filename = `complete-analytics-${getDateString()}.csv`;
-
-                data = settingsSessions.map(s => {
-                    // Get page views for this session
-                    const sessionPageViews = pageViewsBySession[s.session_id] || [];
-                    const pageUrls = sessionPageViews.map(pv => pv.page_url).join(', ');
-
-                    // Get click events for this session
-                    const sessionClicks = clickEventsBySession[s.session_id] || [];
-                    const clickCount = sessionClicks.length;
-                    const clickElements = sessionClicks
-                        .map(ce => `${ce.element_type}${ce.element_text ? ':' + ce.element_text : ''}`)
-                        .join(', ');
-
-                    // Get banner edits for this IP within session timeframe
-                    const sessionBanners = (bannerEditsByIP[s.ip_address] || []).filter(be => {
-                        const bannerTime = new Date(be.created_at);
-                        const sessionStart = s.session_start ? new Date(s.session_start) : null;
-                        const sessionEnd = s.session_end ? new Date(s.session_end) : null;
-
-                        if (!sessionStart) return false;
-
-                        // Match if banner was created during session or within 1 hour after
-                        const oneHourAfter = sessionEnd ? new Date(sessionEnd.getTime() + 3600000) : new Date(sessionStart.getTime() + 3600000);
-                        return bannerTime >= sessionStart && bannerTime <= oneHourAfter;
+                    allPageViews?.forEach(pv => {
+                        if (!pageViewsBySession[pv.session_id]) pageViewsBySession[pv.session_id] = [];
+                        pageViewsBySession[pv.session_id].push(pv);
                     });
 
-                    const bannerText = sessionBanners.length > 0 ? sessionBanners[0].text : '';
-                    const bannerTime = sessionBanners.length > 0 ? new Date(sessionBanners[0].created_at).toLocaleString() : '';
+                    allClickEvents?.forEach(ce => {
+                        if (!clickEventsBySession[ce.session_id]) clickEventsBySession[ce.session_id] = [];
+                        clickEventsBySession[ce.session_id].push(ce);
+                    });
 
-                    return [
-                        s.session_id || '',
-                        s.ip_address || '',
-                        s.connection_label || '',
-                        s.user_agent || '',
-                        s.browser || '',
-                        s.operating_system || '',
-                        s.device_type || '',
-                        s.screen_resolution || '',
-                        s.language || '',
-                        s.timezone || '',
-                        s.country || '',
-                        s.region || '',
-                        s.city || '',
-                        s.referrer || '',
-                        s.landing_page || '',
-                        s.is_returning_visitor ? 'Yes' : 'No',
-                        s.session_start ? new Date(s.session_start).toLocaleString() : '',
-                        s.session_end ? new Date(s.session_end).toLocaleString() : '',
-                        s.total_time_seconds || 0,
-                        s.page_views || 0,
-                        new Date(s.created_at).toLocaleString(),
-                        s.updated_at ? new Date(s.updated_at).toLocaleString() : '',
-                        pageUrls,
-                        clickCount,
-                        clickElements,
-                        bannerText,
-                        bannerTime
+                    allBannerEdits?.forEach(be => {
+                        if (!bannerEditsByIP[be.ip_address]) bannerEditsByIP[be.ip_address] = [];
+                        bannerEditsByIP[be.ip_address].push(be);
+                    });
+
+                    headers = [
+                        'Session ID', 'IP Address', 'Connection Label', 'User Agent', 'Browser', 'OS', 'Device Type',
+                        'Screen Resolution', 'Language', 'Timezone', 'Country', 'Region', 'City',
+                        'Referrer', 'Landing Page', 'Is Returning Visitor', 'Session Start', 'Session End',
+                        'Total Time (s)', 'Page Views Count', 'Created At', 'Updated At',
+                        'Page URLs Visited', 'Click Count', 'Click Elements', 'Banner Edit Text', 'Banner Edit Time'
                     ];
-                });
-                break;
+                    filename = `complete-analytics-${getDateString()}.csv`;
+
+                    data = settingsSessions.map(s => {
+                        // Get page views for this session
+                        const sessionPageViews = pageViewsBySession[s.session_id] || [];
+                        const pageUrls = sessionPageViews.map(pv => pv.page_url).join(', ');
+
+                        // Get click events for this session
+                        const sessionClicks = clickEventsBySession[s.session_id] || [];
+                        const clickCount = sessionClicks.length;
+                        const clickElements = sessionClicks
+                            .map(ce => `${ce.element_type}${ce.element_text ? ':' + ce.element_text : ''}`)
+                            .join(', ');
+
+                        // Get banner edits for this IP within session timeframe
+                        const sessionBanners = (bannerEditsByIP[s.ip_address] || []).filter(be => {
+                            const bannerTime = new Date(be.created_at);
+                            const sessionStart = s.session_start ? new Date(s.session_start) : null;
+                            const sessionEnd = s.session_end ? new Date(s.session_end) : null;
+
+                            if (!sessionStart) return false;
+
+                            // Match if banner was created during session or within 1 hour after
+                            const oneHourAfter = sessionEnd ? new Date(sessionEnd.getTime() + 3600000) : new Date(sessionStart.getTime() + 3600000);
+                            return bannerTime >= sessionStart && bannerTime <= oneHourAfter;
+                        });
+
+                        const bannerText = sessionBanners.length > 0 ? sessionBanners[0].text : '';
+                        const bannerTime = sessionBanners.length > 0 ? new Date(sessionBanners[0].created_at).toLocaleString() : '';
+
+                        return [
+                            s.session_id || '',
+                            s.ip_address || '',
+                            s.connection_label || '',
+                            s.user_agent || '',
+                            s.browser || '',
+                            s.operating_system || '',
+                            s.device_type || '',
+                            s.screen_resolution || '',
+                            s.language || '',
+                            s.timezone || '',
+                            s.country || '',
+                            s.region || '',
+                            s.city || '',
+                            s.referrer || '',
+                            s.landing_page || '',
+                            s.is_returning_visitor ? 'Yes' : 'No',
+                            s.session_start ? new Date(s.session_start).toLocaleString() : '',
+                            s.session_end ? new Date(s.session_end).toLocaleString() : '',
+                            s.total_time_seconds || 0,
+                            s.page_views || 0,
+                            new Date(s.created_at).toLocaleString(),
+                            s.updated_at ? new Date(s.updated_at).toLocaleString() : '',
+                            pageUrls,
+                            clickCount,
+                            clickElements,
+                            bannerText,
+                            bannerTime
+                        ];
+                    });
+                    break;
+                }
 
                 default:
                     showError('No data available to export for this section');

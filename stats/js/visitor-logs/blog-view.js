@@ -6,7 +6,7 @@ import { DateUtils, DOMUtils } from '../../../shared/utils.js';
 const escapeHtml = DOMUtils.escapeHtml;
 
 // Module state - will be initialized with supabase client and global state reference
-let moduleState = {
+const moduleState = {
     supabase: null,
     globalState: null
 };

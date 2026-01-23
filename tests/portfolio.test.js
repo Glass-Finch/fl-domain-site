@@ -111,7 +111,6 @@ describe('PORTFOLIO_CONFIG', () => {
 describe('Contact Form Validation', () => {
   let dom
   let document
-  let window
 
   beforeEach(() => {
     dom = new JSDOM(`
@@ -129,7 +128,6 @@ describe('Contact Form Validation', () => {
       </html>
     `)
     document = dom.window.document
-    window = dom.window
   })
 
   afterEach(() => {

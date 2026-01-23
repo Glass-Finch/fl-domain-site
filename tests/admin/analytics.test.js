@@ -34,10 +34,6 @@ function setupDOM() {
 // Create a mock that handles any query chain and returns error
 // This lets us test error handling paths
 function createErrorMockSupabase() {
-    const chainMock = () => new Proxy({}, {
-        get: () => chainMock
-    });
-
     // End the chain with a Promise that returns an error
     const terminalMock = {
         then: (resolve) => resolve({ data: null, error: { message: 'Mock error' } }),

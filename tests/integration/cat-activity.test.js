@@ -70,7 +70,6 @@ describe('Historical Fund Calculation', () => {
             .limit(1);
 
         const currentTotal = fundData[0].total_amount;
-        const currentCat = fundData[0].cat_contribution;
 
         // Get Cat visits (excluding simulated - #278)
         const { data: visits } = await supabase

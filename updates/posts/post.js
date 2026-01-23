@@ -11,7 +11,7 @@ import { getSupabase, formatDate, estimateReadTime, escapeHtml } from '../utils.
  */
 export function getSlugFromPath() {
     const path = window.location.pathname;
-    const match = path.match(/\/updates\/posts\/([^\/]+)/);
+    const match = path.match(/\/updates\/posts\/([^/]+)/);
     return match ? decodeURIComponent(match[1]) : null;
 }
 

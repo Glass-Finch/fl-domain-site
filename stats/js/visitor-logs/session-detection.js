@@ -2,10 +2,14 @@
 // Handles session detection and comment-to-session matching
 
 import { DateTime } from 'https://cdn.jsdelivr.net/npm/luxon@3/build/es6/luxon.js';
+import { DEVICE_CONFIG } from '../../../device-config.js';
 
 // Session detection constants
 export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)
-export const INTERNAL_DOMAIN = 'franklisk.shubadub.com'; // Internal domain
+
+// Extract hostname from config URL for internal domain detection
+const FRANK_URL = new URL(DEVICE_CONFIG.frank_url);
+export const INTERNAL_DOMAIN = FRANK_URL.hostname;
 
 // Extract domain from URL
 export function extractDomain(url) {
@@ -90,7 +94,7 @@ export function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'A
             return `${localDateTime}.000Z`;
         }
 
-        const [_, year, month, day, hour, minute, second] = match;
+        const [, year, month, day, hour, minute, second] = match;
         const yearNum = parseInt(year);
         const monthNum = parseInt(month);
         const dayNum = parseInt(day);
@@ -130,7 +134,7 @@ export function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'A
 // Handles URL encoding and emoji normalization
 export function extractPostSlug(url) {
     if (!url) return null;
-    const match = url.match(/\/(\d{4})\/(\d{2})\/(\d{2})\/([^\/]+)/);
+    const match = url.match(/\/(\d{4})\/(\d{2})\/(\d{2})\/([^/]+)/);
     if (!match) return null;
 
     let slug = match[4];
@@ -138,7 +142,7 @@ export function extractPostSlug(url) {
     // Decode URL encoding (handles %f0%9f%8e%89 -> emoji)
     try {
         slug = decodeURIComponent(slug);
-    } catch (e) {
+    } catch {
         // If decode fails, use as-is
     }
 
@@ -214,7 +218,7 @@ export function detectSessions(events, comments = []) {
         let bestMatch = null;
         let bestConfidence = 'none';
         let bestGapMinutes = Infinity;
-        let debugInfo = {
+        const debugInfo = {
             commentUrl,
             commentTime: commentTime.toISOString(),
             totalSessions: Object.keys(sessionsByNumber).length,

@@ -10,9 +10,6 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
-
-const NOREPLY_EMAIL = DOMAIN_ROUTING_CONFIG.emails.noreply;
 
 // Event type constants (matching _shared/constants.ts)
 const EVENT_TYPES = {

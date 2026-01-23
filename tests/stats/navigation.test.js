@@ -40,7 +40,6 @@ function setupDOM() {
 
 describe('Navigation Module', () => {
     let navigation;
-    let stateModule;
 
     beforeEach(async () => {
         vi.resetModules();
@@ -48,7 +47,8 @@ describe('Navigation Module', () => {
 
         Object.defineProperty(window, 'innerWidth', { value: 1200, writable: true });
 
-        stateModule = await import('../../stats/js/utils.js');
+        // Import utils to ensure state is initialized
+        await import('../../stats/js/utils.js');
         navigation = await import('../../stats/js/navigation.js');
     });
 

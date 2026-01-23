@@ -1,7 +1,7 @@
 // Banner Edits Module for Analytics Dashboard
 // Handles loading and displaying user banner edit history
 
-import { state } from './utils.js';
+// state available from utils.js when needed
 import { initializeTableResizing, resetTableColumnWidths, TableSorter } from './table-utils.js';
 import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
@@ -312,7 +312,7 @@ window.expandEditField = function(element) {
         collapsedDiv.dataset.field = 'text';
         collapsedDiv.dataset.fullText = fullText;
         collapsedDiv.className = element.className;
-        collapsedDiv.onclick = () => expandEditField(collapsedDiv);
+        collapsedDiv.onclick = () => window.expandEditField(collapsedDiv);
         collapsedDiv.title = fullText;
         collapsedDiv.textContent = truncatedText;
 

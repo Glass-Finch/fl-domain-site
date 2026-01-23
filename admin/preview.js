@@ -77,5 +77,6 @@ export function updatePreviewDebounced(path, value) {
  */
 export function reloadPreview() {
     if (!previewIframe) return;
-    previewIframe.src = previewIframe.src;
+    const currentSrc = previewIframe.src;
+    previewIframe.src = currentSrc;
 }

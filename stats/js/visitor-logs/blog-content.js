@@ -12,7 +12,7 @@ import {
 const escapeHtml = DOMUtils.escapeHtml;
 
 // Module will receive state and dependencies from parent
-let moduleState = {};
+const moduleState = {};
 
 /**
  * Initialize the module with required dependencies
@@ -95,7 +95,6 @@ async function loadBlogPostsDropdown() {
 async function handleAddSingleComment() {
     const dateInput = document.getElementById('comment-date');
     const timeInput = document.getElementById('comment-time');
-    const timezoneInput = document.getElementById('comment-timezone');
     const commentTextInput = document.getElementById('comment-text');
     const postUrlInput = document.getElementById('comment-post-url');
 
@@ -106,8 +105,7 @@ async function handleAddSingleComment() {
 
     try {
         const supabase = await supabaseConfig.getClient();
-        const timezone = timezoneInput?.value || 'CT';
-        const timestamp = parseTimestampWithTZ(dateInput.value, timeInput.value, timezone);
+        const timestamp = parseTimestampWithTZ(dateInput.value, timeInput.value);
         const dateOnly = dateInput.value;
         const commentText = commentTextInput?.value?.trim() || null;
         const postUrl = postUrlInput?.value?.trim() || null;
@@ -175,7 +173,7 @@ async function handleBulkImportComments() {
             const commentText = parts[2]?.trim() || null;
             const postUrl = parts[3]?.trim() || null;
 
-            const timestamp = parseTimestampWithTZ(date, time, 'PT');
+            const timestamp = parseTimestampWithTZ(date, time);
 
             comments.push({
                 comment_timestamp: timestamp.toISOString(),
@@ -280,7 +278,7 @@ export async function loadBlogPosts() {
         }
 
         // Get visit counts for each post if snapshot is selected
-        let visitCounts = {};
+        const visitCounts = {};
         if (moduleState.state.currentSnapshotId) {
             const { data: events } = await supabase
                 .from('visitor_log_events')
