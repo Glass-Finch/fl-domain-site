@@ -221,7 +221,9 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     }
     // Other visitor redirect logic
     else {
-        if (isHomepage) {
+        // Check homepage OR /blog/ path (catmoodyisabusive.com redirects to /blog/ first)
+        const isRedirectablePath = isHomepage || pathname === '/blog/' || pathname === '/blog';
+        if (isRedirectablePath) {
             const otherDirectUrl = isCatDomain
                 ? DEVICE_CONFIGS.other_direct_cat_domain
                 : DEVICE_CONFIGS.other_direct_other_domains;
