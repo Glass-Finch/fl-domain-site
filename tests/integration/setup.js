@@ -34,6 +34,7 @@ export const env = {
     GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
     TAVILY_API_KEY: process.env.TAVILY_API_KEY,
     GIPHY_API_KEY: process.env.GIPHY_API_KEY,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
 };
 
 // Helper: Get date N hours ago

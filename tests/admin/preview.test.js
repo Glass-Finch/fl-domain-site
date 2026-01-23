@@ -96,8 +96,9 @@ describe('Preview Module', () => {
             const iframe = document.getElementById('preview-iframe');
             postMessageSpy = vi.fn();
             // jsdom's iframe contentWindow is read-only, so we need to define a property
+            // Include close() method to prevent jsdom teardown error (#383)
             Object.defineProperty(iframe, 'contentWindow', {
-                value: { postMessage: postMessageSpy },
+                value: { postMessage: postMessageSpy, close: vi.fn() },
                 writable: true,
                 configurable: true
             });
@@ -210,8 +211,9 @@ describe('Preview Module', () => {
             // Set up spy before module import so it captures calls
             const iframe = document.getElementById('preview-iframe');
             postMessageSpy = vi.fn();
+            // Include close() method to prevent jsdom teardown error (#383)
             Object.defineProperty(iframe, 'contentWindow', {
-                value: { postMessage: postMessageSpy },
+                value: { postMessage: postMessageSpy, close: vi.fn() },
                 writable: true,
                 configurable: true
             });

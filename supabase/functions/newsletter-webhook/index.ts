@@ -361,7 +361,7 @@ serve(async (req) => {
         console.error('Webhook error:', error)
         // Return 200 to prevent SendGrid from retrying
         return new Response(
-            JSON.stringify({ error: error.message }),
+            JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
             { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
     }
