@@ -61,7 +61,23 @@
                     <button id="btn-submit-date" class="btn btn-submit-date"></button>
                 </div>
             </div>
+
+            <!-- Trip Updates Section (rendered by JS if updates exist) -->
+            <div class="trip-updates-section" id="trip-updates" style="display: none;">
+                <h2 class="updates-header">Party Updates</h2>
+                <div id="updates-list"></div>
+                <button id="show-all-updates" class="show-all-link" style="display: none;">
+                    Show all updates (<span id="hidden-count"></span> more)
+                </button>
+            </div>
         </div>
+    </div>
+
+    <!-- Lightbox Modal for Trip Update Images -->
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer">
+        <button class="lightbox-close" aria-label="Close">&times;</button>
+        <img id="lightbox-img" src="" alt="">
+        <div id="lightbox-caption" class="lightbox-caption"></div>
     </div>
 
     <!-- Confirmation Overlay -->
@@ -79,6 +95,7 @@
         import { isFrank } from '/js/conditional-iframe.js';
         import supabaseConfig, { RSVP_DEFAULTS, RSVP_FUNCTION_URL } from '/js/supabase-config.js';
         import { generateConfirmationMessage } from '/rsvp/rsvp-utils.js';
+        import { TRIP_UPDATES_CONFIG } from '/trip-updates-config.js';
 
         // Elements
         const confirmation = document.getElementById('confirmation');
@@ -199,6 +216,9 @@
                     document.head.appendChild(favicon);
                 }
                 favicon.href = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>∞</text></svg>";
+
+                // Render trip updates section
+                renderTripUpdates();
             } else {
                 document.body.classList.add('show-404');
                 document.body.classList.remove('show-rsvp');
@@ -319,6 +339,181 @@
             preferredDate.value = rsvpConfig.eventDate;
         }
         initDatePicker();
+
+        // ==========================================
+        // Trip Updates Section
+        // ==========================================
+
+        // Elements for trip updates
+        const tripUpdatesSection = document.getElementById('trip-updates');
+        const updatesList = document.getElementById('updates-list');
+        const showAllBtn = document.getElementById('show-all-updates');
+        const hiddenCountSpan = document.getElementById('hidden-count');
+
+        // Lightbox elements
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const lightboxCaption = document.getElementById('lightbox-caption');
+        const lightboxClose = document.querySelector('.lightbox-close');
+        let lastFocusedElement = null; // For focus trapping
+
+        /**
+         * Create an update card element
+         * @param {Object} update - Update object from config
+         * @param {boolean} isHidden - Whether card should be hidden initially
+         */
+        function createUpdateCard(update, isHidden) {
+            const card = document.createElement('div');
+            card.className = isHidden ? 'update-card hidden' : 'update-card';
+
+            // Date
+            const dateEl = document.createElement('div');
+            dateEl.className = 'update-date';
+            dateEl.textContent = update.dateFormatted;
+            card.appendChild(dateEl);
+
+            // Title
+            const titleEl = document.createElement('div');
+            titleEl.className = 'update-title';
+            titleEl.textContent = update.title;
+            card.appendChild(titleEl);
+
+            // Content (pre-rendered HTML from build)
+            const contentEl = document.createElement('div');
+            contentEl.className = 'update-content';
+            contentEl.innerHTML = update.contentHtml;
+            card.appendChild(contentEl);
+
+            // Images (supports multiple)
+            if (update.images && update.images.length > 0) {
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'update-images';
+
+                update.images.forEach(img => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'update-image-wrapper';
+
+                    const imgEl = document.createElement('img');
+                    imgEl.src = img.src;
+                    imgEl.alt = img.caption || update.title || 'Trip update image';
+                    imgEl.className = 'update-image';
+                    imgEl.addEventListener('click', () => openLightbox(img.src, img.caption));
+                    wrapper.appendChild(imgEl);
+
+                    if (img.caption) {
+                        const captionEl = document.createElement('div');
+                        captionEl.className = 'update-caption';
+                        captionEl.textContent = img.caption;
+                        wrapper.appendChild(captionEl);
+                    }
+
+                    imagesContainer.appendChild(wrapper);
+                });
+
+                card.appendChild(imagesContainer);
+            }
+
+            return card;
+        }
+
+        /**
+         * Render trip updates section
+         * Shows first 3 by default, hides rest with "Show all" button
+         */
+        function renderTripUpdates() {
+            if (!TRIP_UPDATES_CONFIG || TRIP_UPDATES_CONFIG.length === 0) {
+                return; // Section stays hidden
+            }
+
+            // Show the section
+            tripUpdatesSection.style.display = 'block';
+
+            // Clear any existing content
+            updatesList.innerHTML = '';
+
+            // Render each update (first 3 visible, rest hidden)
+            TRIP_UPDATES_CONFIG.forEach((update, i) => {
+                const card = createUpdateCard(update, i >= 3);
+                updatesList.appendChild(card);
+            });
+
+            // Show "Show all" button if more than 3 updates
+            if (TRIP_UPDATES_CONFIG.length > 3) {
+                showAllBtn.style.display = 'block';
+                hiddenCountSpan.textContent = TRIP_UPDATES_CONFIG.length - 3;
+            }
+        }
+
+        // Show all updates handler
+        showAllBtn.addEventListener('click', () => {
+            document.querySelectorAll('.update-card.hidden').forEach(card => {
+                card.classList.remove('hidden');
+            });
+            showAllBtn.style.display = 'none';
+
+            if (window.trackCustomEvent) {
+                window.trackCustomEvent('trip_updates_show_all');
+            }
+        });
+
+        // ==========================================
+        // Lightbox
+        // ==========================================
+
+        /**
+         * Open lightbox with image
+         */
+        function openLightbox(src, caption) {
+            lastFocusedElement = document.activeElement;
+            lightboxImg.src = src;
+            lightboxImg.alt = caption || 'Trip update image';
+            lightboxCaption.textContent = caption || '';
+            lightbox.classList.add('visible');
+
+            // Trap focus in lightbox
+            lightboxClose.focus();
+
+            if (window.trackCustomEvent) {
+                window.trackCustomEvent('lightbox_opened', { image: src });
+            }
+        }
+
+        /**
+         * Close lightbox
+         */
+        function closeLightbox() {
+            lightbox.classList.remove('visible');
+            lightboxImg.src = '';
+            lightboxCaption.textContent = '';
+
+            // Return focus to trigger element
+            if (lastFocusedElement) {
+                lastFocusedElement.focus();
+            }
+        }
+
+        // Lightbox close button
+        lightboxClose.addEventListener('click', closeLightbox);
+
+        // Click backdrop to close
+        lightbox.addEventListener('click', (e) => {
+            if (e.target === lightbox) {
+                closeLightbox();
+            }
+        });
+
+        // Keyboard handling for lightbox (Escape to close, Tab to trap focus)
+        document.addEventListener('keydown', (e) => {
+            if (!lightbox.classList.contains('visible')) return;
+
+            if (e.key === 'Escape') {
+                closeLightbox();
+            } else if (e.key === 'Tab') {
+                // Focus trap - only one focusable element (close button), so prevent Tab from leaving
+                e.preventDefault();
+                lightboxClose.focus();
+            }
+        });
 
         init();
 

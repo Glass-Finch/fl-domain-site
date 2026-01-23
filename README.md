@@ -127,6 +127,10 @@ fl-domain-site/
 ├── portfolio-config.js     # ⚠️ AUTO-GENERATED from Supabase portfolio_config
 ├── rsvp-config.js          # ⚠️ AUTO-GENERATED from Supabase rsvp_config
 ├── device-config.js        # ⚠️ AUTO-GENERATED from Supabase iframe_urls
+├── domain-routing-config.js # ⚠️ AUTO-GENERATED from Supabase domain_routing_config
+├── trip-updates-config.js  # ⚠️ AUTO-GENERATED from /rsvp/updates/*.md
+├── sitemap.xml             # ⚠️ AUTO-GENERATED from domain config (for archivability)
+├── robots.txt              # ⚠️ AUTO-GENERATED from domain config (for archivability)
 ├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
 ├── build.js                # Build script - generates config files from Supabase
 ├── index.template.html     # HTML template with placeholders for SEO/routing
@@ -137,8 +141,6 @@ fl-domain-site/
 ├── banner-quotes.js        # Banner quote system
 ├── config.js               # Root-level configuration
 ├── seo-config.js           # SEO settings
-├── robots.txt              # Search engine directives
-├── sitemap.xml             # Site map
 ├── vercel.json             # Vercel deployment config
 ├── setup.sql               # Database schema (source of truth)
 ├── CLAUDE.md               # Technical reference for AI assistance
@@ -175,10 +177,12 @@ fl-domain-site/
 ├── rsvp/                   # Private RSVP page (Frank only, 404 for others)
 │   ├── index.html          # Invitation page with device detection
 │   ├── rsvp-utils.js       # Date calculation utilities
-│   └── rsvp.css            # Page styles
+│   ├── rsvp.css            # Page styles
+│   └── updates/            # Trip update markdown files → generates trip-updates-config.js
 │
 ├── updates/                # Blog system (see updates/README.md)
 │   ├── index.html          # Blog listing
+│   ├── feed.xml            # ⚠️ AUTO-GENERATED RSS feed (for archivability)
 │   ├── app.js              # Dual-mode application
 │   ├── config.js           # Persona configuration
 │   ├── utils.js            # Blog-specific utilities

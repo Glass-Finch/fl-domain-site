@@ -3,7 +3,7 @@
  * Manages the escape fund banner UI in the stats dashboard
  */
 
-import { state } from './utils.js';
+import { state, populateDomainDropdowns } from './utils.js';
 import { getEscapeFund, replaceTemplateVariables } from '../../js/escape-fund.js';
 import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
 
@@ -315,6 +315,7 @@ export function updateCatHelper() {
  * Initialize test card helper text on page load
  */
 export async function initTestCardHelpers() {
+    populateDomainDropdowns();
     await loadIframeSettings();
     updateFrankHelper();
     updateCatHelper();

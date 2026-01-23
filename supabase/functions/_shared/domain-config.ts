@@ -67,7 +67,6 @@ export const DOMAIN_CONFIG = {
 // Type exports for TypeScript consumers
 export type DomainConfig = typeof DOMAIN_CONFIG;
 export type DomainKey = keyof typeof DOMAIN_CONFIG.domains;
-export type SubdomainKey = keyof typeof DOMAIN_CONFIG.subdomains;
 export type EmailKey = keyof typeof DOMAIN_CONFIG.emails;
 export type RouteKey = keyof typeof DOMAIN_CONFIG.routes;
 export type UrlKey = keyof typeof DOMAIN_CONFIG.urls;

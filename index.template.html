@@ -10,6 +10,21 @@
 {{DOMAIN_ROUTING_SCRIPT}}
     </script>
 
+    <!-- Fallback for crawlers/users without JavaScript -->
+    <noscript>
+        <meta name="robots" content="noindex">
+        <style>
+            .noscript-notice {
+                background: #1a3a1a;
+                color: #e8dfc0;
+                padding: 1rem;
+                text-align: center;
+                font-family: system-ui, sans-serif;
+            }
+            .noscript-notice a { color: #D5C994; }
+        </style>
+    </noscript>
+
     <title>{{SEO_TITLE}}</title>
 
     <!-- SEO Meta Tags -->
@@ -19,6 +34,7 @@
 {{ROBOTS_META}}
     <link rel="canonical" href="{{SEO_CANONICAL}}">
     <link rel="icon" href="/favicon.ico">
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml">
 
     <!-- Open Graph -->
     <meta property="og:title" content="{{OG_TITLE}}">
@@ -71,6 +87,16 @@
 </head>
 <body class="bg-forest-900 text-white font-body antialiased overflow-x-hidden">
 
+    <!-- Notice for crawlers/users without JavaScript -->
+    <noscript>
+        <div class="noscript-notice">
+            <strong>Multi-domain site:</strong>
+            <a href="/updates/">FuckTheSeahawks.com</a> |
+            <a href="/blog/">Blog</a> |
+            Viewing: Frank Lisk Portfolio
+        </div>
+    </noscript>
+
     <!-- Navigation -->
     <nav class="fixed top-0 right-0 z-50 p-4 sm:p-6">
         <button id="menu-toggle"
@@ -87,7 +113,7 @@
                 transform translate-x-full transition-transform duration-500 ease-out">
         <div class="h-full flex flex-col justify-center px-8 sm:px-12">
             <div id="nav-links" class="space-y-1">
-                <!-- Nav links rendered by JS -->
+{{NAV_LINKS}}
             </div>
         </div>
     </div>
@@ -131,7 +157,7 @@
             <div class="hero-overlay"></div>
             <!-- Content Layer - on top of overlay -->
             <div id="hero-content" class="hero-content w-full px-6">
-                <!-- Content rendered by JS -->
+{{HERO_CONTENT}}
             </div>
         </div>
 
@@ -140,28 +166,28 @@
     <!-- About Section -->
     <section id="about" class="relative py-24 sm:py-32 bg-terracotta">
         <div id="about-content" class="max-w-4xl mx-auto px-6">
-            <!-- Content rendered by JS -->
+{{ABOUT_CONTENT}}
         </div>
     </section>
 
     <!-- Contact Section -->
     <section id="contact" class="relative py-24 sm:py-32 bg-terracotta-dark">
         <div id="contact-content" class="max-w-4xl mx-auto px-6 text-center">
-            <!-- Content rendered by JS -->
+{{CONTACT_CONTENT}}
         </div>
     </section>
 
     <!-- Social Section -->
     <section id="social" class="relative py-24 sm:py-32 bg-forest-600">
         <div id="social-content" class="max-w-4xl mx-auto px-6 text-center">
-            <!-- Content rendered by JS -->
+{{SOCIAL_CONTENT}}
         </div>
     </section>
 
     <!-- Footer -->
     <footer class="py-8 bg-forest-900 border-t border-white/10">
         <div id="footer-content" class="max-w-4xl mx-auto px-6 text-center">
-            <!-- Content rendered by JS -->
+{{FOOTER_CONTENT}}
         </div>
     </footer>
 
