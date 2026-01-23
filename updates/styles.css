@@ -1760,3 +1760,112 @@ body {
         flex-wrap: wrap;
     }
 }
+
+/* ===========================================
+   WordPress Blog Post Layout (Single Pages)
+   Centered single-column layout for /blog/posts/
+   =========================================== */
+
+.blog-post-layout {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+    min-height: 100vh;
+    background: var(--bg-page);
+}
+
+.blog-post-layout article {
+    background: var(--bg-card);
+    border-radius: 8px;
+    padding: 2rem;
+}
+
+.blog-post-layout .post-header {
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.blog-post-layout .post-title {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.blog-post-layout .post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.blog-post-layout .post-separator {
+    color: var(--border);
+}
+
+/* Comments Section Heading */
+.comments-heading {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+    color: var(--text-primary);
+}
+
+/* Nested/Threaded Comments */
+.comment-nested {
+    margin-left: 1.5rem;
+    border-left: 2px solid var(--border);
+    padding-left: 1rem;
+}
+
+/* Post Footer */
+.post-footer {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+}
+
+.original-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.original-link:hover {
+    color: var(--accent);
+}
+
+/* Empty Comments State */
+.no-comments {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+/* Responsive for Blog Post Layout */
+@media (max-width: 640px) {
+    .blog-post-layout {
+        padding: 1rem;
+    }
+
+    .blog-post-layout article {
+        padding: 1.25rem;
+    }
+
+    .blog-post-layout .post-title {
+        font-size: 1.5rem;
+    }
+
+    .comment-nested {
+        margin-left: 0.75rem;
+    }
+}
