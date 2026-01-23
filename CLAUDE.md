@@ -55,6 +55,14 @@ Every time you do something "helpful" that wasn't asked for:
 - **Destructive actions require confirmation.** Deleting, overwriting, modifying data = ask first.
 - **I have context you don't.** Hand-edits, intentions, preferences - ask rather than assume.
 
+### NEVER Delete Untracked Files
+
+- **Untracked files are OFF LIMITS.** Files shown with `??` in git status are not yours to touch.
+- **"Ignore" means IGNORE.** If told to ignore certain files, do not delete, move, or modify them.
+- **Untracked ≠ unimportant.** These may be local assets, works in progress, or irreplaceable files.
+- **No recovery possible.** Untracked files aren't in version control - deletion is permanent.
+- **ASK before any `rm` on untracked files.** Even if you think they're "cleanup."
+
 ### GitHub Issues First
 
 - **Create the issue BEFORE implementing.** The issue is the spec - it defines AC and "done".
