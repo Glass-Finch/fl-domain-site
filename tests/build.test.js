@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate, extractSlugFromUrl, buildCommentThread } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
@@ -1430,3 +1430,220 @@ describe('formatPostDate', () => {
         expect(formatPostDate('')).toEqual({ relative: 'Unknown date', exact: '' });
     });
 });
+
+// =============================================================================
+// WORDPRESS BLOG POST GENERATION TESTS
+// =============================================================================
+
+describe('extractSlugFromUrl', () => {
+    test('extracts slug from standard WordPress URL', () => {
+        expect(extractSlugFromUrl('https://franklisk.shubadub.com/2024/01/15/my-post-title/'))
+            .toBe('my-post-title');
+    });
+
+    test('extracts slug from URL without trailing slash', () => {
+        expect(extractSlugFromUrl('https://franklisk.shubadub.com/2024/01/15/another-post'))
+            .toBe('another-post');
+    });
+
+    test('handles simple paths', () => {
+        expect(extractSlugFromUrl('https://example.com/simple-slug'))
+            .toBe('simple-slug');
+    });
+
+    test('returns empty string for falsy inputs', () => {
+        expect(extractSlugFromUrl(null)).toBe('');
+        expect(extractSlugFromUrl(undefined)).toBe('');
+        expect(extractSlugFromUrl('')).toBe('');
+    });
+
+    test('handles URL with only domain (no path)', () => {
+        expect(extractSlugFromUrl('https://example.com')).toBe('example.com');
+        expect(extractSlugFromUrl('https://example.com/')).toBe('example.com');
+    });
+});
+
+describe('buildCommentThread', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-01-22T12:00:00Z'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    test('returns no-comments message for empty array', () => {
+        const result = buildCommentThread([]);
+        expect(result).toContain('No comments yet.');
+        expect(result).toContain('no-comments');
+    });
+
+    test('returns no-comments message for null input', () => {
+        const result = buildCommentThread(null);
+        expect(result).toContain('No comments yet.');
+    });
+
+    test('renders single comment correctly', () => {
+        const comments = [{
+            comment_id: 1,
+            author_name: 'John Doe',
+            comment_text: 'This is a test comment.',
+            comment_date: '2026-01-20T12:00:00Z',
+            parent_comment_id: null,
+            is_maki: false,
+            is_frank: false
+        }];
+
+        const result = buildCommentThread(comments);
+
+        expect(result).toContain('John Doe');
+        expect(result).toContain('This is a test comment.');
+        expect(result).toContain('comment-author');
+    });
+
+    test('applies color classes for visual distinction (like Seahawks blog)', () => {
+        const comments = [
+            {
+                comment_id: 1,
+                author_name: 'First Commenter',
+                comment_text: 'First comment',
+                comment_date: '2026-01-20T12:00:00Z',
+                parent_comment_id: null
+            },
+            {
+                comment_id: 2,
+                author_name: 'Second Commenter',
+                comment_text: 'Second comment',
+                comment_date: '2026-01-20T13:00:00Z',
+                parent_comment_id: null
+            }
+        ];
+
+        const result = buildCommentThread(comments);
+
+        // Should use color classes like Seahawks blog: color-0, color-1, etc.
+        expect(result).toContain('color-0');
+        expect(result).toContain('color-1');
+    });
+
+    test('nests reply comments under parent', () => {
+        const comments = [
+            {
+                comment_id: 1,
+                author_name: 'Parent Author',
+                comment_text: 'Parent comment',
+                comment_date: '2026-01-19T12:00:00Z',
+                parent_comment_id: null,
+                is_maki: false,
+                is_frank: false
+            },
+            {
+                comment_id: 2,
+                author_name: 'Reply Author',
+                comment_text: 'Reply to parent',
+                comment_date: '2026-01-20T12:00:00Z',
+                parent_comment_id: 1,
+                is_maki: false,
+                is_frank: false
+            }
+        ];
+
+        const result = buildCommentThread(comments);
+
+        expect(result).toContain('Parent Author');
+        expect(result).toContain('Reply Author');
+        expect(result).toContain('comment-nested');
+    });
+
+    test('escapes HTML special characters in author name', () => {
+        const comments = [{
+            comment_id: 1,
+            author_name: '<script>alert("xss")</script>',
+            comment_text: 'Comment',
+            comment_date: '2026-01-20T12:00:00Z',
+            parent_comment_id: null,
+            is_maki: false,
+            is_frank: false
+        }];
+
+        const result = buildCommentThread(comments);
+
+        expect(result).toContain('&lt;script&gt;');
+        expect(result).not.toContain('<script>');
+    });
+
+    test('escapes HTML special characters in comment text', () => {
+        const comments = [{
+            comment_id: 1,
+            author_name: 'User',
+            comment_text: 'Comment with <tags> & "quotes"',
+            comment_date: '2026-01-20T12:00:00Z',
+            parent_comment_id: null,
+            is_maki: false,
+            is_frank: false
+        }];
+
+        const result = buildCommentThread(comments);
+
+        expect(result).toContain('&lt;tags&gt;');
+        expect(result).toContain('&amp;');
+        expect(result).toContain('&quot;quotes&quot;');
+    });
+
+    test('converts double newlines to paragraph breaks', () => {
+        const comments = [{
+            comment_id: 1,
+            author_name: 'User',
+            comment_text: 'Paragraph one.\n\nParagraph two.',
+            comment_date: '2026-01-20T12:00:00Z',
+            parent_comment_id: null,
+            is_maki: false,
+            is_frank: false
+        }];
+
+        const result = buildCommentThread(comments);
+
+        expect(result).toContain('</p><p>');
+    });
+
+    test('converts single newlines to line breaks', () => {
+        const comments = [{
+            comment_id: 1,
+            author_name: 'User',
+            comment_text: 'Line one.\nLine two.',
+            comment_date: '2026-01-20T12:00:00Z',
+            parent_comment_id: null,
+            is_maki: false,
+            is_frank: false
+        }];
+
+        const result = buildCommentThread(comments);
+
+        expect(result).toContain('<br>');
+    });
+
+    test('limits nesting depth to 5 levels', () => {
+        // Create a chain of 7 nested comments
+        const comments = [];
+        for (let i = 1; i <= 7; i++) {
+            comments.push({
+                comment_id: i,
+                author_name: `User ${i}`,
+                comment_text: `Comment level ${i}`,
+                comment_date: '2026-01-20T12:00:00Z',
+                parent_comment_id: i === 1 ? null : i - 1,
+                is_maki: false,
+                is_frank: false
+            });
+        }
+
+        const result = buildCommentThread(comments);
+
+        // Should have comments up to level 6 (0-5), but level 7 should be excluded
+        expect(result).toContain('User 1');
+        expect(result).toContain('User 6');
+        expect(result).not.toContain('User 7');
+    });
+});
+

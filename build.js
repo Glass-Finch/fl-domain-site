@@ -1057,8 +1057,15 @@ export async function generateStaticPostPages(domainRouting) {
     }
 
     const template = fs.readFileSync(templatePath, 'utf8');
-    const seahawksDomain = domainRouting.domains?.seahawks || 'fucktheseahawks.com';
+    const seahawksDomain = domainRouting.domains?.seahawks;
+    if (!seahawksDomain) {
+        console.warn('  ⚠️  seahawks domain not found in config - skipping post generation');
+        return 0;
+    }
     const postsDir = path.join(ROOT, 'updates', 'posts');
+
+    // Ensure posts directory exists
+    fs.mkdirSync(postsDir, { recursive: true });
 
     try {
         const posts = await fetchAllPostsWithContent();
@@ -1098,6 +1105,7 @@ export async function generateStaticPostPages(domainRouting) {
             }
 
             // Generate HTML from template
+            // Seahawks posts: no author field (always Maqqi), no post-level comments
             const html = template
                 .replace(/\{\{SLUG\}\}/g, escapeHTML(slug))
                 .replace(/\{\{TITLE\}\}/g, escapeHTML(post.title))
@@ -1105,11 +1113,13 @@ export async function generateStaticPostPages(domainRouting) {
                 .replace(/\{\{CANONICAL_URL\}\}/g, canonicalUrl)
                 .replace(/\{\{OG_IMAGE\}\}/g, ogImageTag)
                 .replace(/\{\{PUBLISHED_ISO\}\}/g, post.published_at || '')
+                .replace(/\{\{AUTHOR\}\}/g, 'Maqqi')
                 .replace(/\{\{DATE_RELATIVE\}\}/g, dateInfo.relative)
                 .replace(/\{\{DATE_EXACT\}\}/g, dateInfo.exact)
                 .replace(/\{\{READ_TIME\}\}/g, readTime)
                 .replace(/\{\{FEATURED_IMAGE\}\}/g, featuredImageHtml)
-                .replace(/\{\{CONTENT\}\}/g, post.content || '<p>No content available.</p>');
+                .replace(/\{\{CONTENT\}\}/g, post.content || '<p>No content available.</p>')
+                .replace(/\{\{COMMENTS_SECTION\}\}/g, ''); // No comments on Seahawks posts
 
             // Write to {slug}.html (Vercel cleanUrls serves at /updates/posts/{slug})
             const filePath = path.join(postsDir, `${slug}.html`);
@@ -1121,6 +1131,275 @@ export async function generateStaticPostPages(domainRouting) {
         return generated;
     } catch (err) {
         console.warn(`  ⚠️  Could not generate post pages: ${err.message}`);
+        return 0;
+    }
+}
+
+// =============================================================================
+// STATIC WORDPRESS BLOG POST PAGES FOR ARCHIVABILITY
+// =============================================================================
+
+/**
+ * Fetch all WordPress posts from blog_posts table
+ * @returns {Promise<Array>} Array of post objects with full content
+ */
+async function fetchAllWordPressPosts() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/blog_posts?` +
+            `select=post_id,title,url,author,content,excerpt,published_at,featured_image_url,comment_count` +
+            `&order=published_at.desc`,
+            {
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                },
+                signal: controller.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch WordPress posts: ${response.status}`);
+        }
+
+        return await response.json();
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            throw new Error('Timeout fetching WordPress posts from Supabase (30s)');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+/**
+ * Fetch comments for a specific post from blog_comments table
+ * @param {number} postId - WordPress post_id
+ * @returns {Promise<Array>} Array of comment objects
+ */
+async function fetchCommentsForPost(postId) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/blog_comments?` +
+            `select=comment_id,author_name,comment_text,comment_date,parent_comment_id,is_maki,is_frank` +
+            `&post_id=eq.${postId}` +
+            `&order=comment_date.asc`,
+            {
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                },
+                signal: controller.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch comments: ${response.status}`);
+        }
+
+        return await response.json();
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            throw new Error('Timeout fetching comments from Supabase (10s)');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+/**
+ * Extract slug from WordPress URL
+ * e.g., "https://franklisk.shubadub.com/2024/01/15/my-post-title/" -> "my-post-title"
+ * @param {string} url - Full WordPress URL
+ * @returns {string} Extracted slug
+ */
+export function extractSlugFromUrl(url) {
+    if (!url) return '';
+    // Remove trailing slash and get last path segment
+    const cleanUrl = url.replace(/\/$/, '');
+    const parts = cleanUrl.split('/');
+    return parts[parts.length - 1] || '';
+}
+
+/**
+ * Build threaded comment HTML from flat comment list
+ * Organizes comments by parent_comment_id and renders with nesting
+ * @param {Array} comments - Flat array of comments with parent_comment_id
+ * @returns {string} HTML string of threaded comments
+ */
+export function buildCommentThread(comments) {
+    if (!comments || comments.length === 0) {
+        return '<p class="no-comments">No comments yet.</p>';
+    }
+
+    // Group comments by parent_comment_id
+    const commentsByParent = new Map();
+    const topLevelComments = [];
+
+    for (const comment of comments) {
+        if (comment.parent_comment_id) {
+            const siblings = commentsByParent.get(comment.parent_comment_id) || [];
+            siblings.push(comment);
+            commentsByParent.set(comment.parent_comment_id, siblings);
+        } else {
+            topLevelComments.push(comment);
+        }
+    }
+
+    // Track color index across all comments (matches Seahawks blog pattern)
+    const colorCount = 6;
+    let colorIndex = 0;
+
+    // Recursive function to render a comment and its replies
+    // Uses class names from /updates/styles.css for consistency with Seahawks blog
+    function renderComment(comment, depth = 0) {
+        const nestedClass = depth > 0 ? ' comment-nested' : '';
+        const colorClass = `color-${colorIndex % colorCount}`;
+        colorIndex++;
+
+        const dateInfo = formatPostDate(comment.comment_date);
+
+        // Get replies for this comment
+        const replies = commentsByParent.get(comment.comment_id) || [];
+
+        // Render comment HTML with preserved line breaks in text
+        const commentTextHtml = escapeHTML(comment.comment_text)
+            .replace(/\n\n/g, '</p><p>')
+            .replace(/\n/g, '<br>');
+
+        // Class names match /updates/styles.css:
+        // .comment-item, .comment-header, .comment-author, .comment-time, .comment-body
+        // Color classes for visual distinction: .color-0 through .color-5
+        let html = `
+            <div class="comment-item ${colorClass}${nestedClass}">
+                <div class="comment-header">
+                    <span class="comment-author">${escapeHTML(comment.author_name)}</span>
+                    <span class="comment-time" title="${dateInfo.exact}">${dateInfo.relative}</span>
+                </div>
+                <div class="comment-body">
+                    <p>${commentTextHtml}</p>
+                </div>
+            </div>`;
+
+        // Render nested replies (limit depth to prevent excessive nesting)
+        if (replies.length > 0 && depth < 5) {
+            for (const reply of replies) {
+                html += renderComment(reply, depth + 1);
+            }
+        }
+
+        return html;
+    }
+
+    // Render all top-level comments with their threads
+    return topLevelComments.map(c => renderComment(c, 0)).join('\n');
+}
+
+/**
+ * Generate static HTML pages for all WordPress blog posts
+ * Creates {slug}.html files for each post for Wayback Machine archivability
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ * @returns {Promise<number>} Number of posts generated
+ */
+export async function generateStaticWordPressPosts(domainRouting) {
+    console.log('\nGenerating static WordPress blog post pages...');
+
+    // Use the same template as Seahawks posts - it's the same blog, different data source
+    const templatePath = path.join(ROOT, 'updates', 'posts', 'post.template.html');
+    if (!fs.existsSync(templatePath)) {
+        console.warn('  ⚠️  updates/posts/post.template.html not found - skipping WordPress post generation');
+        return 0;
+    }
+
+    const template = fs.readFileSync(templatePath, 'utf8');
+    const postsDir = path.join(ROOT, 'updates', 'posts', 'wordpress');
+
+    // Ensure posts directory exists
+    fs.mkdirSync(postsDir, { recursive: true });
+
+    try {
+        const posts = await fetchAllWordPressPosts();
+
+        if (!posts || posts.length === 0) {
+            console.warn('  ⚠️  No WordPress posts found');
+            return 0;
+        }
+
+        let generated = 0;
+        for (const post of posts) {
+            // Extract slug from WordPress URL
+            const slug = extractSlugFromUrl(post.url);
+            if (!slug) {
+                console.warn(`  ⚠️  Skipping post without extractable slug: ${post.title}`);
+                continue;
+            }
+
+            // Fetch comments for this post
+            const comments = await fetchCommentsForPost(post.post_id);
+
+            // Format dates and read time
+            const dateInfo = formatPostDate(post.published_at);
+            const readTime = estimateReadTime(post.content);
+
+            // Build comments section - only if post has comments
+            let commentsSection = '';
+            if (comments && comments.length > 0) {
+                const commentsHtml = buildCommentThread(comments);
+                const commentHeading = `${comments.length} Comment${comments.length !== 1 ? 's' : ''}`;
+                commentsSection = `
+            <section class="comments-section">
+                <h2 class="comments-heading">${commentHeading}</h2>
+                ${commentsHtml}
+            </section>`;
+            }
+
+            // Generate featured image HTML if present
+            let featuredImageHtml = '';
+            let ogImageTag = '';
+            if (post.featured_image_url) {
+                featuredImageHtml = `
+                <figure class="post-featured-image">
+                    <img src="${escapeHTML(post.featured_image_url)}"
+                         alt="${escapeHTML(post.title)}"
+                         loading="eager">
+                </figure>`;
+                ogImageTag = `<meta property="og:image" content="${escapeHTML(post.featured_image_url)}">`;
+            }
+
+            // Generate HTML from template (uses same template as Seahawks posts)
+            const html = template
+                .replace(/\{\{SLUG\}\}/g, escapeHTML(slug))
+                .replace(/\{\{TITLE\}\}/g, escapeHTML(post.title))
+                .replace(/\{\{PREVIEW\}\}/g, escapeHTML(post.excerpt || ''))
+                .replace(/\{\{CANONICAL_URL\}\}/g, escapeHTML(post.url))
+                .replace(/\{\{OG_IMAGE\}\}/g, ogImageTag)
+                .replace(/\{\{PUBLISHED_ISO\}\}/g, post.published_at || '')
+                .replace(/\{\{AUTHOR\}\}/g, escapeHTML(post.author || 'Maki'))
+                .replace(/\{\{DATE_RELATIVE\}\}/g, dateInfo.relative)
+                .replace(/\{\{DATE_EXACT\}\}/g, dateInfo.exact)
+                .replace(/\{\{READ_TIME\}\}/g, readTime)
+                .replace(/\{\{FEATURED_IMAGE\}\}/g, featuredImageHtml)
+                .replace(/\{\{CONTENT\}\}/g, post.content || '<p>No content available.</p>')
+                .replace(/\{\{COMMENTS_SECTION\}\}/g, commentsSection);
+
+            // Write to {slug}.html
+            const filePath = path.join(postsDir, `${slug}.html`);
+            fs.writeFileSync(filePath, html);
+            generated++;
+        }
+
+        console.log(`  Generated: ${generated} WordPress post page(s)`);
+        return generated;
+    } catch (err) {
+        console.warn(`  ⚠️  Could not generate WordPress post pages: ${err.message}`);
         return 0;
     }
 }
@@ -1718,6 +1997,9 @@ export async function build() {
 
     // Generate static blog post pages (archivability - Wayback Machine sees full content)
     await generateStaticPostPages(domainRouting);
+
+    // Generate static WordPress blog post pages with comments (archivability)
+    await generateStaticWordPressPosts(domainRouting);
 
     // Generate sitemap.xml (from domain config, not hardcoded)
     console.log('\nGenerating sitemap.xml...');

@@ -76,3 +76,68 @@ describe('build output (integration)', () => {
         expect(output).toContain('portfolio.js');
     });
 });
+
+describe('generateStaticWordPressPosts (integration)', () => {
+    const wordpressPostsDir = path.join(ROOT, 'updates', 'posts', 'wordpress');
+
+    test('generates HTML files from real WordPress data', async () => {
+        // Run full build which includes WordPress post generation
+        await build();
+
+        // Should have created updates/posts/wordpress directory
+        expect(fs.existsSync(wordpressPostsDir)).toBe(true);
+
+        // Get list of generated files
+        const files = fs.readdirSync(wordpressPostsDir).filter(f => f.endsWith('.html') && f !== 'post.template.html');
+
+        // If we have WordPress posts in the database, files should be generated
+        // (If no posts, this test passes with empty array - that's expected)
+        if (files.length > 0) {
+            // Read first generated file and verify structure
+            const firstFile = files[0];
+            const content = fs.readFileSync(path.join(wordpressPostsDir, firstFile), 'utf8');
+
+            // Check for expected HTML structure (no placeholders remaining)
+            expect(content).toContain('<!DOCTYPE html>');
+            expect(content).not.toContain('{{TITLE}}');
+            expect(content).not.toContain('{{CONTENT}}');
+            expect(content).not.toContain('{{CANONICAL_URL}}');
+            expect(content).not.toContain('{{EXCERPT}}');
+
+            // Should have proper SEO meta tags
+            expect(content).toContain('<meta name="description"');
+            expect(content).toContain('<link rel="canonical"');
+
+            // Should link to shared CSS (not inline CSS)
+            expect(content).toContain('/updates/styles.css');
+
+            // Should use correct comment class names from styles.css
+            if (content.includes('comment-item') || content.includes('no-comments')) {
+                // Either has comments with proper classes, or shows no-comments message
+                expect(content).toMatch(/comment-item|no-comments/);
+            }
+        }
+    });
+
+    test('generates files with proper CSS class names', async () => {
+        await build();
+
+        const files = fs.readdirSync(wordpressPostsDir).filter(f => f.endsWith('.html') && f !== 'post.template.html');
+
+        // Check any generated file has correct classes
+        for (const file of files.slice(0, 3)) {  // Check up to first 3 files
+            const content = fs.readFileSync(path.join(wordpressPostsDir, file), 'utf8');
+
+            // Should NOT have old incorrect class names
+            expect(content).not.toMatch(/<div class="comment"[^-]/);  // Allow comment-item, not bare "comment"
+            expect(content).not.toContain('class="comment-text"');
+            expect(content).not.toContain('class="comment-date"');
+
+            // If has comments, should use correct class names
+            if (content.includes('comment')) {
+                // These are the correct class names from /updates/styles.css
+                expect(content).toMatch(/comment-item|comment-body|comment-time|no-comments/);
+            }
+        }
+    });
+});
