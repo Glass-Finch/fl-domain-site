@@ -69,7 +69,7 @@
     <changefreq>monthly</changefreq>
   </url>
 
-  <!-- Typo redirect: franklinlisk.com -->
+  <!-- Full name alias: franklinlisk.com -->
   <url>
     <loc>https://franklinlisk.com/</loc>
     <priority>0.5</priority>

@@ -1,5 +1,5 @@
 {
-  "buildCommand": "",
+  "buildCommand": "npm run build",
   "outputDirectory": ".",
   "trailingSlash": false,
   "cleanUrls": true,
@@ -17,10 +17,6 @@
     {
       "source": "/stats",
       "destination": "/stats/index.html"
-    },
-    {
-      "source": "/updates/posts/:slug",
-      "destination": "/updates/posts/index.html"
     }
   ],
   "headers": [

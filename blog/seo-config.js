@@ -26,10 +26,10 @@ const SEO_CONFIG = {
     domains: [
             "fucktheseahawks.com",
             "notfranklisk.com",
-            "franklinlisk.com",
             "summersavefile.com",
             "catmoodyisabusive.com",
             "franklisk.com",
+            "franklinlisk.com",
             "forcemeetsobject.com"
     ],
 

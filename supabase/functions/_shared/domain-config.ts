@@ -15,10 +15,10 @@ export const DOMAIN_CONFIG = {
     "domains": {
         "seahawks": "fucktheseahawks.com",
         "not_frank": "notfranklisk.com",
-        "frank_typo": "franklinlisk.com",
         "summer_save": "summersavefile.com",
         "cat_redirect": "catmoodyisabusive.com",
         "frank_primary": "franklisk.com",
+        "frank_full_name": "franklinlisk.com",
         "force_meets_object": "forcemeetsobject.com"
     },
     "subdomains": {
