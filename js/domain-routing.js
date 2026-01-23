@@ -29,7 +29,7 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
 
     // Loop through configured routes
     const routes = DOMAIN_ROUTING_CONFIG.routes || {};
-    for (const [key, route] of Object.entries(routes)) {
+    for (const route of Object.values(routes)) {
         if (hostname.includes(route.domain)) {
             return deviceParam ? `${route.path}?device=${deviceParam}` : route.path;
         }

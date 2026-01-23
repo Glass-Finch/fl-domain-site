@@ -2,10 +2,14 @@
 // Shared helper functions for session rendering
 
 import { DOMUtils } from '../../../../shared/utils.js';
+import { DEVICE_CONFIG } from '../../../../device-config.js';
 
 // Use shared utilities
 export const escapeHtml = DOMUtils.escapeHtml;
 export const extractCommentIdFromUrl = DOMUtils.extractCommentIdFromUrl;
+
+// Config-based URLs for WordPress blog
+const FRANK_BLOG_URL = DEVICE_CONFIG.frank_url;
 
 /**
  * Extract domain from URL
@@ -16,7 +20,7 @@ export function extractDomain(url) {
     if (!url || url === 'Direct') return 'Direct';
     try {
         return new URL(url).hostname;
-    } catch (e) {
+    } catch {
         return url; // Use raw value if URL parsing fails
     }
 }
@@ -42,7 +46,7 @@ export function calculateSessionExtension(lastEvent, frankComments, blogPosts) {
     const lastUrl = lastEvent.landed_url || '';
 
     // Rule 3: Home page or latest comments → +0.5 min
-    if (lastUrl === '/' || lastUrl === 'https://franklisk.shubadub.com/' ||
+    if (lastUrl === '/' || lastUrl === FRANK_BLOG_URL + '/' ||
         lastUrl.includes('/latest-comments')) {
         return 0.5;
     }

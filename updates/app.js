@@ -175,9 +175,8 @@ function updateCommentSection() {
 
 /**
  * Update info box visibility and content
- * @param {boolean} hasComments - Whether there are comments to display
  */
-function updateInfoBox(hasComments) {
+function updateInfoBox() {
     const infoBox = document.getElementById('comments-info');
     if (!infoBox) return;
 
@@ -732,7 +731,7 @@ const Lightbox = (() => {
     let isInitialized = false;
 
     // Zoom/pan/gallery state
-    let state = {
+    const state = {
         scale: 1,
         baseScale: 1,
         translateX: 0,
@@ -1179,7 +1178,7 @@ function initLightbox() {
 function renderComments(comments, container) {
     if (!comments || comments.length === 0) {
         container.innerHTML = '<p class="no-comments">No comments yet. Be the first!</p>';
-        updateInfoBox(false);
+        updateInfoBox();
         return;
     }
 
@@ -1216,7 +1215,7 @@ function renderComments(comments, container) {
         `;
     }).join('');
 
-    updateInfoBox(true);
+    updateInfoBox();
 }
 
 /**
@@ -1263,7 +1262,7 @@ async function loadComments() {
     } catch (error) {
         console.error('Failed to load comments:', error);
         container.innerHTML = '<p class="no-comments">Unable to load comments.</p>';
-        updateInfoBox(false);
+        updateInfoBox();
     }
 }
 
@@ -1325,7 +1324,7 @@ function editComment(commentId) {
         <div class="comment-edit-mode" id="comment-edit-${commentId}">
             <textarea class="comment-edit-textarea" id="comment-edit-textarea-${commentId}">${escapeHtml(currentMessage)}</textarea>
             <div class="comment-edit-actions">
-                <button class="comment-edit-btn cancel" onclick="window.cancelEdit('${commentId}')">Cancel</button>
+                <button class="comment-edit-btn cancel" onclick="window.cancelEdit()">Cancel</button>
                 <button class="comment-edit-btn save" onclick="window.saveEdit('${commentId}')">Save</button>
             </div>
         </div>
@@ -1344,9 +1343,8 @@ function editComment(commentId) {
 
 /**
  * Cancel edit mode and restore original content
- * @param {string} commentId - Comment UUID
  */
-function cancelEdit(commentId) {
+function cancelEdit() {
     // Just reload comments to restore original state
     loadComments();
 }
@@ -1601,7 +1599,7 @@ function saveCommentFormValues(name, email) {
         if (email) {
             localStorage.setItem('seahawks_comment_email', email);
         }
-    } catch (e) {
+    } catch {
         // localStorage unavailable - silently continue
     }
 }

@@ -9,7 +9,7 @@
 
 /* Mushroom art background */
 .mushroom-bg {
-    background-image: url('/assets/images/mushroom_art.png');
+    background-image: url('/assets/images/blog/mushroom_art.png');
     background-size: auto 115%; /* Zoom out to show more artwork */
     background-position: center;
     background-repeat: repeat-x;
@@ -58,7 +58,7 @@ main {
 /* Modal Styles - Vintage Parchment Theme */
 /* Banner Edit Modal */
 #banner-edit-modal-inner {
-    background: url('/assets/images/paper_texture.png');
+    background: url('/assets/images/blog/paper_texture.png');
     background-size: cover;
     background-position: center;
     position: relative;
@@ -144,7 +144,7 @@ main {
 
 /* Quote Modal */
 #quote-modal-inner {
-    background: url('/assets/images/paper_texture.png');
+    background: url('/assets/images/blog/paper_texture.png');
     background-size: cover;
     background-position: center;
     position: relative;

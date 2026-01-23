@@ -22,10 +22,6 @@ const MOCK_SEND_HISTORY = [
     { subject: 'Newsletter 2', sent_at: null, status: 'scheduled', opens: 0, clicks: 0, recipient_count: 8 }
 ];
 
-const MOCK_RECENT_OPENS = [
-    { email: 'opener@example.com', opened_at: '2025-12-14T11:00:00Z', newsletter_sends: { subject: 'Test Subject' } }
-];
-
 const MOCK_RECENT_CLICKS = [
     { email: 'clicker@example.com', clicked_at: '2025-12-14T11:30:00Z', url: 'https://example.com/very/long/path/to/article?param=value' }
 ];
@@ -1062,7 +1058,7 @@ describe('Newsletter Module', () => {
                 document.getElementById('activityLogDateRange').value = '24h';
                 vi.resetModules();
 
-                let capturedUrls = [];
+                const capturedUrls = [];
                 global.fetch = vi.fn((url) => {
                     capturedUrls.push(url);
                     return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
@@ -1081,7 +1077,7 @@ describe('Newsletter Module', () => {
                 document.getElementById('activityLogEmail').value = 'test@';
                 vi.resetModules();
 
-                let capturedUrls = [];
+                const capturedUrls = [];
                 global.fetch = vi.fn((url) => {
                     capturedUrls.push(url);
                     return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });

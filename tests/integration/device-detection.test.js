@@ -136,7 +136,6 @@ describe('Device Detection Fail-Safe (#369)', () => {
         })
 
         it('expired devices are skipped (if expires field present)', () => {
-            const deviceInfo = { iosVersion: '18_3_2', screen: '375x667' }
             const expiredDevice = {
                 iosVersion: '18_3_2',
                 expires: '2020-01-01T00:00:00Z'  // In the past

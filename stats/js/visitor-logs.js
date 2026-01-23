@@ -1,35 +1,30 @@
 // Visitor Logs Module - MVP Core Functions
 // Handles CSV upload, field mapping, session detection, and storage
 
-import { DateUtils, DOMUtils } from '../../shared/utils.js';
+// DOMUtils available from '../../shared/utils.js' when needed
 import { state as globalState } from './utils.js';
 import {
     getSupabaseClient,
     getVisitorLogsState,
     setVisitorLogsState,
-    updateVisitorLogsState,
     getCurrentSnapshot,
     setCurrentSnapshot,
-    clearCurrentSnapshot,
     getCachedEvents,
     setCachedEvents,
     setTimezone,
     getTimezone
 } from './services/state-manager.js';
-import {
-    getHourInTimezone,
-    getDateInTimezone
-} from './services/timezone-utils.js';
+// timezone-utils used by child modules
 import { autoSyncWordPressData as autoSyncWP } from './visitor-logs/wordpress-sync.js';
-import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadAuthorMappings, loadCommentStats, loadUnmatchedAuthors, formatTimezone } from './visitor-logs/blog-content.js';
+import { initializeBlogContent, loadBlogPosts, loadCommentsList, viewPostDetails, initializeAuthorMappings, loadCommentStats, loadUnmatchedAuthors, formatTimezone } from './visitor-logs/blog-content.js';
 import { calculateSummaryStats, renderSummaryVisuals } from './visitor-logs/summary-charts.js';
-import { initializeBlogView, toggleBlogDataView, loadPostsWithComments, setBlogTimezone } from './visitor-logs/blog-view.js';
+import { initializeBlogView, loadPostsWithComments } from './visitor-logs/blog-view.js';
 import { renderSessionNavigator, renderEventsTable, hideAllVisualizations, showOverview } from './visitor-logs/session-ui.js';
-import { detectSessions, normalizeTimestampWithTimezone } from './visitor-logs/session-detection.js';
+import { detectSessions } from './visitor-logs/session-detection.js';
 import { handleFileSelect, handleUploadClick, closeMappingModal, processAndUpload } from './visitor-logs/csv-upload.js';
 import { processPastedUpload } from './visitor-logs/paste-upload.js';
 import { exportSnapshotToCSV } from './visitor-logs/csv-export.js';
-import { matchVisitorLogsToSessions, getMatchingStats, filterEventsByDevice } from './visitor-logs/device-matching.js';
+import { matchVisitorLogsToSessions, filterEventsByDevice } from './visitor-logs/device-matching.js';
 
 console.log('Visitor Logs module loading...');
 
@@ -190,22 +185,26 @@ function updateDataSourceDisplay(sourceName, sourceData) {
     const statusText = getStatusText(sourceName, sourceData);
 
     switch(sourceName) {
-        case 'blog_posts':
+        case 'blog_posts': {
             const postsCount = document.getElementById('blog-posts-count');
             if (postsCount) postsCount.textContent = statusText;
             break;
-        case 'blog_comments':
+        }
+        case 'blog_comments': {
             const commentsSum = document.getElementById('blog-comments-summary');
             if (commentsSum) commentsSum.textContent = statusText;
             break;
-        case 'frank_comments':
+        }
+        case 'frank_comments': {
             const frankCount = document.getElementById('frank-comments-count-display');
             if (frankCount) frankCount.textContent = statusText;
             break;
-        case 'visitor_logs':
+        }
+        case 'visitor_logs': {
             const logsCount = document.getElementById('visitor-logs-count');
             if (logsCount) logsCount.textContent = statusText;
             break;
+        }
     }
 }
 
@@ -964,7 +963,6 @@ async function handleSnapshotSelect(event) {
 
 // Update active dataset card
 function updateActiveDatasetCard(snapshot) {
-    const card = document.getElementById('active-dataset-card');
     const icon = document.getElementById('dataset-icon');
     const name = document.getElementById('dataset-name');
     const syncBtn = document.getElementById('sync-recalculate-btn');
@@ -1153,8 +1151,7 @@ function loadSavedFieldMapping() {
 // Note: Session rendering functions (renderSessionNavigator, renderEventsTable)
 // hideAllVisualizations(), and showOverview() are now in visitor-logs/session-ui.js
 
-// Use shared escapeHtml utility
-const escapeHtml = DOMUtils.escapeHtml;
+// escapeHtml available via DOMUtils.escapeHtml when needed
 
 // ============================================================================
 // BLOG POST NAVIGATION

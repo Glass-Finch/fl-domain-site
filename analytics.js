@@ -180,7 +180,7 @@ class AnalyticsTracker {
                 from_domain: from,
                 redirect_to: to
             });
-        } catch (e) {
+        } catch {
             // Invalid JSON data, ignore
         }
     }

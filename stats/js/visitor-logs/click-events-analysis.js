@@ -127,7 +127,7 @@ export function parseEventData(elementUrl) {
 
     try {
         return JSON.parse(elementUrl);
-    } catch (e) {
+    } catch {
         return null;
     }
 }

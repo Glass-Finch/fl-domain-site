@@ -7,7 +7,7 @@
  * Run with: npm run test:integration
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { supabase, env, hoursAgo, daysAgo } from './setup.js';
+import { supabase, env, daysAgo } from './setup.js';
 
 describe('Supabase Connection', () => {
     it('can connect to Supabase', async () => {
@@ -33,7 +33,7 @@ describe('Supabase Connection', () => {
 
 describe('Seahawks Blog Health', () => {
     it('has posts in the database', async () => {
-        const { data, error, count } = await supabase
+        const { error, count } = await supabase
             .from('seahawks_posts')
             .select('id', { count: 'exact' });
 
@@ -76,7 +76,7 @@ describe('Seahawks Blog Health', () => {
 
 describe('WordPress Sync Health', () => {
     it('has blog_posts from WordPress sync', async () => {
-        const { data, error, count } = await supabase
+        const { error, count } = await supabase
             .from('blog_posts')
             .select('id', { count: 'exact' });
 
@@ -230,7 +230,7 @@ describe('Edge Function Endpoints', () => {
 
 describe('Memory System Health', () => {
     it('seahawks_memory table exists and has entries', async () => {
-        const { data, error, count } = await supabase
+        const { error, count } = await supabase
             .from('seahawks_memory')
             .select('id, type', { count: 'exact' })
             .limit(10);

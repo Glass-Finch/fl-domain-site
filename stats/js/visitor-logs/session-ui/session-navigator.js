@@ -10,6 +10,10 @@ import {
     calculateSessionExtension,
     getConfidenceBadge
 } from './session-helpers.js';
+import { DEVICE_CONFIG } from '../../../../device-config.js';
+
+// Extract hostname from config for internal domain detection
+const FRANK_HOSTNAME = new URL(DEVICE_CONFIG.frank_url).hostname;
 
 /**
  * Render session navigator with accordion UI
@@ -67,9 +71,9 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
     }
 
     // Load ALL visitor_sessions with IP and connection_label for the snapshot date range
-    let visitorSessionsByIP = {};
+    const visitorSessionsByIP = {};
     let visitorSessionsByTime = [];
-    let clickEventsBySessionId = {};
+    const clickEventsBySessionId = {};
 
     try {
         // Get snapshot date range
@@ -222,7 +226,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         });
 
         // Add click events from visitor_sessions that match this session's time window
-        Object.entries(clickEventsBySessionId).forEach(([webSessionId, webClickEvents]) => {
+        Object.entries(clickEventsBySessionId).forEach(([, webClickEvents]) => {
             if (webClickEvents.length === 0) return;
 
             // Check if any click event in this web session falls within the visitor log session time window
@@ -283,9 +287,6 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
         const durationMinutes = Math.max(1, Math.round((endTime - startTime) / (1000 * 60)));
 
         // Count metrics
-        const hasFrankComment = allActivity.some(a =>
-            a.type === 'comment' && a.data.is_frank === true
-        );
         const clickEventCount = allActivity.filter(a => a.type === 'click_event').length;
 
         // Match this visitor log session to an IP address
@@ -534,13 +535,13 @@ function renderPageVisitEvent(eventDiv, event, time, allCommentsForPreview) {
     if (event.referral_url) {
         try {
             const url = new URL(event.referral_url);
-            if (url.hostname.includes('franklisk.shubadub.com')) {
+            if (url.hostname.includes(FRANK_HOSTNAME)) {
                 referralText = url.pathname || '/';
             } else {
                 referralText = url.hostname;
                 referralClass = 'bg-brand-blue bg-opacity-10 border-l-2 border-brand-blue';
             }
-        } catch (e) {
+        } catch {
             referralText = event.referral_url;
         }
     }

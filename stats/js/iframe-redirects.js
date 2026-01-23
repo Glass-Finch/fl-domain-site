@@ -52,7 +52,7 @@ export async function loadIframeRedirects() {
 function parseRedirectData(elementUrl) {
     try {
         return JSON.parse(elementUrl);
-    } catch (e) {
+    } catch {
         return {};
     }
 }

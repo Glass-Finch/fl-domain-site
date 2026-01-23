@@ -513,7 +513,7 @@ window.expandQuoteField = function(element, quoteId) {
             newDiv.title = this.value;
         }
 
-        newDiv.onclick = function() { expandQuoteField(this, quoteId); };
+        newDiv.onclick = function() { window.expandQuoteField(this, quoteId); };
 
         // Create truncated version
         const truncatedText = this.value.length > maxLength ? this.value.substring(0, maxLength) + '...' : this.value;
@@ -625,7 +625,7 @@ window.addNewQuoteRow = async function() {
 
 window.confirmDeleteQuote = function(quoteId) {
     if (confirm('Are you sure you want to delete this quote? This action cannot be undone.')) {
-        deleteQuote(quoteId);
+        window.deleteQuote(quoteId);
     }
 };
 

@@ -23,8 +23,6 @@ let isAuthenticated = false;
  * Called on page load
  */
 export async function initAuth() {
-    const authScreen = document.getElementById('auth-screen');
-    const app = document.getElementById('app');
     const statusEl = document.getElementById('auth-status');
     const passwordForm = document.getElementById('password-form');
     const passwordError = document.getElementById('password-error');
@@ -85,7 +83,7 @@ function hasValidSession() {
         const session = localStorage.getItem(STORAGE_KEYS.SESSION);
         if (!session) return false;
 
-        const { expires, method } = JSON.parse(session);
+        const { expires } = JSON.parse(session);
         const expiresDate = new Date(expires);
 
         if (expiresDate < new Date()) {

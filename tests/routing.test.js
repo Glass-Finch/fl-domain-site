@@ -12,7 +12,6 @@ import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 // Shorthand for domain config (naming convention: UPPER_SNAKE matching config key suffix)
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
 const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
-const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
 const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.domains.summer_save;
 
 // Mock device-detector

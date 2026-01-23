@@ -9,7 +9,7 @@
  */
 
 import supabaseConfig from '../js/supabase-config.js';
-import { saveConfigToSupabase, clearDraft } from './config-editor.js';
+import { saveConfigToSupabase } from './config-editor.js';
 import { TIMING, DEPLOY, FIELD_LABELS } from './constants.js';
 
 // Deploy states

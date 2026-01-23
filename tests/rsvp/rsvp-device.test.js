@@ -44,7 +44,7 @@ vi.mock('../../js/device-override.js', () => ({
 }));
 
 describe('RSVP Device Detection', () => {
-    let isFrank, isCat, loadDeviceConfigs;
+    let loadDeviceConfigs;
     let deviceOverride;
 
     /**
@@ -87,8 +87,6 @@ describe('RSVP Device Detection', () => {
         deviceOverride.deviceOverride.getOverride = vi.fn(() => null);
 
         const module = await import('../../js/conditional-iframe.js');
-        isFrank = module.isFrank;
-        isCat = module.isCat;
         loadDeviceConfigs = module.loadDeviceConfigs;
 
         // Load configs (uses mocked DEVICE_DEFAULTS)

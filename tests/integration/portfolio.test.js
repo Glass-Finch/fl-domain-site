@@ -92,7 +92,7 @@ describe('Portfolio Contacts Table', () => {
             message: 'Test message'
         }
 
-        const { data, error } = await supabase
+        const { error } = await supabase
             .from('portfolio_contacts')
             .insert(testContact)
             .select()
@@ -107,7 +107,7 @@ describe('Portfolio Contacts Table', () => {
             message: null  // Required field
         }
 
-        const { data, error } = await supabase
+        const { error } = await supabase
             .from('portfolio_contacts')
             .insert(testContact)
             .select()

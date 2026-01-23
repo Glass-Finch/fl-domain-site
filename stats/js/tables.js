@@ -1,7 +1,7 @@
 // Tables Module
 // Handles all table loading, rendering, and data display
 
-import { state, getDateFilter, applyIPFilter, applyDeviceFilter, buildVisitorQuery } from './utils.js';
+import { state, applyIPFilter, buildVisitorQuery } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
 import { DateUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
@@ -241,7 +241,7 @@ function renderUniqueVisitorsTable(data) {
 export async function loadRecentSessions() {
     try {
         // Build query with common filters
-        let query = buildVisitorQuery().order('created_at', { ascending: false });
+        const query = buildVisitorQuery().order('created_at', { ascending: false });
 
         const { data } = await (state.maxRows === 1000 ? query : query.limit(state.maxRows));
 
@@ -356,7 +356,7 @@ function renderSessionsTable(data) {
 export async function loadGeographicDistribution() {
     try {
         // Build query with common filters and additional country filter
-        let query = buildVisitorQuery('country, region, city, ip_address').not('country', 'is', null);
+        const query = buildVisitorQuery('country, region, city, ip_address').not('country', 'is', null);
         const { data } = await query;
 
         const locationStats = {};

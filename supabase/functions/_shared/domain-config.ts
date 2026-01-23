@@ -30,7 +30,8 @@ export const DOMAIN_CONFIG = {
         "notify": "notify@summersavefile.com",
         "contact": "frank@franklisk.com",
         "noreply": "noreply@summersavefile.com",
-        "frank_summer": "frank@summersavefile.com"
+        "frank_summer": "frank@summersavefile.com",
+        "dashboard_auth": "makijurowski@gmail.com"
     },
     "routes": {
         "rsvp": {

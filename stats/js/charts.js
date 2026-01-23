@@ -1,7 +1,7 @@
 // Charts Module
 // Handles all chart creation and visualization logic
 
-import { state, getFilteredData, processTimeSeriesData, processDeviceData, updateLastUpdated, applyIPFilter } from './utils.js';
+import { state, getFilteredData, processTimeSeriesData, processDeviceData, applyIPFilter } from './utils.js';
 import { ChartColors } from '../../shared/colors.js';
 
 // Chart creation utilities

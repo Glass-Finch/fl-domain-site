@@ -147,7 +147,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
     let filteredEvents = [...allEvents];
     let currentPage = 0;
     const itemsPerPage = 20;
-    let currentSort = { column: 'timestamp', direction: 'desc' };
+    const currentSort = { column: 'timestamp', direction: 'desc' };
 
     // Render function with pagination
     function render(eventsToRender, append = false) {
@@ -184,7 +184,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
                 if (event.referral) {
                     try {
                         referralDisplay = new URL(event.referral).hostname;
-                    } catch (e) {
+                    } catch {
                         referralDisplay = event.referral;
                     }
                 } else {

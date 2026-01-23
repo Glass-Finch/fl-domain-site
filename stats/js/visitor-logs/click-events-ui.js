@@ -20,7 +20,6 @@ import { loadIframeRedirects, renderRedirectTable } from '../iframe-redirects.js
 const escapeHtml = DOMUtils.escapeHtml;
 
 // Current view state
-let currentView = 'aggregated';
 let allEvents = [];
 
 // Display counts for progressive loading
@@ -40,8 +39,6 @@ export function initializeClickEventsData(events) {
  * @param {string} view - View name: 'aggregated', 'sessions', 'quotes', 'iframe', 'redirects'
  */
 export function switchView(view) {
-    currentView = view;
-
     // Reset display counts when switching views
     sessionsDisplayCount = 20;
     iframeDisplayCount = 20;

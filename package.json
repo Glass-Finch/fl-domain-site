@@ -6,8 +6,11 @@
     "luxon": "^3.7.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.2",
     "@vitest/coverage-v8": "^2.1.9",
     "dotenv": "^16.6.1",
+    "eslint": "^9.39.2",
+    "globals": "^17.1.0",
     "gray-matter": "^4.0.3",
     "jsdom": "^24.0.0",
     "marked": "^17.0.1",
@@ -15,6 +18,8 @@
   },
   "scripts": {
     "build": "node build.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "test": "vitest run --exclude 'tests/integration/**'",
     "test:watch": "vitest --exclude 'tests/integration/**'",
     "test:integration": "vitest run tests/integration/ --no-file-parallelism",

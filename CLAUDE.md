@@ -242,6 +242,7 @@ deno test --allow-all supabase/functions/tests/
 - Async/await over `.then()`
 - No hardcoded domains/emails/URLs: use generated config (`DOMAIN_ROUTING_CONFIG`, etc.)
 - UTC for date math: `new Date('2026-02-03T00:00:00Z')` not `T00:00:00`
+- **ESLint:** Don't use underscore prefix (`_var`) to silence unused variable warnings. Remove the dead code instead.
 
 **Naming conventions:**
 

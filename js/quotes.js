@@ -42,7 +42,7 @@ class QuotesAPI {
             }
 
             return display;
-        } catch (error) {
+        } catch {
             return { text: `Contact ${ADMIN_EMAIL} to claim this domain`, author: null, type: 'fallback' };
         }
     }
@@ -53,7 +53,7 @@ class QuotesAPI {
 
         try {
             // Update the quote_settings table with the new quote
-            const { data, error } = await this.supabase
+            const { error } = await this.supabase
                 .from('quote_settings')
                 .update({
                     current_quote_id: quoteId,

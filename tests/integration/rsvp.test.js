@@ -146,13 +146,13 @@ describe('RSVP Integration', () => {
             const fingerprint2 = createTestFingerprint();
 
             // Submit first response
-            const { body: body1 } = await submitRSVP({
+            await submitRSVP({
                 response: 'yes',
                 device_fingerprint: fingerprint1
             });
 
             // Submit second response
-            const { body: body2 } = await submitRSVP({
+            await submitRSVP({
                 response: 'need_time',
                 preferred_date: '2026-02-20',
                 device_fingerprint: fingerprint2

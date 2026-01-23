@@ -79,16 +79,13 @@ vi.mock('../components/banner-edit-modal.js', () => ({
 }));
 
 describe('BannerQuotes.isEscapeFundTemplate()', () => {
-    let BannerQuotes;
-
     beforeEach(async () => {
         vi.resetModules();
         mockIsCat = false;
         mockBannerEnabled = true;
 
-        // Import the module to get the class
-        const module = await import('../banner-quotes.js');
-        BannerQuotes = module.default || window.bannerQuotes?.constructor;
+        // Import the module to initialize it - tests use window.bannerQuotes
+        await import('../banner-quotes.js');
     });
 
     it('identifies escape fund template with {{total_amount}}', async () => {

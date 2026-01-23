@@ -174,7 +174,7 @@ class BannerQuotes {
 
             // Display the quote
             this.displayQuote();
-        } catch (error) {
+        } catch {
             // Fallback to default text
             this.currentQuote = { text: `Contact ${ADMIN_EMAIL} to claim this domain`, author: null };
             this.displayQuote();
@@ -318,7 +318,8 @@ class BannerQuotes {
                     }
                 }
             }
-        } catch (error) {
+        } catch {
+            // Error already logged in quote fetching, graceful fallback
         } finally {
             quoteModal.stopSpinner();
         }

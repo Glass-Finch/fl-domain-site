@@ -76,7 +76,6 @@ describe('handleCatVisit', () => {
 
 describe('isEscapeFundBannerEnabled', () => {
     let escapeFund;
-    let supabaseConfig;
 
     beforeEach(async () => {
         vi.resetModules();
