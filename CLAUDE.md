@@ -126,8 +126,15 @@ If an existing issue covers the work:
 
 ### Never Claim Something Doesn't Exist Without Checking
 
-- **Look it up first.** Don't say "that doesn't exist" without checking the schema/codebase.
-- **If I say it exists, believe me.** Look for it before arguing.
+- **Look it up first.** Don't say "that table doesn't exist" or "that's not possible" without actually checking.
+- **Check the schema/codebase.** Tables, columns, files, and features exist that you may not remember from context.
+- **Let me correct you.** If I say something exists, believe me and look for it before arguing.
+
+### Assume There's Context You Don't Have
+
+- **I may have hand-edited things.** Don't assume all content came from automated pipelines.
+- **Things may be exactly how I want them.** Don't "fix" what isn't broken.
+- **My workflow may differ from what you'd expect.** Ask about my process instead of assuming.
 
 ### Recovery
 
