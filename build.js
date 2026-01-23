@@ -456,6 +456,914 @@ ${routeChecks}
     })();`;
 }
 
+// =============================================================================
+// HTML RENDER FUNCTIONS FOR PRE-RENDERING
+// These mirror the render functions in portfolio.js to generate static HTML
+// at build time, making the site archivable by Wayback Machine.
+// =============================================================================
+
+// SVG Icons for social links (mirrored from portfolio.js)
+const SOCIAL_ICONS = {
+    instagram: `<path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>`,
+    palette: `<path d="M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10a2.5 2.5 0 0 0 2.5-2.5c0-.61-.23-1.21-.64-1.67a.528.528 0 0 1-.13-.33c0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>`,
+    facebook: `<path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>`,
+    threads: `<path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.59 12c.025 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.96-.065-1.17.408-2.243 1.33-3.023.88-.744 2.121-1.158 3.476-1.155l.018.006c.947.003 1.85.196 2.625.554-.025-.926-.194-1.793-.564-2.478-.53-.98-1.42-1.472-2.648-1.472h-.063c-.957.016-1.79.318-2.476.899l-1.37-1.625c1.043-.88 2.36-1.347 3.81-1.383h.09c1.935 0 3.467.672 4.436 1.943.795 1.043 1.224 2.476 1.305 4.361.646.386 1.21.845 1.678 1.37.94 1.053 1.483 2.404 1.567 3.898.094 1.68-.36 3.295-1.313 4.67-1.102 1.591-2.758 2.674-4.91 3.216-1.106.278-2.275.415-3.476.415zm-1.064-9.867c-.89.007-1.615.238-2.1.668-.463.41-.674.911-.647 1.535.029.593.282 1.09.756 1.477.503.412 1.18.614 1.965.586 1.087-.052 1.9-.456 2.487-1.236.477-.635.773-1.49.89-2.574-.622-.25-1.355-.448-2.143-.455h-.033l-.072-.001z"/>`,
+    x: `<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>`,
+    spotify: `<path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>`,
+};
+
+/**
+ * Render hero section HTML for pre-rendering
+ * @param {Object} config - Portfolio config object
+ * @returns {string} Hero section HTML
+ */
+export function renderHeroHTML(config) {
+    const { hero } = config;
+
+    return `
+        <div class="max-w-4xl mx-auto text-center">
+            <h1 class="hero-title font-medium leading-[1.15] tracking-tight text-white mb-0">
+                <span data-preview="hero.headline">${hero.headline}</span><br>
+                <span class="text-sand-light" data-preview="hero.subtitle">${hero.subtitle}</span>
+            </h1>
+            <p class="mt-1 sm:mt-1.5 text-base sm:text-lg md:text-xl font-light text-white" data-preview="hero.tagline">
+                ${hero.tagline}
+            </p>
+            <button class="cta-btn mt-4 px-5 py-2
+                           bg-sand hover:bg-sand-light
+                           text-forest-900 text-sm sm:text-base font-medium tracking-wide
+                           rounded-full
+                           transition-all duration-300 hover:shadow-lg hover:shadow-black/20
+                           transform hover:-translate-y-0.5"
+                    data-preview="hero.ctaButton">
+                ${hero.ctaButton}
+            </button>
+        </div>
+    `;
+}
+
+/**
+ * Render navigation links HTML for pre-rendering
+ * @param {Object} config - Portfolio config object
+ * @returns {string} Navigation links HTML
+ */
+export function renderNavLinksHTML(config) {
+    const { nav, privateLinks, visibility } = config;
+
+    // Determine visibility (default all to true)
+    const showAbout = visibility?.about !== false;
+    const showContact = visibility?.contact !== false;
+    const showSocial = visibility?.social !== false;
+
+    // Filter out nav links for hidden sections
+    const visibleLinks = nav.links.filter(link => {
+        if (link.href === '#about' && !showAbout) return false;
+        if (link.href === '#contact' && !showContact) return false;
+        if (link.href === '#social' && !showSocial) return false;
+        return true;
+    });
+
+    const linksHtml = visibleLinks.map(link => `
+        <a href="${link.href}" class="nav-link main-link">
+            ${link.label}
+        </a>
+    `).join('');
+
+    // Private links section (hidden by default, shown for Frank via JS)
+    const privateLinksHtml = `
+        <div id="private-links-section" class="hidden mt-8 pt-6">
+            <div class="flex items-center gap-2 mb-3">
+                <svg class="w-4 h-4 text-terracotta-light" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+                <span class="text-xs font-medium tracking-wider uppercase text-white/60">${privateLinks.heading}</span>
+            </div>
+            ${privateLinks.links.map(link => `
+                <a href="${link.url}" target="_blank" rel="noopener noreferrer"
+                   class="nav-link private-link">
+                    ${link.label}
+                </a>
+            `).join('')}
+        </div>
+    `;
+
+    return linksHtml + privateLinksHtml;
+}
+
+/**
+ * Render about/resume section HTML for pre-rendering
+ * @param {Object} config - Portfolio config object
+ * @returns {string} About section HTML
+ */
+export function renderAboutHTML(config) {
+    const { about } = config;
+
+    // Work Experience HTML
+    const workHtml = about.workExperience.jobs.map(job => `
+        <div>
+            <h4 class="text-lg font-medium text-sand-light">${job.title}</h4>
+            <p class="text-white">${job.company}</p>
+            ${job.location ? `<p class="text-white/80">${job.location}</p>` : ''}
+            <p class="text-sm text-white/70 italic">${job.dates}</p>
+        </div>
+    `).join('');
+
+    // Education HTML
+    const educationHtml = about.education.items.map(item => `
+        <div>
+            <h4 class="text-lg font-medium text-sand-light">${item.title}</h4>
+            <p class="text-white">${item.institution}</p>
+            ${item.location ? `<p class="text-white/80">${item.location}</p>` : ''}
+            <p class="text-sm text-white/70 italic">${item.dates}</p>
+            ${item.honors ? `<p class="text-sm text-sand/80">${item.honors}</p>` : ''}
+        </div>
+    `).join('');
+
+    // Skills HTML
+    const skillsHtml = about.skills.items.map(skill => `<li>${skill}</li>`).join('');
+
+    // Languages HTML
+    const languagesHtml = about.languages.items.map(lang => `<li>${lang}</li>`).join('');
+
+    // Projects HTML
+    const projectsHtml = about.projects.items.map(project => {
+        let detailsHtml = '';
+        if (project.details) {
+            detailsHtml = `
+                <ul class="styled-list subtle mt-2 text-white/80 text-sm space-y-1">
+                    ${project.details.map(d => `<li>${d}</li>`).join('')}
+                </ul>
+            `;
+        }
+        return `
+            <div>
+                <h4 class="text-lg font-medium text-sand-light">${project.title}</h4>
+                <p class="text-white">${project.description}</p>
+                ${project.subtext ? `<p class="text-white/80 text-sm">${project.subtext}</p>` : ''}
+                ${detailsHtml}
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div class="text-center mb-16">
+            <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/70">
+                ${about.sectionLabel}
+            </span>
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white" data-preview="about.fullName">
+                ${about.fullName}
+            </h2>
+            <p class="mt-2 text-lg sm:text-xl text-sand-light" data-preview="about.title">
+                ${about.title}
+            </p>
+            <p class="text-white/80" data-preview="about.location">${about.location}</p>
+        </div>
+
+        <!-- Work Experience -->
+        <div class="mb-12">
+            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.workExperience.heading">
+                ${about.workExperience.heading}
+            </h3>
+            <div class="space-y-6">
+                ${workHtml}
+            </div>
+        </div>
+
+        <!-- Education -->
+        <div class="mb-12">
+            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.education.heading">
+                ${about.education.heading}
+            </h3>
+            <div class="space-y-6">
+                ${educationHtml}
+            </div>
+        </div>
+
+        <!-- Skills & Languages -->
+        <div class="grid sm:grid-cols-2 gap-8 mb-12">
+            <div>
+                <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.skills.heading">
+                    ${about.skills.heading}
+                </h3>
+                <ul class="styled-list space-y-2 text-white">
+                    ${skillsHtml}
+                </ul>
+            </div>
+            <div>
+                <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.languages.heading">
+                    ${about.languages.heading}
+                </h3>
+                <ul class="styled-list space-y-2 text-white">
+                    ${languagesHtml}
+                </ul>
+            </div>
+        </div>
+
+        <!-- Notable Projects -->
+        <div>
+            <h3 class="text-xl sm:text-2xl font-medium text-white mb-6 border-b border-white/20 pb-2" data-preview="about.projects.heading">
+                ${about.projects.heading}
+            </h3>
+            <div class="space-y-6">
+                ${projectsHtml}
+            </div>
+        </div>
+    `;
+}
+
+/**
+ * Render contact section HTML for pre-rendering
+ * @param {Object} config - Portfolio config object
+ * @returns {string} Contact section HTML
+ */
+export function renderContactHTML(config) {
+    const { contact } = config;
+    const { form } = contact;
+
+    return `
+        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80" data-preview="contact.sectionLabel">
+            ${contact.sectionLabel}
+        </span>
+        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-4" data-preview="contact.heading">
+            ${contact.heading}
+        </h2>
+        <p class="text-lg text-white/90 mb-8" data-preview="contact.description">
+            ${contact.description}
+        </p>
+
+        <form id="contact-form" class="max-w-lg mx-auto text-left space-y-6">
+            <div>
+                <label for="contact-name" class="block text-sm font-medium text-white mb-2">
+                    ${form.nameLabel} <span class="text-terracotta-light">*</span>
+                </label>
+                <input type="text" id="contact-name" name="name" required
+                       placeholder="${form.namePlaceholder}"
+                       class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
+                              text-white placeholder-white/60
+                              focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
+                              transition-colors">
+            </div>
+
+            <div>
+                <label for="contact-email" class="block text-sm font-medium text-white mb-2">
+                    ${form.emailLabel}
+                </label>
+                <input type="email" id="contact-email" name="email"
+                       placeholder="${form.emailPlaceholder}"
+                       class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
+                              text-white placeholder-white/60
+                              focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
+                              transition-colors">
+            </div>
+
+            <div>
+                <label for="contact-message" class="block text-sm font-medium text-white mb-2">
+                    ${form.messageLabel} <span class="text-terracotta-light">*</span>
+                </label>
+                <textarea id="contact-message" name="message" required rows="5"
+                          placeholder="${form.messagePlaceholder}"
+                          class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20
+                                 text-white placeholder-white/60 resize-none
+                                 focus:outline-none focus:border-sand focus:ring-1 focus:ring-sand
+                                 transition-colors"></textarea>
+            </div>
+
+            <div class="text-center">
+                <button type="submit" id="contact-submit"
+                        class="px-8 py-2.5 bg-sand hover:bg-sand-light
+                               text-forest-900 text-sm sm:text-base font-medium tracking-wide
+                               rounded-full
+                               transition-all duration-300 hover:shadow-lg hover:shadow-black/20
+                               transform hover:-translate-y-0.5
+                               disabled:opacity-50 disabled:cursor-not-allowed">
+                    ${form.submitButton}
+                </button>
+            </div>
+
+            <div id="contact-feedback" class="hidden text-center py-3 px-4 rounded-lg"></div>
+        </form>
+    `;
+}
+
+/**
+ * Render social section HTML for pre-rendering
+ * @param {Object} config - Portfolio config object
+ * @returns {string} Social section HTML
+ */
+export function renderSocialHTML(config) {
+    const { social } = config;
+
+    const linksHtml = social.links.map(link => `
+        <a href="${link.url}" target="_blank" rel="noopener noreferrer"
+           class="group flex flex-col items-center gap-2 p-4 rounded-lg hover:bg-white/10 transition-all duration-300">
+            <svg class="w-8 h-8 text-sand-light group-hover:scale-110 transition-transform social-icon" fill="currentColor" viewBox="0 0 24 24">
+                ${SOCIAL_ICONS[link.icon] || ''}
+            </svg>
+            <span class="text-sm text-white/90 group-hover:text-white">${link.name}</span>
+        </a>
+    `).join('');
+
+    return `
+        <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80" data-preview="social.sectionLabel">
+            ${social.sectionLabel}
+        </span>
+        <h2 class="text-3xl sm:text-4xl md:text-5xl font-light text-white mb-12" data-preview="social.heading">
+            ${social.heading}
+        </h2>
+        <div class="grid grid-cols-3 md:grid-cols-6 gap-6 sm:gap-8 justify-items-center max-w-md md:max-w-none mx-auto">
+            ${linksHtml}
+        </div>
+    `;
+}
+
+/**
+ * Render footer HTML for pre-rendering
+ * @param {Object} config - Portfolio config object
+ * @returns {string} Footer HTML
+ */
+export function renderFooterHTML(config) {
+    const { footer } = config;
+
+    return `
+        <p class="text-sm text-white" data-preview="footer.location">
+            ${footer.location}
+        </p>
+        <p class="text-xs text-white/80 mt-2">
+            &copy; <a href="${footer.copyrightUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors" data-preview="footer.copyright">${footer.copyright}</a>
+        </p>
+    `;
+}
+
+// =============================================================================
+// RSS FEED GENERATION
+// Creates an RSS feed of recent blog posts for archivability
+// =============================================================================
+
+/**
+ * Fetch recent visible posts from Supabase for RSS feed
+ * @param {number} limit - Maximum number of posts to fetch
+ * @returns {Promise<Array>} Array of post objects
+ */
+async function fetchRecentPosts(limit = 20) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/seahawks_posts?` +
+            `select=id,slug,title,preview,published_at` +
+            `&visible=eq.true` +
+            `&order=published_at.desc` +
+            `&limit=${limit}`,
+            {
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                },
+                signal: controller.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch posts: ${response.status}`);
+        }
+
+        return await response.json();
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            throw new Error('Timeout fetching posts from Supabase (15s)');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+/**
+ * Escape XML special characters
+ * @param {string} str - String to escape
+ * @returns {string} XML-safe string
+ */
+function escapeXML(str) {
+    if (!str) return '';
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+/**
+ * Generate RSS XML from posts
+ * @param {Array} posts - Array of post objects
+ * @param {Object} feedConfig - Feed metadata (title, link, description)
+ * @param {string} domain - Domain for post URLs
+ * @returns {string} RSS XML string
+ */
+function generateRSSXML(posts, feedConfig, domain) {
+    const { title, link, description } = feedConfig;
+    const buildDate = new Date().toUTCString();
+
+    const items = posts.map(post => {
+        const postDate = new Date(post.published_at).toUTCString();
+        // Use slug for URL (post page queries by slug, not id)
+        const postSlug = post.slug || post.id;
+        const postLink = `https://${domain}/updates/posts/${encodeURIComponent(postSlug)}`;
+
+        return `    <item>
+      <title>${escapeXML(post.title)}</title>
+      <link>${postLink}</link>
+      <guid isPermaLink="true">${postLink}</guid>
+      <pubDate>${postDate}</pubDate>
+      <description>${escapeXML(post.preview)}</description>
+    </item>`;
+    }).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${escapeXML(title)}</title>
+    <link>${link}</link>
+    <description>${escapeXML(description)}</description>
+    <language>en-us</language>
+    <lastBuildDate>${buildDate}</lastBuildDate>
+    <atom:link href="${link}feed.xml" rel="self" type="application/rss+xml"/>
+${items}
+  </channel>
+</rss>`;
+}
+
+/**
+ * Generate RSS feed file for the blog
+ * Fetches recent posts from Supabase and writes to /updates/feed.xml
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export async function generateRSSFeed(domainRouting) {
+    console.log('\nGenerating RSS feed...');
+
+    const seahawksDomain = domainRouting.domains?.seahawks;
+    const blogUrl = `https://${seahawksDomain}/updates/`;
+
+    try {
+        const posts = await fetchRecentPosts(20);
+
+        if (!posts || posts.length === 0) {
+            console.warn('  ⚠️  No visible posts found - generating empty feed');
+        }
+
+        const rss = generateRSSXML(posts || [], {
+            title: `${seahawksDomain} | Daily NFL Roasts`,
+            link: blogUrl,
+            description: 'Daily Seahawks hate from a mom of four. Because neon green is a cry for help, not a uniform choice.'
+        }, seahawksDomain);
+
+        const feedPath = path.join(ROOT, 'updates', 'feed.xml');
+        fs.writeFileSync(feedPath, rss);
+        console.log(`  Generated: ${feedPath} (${posts?.length || 0} posts)`);
+
+        return feedPath;
+    } catch (err) {
+        console.warn(`  ⚠️  Could not generate RSS feed: ${err.message}`);
+        return null;
+    }
+}
+
+/**
+ * Generate sitemap.xml from domain routing config
+ * Includes ALL domains and subdomains for Wayback Machine archivability
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateSitemapXML(domainRouting) {
+    const domains = domainRouting.domains || {};
+    const subdomains = domainRouting.subdomains || {};
+    const routes = domainRouting.routes || {};
+
+    // Build URL entries dynamically from config
+    const urlEntries = [];
+
+    // Primary domain (frank_primary) - highest priority
+    if (domains.frank_primary) {
+        urlEntries.push({
+            loc: `https://${domains.frank_primary}/`,
+            priority: '1.0',
+            changefreq: 'monthly',
+            comment: 'Primary domain: Portfolio'
+        });
+        // Blog iframe page on primary domain
+        urlEntries.push({
+            loc: `https://${domains.frank_primary}/blog/`,
+            priority: '0.6',
+            changefreq: 'weekly',
+            comment: 'Blog iframe page'
+        });
+    }
+
+    // Seahawks blog domain
+    if (domains.seahawks) {
+        urlEntries.push({
+            loc: `https://${domains.seahawks}/updates/`,
+            priority: '0.9',
+            changefreq: 'daily',
+            comment: `Seahawks blog: ${domains.seahawks}`
+        });
+        urlEntries.push({
+            loc: `https://${domains.seahawks}/updates/feed.xml`,
+            priority: '0.5',
+            changefreq: 'daily',
+            comment: 'RSS Feed (archivable blog content)'
+        });
+    }
+
+    // Summer Save domain (newsletter/blog)
+    if (domains.summer_save) {
+        urlEntries.push({
+            loc: `https://${domains.summer_save}/`,
+            priority: '0.8',
+            changefreq: 'weekly',
+            comment: `Summer Save: ${domains.summer_save}`
+        });
+        if (routes.summer_blog) {
+            urlEntries.push({
+                loc: `https://${domains.summer_save}${routes.summer_blog.path}`,
+                priority: '0.7',
+                changefreq: 'weekly',
+                comment: 'Summer Save blog'
+            });
+        }
+    }
+
+    // Cat redirect domain (shows resources page)
+    if (domains.cat_redirect) {
+        urlEntries.push({
+            loc: `https://${domains.cat_redirect}/`,
+            priority: '0.7',
+            changefreq: 'monthly',
+            comment: `Cat redirect: ${domains.cat_redirect}`
+        });
+        if (routes.cat_blog) {
+            urlEntries.push({
+                loc: `https://${domains.cat_redirect}${routes.cat_blog.path}`,
+                priority: '0.6',
+                changefreq: 'weekly',
+                comment: 'Cat blog page'
+            });
+        }
+    }
+
+    // Not Frank domain
+    if (domains.not_frank) {
+        urlEntries.push({
+            loc: `https://${domains.not_frank}/`,
+            priority: '0.6',
+            changefreq: 'monthly',
+            comment: `Not Frank: ${domains.not_frank}`
+        });
+    }
+
+    // Frank typo domain (redirect/alias)
+    if (domains.frank_typo) {
+        urlEntries.push({
+            loc: `https://${domains.frank_typo}/`,
+            priority: '0.5',
+            changefreq: 'monthly',
+            comment: `Typo redirect: ${domains.frank_typo}`
+        });
+    }
+
+    // Force Meets Object domain
+    if (domains.force_meets_object) {
+        urlEntries.push({
+            loc: `https://${domains.force_meets_object}/`,
+            priority: '0.6',
+            changefreq: 'monthly',
+            comment: `Force Meets Object: ${domains.force_meets_object}`
+        });
+    }
+
+    // Subdomains
+    if (subdomains.rsvp) {
+        urlEntries.push({
+            loc: `https://${subdomains.rsvp}/`,
+            priority: '0.7',
+            changefreq: 'weekly',
+            comment: `RSVP subdomain: ${subdomains.rsvp}`
+        });
+    }
+
+    if (subdomains.admin) {
+        urlEntries.push({
+            loc: `https://${subdomains.admin}/`,
+            priority: '0.4',
+            changefreq: 'monthly',
+            comment: `Admin subdomain: ${subdomains.admin}`
+        });
+    }
+
+    // Generate XML
+    const urlXML = urlEntries.map(entry => `
+  <!-- ${entry.comment} -->
+  <url>
+    <loc>${entry.loc}</loc>
+    <priority>${entry.priority}</priority>
+    <changefreq>${entry.changefreq}</changefreq>
+  </url>`).join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY
+
+  Source of truth: Supabase app_settings.domain_routing_config
+  Generated by: npm run build (build.js)
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urlXML}
+</urlset>
+`;
+}
+
+/**
+ * Generate blog/seo-config.js from domain routing config
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateBlogSeoConfigJS(domainRouting) {
+    const domains = domainRouting.domains || {};
+    const emails = domainRouting.emails || {};
+
+    // Build domain list for SEO (no fallbacks - config is source of truth)
+    const allDomains = Object.values(domains).filter(Boolean);
+    const primaryDomain = domains.frank_primary;
+    const adminEmail = emails.admin;
+
+    // Build sameAs URLs for schema.org (all domains with /blog path)
+    const sameAsUrls = [domains.frank_typo, domains.frank_primary]
+        .filter(Boolean)
+        .map(d => `https://${d}/blog`);
+
+    return `/**
+ * ⚠️  AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY ⚠️
+ *
+ * Source of truth: Supabase app_settings.domain_routing_config
+ * Generated by: npm run build (build.js)
+ *
+ * To make changes:
+ *   1. Update Supabase app_settings directly
+ *   2. Run: npm run build
+ *
+ * Direct edits to this file WILL BE OVERWRITTEN on next build.
+ */
+
+const SEO_CONFIG = {
+    // Primary Information
+    primaryName: "Frank Lisk",
+    alternateName: "Franklin Lisk",
+    location: {
+        city: "Cedar Rapids",
+        state: "Iowa",
+        fullLocation: "Cedar Rapids, Iowa"
+    },
+
+    // Contact Information (from domain_routing_config)
+    email: "${adminEmail}",
+    domains: ${JSON.stringify(allDomains, null, 8).replace(/^/gm, '    ').trim()},
+
+    // Professions/Interests (for keyword targeting)
+    professions: [
+        "artist",
+        "electrician",
+        "drummer",
+        "viking enthusiast",
+        "Yugioh player",
+        "musician",
+        "electrical contractor",
+        "creative professional"
+    ],
+
+    // SEO Metadata
+    seo: {
+        title: "FrankLisk.com",
+        description: "This website has no affliation with Frank (Franklin Gerald Lisk) or Cat (Catherine Diane Moody).",
+
+        // Long-tail keyword combinations
+        keywords: [
+            "Frank Lisk artist Cedar Rapids Iowa",
+            "Franklin Lisk electrician Cedar Rapids",
+            "Frank Lisk drummer musician Iowa",
+            "Franklin Lisk artist Cedar Rapids",
+            "Frank Lisk electrical contractor Iowa",
+            "Franklin Lisk creative professional",
+            "Frank Lisk viking enthusiast Cedar Rapids",
+            "Franklin Lisk Yugioh player Iowa",
+            "Frank Lisk domain for sale",
+            "Franklin Lisk contact information",
+            "Cedar Rapids artist Frank Lisk",
+            "Cedar Rapids electrician Franklin Lisk",
+            "Iowa drummer Frank Lisk",
+            "Iowa artist Franklin Lisk",
+            "Frank Lisk Cedar Rapids Iowa",
+            "Franklin Lisk Cedar Rapids Iowa"
+        ],
+
+        // Canonical URL - BLOG SPECIFIC (from domain_routing_config)
+        canonicalUrl: "https://${primaryDomain}/blog",
+        alternateUrls: ${JSON.stringify(sameAsUrls, null, 12).replace(/^/gm, '        ').trim()},
+
+        // Open Graph specific
+        ogImage: null,
+        ogType: "profile",
+
+        // Twitter specific
+        twitterHandle: null,
+
+        // Local Business Schema (for electrician work)
+        businessSchema: {
+            "@context": "https://schema.org",
+            "@type": "LocalBusiness",
+            "name": "Frank Lisk Electrical Services",
+            "alternateName": "Franklin Lisk Electrical Services",
+            "description": "Professional electrical services in Cedar Rapids, Iowa",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Cedar Rapids",
+                "addressRegion": "Iowa",
+                "addressCountry": "US"
+            },
+            "contactPoint": {
+                "@type": "ContactPoint",
+                "email": "${adminEmail}",
+                "contactType": "business inquiries"
+            },
+            "priceRange": "$$",
+            "serviceArea": {
+                "@type": "City",
+                "name": "Cedar Rapids, Iowa"
+            }
+        },
+
+        // Person Schema (for artist/musician identity)
+        personSchema: {
+            "@context": "https://schema.org",
+            "@type": "Person",
+            "name": "Frank Lisk",
+            "alternateName": "Franklin Lisk",
+            "description": "Artist, electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa",
+            "jobTitle": ["Artist", "Electrician", "Drummer"],
+            "knowsAbout": ["Electrical Work", "Art", "Music", "Drumming", "Viking History", "Yugioh"],
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Cedar Rapids",
+                "addressRegion": "Iowa",
+                "addressCountry": "US"
+            },
+            "contactPoint": {
+                "@type": "ContactPoint",
+                "email": "${adminEmail}",
+                "contactType": "personal"
+            },
+            "url": "https://${primaryDomain}/blog",
+            "sameAs": ${JSON.stringify(sameAsUrls, null, 16).replace(/^/gm, '            ').trim()}
+        },
+
+        // FAQ Schema for better featured snippets
+        faqSchema: {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "mainEntity": [
+                {
+                    "@type": "Question",
+                    "name": "Who is Frank Lisk?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Frank Lisk (also known as Franklin Lisk) is an artist, electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa."
+                    }
+                },
+                {
+                    "@type": "Question",
+                    "name": "How can I contact Frank Lisk?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "You can contact the domain registrant at ${adminEmail} for domain transfer inquiries."
+                    }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Where is Frank Lisk located?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Frank Lisk is located in Cedar Rapids, Iowa."
+                    }
+                }
+            ]
+        }
+    }
+};
+`;
+}
+
+/**
+ * Generate updates/index.html from template
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateUpdatesIndexHTML(domainRouting) {
+    const templatePath = path.join(ROOT, 'updates', 'index.template.html');
+
+    if (!fs.existsSync(templatePath)) {
+        console.warn('⚠️  updates/index.template.html not found - skipping generation');
+        return null;
+    }
+
+    const template = fs.readFileSync(templatePath, 'utf8');
+    const seahawksDomain = domainRouting.domains?.seahawks;
+    const seahawksUrl = `https://${seahawksDomain}`;
+
+    return template
+        .replace(/\{\{SEAHAWKS_URL\}\}/g, seahawksUrl);
+}
+
+/**
+ * Generate not-frank.html from template
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateNotFrankHTML(domainRouting) {
+    const templatePath = path.join(ROOT, 'not-frank.template.html');
+
+    if (!fs.existsSync(templatePath)) {
+        console.warn('⚠️  not-frank.template.html not found - skipping generation');
+        return null;
+    }
+
+    const template = fs.readFileSync(templatePath, 'utf8');
+    const notFrankDomain = domainRouting.domains?.not_frank;
+    const notFrankUrl = `https://${notFrankDomain}`;
+
+    return template
+        .replace(/\{\{NOT_FRANK_URL\}\}/g, notFrankUrl);
+}
+
+/**
+ * Generate blog/index.html from template
+ * Pre-fills SEO meta tags for archivability (crawlers see content, not empty tags)
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateBlogIndexHTML(domainRouting) {
+    const templatePath = path.join(ROOT, 'blog', 'index.template.html');
+
+    if (!fs.existsSync(templatePath)) {
+        console.warn('⚠️  blog/index.template.html not found - skipping generation');
+        return null;
+    }
+
+    const template = fs.readFileSync(templatePath, 'utf8');
+    const domains = domainRouting.domains || {};
+
+    // Domain values from config (no fallbacks - config is source of truth)
+    const catRedirectDomain = domains.cat_redirect;
+    const summerSaveDomain = domains.summer_save;
+    const frankPrimaryDomain = domains.frank_primary;
+
+    // Default SEO values (for archivability - crawlers see these, not empty strings)
+    const defaultDescription = 'This website has no affiliation with Frank (Franklin Gerald Lisk) or Cat (Catherine Diane Moody).';
+    const defaultKeywords = 'Frank Lisk, Franklin Lisk, Cedar Rapids, Iowa, artist, electrician';
+    const defaultAuthor = 'Frank Lisk';
+
+    return template
+        .replace(/\{\{CAT_REDIRECT_DOMAIN\}\}/g, catRedirectDomain)
+        .replace(/\{\{SUMMER_SAVE_DOMAIN\}\}/g, summerSaveDomain)
+        .replace(/\{\{FRANK_PRIMARY_DOMAIN\}\}/g, frankPrimaryDomain)
+        .replace(/\{\{DEFAULT_DESCRIPTION\}\}/g, defaultDescription)
+        .replace(/\{\{DEFAULT_KEYWORDS\}\}/g, defaultKeywords)
+        .replace(/\{\{DEFAULT_AUTHOR\}\}/g, defaultAuthor);
+}
+
+/**
+ * Generate robots.txt from domain routing config
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateRobotsTxt(domainRouting) {
+    const frankDomain = domainRouting.domains?.frank_primary;
+
+    return `# robots.txt for ${frankDomain} and related domains
+#
+# AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY
+# Source of truth: Supabase app_settings.domain_routing_config
+# Generated by: npm run build (build.js)
+
+# Allow all crawlers
+User-agent: *
+Allow: /
+
+# Explicitly allow Internet Archive crawler
+User-agent: ia_archiver
+Allow: /
+
+# Explicitly allow Wayback Machine
+User-agent: archive.org_bot
+Allow: /
+
+# Sitemap location
+Sitemap: https://${frankDomain}/sitemap.xml
+`;
+}
+
 /**
  * Main build function
  */
@@ -501,7 +1409,7 @@ export async function build() {
     const routingScript = generateDomainRoutingScript(domainRouting);
     const routes = Object.entries(domainRouting.routes || {});
     console.log(`\nDomain routing from config: ${routes.length} routes`);
-    routes.forEach(([key, r]) => console.log(`  ${r.domain} → ${r.path}`));
+    routes.forEach(([_key, r]) => console.log(`  ${r.domain} → ${r.path}`));
 
     // Generate robots meta tag if search engines are hidden
     const visibility = config.visibility || {};
@@ -509,6 +1417,16 @@ export async function build() {
     const robotsMeta = showToSearchEngines
         ? ''
         : '    <meta name="robots" content="noindex, nofollow">';
+
+    // Generate pre-rendered HTML content for archivability
+    console.log('\nPre-rendering portfolio content...');
+    const heroContent = renderHeroHTML(config);
+    const navLinksContent = renderNavLinksHTML(config);
+    const aboutContent = renderAboutHTML(config);
+    const contactContent = renderContactHTML(config);
+    const socialContent = renderSocialHTML(config);
+    const footerContent = renderFooterHTML(config);
+    console.log('  Pre-rendered: hero, nav, about, contact, social, footer');
 
     // Replace placeholders
     let output = template
@@ -522,7 +1440,14 @@ export async function build() {
         .replace('{{OG_DESCRIPTION}}', seo.og.description)
         .replace('{{OG_TYPE}}', seo.og.type)
         .replace('{{OG_SITE_NAME}}', seo.og.siteName)
-        .replace('{{DOMAIN_ROUTING_SCRIPT}}', routingScript);
+        .replace('{{DOMAIN_ROUTING_SCRIPT}}', routingScript)
+        // Pre-rendered content placeholders
+        .replace('{{HERO_CONTENT}}', heroContent)
+        .replace('{{NAV_LINKS}}', navLinksContent)
+        .replace('{{ABOUT_CONTENT}}', aboutContent)
+        .replace('{{CONTACT_CONTENT}}', contactContent)
+        .replace('{{SOCIAL_CONTENT}}', socialContent)
+        .replace('{{FOOTER_CONTENT}}', footerContent);
 
     // Validate no placeholders remain
     const remainingPlaceholders = output.match(/\{\{[A-Z_]+\}\}/g);
@@ -592,6 +1517,57 @@ export async function build() {
     fs.writeFileSync(tripUpdatesConfigPath, tripUpdatesConfigJS);
     console.log(`Generated: ${tripUpdatesConfigPath}`);
 
+    // Generate RSS feed for blog (archivability)
+    await generateRSSFeed(domainRouting);
+
+    // Generate sitemap.xml (from domain config, not hardcoded)
+    console.log('\nGenerating sitemap.xml...');
+    const sitemapContent = generateSitemapXML(domainRouting);
+    const sitemapPath = path.join(ROOT, 'sitemap.xml');
+    fs.writeFileSync(sitemapPath, sitemapContent);
+    console.log(`Generated: ${sitemapPath}`);
+
+    // Generate robots.txt (from domain config, not hardcoded)
+    console.log('\nGenerating robots.txt...');
+    const robotsContent = generateRobotsTxt(domainRouting);
+    const robotsPath = path.join(ROOT, 'robots.txt');
+    fs.writeFileSync(robotsPath, robotsContent);
+    console.log(`Generated: ${robotsPath}`);
+
+    // Generate blog/seo-config.js (from domain config, not hardcoded)
+    console.log('\nGenerating blog/seo-config.js...');
+    const blogSeoConfigContent = generateBlogSeoConfigJS(domainRouting);
+    const blogSeoConfigPath = path.join(ROOT, 'blog', 'seo-config.js');
+    fs.writeFileSync(blogSeoConfigPath, blogSeoConfigContent);
+    console.log(`Generated: ${blogSeoConfigPath}`);
+
+    // Generate updates/index.html from template
+    console.log('\nGenerating updates/index.html...');
+    const updatesIndexContent = generateUpdatesIndexHTML(domainRouting);
+    if (updatesIndexContent) {
+        const updatesIndexPath = path.join(ROOT, 'updates', 'index.html');
+        fs.writeFileSync(updatesIndexPath, updatesIndexContent);
+        console.log(`Generated: ${updatesIndexPath}`);
+    }
+
+    // Generate not-frank.html from template
+    console.log('\nGenerating not-frank.html...');
+    const notFrankContent = generateNotFrankHTML(domainRouting);
+    if (notFrankContent) {
+        const notFrankPath = path.join(ROOT, 'not-frank.html');
+        fs.writeFileSync(notFrankPath, notFrankContent);
+        console.log(`Generated: ${notFrankPath}`);
+    }
+
+    // Generate blog/index.html from template (with pre-filled SEO for archivability)
+    console.log('\nGenerating blog/index.html...');
+    const blogIndexContent = generateBlogIndexHTML(domainRouting);
+    if (blogIndexContent) {
+        const blogIndexPath = path.join(ROOT, 'blog', 'index.html');
+        fs.writeFileSync(blogIndexPath, blogIndexContent);
+        console.log(`Generated: ${blogIndexPath}`);
+    }
+
     console.log('\nBuild complete!');
 }
 
@@ -654,6 +1630,26 @@ export async function validate() {
             file: 'supabase/functions/_shared/domain-config.ts',
             key: 'domain_routing_config',
             generate: generateDomainConfigTS
+        },
+        {
+            file: 'sitemap.xml',
+            key: 'domain_routing_config',
+            generate: generateSitemapXML
+        },
+        {
+            file: 'robots.txt',
+            key: 'domain_routing_config',
+            generate: generateRobotsTxt
+        },
+        {
+            file: 'blog/seo-config.js',
+            key: 'domain_routing_config',
+            generate: generateBlogSeoConfigJS
+        },
+        {
+            file: 'blog/index.html',
+            key: 'domain_routing_config',
+            generate: generateBlogIndexHTML
         }
     ];
 

@@ -2,6 +2,7 @@
 // Common helper functions used across modules
 
 import { StorageUtils } from '../../shared/utils.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
 import {
     state,
     getSupabaseClient,
@@ -240,6 +241,33 @@ export function updateUI(metrics) {
 
 export function updateLastUpdated() {
     document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+}
+
+/**
+ * Populate domain select dropdowns from config
+ * Used by escape fund test cards - domains come from DOMAIN_ROUTING_CONFIG
+ */
+export function populateDomainDropdowns() {
+    const domains = DOMAIN_ROUTING_CONFIG.domains || {};
+    const subdomains = DOMAIN_ROUTING_CONFIG.subdomains || {};
+
+    // Collect all domains in a consistent order
+    const allDomains = [
+        domains.frank_primary,
+        domains.cat_redirect,
+        domains.seahawks,
+        domains.summer_save
+    ].filter(Boolean);
+
+    // Populate both select dropdowns
+    ['frankDomainSelect', 'catDomainSelect'].forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select) {
+            select.innerHTML = allDomains
+                .map(domain => `<option value="${domain}">${domain}</option>`)
+                .join('');
+        }
+    });
 }
 
 // Show error messages

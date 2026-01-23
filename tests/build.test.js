@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
@@ -758,5 +758,218 @@ Good content.`;
             expect(result).toContain('"title": "Good Update"');
             expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Error processing malformed.md'));
         });
+    });
+});
+
+describe('generateSitemapXML', () => {
+    test('generates valid XML structure', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+        expect(result).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+        expect(result).toContain('</urlset>');
+    });
+
+    test('includes all domains from config', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG);
+
+        // Should use domain values from config
+        expect(result).toContain(FRANK_PRIMARY);
+        expect(result).toContain(SEAHAWKS);
+        expect(result).toContain(CAT_REDIRECT);
+        expect(result).toContain(SUMMER_SAVE);
+    });
+
+    test('includes priority and changefreq elements', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('<priority>');
+        expect(result).toContain('<changefreq>');
+    });
+
+    test('includes RSS feed URL', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('feed.xml');
+    });
+});
+
+describe('generateRobotsTxt', () => {
+    test('includes sitemap URL using domain from config', () => {
+        const result = generateRobotsTxt(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain(`Sitemap: https://${FRANK_PRIMARY}/sitemap.xml`);
+    });
+
+    test('allows ia_archiver crawler', () => {
+        const result = generateRobotsTxt(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('User-agent: ia_archiver');
+        expect(result).toContain('Allow: /');
+    });
+
+    test('allows archive.org_bot crawler', () => {
+        const result = generateRobotsTxt(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('User-agent: archive.org_bot');
+    });
+
+    test('includes auto-generated header', () => {
+        const result = generateRobotsTxt(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('AUTO-GENERATED FILE');
+    });
+});
+
+describe('generateBlogSeoConfigJS', () => {
+    test('includes all domains from config', () => {
+        const result = generateBlogSeoConfigJS(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain(FRANK_PRIMARY);
+        expect(result).toContain(SEAHAWKS);
+        expect(result).toContain(CAT_REDIRECT);
+    });
+
+    test('uses admin email from config', () => {
+        const result = generateBlogSeoConfigJS(DOMAIN_ROUTING_CONFIG);
+        const adminEmail = DOMAIN_ROUTING_CONFIG.emails?.admin;
+
+        if (adminEmail) {
+            expect(result).toContain(adminEmail);
+        }
+    });
+
+    test('generates valid JS export', () => {
+        const result = generateBlogSeoConfigJS(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('const SEO_CONFIG');
+        expect(result).toContain('primaryName:');
+        expect(result).toContain('domains:');
+    });
+
+    test('includes auto-generated header', () => {
+        const result = generateBlogSeoConfigJS(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain('AUTO-GENERATED FILE');
+    });
+});
+
+describe('generateUpdatesIndexHTML', () => {
+    let existsSyncSpy;
+    let readFileSyncSpy;
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    test('returns null if template missing', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+        const result = generateUpdatesIndexHTML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBeNull();
+    });
+
+    test('replaces SEAHAWKS_URL placeholder with domain from config', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+            '<link rel="canonical" href="{{SEAHAWKS_URL}}">'
+        );
+
+        const result = generateUpdatesIndexHTML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain(`https://${SEAHAWKS}`);
+        expect(result).not.toContain('{{SEAHAWKS_URL}}');
+    });
+});
+
+describe('generateNotFrankHTML', () => {
+    const NOT_FRANK = DOMAIN_ROUTING_CONFIG.domains.not_frank;
+    let existsSyncSpy;
+    let readFileSyncSpy;
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    test('returns null if template missing', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+        const result = generateNotFrankHTML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBeNull();
+    });
+
+    test('replaces NOT_FRANK_URL placeholder with domain from config', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+            '<link rel="canonical" href="{{NOT_FRANK_URL}}">'
+        );
+
+        const result = generateNotFrankHTML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toContain(`https://${NOT_FRANK}`);
+        expect(result).not.toContain('{{NOT_FRANK_URL}}');
+    });
+});
+
+describe('generateBlogIndexHTML', () => {
+    let existsSyncSpy;
+    let readFileSyncSpy;
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    test('returns null if template missing', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+        const result = generateBlogIndexHTML(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBeNull();
+    });
+
+    test('replaces domain placeholders with values from config', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+            `if (hostname === '{{CAT_REDIRECT_DOMAIN}}') {
+                canonical = 'https://{{CAT_REDIRECT_DOMAIN}}';
+            } else if (hostname === '{{SUMMER_SAVE_DOMAIN}}') {
+                canonical = 'https://{{SUMMER_SAVE_DOMAIN}}';
+            } else {
+                canonical = 'https://{{FRANK_PRIMARY_DOMAIN}}/blog';
+            }`
+        );
+
+        const result = generateBlogIndexHTML(DOMAIN_ROUTING_CONFIG);
+
+        // Should contain domain values from config
+        expect(result).toContain(CAT_REDIRECT);
+        expect(result).toContain(SUMMER_SAVE);
+        expect(result).toContain(FRANK_PRIMARY);
+
+        // Should not contain placeholders
+        expect(result).not.toContain('{{CAT_REDIRECT_DOMAIN}}');
+        expect(result).not.toContain('{{SUMMER_SAVE_DOMAIN}}');
+        expect(result).not.toContain('{{FRANK_PRIMARY_DOMAIN}}');
+    });
+
+    test('replaces SEO placeholders', () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(
+            `<meta name="description" content="{{DEFAULT_DESCRIPTION}}">
+            <meta name="keywords" content="{{DEFAULT_KEYWORDS}}">
+            <meta name="author" content="{{DEFAULT_AUTHOR}}">`
+        );
+
+        const result = generateBlogIndexHTML(DOMAIN_ROUTING_CONFIG);
+
+        // Should not contain SEO placeholders
+        expect(result).not.toContain('{{DEFAULT_DESCRIPTION}}');
+        expect(result).not.toContain('{{DEFAULT_KEYWORDS}}');
+        expect(result).not.toContain('{{DEFAULT_AUTHOR}}');
+
+        // Should contain actual content
+        expect(result).toContain('Frank');
     });
 });
