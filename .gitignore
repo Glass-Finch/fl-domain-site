@@ -145,3 +145,8 @@ assets/images/resume-site-1.png
 .vercel
 .env*.local
 ugh.md
+
+# Generated blog post files (built at deploy time for archivability)
+# Template is tracked; generated posts are not
+updates/posts/*.html
+!updates/posts/post.template.html

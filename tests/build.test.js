@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
@@ -971,5 +971,462 @@ describe('generateBlogIndexHTML', () => {
 
         // Should contain actual content
         expect(result).toContain('Frank');
+    });
+});
+
+describe('generateStaticPostPages', () => {
+    let existsSyncSpy;
+    let readFileSyncSpy;
+    let writeFileSyncSpy;
+    let fetchSpy;
+    let consoleLogSpy;
+    let consoleWarnSpy;
+
+    const mockTemplate = `<!DOCTYPE html>
+<html>
+<head><title>{{TITLE}} | FuckTheSeahawks.com</title>
+<meta name="description" content="{{PREVIEW}}">
+<link rel="canonical" href="{{CANONICAL_URL}}">
+{{OG_IMAGE}}
+<meta property="article:published_time" content="{{PUBLISHED_ISO}}">
+</head>
+<body>
+<!-- {{SLUG}} -->
+<h1>{{TITLE}}</h1>
+<span title="{{DATE_EXACT}}">{{DATE_RELATIVE}}</span>
+<span>{{READ_TIME}}</span>
+{{FEATURED_IMAGE}}
+<div>{{CONTENT}}</div>
+</body>
+</html>`;
+
+    const mockPosts = [
+        {
+            id: 'post-1',
+            slug: 'test-post-slug',
+            title: 'Test Post Title',
+            preview: 'This is a preview',
+            content: '<p>Test content here with enough words to make a decent read time estimate.</p>',
+            published_at: '2026-01-15T12:00:00Z',
+            featured_media: null
+        },
+        {
+            id: 'post-2',
+            slug: 'featured-image-post',
+            title: 'Post With Image',
+            preview: 'Preview with image',
+            content: '<p>Content with featured image.</p>',
+            published_at: '2026-01-10T12:00:00Z',
+            featured_media: {
+                url: 'https://example.com/image.jpg',
+                caption: 'Image caption'
+            }
+        }
+    ];
+
+    beforeEach(() => {
+        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+        consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    test('returns 0 if template missing', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+        const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBe(0);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('post.template.html not found'));
+    });
+
+    test('returns 0 if no posts found', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([])
+        });
+
+        const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBe(0);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('No visible posts found'));
+    });
+
+    test('generates HTML files for each post', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {});
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve(mockPosts)
+        });
+
+        const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBe(2);
+        expect(writeFileSyncSpy).toHaveBeenCalledTimes(2);
+    });
+
+    test('replaces title placeholder', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('test-post-slug')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[0]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).toContain('Test Post Title');
+        expect(writtenContent).not.toContain('{{TITLE}}');
+    });
+
+    test('replaces preview/description placeholder', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('test-post-slug')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[0]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).toContain('This is a preview');
+        expect(writtenContent).not.toContain('{{PREVIEW}}');
+    });
+
+    test('generates canonical URL using seahawks domain', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('test-post-slug')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[0]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).toContain(`https://${SEAHAWKS}/updates/posts/test-post-slug`);
+        expect(writtenContent).not.toContain('{{CANONICAL_URL}}');
+    });
+
+    test('includes read time estimate', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('test-post-slug')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[0]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).toMatch(/\d+ min read/);
+        expect(writtenContent).not.toContain('{{READ_TIME}}');
+    });
+
+    test('includes relative date', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('test-post-slug')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[0]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        // Should have some form of date (relative or absolute)
+        expect(writtenContent).not.toContain('{{DATE_RELATIVE}}');
+        expect(writtenContent).not.toContain('{{DATE_EXACT}}');
+    });
+
+    test('generates featured image HTML when present', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('featured-image-post')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[1]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).toContain('https://example.com/image.jpg');
+        expect(writtenContent).toContain('Image caption');
+        expect(writtenContent).toContain('og:image');
+    });
+
+    test('omits featured image HTML when not present', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            if (path.includes('test-post-slug')) writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([mockPosts[0]])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).not.toContain('post-featured-image');
+        expect(writtenContent).not.toContain('og:image');
+    });
+
+    test('handles empty featured_media object gracefully', async () => {
+        // Edge case: featured_media is {} instead of null
+        const postWithEmptyMedia = {
+            id: 'empty-media',
+            slug: 'empty-media-post',
+            title: 'Post with Empty Media Object',
+            preview: 'Preview',
+            content: '<p>Content</p>',
+            published_at: '2026-01-15T12:00:00Z',
+            featured_media: {} // Empty object, not null
+        };
+
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([postWithEmptyMedia])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        // Should NOT include featured image markup for empty object
+        expect(writtenContent).not.toContain('post-featured-image');
+        expect(writtenContent).not.toContain('og:image');
+    });
+
+    test('escapes HTML special characters in title', async () => {
+        const postWithSpecialChars = {
+            id: 'special',
+            slug: 'special-chars',
+            title: 'Test <script> & "quotes"',
+            preview: 'Preview',
+            content: '<p>Content</p>',
+            published_at: '2026-01-15T12:00:00Z',
+            featured_media: null
+        };
+
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenContent = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            writtenContent = content;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([postWithSpecialChars])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenContent).toContain('&lt;script&gt;');
+        expect(writtenContent).toContain('&amp;');
+        expect(writtenContent).toContain('&quot;quotes&quot;');
+    });
+
+    test('uses post ID as fallback when slug is missing', async () => {
+        const postWithoutSlug = {
+            id: 'fallback-id-123',
+            slug: null,
+            title: 'No Slug Post',
+            preview: 'Preview',
+            content: '<p>Content</p>',
+            published_at: '2026-01-15T12:00:00Z',
+            featured_media: null
+        };
+
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        let writtenPath = '';
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((path, content) => {
+            writtenPath = path;
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([postWithoutSlug])
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenPath).toContain('fallback-id-123.html');
+    });
+
+    test('handles fetch error gracefully', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        fetchSpy = vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Network error'));
+
+        const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBe(0);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Could not generate post pages'));
+    });
+
+    test('handles non-OK fetch response', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: false,
+            status: 500
+        });
+
+        const result = await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(result).toBe(0);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Could not generate post pages'));
+    });
+
+    test('writes files to correct directory', async () => {
+        existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        readFileSyncSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue(mockTemplate);
+        const writtenPaths = [];
+        writeFileSyncSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((filePath) => {
+            writtenPaths.push(filePath);
+        });
+        fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve(mockPosts)
+        });
+
+        await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
+
+        expect(writtenPaths.every(p => p.includes('updates/posts/'))).toBe(true);
+        expect(writtenPaths.some(p => p.endsWith('test-post-slug.html'))).toBe(true);
+        expect(writtenPaths.some(p => p.endsWith('featured-image-post.html'))).toBe(true);
+    });
+});
+
+// =============================================================================
+// UNIT TESTS FOR HELPER FUNCTIONS
+// These test the helper functions directly for better coverage
+// =============================================================================
+
+describe('escapeHTML', () => {
+    test('escapes all HTML special characters correctly', () => {
+        // Test each character escape works
+        expect(escapeHTML('<')).toBe('&lt;');
+        expect(escapeHTML('>')).toBe('&gt;');
+        expect(escapeHTML('&')).toBe('&amp;');
+        expect(escapeHTML('"')).toBe('&quot;');
+        expect(escapeHTML("'")).toBe('&#039;');
+    });
+
+    test('returns empty string for falsy inputs', () => {
+        expect(escapeHTML(null)).toBe('');
+        expect(escapeHTML(undefined)).toBe('');
+        expect(escapeHTML('')).toBe('');
+    });
+
+    test('handles mixed special characters in correct order', () => {
+        // The & must be escaped FIRST, otherwise &lt; becomes &amp;lt;
+        const input = '<div class="test">Tom & Jerry\'s</div>';
+        const expected = '&lt;div class=&quot;test&quot;&gt;Tom &amp; Jerry&#039;s&lt;/div&gt;';
+        expect(escapeHTML(input)).toBe(expected);
+    });
+
+    test('preserves safe characters unchanged', () => {
+        expect(escapeHTML('Hello World 123!')).toBe('Hello World 123!');
+    });
+});
+
+describe('estimateReadTime', () => {
+    test('returns "1 min read" for falsy or short content', () => {
+        expect(estimateReadTime(null)).toBe('1 min read');
+        expect(estimateReadTime(undefined)).toBe('1 min read');
+        expect(estimateReadTime('')).toBe('1 min read');
+        expect(estimateReadTime('Short post.')).toBe('1 min read');
+    });
+
+    test('calculates read time based on word count (200 wpm)', () => {
+        // 400 words / 200 wpm = 2 min, 1000 words = 5 min
+        expect(estimateReadTime(Array(400).fill('word').join(' '))).toBe('2 min read');
+        expect(estimateReadTime(Array(1000).fill('word').join(' '))).toBe('5 min read');
+    });
+
+    test('strips HTML tags before counting and rounds up', () => {
+        // HTML tags shouldn't count as words
+        const htmlContent = '<p><strong>Hello</strong> world</p>';
+        expect(estimateReadTime(htmlContent)).toBe('1 min read');
+
+        // 250 words / 200 wpm = 1.25 min, should round up to 2
+        expect(estimateReadTime(Array(250).fill('word').join(' '))).toBe('2 min read');
+    });
+});
+
+describe('formatPostDate', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        // Set "now" to Jan 22, 2026 at noon UTC
+        vi.setSystemTime(new Date('2026-01-22T12:00:00Z'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    test('returns appropriate relative dates for recent posts', () => {
+        expect(formatPostDate('2026-01-22T08:00:00Z').relative).toBe('Today');
+        expect(formatPostDate('2026-01-21T12:00:00Z').relative).toBe('Yesterday');
+        expect(formatPostDate('2026-01-19T12:00:00Z').relative).toBe('3 days ago');
+        expect(formatPostDate('2026-01-15T12:00:00Z').relative).toBe('1 week ago');
+        expect(formatPostDate('2026-01-01T12:00:00Z').relative).toBe('3 weeks ago');
+    });
+
+    test('returns formatted date for older posts', () => {
+        // 30+ days ago same year
+        const twoMonthsAgo = formatPostDate('2025-11-22T12:00:00Z');
+        expect(twoMonthsAgo.relative).toMatch(/Nov 22/);
+
+        // Different year includes the year
+        const lastYear = formatPostDate('2024-06-15T12:00:00Z');
+        expect(lastYear.relative).toMatch(/Jun 15/);
+        expect(lastYear.relative).toMatch(/2024/);
+    });
+
+    test('returns exact date in accessible format', () => {
+        const result = formatPostDate('2026-01-15T12:00:00Z');
+        expect(result.exact).toContain('January');
+        expect(result.exact).toContain('15');
+        expect(result.exact).toContain('2026');
+    });
+
+    test('handles falsy inputs gracefully', () => {
+        expect(formatPostDate(null)).toEqual({ relative: 'Unknown date', exact: '' });
+        expect(formatPostDate(undefined)).toEqual({ relative: 'Unknown date', exact: '' });
+        expect(formatPostDate('')).toEqual({ relative: 'Unknown date', exact: '' });
     });
 });

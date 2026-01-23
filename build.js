@@ -929,6 +929,202 @@ export async function generateRSSFeed(domainRouting) {
     }
 }
 
+// =============================================================================
+// STATIC BLOG POST PAGES FOR ARCHIVABILITY
+// =============================================================================
+
+/**
+ * Fetch all visible posts with full content from Supabase
+ * @returns {Promise<Array>} Array of post objects with full content
+ */
+async function fetchAllPostsWithContent() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000); // 30s for full content
+
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/seahawks_posts?` +
+            `select=id,slug,title,preview,content,published_at,featured_media` +
+            `&visible=eq.true` +
+            `&order=published_at.desc`,
+            {
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                },
+                signal: controller.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch posts: ${response.status}`);
+        }
+
+        return await response.json();
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            throw new Error('Timeout fetching posts from Supabase (30s)');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+/**
+ * Estimate read time for content
+ * @param {string} content - HTML content
+ * @returns {string} Read time string (e.g., "3 min read")
+ */
+export function estimateReadTime(content) {
+    if (!content) return '1 min read';
+    // Strip HTML tags and count words
+    const text = content.replace(/<[^>]*>/g, '');
+    const words = text.trim().split(/\s+/).length;
+    const minutes = Math.max(1, Math.ceil(words / 200)); // ~200 words per minute
+    return `${minutes} min read`;
+}
+
+/**
+ * Format date for display
+ * @param {string} dateStr - ISO date string
+ * @returns {Object} Object with relative and exact date strings
+ */
+export function formatPostDate(dateStr) {
+    if (!dateStr) return { relative: 'Unknown date', exact: '' };
+
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+    let relative;
+    if (diffDays === 0) {
+        relative = 'Today';
+    } else if (diffDays === 1) {
+        relative = 'Yesterday';
+    } else if (diffDays < 7) {
+        relative = `${diffDays} days ago`;
+    } else if (diffDays < 30) {
+        const weeks = Math.floor(diffDays / 7);
+        relative = `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+    } else {
+        relative = date.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+        });
+    }
+
+    const exact = date.toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+
+    return { relative, exact };
+}
+
+/**
+ * Escape HTML special characters
+ * @param {string} str - String to escape
+ * @returns {string} HTML-safe string
+ */
+export function escapeHTML(str) {
+    if (!str) return '';
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+/**
+ * Generate static HTML pages for all visible blog posts
+ * Creates {slug}.html files for each post for Wayback Machine archivability
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ * @returns {Promise<number>} Number of posts generated
+ */
+export async function generateStaticPostPages(domainRouting) {
+    console.log('\nGenerating static blog post pages...');
+
+    const templatePath = path.join(ROOT, 'updates', 'posts', 'post.template.html');
+    if (!fs.existsSync(templatePath)) {
+        console.warn('  ⚠️  post.template.html not found - skipping post generation');
+        return 0;
+    }
+
+    const template = fs.readFileSync(templatePath, 'utf8');
+    const seahawksDomain = domainRouting.domains?.seahawks || 'fucktheseahawks.com';
+    const postsDir = path.join(ROOT, 'updates', 'posts');
+
+    try {
+        const posts = await fetchAllPostsWithContent();
+
+        if (!posts || posts.length === 0) {
+            console.warn('  ⚠️  No visible posts found');
+            return 0;
+        }
+
+        let generated = 0;
+        for (const post of posts) {
+            // Skip posts without slugs (use ID as fallback)
+            const slug = post.slug || post.id;
+            if (!slug) {
+                console.warn(`  ⚠️  Skipping post without slug/id: ${post.title}`);
+                continue;
+            }
+
+            const dateInfo = formatPostDate(post.published_at);
+            const readTime = estimateReadTime(post.content);
+            const canonicalUrl = `https://${seahawksDomain}/updates/posts/${encodeURIComponent(slug)}`;
+
+            // Generate featured image HTML if present
+            let featuredImageHtml = '';
+            let ogImageTag = '';
+            if (post.featured_media?.url) {
+                featuredImageHtml = `
+                <figure class="post-featured-image">
+                    <img src="${escapeHTML(post.featured_media.url)}"
+                         alt="${escapeHTML(post.featured_media.caption || post.title)}"
+                         loading="eager">
+                    ${post.featured_media.caption ? `
+                    <figcaption>${escapeHTML(post.featured_media.caption)}</figcaption>
+                    ` : ''}
+                </figure>`;
+                ogImageTag = `<meta property="og:image" content="${escapeHTML(post.featured_media.url)}">`;
+            }
+
+            // Generate HTML from template
+            const html = template
+                .replace(/\{\{SLUG\}\}/g, escapeHTML(slug))
+                .replace(/\{\{TITLE\}\}/g, escapeHTML(post.title))
+                .replace(/\{\{PREVIEW\}\}/g, escapeHTML(post.preview || ''))
+                .replace(/\{\{CANONICAL_URL\}\}/g, canonicalUrl)
+                .replace(/\{\{OG_IMAGE\}\}/g, ogImageTag)
+                .replace(/\{\{PUBLISHED_ISO\}\}/g, post.published_at || '')
+                .replace(/\{\{DATE_RELATIVE\}\}/g, dateInfo.relative)
+                .replace(/\{\{DATE_EXACT\}\}/g, dateInfo.exact)
+                .replace(/\{\{READ_TIME\}\}/g, readTime)
+                .replace(/\{\{FEATURED_IMAGE\}\}/g, featuredImageHtml)
+                .replace(/\{\{CONTENT\}\}/g, post.content || '<p>No content available.</p>');
+
+            // Write to {slug}.html (Vercel cleanUrls serves at /updates/posts/{slug})
+            const filePath = path.join(postsDir, `${slug}.html`);
+            fs.writeFileSync(filePath, html);
+            generated++;
+        }
+
+        console.log(`  Generated: ${generated} post page(s)`);
+        return generated;
+    } catch (err) {
+        console.warn(`  ⚠️  Could not generate post pages: ${err.message}`);
+        return 0;
+    }
+}
+
 /**
  * Generate sitemap.xml from domain routing config
  * Includes ALL domains and subdomains for Wayback Machine archivability
@@ -1021,13 +1217,13 @@ export function generateSitemapXML(domainRouting) {
         });
     }
 
-    // Frank typo domain (redirect/alias)
-    if (domains.frank_typo) {
+    // Franklin (full first name) domain alias
+    if (domains.frank_full_name) {
         urlEntries.push({
-            loc: `https://${domains.frank_typo}/`,
+            loc: `https://${domains.frank_full_name}/`,
             priority: '0.5',
             changefreq: 'monthly',
-            comment: `Typo redirect: ${domains.frank_typo}`
+            comment: `Full name alias: ${domains.frank_full_name}`
         });
     }
 
@@ -1095,7 +1291,7 @@ export function generateBlogSeoConfigJS(domainRouting) {
     const adminEmail = emails.admin;
 
     // Build sameAs URLs for schema.org (all domains with /blog path)
-    const sameAsUrls = [domains.frank_typo, domains.frank_primary]
+    const sameAsUrls = [domains.frank_full_name, domains.frank_primary]
         .filter(Boolean)
         .map(d => `https://${d}/blog`);
 
@@ -1519,6 +1715,9 @@ export async function build() {
 
     // Generate RSS feed for blog (archivability)
     await generateRSSFeed(domainRouting);
+
+    // Generate static blog post pages (archivability - Wayback Machine sees full content)
+    await generateStaticPostPages(domainRouting);
 
     // Generate sitemap.xml (from domain config, not hardcoded)
     console.log('\nGenerating sitemap.xml...');
