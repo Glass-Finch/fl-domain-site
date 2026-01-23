@@ -29,6 +29,7 @@ describe('build output (integration)', () => {
         fs.writeFileSync(indexPath, originalIndex);
     });
 
+    // Build tests make Supabase API calls - need longer timeout
     test('generates index.html with SEO values from config', async () => {
         // Run build (async - fetches from Supabase)
         await build();
@@ -39,7 +40,7 @@ describe('build output (integration)', () => {
         expect(output).toContain('<title>Frank Lisk | Electrician & Artist | Cedar Rapids, Iowa</title>');
         expect(output).toContain('content="Frank Lisk - Electrician');
         expect(output).toContain('Illuminating lives with line, light, and wire');
-    });
+    }, 30000);
 
     test('generates index.html with domain routing script', async () => {
         await build();
@@ -50,7 +51,7 @@ describe('build output (integration)', () => {
         expect(output).toContain("hostname.includes('fucktheseahawks.com')");
         expect(output).toContain("hostname.includes('catmoodyisabusive.com')");
         expect(output).toContain('window.location.replace(url)');
-    });
+    }, 30000);
 
     test('replaces all placeholders', async () => {
         await build();
@@ -61,7 +62,7 @@ describe('build output (integration)', () => {
         expect(output).not.toContain('{{SEO_');
         expect(output).not.toContain('{{OG_');
         expect(output).not.toContain('{{DOMAIN_ROUTING_SCRIPT}}');
-    });
+    }, 30000);
 
     test('preserves HTML structure', async () => {
         await build();
@@ -74,7 +75,7 @@ describe('build output (integration)', () => {
         expect(output).toContain('<section id="about"');
         expect(output).toContain('<section id="contact"');
         expect(output).toContain('portfolio.js');
-    });
+    }, 30000);
 });
 
 describe('generateStaticWordPressPosts (integration)', () => {
@@ -117,7 +118,7 @@ describe('generateStaticWordPressPosts (integration)', () => {
                 expect(content).toMatch(/comment-item|no-comments/);
             }
         }
-    });
+    }, 30000);
 
     test('generates files with proper CSS class names', async () => {
         await build();
@@ -133,11 +134,12 @@ describe('generateStaticWordPressPosts (integration)', () => {
             expect(content).not.toContain('class="comment-text"');
             expect(content).not.toContain('class="comment-date"');
 
-            // If has comments, should use correct class names
-            if (content.includes('comment')) {
+            // If has comment elements (not just HTML comments), should use correct class names
+            // Check for actual comment divs, not HTML comments like <!-- Comments Section -->
+            if (content.includes('class="comment') || content.includes('class="no-comments')) {
                 // These are the correct class names from /updates/styles.css
                 expect(content).toMatch(/comment-item|comment-body|comment-time|no-comments/);
             }
         }
-    });
+    }, 30000);
 });
