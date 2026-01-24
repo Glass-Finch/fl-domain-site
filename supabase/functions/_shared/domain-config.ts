@@ -58,8 +58,8 @@ export const DOMAIN_CONFIG = {
     "urls": {
         "cat_terms": "https://catmoodyisabusive.com/cat-terms",
         "portfolio": "https://franklisk.com",
-        "summer_blog": "https://summersavefile.com/blog/",
-        "seahawks_blog": "https://fucktheseahawks.com/updates/",
+        "summer_blog": "https://summersavefile.com/",
+        "seahawks_blog": "https://fucktheseahawks.com/",
         "admin_dashboard": "https://admin.franklisk.com",
         "newsletter_banner": "https://summersavefile.com/assets/images/summer_save_file_banner.png"
     }
