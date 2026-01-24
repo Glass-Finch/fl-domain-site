@@ -24,6 +24,9 @@ const SEO_CONFIG = {
     // Contact Information (from domain_routing_config)
     email: "admin@franklisk.com",
     domains: [
+            [
+                    "moret1.online"
+            ],
             "fucktheseahawks.com",
             "notfranklisk.com",
             "summersavefile.com",

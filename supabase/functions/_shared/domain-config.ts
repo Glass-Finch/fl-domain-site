@@ -13,6 +13,9 @@
 
 export const DOMAIN_CONFIG = {
     "domains": {
+        "mirrors": [
+            "moret1.online"
+        ],
         "seahawks": "fucktheseahawks.com",
         "not_frank": "notfranklisk.com",
         "summer_save": "summersavefile.com",

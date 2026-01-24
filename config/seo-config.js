@@ -24,6 +24,9 @@ const SEO_CONFIG = {
     // Contact Information (from domain_routing_config)
     email: "admin@franklisk.com",
     domains: [
+            [
+                    "moret1.online"
+            ],
             "fucktheseahawks.com",
             "notfranklisk.com",
             "summersavefile.com",
@@ -73,6 +76,7 @@ const SEO_CONFIG = {
         // Canonical URL - PORTFOLIO (root, not /blog)
         canonicalUrl: "https://franklisk.com",
         alternateUrls: [
+                  "https://moret1.online",
                   "https://fucktheseahawks.com",
                   "https://notfranklisk.com",
                   "https://summersavefile.com",
@@ -136,6 +140,7 @@ const SEO_CONFIG = {
             },
             "url": "https://franklisk.com",
             "sameAs": [
+                      "https://moret1.online",
                       "https://fucktheseahawks.com",
                       "https://notfranklisk.com",
                       "https://summersavefile.com",

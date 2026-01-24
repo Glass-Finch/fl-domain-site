@@ -209,6 +209,31 @@ describe('Feeds & Sitemaps', () => {
 });
 
 // =============================================================================
+// MIRROR DOMAINS (Catch-All Fallback) - #466
+// =============================================================================
+
+describe('Mirror Domains', () => {
+    // Test domains served via the catch-all fallback (domains not in vercel.json rewrites)
+    // Mirror domains configured in DOMAIN_ROUTING_CONFIG.domains.mirrors
+
+    const MIRRORS = DOMAIN_ROUTING_CONFIG.domains.mirrors || [];
+
+    it('catch-all serves portfolio for mirror domains', async () => {
+        // Require at least one mirror domain (no silent skips per CLAUDE.md)
+        expect(MIRRORS.length).toBeGreaterThan(0);
+
+        for (const domain of MIRRORS) {
+            const { response } = await fetchWithRetry(`https://${domain}`);
+            expect(response.status).toBe(200);
+
+            // Should serve portfolio content (has hero section)
+            const html = await response.text();
+            expect(html).toContain('id="hero"');
+        }
+    }, TIMEOUT);
+});
+
+// =============================================================================
 // DEVICE CONFIG URLs
 // =============================================================================
 
