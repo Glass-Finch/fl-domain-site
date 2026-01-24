@@ -6,7 +6,7 @@
  * Database config stored in: app_settings table with key 'sports_blog_config'
  */
 
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Centralized URL config
 const SEAHAWKS_BLOG_URL = DOMAIN_ROUTING_CONFIG.urls.seahawks_blog;

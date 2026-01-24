@@ -12,7 +12,7 @@
  * After changing routes in Supabase, run: npm run build
  */
 
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 /**
  * Determine redirect URL based on domain

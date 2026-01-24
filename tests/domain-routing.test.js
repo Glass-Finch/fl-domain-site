@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { getDomainRedirect } from '../js/domain-routing.js'
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js'
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js'
 
 // Shorthand for readability
 const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks

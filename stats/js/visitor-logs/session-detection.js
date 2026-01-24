@@ -2,7 +2,7 @@
 // Handles session detection and comment-to-session matching
 
 import { DateTime } from 'https://cdn.jsdelivr.net/npm/luxon@3/build/es6/luxon.js';
-import { DEVICE_CONFIG } from '../../../config/device-config.js';
+import { DEVICE_CONFIG } from '../../../device-config.js';
 
 // Session detection constants
 export const ENHANCED_SESSION_GAP_MINUTES = 60; // Session gap set to 60 minutes (1 hour)

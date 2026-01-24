@@ -6,7 +6,7 @@ import { isMobile } from './table-utils.js';
 import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import supabaseConfig from '../../js/supabase-config.js';
 import DASHBOARD_CONFIG from '../config.js';
-import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
 
 // Centralized URL config
 const SEAHAWKS_BLOG_URL = DOMAIN_ROUTING_CONFIG.urls.seahawks_blog;

@@ -1,7 +1,7 @@
 // Test Setup File
 // Mocks for Supabase, navigator, and screen
 import { vi } from 'vitest';
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Mock Supabase client
 export const mockSupabase = {

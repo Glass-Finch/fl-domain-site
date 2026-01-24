@@ -512,18 +512,17 @@ Tracks data source freshness.
 
 ## Views
 
-| View | Purpose | File |
-|------|---------|------|
-| `current_banner_display` | Priority-ordered current banner (user edit > notification > quote) | core.sql |
-| `user_banner_history` | All user banner edits with active status | core.sql |
-| `daily_visitor_stats` | Daily visitor aggregates (30 days) | core.sql |
-| `top_pages` | Most viewed pages (30 days) | core.sql |
-| `visitor_geography` | Geographic distribution (30 days) | core.sql |
-| `device_browser_stats` | Device/browser breakdown (30 days) | core.sql |
-| `top_clicks` | Most clicked elements (30 days) | core.sql |
-| `active_quotes` | Active quotes only | core.sql |
-| `active_notifications` | Active notifications in date range | core.sql |
-| `seahawks_category_distribution` | Blog category distribution vs targets | blog.sql |
+| View | Purpose |
+|------|---------|
+| `current_banner_display` | Priority-ordered current banner (user edit > notification > quote) |
+| `user_banner_history` | All user banner edits with active status |
+| `daily_visitor_stats` | Daily visitor aggregates (30 days) |
+| `top_pages` | Most viewed pages (30 days) |
+| `visitor_geography` | Geographic distribution (30 days) |
+| `device_browser_stats` | Device/browser breakdown (30 days) |
+| `top_clicks` | Most clicked elements (30 days) |
+| `active_quotes` | Active quotes only |
+| `active_notifications` | Active notifications in date range |
 
 ---
 
@@ -531,57 +530,54 @@ Tracks data source freshness.
 
 ### Utility Functions
 
-| Function | Purpose | File |
-|----------|---------|------|
-| `update_updated_at_column()` | Trigger: auto-update `updated_at` | core.sql |
-| `deduplicate_snapshot_events(snapshot_id)` | Remove duplicate visitor log events | core.sql |
-| `correct_click_event_timezones()` | Fix CT→PT timezone offsets | core.sql |
-| `recalculate_session_times()` | Recalculate session end times | core.sql |
+| Function | Purpose |
+|----------|---------|
+| `update_updated_at_column()` | Trigger: auto-update `updated_at` |
+| `deduplicate_snapshot_events(snapshot_id)` | Remove duplicate visitor log events |
+| `correct_click_event_timezones()` | Fix CT→PT timezone offsets |
+| `recalculate_session_times()` | Recalculate session end times |
+
+### Diagnostic Functions
+
+| Function | Purpose |
+|----------|---------|
+| `diagnostic_click_events_overview()` | Click event stats |
+| `diagnostic_click_events_sample(n)` | Sample click events |
+| `diagnostic_iframe_interactions()` | Find iframe clicks |
+| `diagnostic_timezone_offsets()` | Analyze timezone patterns |
 
 ### Blog Functions
 
-| Function | Purpose | File |
-|----------|---------|------|
-| `seahawks_posts_versioning()` | Trigger: auto-archive post versions | blog.sql |
-| `set_comment_visibility()` | Trigger: set self-destruct timer | blog.sql |
-| `mark_expired_comments()` | Mark expired self-destruct comments | blog.sql |
-| `invoke_seahawks_post_generation()` | Cron wrapper: trigger AI post generation | blog.sql |
-| `invoke_wordpress_sync()` | Cron wrapper: trigger WordPress sync | blog.sql |
-| `pick_next_category()` | Select next blog category based on distribution | blog.sql |
+| Function | Purpose |
+|----------|---------|
+| `seahawks_posts_versioning()` | Trigger: auto-archive post versions |
+| `set_comment_visibility()` | Trigger: set self-destruct timer |
+| `mark_expired_comments()` | Mark expired self-destruct comments |
 
 ### Newsletter Functions
 
-| Function | Purpose | File |
-|----------|---------|------|
-| `increment_newsletter_opens(count)` | Increment opens on latest send | newsletter.sql |
-| `increment_newsletter_clicks(count)` | Increment clicks on latest send | newsletter.sql |
-| `delete_newsletter_send(send_id)` | Atomic deletion of send + associated records | newsletter.sql |
-| `invoke_notification_batch_processor()` | Cron wrapper: trigger batch notification edge function | newsletter.sql |
+| Function | Purpose |
+|----------|---------|
+| `increment_newsletter_opens(count)` | Increment opens on latest send |
+| `increment_newsletter_clicks(count)` | Increment clicks on latest send |
+| `invoke_notification_batch_processor()` | Trigger batch notification edge function |
 
 ---
 
 ## Cron Jobs (pg_cron)
 
-| Job | Schedule | Function | File |
-|-----|----------|----------|------|
-| `generate-seahawks-post` | `10 2,8,14,20 * * *` (every 6h) | `invoke_seahawks_post_generation()` | blog.sql |
-| `sync-wordpress-posts` | `0,20,40 * * * *` (every 20m) | `invoke_wordpress_sync()` | blog.sql |
-| `process-notification-batches` | `0 * * * *` (hourly) | `invoke_notification_batch_processor()` | newsletter.sql |
+| Job | Schedule | Function |
+|-----|----------|----------|
+| `process-notification-batches` | `0 * * * *` (hourly) | `invoke_notification_batch_processor()` |
 
 ---
 
 ## Schema Files
 
-Schema files are located in `supabase/sql/` and must be run in order:
-
-| Order | File | Site | Tables |
-|-------|------|------|--------|
-| 1 | `core.sql` | Shared | Analytics, visitor logs, quotes, app_settings (12) |
-| 2 | `portfolio.sql` | franklisk.com | portfolio_contacts (1) |
-| 3 | `rsvp.sql` | rsvp.franklisk.com | rsvp_responses (1) |
-| 4 | `blog.sql` | fucktheseahawks.com | Seahawks + WordPress sync (9) |
-| 5 | `newsletter.sql` | summersavefile.com | Newsletter system (6) |
-
-**Total: 29 tables across 5 files**
-
-Note: `supabase/migrations/*.sql` contains historical incremental changes.
+| File | Contents |
+|------|----------|
+| `setup.sql` | Core analytics, visitor logs, quotes, WordPress, newsletter |
+| `supabase/schema/seahawks-schema.sql` | seahawks_posts, seahawks_memory |
+| `supabase/schema/seahawks-comments-schema.sql` | seahawks_comments |
+| `supabase/schema/seahawks-visibility.sql` | seahawks_posts_history, versioning trigger |
+| `supabase/migrations/*.sql` | Incremental changes |

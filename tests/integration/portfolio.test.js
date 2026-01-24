@@ -153,7 +153,7 @@ describe('Portfolio RLS Policies', () => {
 
     it('anon users can insert contacts', async () => {
         // This test uses service role which bypasses RLS,
-        // but we verified RLS allows anon insert in supabase/sql/portfolio.sql
+        // but we verified RLS allows anon insert in setup.sql
         const { data, error } = await supabase
             .from('portfolio_contacts')
             .insert({

@@ -2,7 +2,7 @@
 // Common helper functions used across modules
 
 import { StorageUtils } from '../../shared/utils.js';
-import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
 import {
     state,
     getSupabaseClient,

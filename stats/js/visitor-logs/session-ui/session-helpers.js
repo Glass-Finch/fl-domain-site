@@ -2,7 +2,7 @@
 // Shared helper functions for session rendering
 
 import { DOMUtils } from '../../../../shared/utils.js';
-import { DEVICE_CONFIG } from '../../../../config/device-config.js';
+import { DEVICE_CONFIG } from '../../../../device-config.js';
 
 // Use shared utilities
 export const escapeHtml = DOMUtils.escapeHtml;

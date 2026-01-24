@@ -7,8 +7,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
-import { PORTFOLIO_CONFIG } from '../config/portfolio-config.js'
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js'
+import { PORTFOLIO_CONFIG } from '../portfolio-config.js'
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js'
 
 // =============================================================================
 // CONFIG TESTS

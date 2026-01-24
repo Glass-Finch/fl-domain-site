@@ -2,7 +2,7 @@
 // Handles syncing blog posts and comments from WordPress REST API
 
 import supabaseConfig from '../../../js/supabase-config.js';
-import { DEVICE_CONFIG } from '../../../config/device-config.js';
+import { DEVICE_CONFIG } from '../../../device-config.js';
 
 // Config-based URLs for WordPress blog
 const FRANK_BLOG_URL = DEVICE_CONFIG.frank_url;

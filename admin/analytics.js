@@ -5,7 +5,7 @@
  */
 
 import { ANALYTICS } from './constants.js';
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Centralized domain config
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;

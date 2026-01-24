@@ -15,7 +15,7 @@
 
 import { deviceDetector } from './device-detector.js';
 import { DEVICE_DEFAULTS } from './supabase-config.js';
-import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
 
 // Domain configuration (from Supabase domain_routing_config)
 const CAT_REDIRECT_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
