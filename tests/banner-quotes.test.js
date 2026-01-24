@@ -10,7 +10,7 @@
  * not duplicated logic. This ensures the actual code is tested.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
 

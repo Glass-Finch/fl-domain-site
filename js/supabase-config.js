@@ -3,8 +3,8 @@
 
 // Import generated configs (from npm run build)
 // These are auto-generated from Supabase app_settings
-import { RSVP_CONFIG } from '../rsvp-config.js';
-import { DEVICE_CONFIG } from '../device-config.js';
+import { RSVP_CONFIG } from '../config/rsvp-config.js';
+import { DEVICE_CONFIG } from '../config/device-config.js';
 
 class SupabaseConfig {
     constructor() {

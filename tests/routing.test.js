@@ -6,8 +6,8 @@
  * from domain-routing-config.js as the source of truth.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DEVICE_CONFIG } from '../device-config.js';
-import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+import { DEVICE_CONFIG } from '../config/device-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 // Shorthand for domain config (naming convention: UPPER_SNAKE matching config key suffix)
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
@@ -27,7 +27,7 @@ vi.mock('../js/device-detector.js', () => ({
 const hoistedConfig = vi.hoisted(() => {
     // Import synchronously for mock factory
     // This runs at module load time, before tests execute
-    return require('../device-config.js').DEVICE_CONFIG;
+    return require('../config/device-config.js').DEVICE_CONFIG;
 });
 
 // Mock supabase-config with DEVICE_DEFAULTS from device-config.js (source of truth)

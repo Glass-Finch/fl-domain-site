@@ -29,9 +29,9 @@
             return;
         }
 
-        // notfranklisk.com → /not-frank.html (handles Cat/Frank/Other logic there)
+        // notfranklisk.com → /notfrank (handles Cat/Frank/Other logic there)
         if (hostname.includes('notfranklisk.com') && pathname === '/') {
-            const url = deviceParam ? `/not-frank.html?device=${deviceParam}` : '/not-frank.html';
+            const url = deviceParam ? `/notfrank?device=${deviceParam}` : '/notfrank';
             sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;
