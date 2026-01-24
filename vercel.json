@@ -78,6 +78,16 @@
     },
     {
       "source": "/(.*)",
+      "has": [{ "type": "host", "value": "franklinlisk.com" }],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.franklinlisk.com" }],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "www.franklisk.com" }],
       "destination": "/portfolio/$1"
     },

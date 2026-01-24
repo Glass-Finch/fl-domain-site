@@ -24,6 +24,7 @@
     "test:watch": "vitest --exclude 'tests/integration/**'",
     "test:integration": "vitest run tests/integration/ --no-file-parallelism",
     "test:all": "vitest run",
+    "test:smoke": "vitest run tests/integration/smoke.test.js --no-file-parallelism",
     "postinstall": "npm run setup:hooks 2>/dev/null || echo 'ℹ️  Git hooks not installed (no .git directory)'",
     "setup:hooks": "cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit && echo '✓ Git hooks installed'"
   }

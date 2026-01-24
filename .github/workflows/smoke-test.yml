@@ -1,0 +1,56 @@
+name: Post-Deployment Smoke Tests
+
+# Triggered after Vercel deployment completes
+# Vercel automatically sends deployment_status events to GitHub
+on:
+  deployment_status:
+  # Manual trigger for testing
+  workflow_dispatch:
+
+jobs:
+  smoke-tests:
+    name: Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Only run on successful production deployments
+    # deployment_status.state: 'success' | 'failure' | 'pending'
+    # deployment_status.environment: 'Production' | 'Preview'
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment_status.environment == 'Production')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Wait for CDN propagation after Vercel deploy
+      - name: Wait for CDN propagation
+        run: |
+          echo "Waiting 60s for CDN propagation..."
+          sleep 60
+
+      - name: Run smoke tests
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: npm run test:smoke
+
+      - name: Report deployment URL
+        if: github.event_name == 'deployment_status'
+        run: |
+          echo "✅ Smoke tests passed for deployment:"
+          echo "   URL: ${{ github.event.deployment_status.target_url }}"
+          echo "   Environment: ${{ github.event.deployment_status.environment }}"
