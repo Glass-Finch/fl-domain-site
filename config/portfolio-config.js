@@ -211,11 +211,11 @@ export const PORTFOLIO_CONFIG = {
     "privateLinks": {
         "links": [
             {
-                "url": "https://fucktheseahawks.com/updates?device=frank",
+                "url": "https://fucktheseahawks.com/?device=frank",
                 "label": "Fuck the Seahawks"
             },
             {
-                "url": "https://summersavefile.com/blog?device=frank",
+                "url": "https://summersavefile.com/?device=frank",
                 "label": "Letters from a Ghost"
             }
         ],
