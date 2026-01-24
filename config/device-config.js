@@ -29,7 +29,7 @@ export const DEVICE_CONFIG = {
     ],
     "frank_url": "https://franklisk.shubadub.com",
     "cat_urls": [
-        "https://catmoodyisabusive.com/cat-terms"
+        "https://catmoodyisabusive.com/cat/cat-terms.html"
     ],
     "default_url": "https://franklisk.shubadub.com",
     "other_direct_cat_domain": "https://franklisk.com",
