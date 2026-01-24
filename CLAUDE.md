@@ -201,6 +201,7 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
 npm run build             # Generate files from config + templates
 npm test                  # Unit tests
 npm run test:integration  # Integration tests (real Supabase calls)
+npm run test:smoke        # Post-deployment smoke tests (all domains)
 npm run test:all          # All tests
 npm run test:watch        # Watch mode
 ```
@@ -350,9 +351,14 @@ A multi-domain personal website that serves different content based on device id
 | Domain | Purpose |
 |--------|---------|
 | `franklisk.com` | Primary domain (Frank's resume/portfolio site) |
+| `franklinlisk.com` | Alias for portfolio (full name) |
 | `rsvp.franklisk.com` | Private RSVP page (Frank only; others get 404) |
+| `admin.franklisk.com` | Portfolio admin dashboard |
 | `fucktheseahawks.com` | Seahawks blog (dual personas) |
+| `summersavefile.com` | Newsletter/blog |
 | `catmoodyisabusive.com` | Redirects Cat's device to DV resources |
+| `notfranklisk.com` | NotFrank page |
+| `forcemeetsobject.com` | Blog alias |
 
 ### 10.2 Device routing
 

@@ -15,10 +15,15 @@ A sophisticated multi-domain web application featuring device-based access contr
 
 | Domain | Purpose |
 |--------|---------|
-| **FrankLisk.com** | Primary personal site |
+| **FrankLisk.com** | Primary personal site (portfolio) |
+| **FranklinLisk.com** | Alias for portfolio (full name) |
 | **rsvp.franklisk.com** | Private RSVP page (Frank only) |
+| **admin.franklisk.com** | Portfolio admin dashboard |
 | **FuckTheSeahawks.com** | Public blog with hidden private messaging layer |
+| **SummerSaveFile.com** | Newsletter/blog |
 | **CatMoodyIsAbusive.com** | Conditional redirect system based on visitor identity |
+| **NotFrankLisk.com** | NotFrank page |
+| **ForceMeetsObject.com** | Blog alias |
 
 ## Architecture
 
@@ -264,11 +269,15 @@ open http://localhost:8000
 ```bash
 npm test                  # Unit tests
 npm run test:integration  # Integration tests (requires .env)
+npm run test:smoke        # Post-deployment smoke tests (all domains)
 npm run test:all          # All tests
 npm run test:watch        # Watch mode
 ```
 
-**CI/CD:** GitHub Actions runs unit tests on all PRs, integration tests on merge to main.
+**CI/CD:**
+- Unit tests run on all PRs
+- Integration tests run on merge to main
+- **Smoke tests auto-run after Vercel production deploy** (emails on failure)
 
 ## Deployment
 
