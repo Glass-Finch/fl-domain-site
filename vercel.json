@@ -88,15 +88,12 @@
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.franklisk.com" }],
+      "has": [{ "type": "host", "value": "franklisk.com" }],
       "destination": "/portfolio/$1"
     },
     {
-      "source": "/",
-      "destination": "/portfolio/index.html"
-    },
-    {
       "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.franklisk.com" }],
       "destination": "/portfolio/$1"
     }
   ],

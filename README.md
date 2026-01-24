@@ -27,6 +27,8 @@ A sophisticated multi-domain web application featuring device-based access contr
 
 ## Architecture
 
+Mirror domains (e.g., `moret1.online`) are handled by [Vercel Edge Middleware](https://vercel.com/docs/routing-middleware/getting-started) (`middleware.js`), which rewrites unknown domains to serve the portfolio. Known domains are handled by `vercel.json` rewrites.
+
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                         Vercel (Static Host)                     │
@@ -128,6 +130,7 @@ Edge functions for syncing content from external WordPress sites:
 ```text
 fl-domain-site/
 ├── build.js                # Build script - generates config files from Supabase
+├── middleware.js           # ⚠️ AUTO-GENERATED Vercel Edge middleware for mirror domains
 ├── vercel.json             # Vercel deployment config
 ├── vitest.config.js        # Test runner configuration
 ├── eslint.config.js        # ESLint configuration
@@ -186,14 +189,14 @@ fl-domain-site/
 │   ├── banner-quotes.js        # Banner quote display system
 │   ├── config.js               # Dashboard configuration
 │   ├── css/                    # Dashboard styles
-│   ├── js/                     # 22 modular JavaScript files
+│   ├── js/                     # 38 modular JavaScript files
 │   │   ├── utils.js            # Shared state, Supabase queries
 │   │   ├── auth.js             # Supabase Auth with email allowlist
 │   │   ├── tables.js           # Data table rendering
 │   │   ├── football-blog.js    # Post CRUD, pipeline controls
 │   │   ├── newsletter.js       # Subscribers, sends, tracking
 │   │   ├── quotes.js           # Quote management
-│   │   └── visitor-logs/       # Session analysis (14 files)
+│   │   └── visitor-logs/       # Session analysis (18 files)
 │   ├── README.md               # Dashboard module documentation
 │   └── NEWSLETTER.md           # Newsletter system details
 │
@@ -225,16 +228,18 @@ fl-domain-site/
 ├── assets/images/          # Portfolio SVG/PNG assets
 │
 ├── supabase/               # Backend infrastructure
-│   ├── functions/              # 23 Edge functions (see supabase/README.md)
+│   ├── functions/              # 20 Edge functions (see supabase/README.md)
 │   ├── sql/                    # Database schema files (5 files)
 │   ├── migrations/             # Database migrations
 │   └── README.md               # Edge function documentation
 │
-├── tests/                  # Test suite (589 tests)
+├── tests/                  # Test suite (649 tests)
 │   ├── setup.js                # Test configuration
+│   ├── middleware.test.js      # Vercel Edge middleware tests
 │   ├── integration/            # Integration tests (real Supabase calls)
 │   ├── admin/                  # Admin dashboard tests
 │   ├── stats/                  # Dashboard tests
+│   ├── supabase/               # Edge function tests
 │   ├── updates/                # Blog tests
 │   └── rsvp/                   # RSVP page tests
 │
@@ -348,6 +353,10 @@ Schema source of truth: `supabase/sql/*.sql` files (run in order: core → portf
 | `process-notification-batches` | Cron (hourly) / Manual | Batch notification emails for opens/clicks |
 | `notify-portfolio-contact` | DB webhook | Portfolio contact form email notifications |
 | `notify-rsvp` | API call | RSVP email notifications (stores response, sends email) |
+| `reply-portfolio-contact` | API call | Reply to portfolio contact form submissions |
+| `delete-newsletter-send` | API call | Delete newsletter send records |
+| `check-function-health` | API call | Health check endpoint for edge functions |
+| `newsletter` | API call | Newsletter management wrapper |
 
 ## For Developers
 
