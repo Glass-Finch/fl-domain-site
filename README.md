@@ -122,128 +122,124 @@ Edge functions for syncing content from external WordPress sites:
 
 ```text
 fl-domain-site/
-├── index.html              # Portfolio homepage
+├── index.html              # Portfolio homepage (⚠️ AUTO-GENERATED)
+├── index.template.html     # Portfolio template source
 ├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
-├── sitemap.xml             # ⚠️ AUTO-GENERATED from domain config (for archivability)
-├── robots.txt              # ⚠️ AUTO-GENERATED from domain config (for archivability)
 ├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
-├── build.js                # Build script - generates config files from Supabase
-├── index.template.html     # HTML template with placeholders for SEO/routing
-├── favicon.ico             # FL tag logo favicon
 ├── analytics.js            # Visitor tracking (sessions, clicks)
 ├── banner-quotes.js        # Banner quote system
-├── config.js               # Root-level configuration
+├── build.js                # Build script - generates config files from Supabase
 ├── vercel.json             # Vercel deployment config
-├── supabase/sql/           # Database schema files (see supabase/sql/*.sql)
+├── vitest.config.js        # Test runner configuration
+├── eslint.config.js        # ESLint configuration
+├── sitemap.xml             # ⚠️ AUTO-GENERATED from domain config
+├── robots.txt              # ⚠️ AUTO-GENERATED from domain config
 ├── CLAUDE.md               # Technical reference for AI assistance
+│
+├── admin/                  # Portfolio admin dashboard (admin.franklisk.com)
+│   ├── index.html              # Dashboard UI (mobile-first)
+│   ├── app.js                  # Tab routing & module init
+│   ├── auth.js                 # Device detection + password auth
+│   ├── config-editor.js        # Field editing with auto-save
+│   ├── array-editor.js         # CRUD for arrays (jobs, skills, social)
+│   ├── contacts.js             # Contact form viewer + reply
+│   ├── preview.js              # Live preview with PostMessage
+│   ├── deploy.js               # Vercel deploy hook integration
+│   └── README.md               # Admin documentation
 │
 ├── config/                 # ⚠️ AUTO-GENERATED config files (from build.js)
 │   ├── portfolio-config.js     # from Supabase portfolio_config
 │   ├── rsvp-config.js          # from Supabase rsvp_config
 │   ├── device-config.js        # from Supabase iframe_urls
 │   ├── domain-routing-config.js # from Supabase domain_routing_config
+│   ├── seo-config.js           # from Supabase domain_routing_config
 │   └── trip-updates-config.js  # from /rsvp/updates/*.md
 │
-├── cat/                    # Cat-related pages
-│   ├── cat-terms.html          # (served at /cat-terms via rewrite)
-│   └── flying-monkey.html      # (served at /flying-monkey via rewrite)
-│
-├── notfrank/               # NotFrankLisk.com page
-│   ├── index.html              # ⚠️ AUTO-GENERATED (served at /not-frank via rewrite)
-│   ├── index.template.html     # Template source
-│   └── styles.css              # Page styles
-│
-├── blog/                   # Letters from a Ghost (WordPress iframe, moved from root)
-│   ├── index.html          # Banner quotes + conditional iframe
-│   └── seo-config.js       # Blog-specific SEO (canonical: /blog)
-│
-├── assets/images/          # Portfolio SVG/PNG assets
-│   ├── frank-portrait-transparent.svg
-│   ├── sun.png
-│   ├── hills.svg
-│   ├── mountain_clouds.svg
-│   └── fl-tag-*.png        # FL tag logos (black/cream)
-│
-├── js/                     # Core modules
+├── js/                     # Core JavaScript modules
 │   ├── conditional-iframe.js   # Device routing (isFrank, isCat)
 │   ├── device-detector.js      # Fingerprint generation
 │   ├── device-override.js      # URL param testing utilities
-│   ├── domain-routing.js       # Domain redirect logic (source of truth for build)
+│   ├── domain-routing.js       # Domain redirect logic (source of truth)
 │   ├── escape-fund.js          # Escape fund tracking
 │   ├── quotes.js               # Quote management
-│   └── supabase-config.js      # Database configuration
+│   └── supabase-config.js      # Supabase client + config imports
 │
 ├── components/             # Shared UI components
 │   ├── banner-edit-modal.js    # Banner editing modal
 │   └── quote-modal.js          # Quote display modal
 │
 ├── shared/                 # Shared utilities
-│   ├── utils.js            # DateUtils, DOMUtils, StorageUtils
-│   ├── colors.js           # Color utilities
-│   └── table-styles.js     # Table styling utilities
+│   ├── utils.js                # DateUtils, DOMUtils, StorageUtils
+│   ├── colors.js               # Color utility constants
+│   └── table-styles.js         # Table styling utilities
 │
-├── rsvp/                   # Private RSVP page (Frank only, 404 for others)
-│   ├── index.html          # Invitation page with device detection
-│   ├── rsvp-utils.js       # Date calculation utilities
-│   ├── rsvp.css            # Page styles
-│   └── updates/            # Trip update markdown files → generates trip-updates-config.js
+├── updates/                # Seahawks AI Blog (fucktheseahawks.com)
+│   ├── index.html              # ⚠️ AUTO-GENERATED blog listing
+│   ├── index.template.html     # Blog template source
+│   ├── app.js                  # Dual-mode application (Maqqi/Maki)
+│   ├── feed.xml                # ⚠️ AUTO-GENERATED RSS feed
+│   ├── posts/                  # Individual post pages
+│   └── README.md               # Blog documentation
 │
-├── updates/                # Blog system (see updates/README.md)
-│   ├── index.html          # Blog listing
-│   ├── feed.xml            # ⚠️ AUTO-GENERATED RSS feed (for archivability)
-│   ├── app.js              # Dual-mode application
-│   ├── config.js           # Persona configuration
-│   ├── utils.js            # Blog-specific utilities
-│   ├── styles.css          # Blog styles
-│   ├── posts/              # Individual post pages
-│   └── images/             # Blog images (avatars, backgrounds)
+├── stats/                  # Analytics dashboard (see stats/README.md)
+│   ├── index.html              # Dashboard UI (207KB, single-page app)
+│   ├── config.js               # Dashboard configuration
+│   ├── css/                    # Dashboard styles
+│   ├── js/                     # 22 modular JavaScript files
+│   │   ├── utils.js            # Shared state, Supabase queries
+│   │   ├── auth.js             # Supabase Auth with email allowlist
+│   │   ├── tables.js           # Data table rendering
+│   │   ├── football-blog.js    # Post CRUD, pipeline controls
+│   │   ├── newsletter.js       # Subscribers, sends, tracking
+│   │   ├── quotes.js           # Quote management
+│   │   └── visitor-logs/       # Session analysis (14 files)
+│   ├── README.md               # Dashboard module documentation
+│   └── NEWSLETTER.md           # Newsletter system details
 │
-├── stats/                  # Analytics dashboard
-│   ├── index.html          # Dashboard UI
-│   ├── config.js           # Dashboard configuration
-│   ├── css/dashboard.css   # Dashboard styles
-│   └── js/
-│       ├── utils.js            # Shared state, query helpers
-│       ├── auth.js             # Dashboard authentication
-│       ├── navigation.js       # Tab/section navigation
-│       ├── tables.js           # Data table rendering
-│       ├── football-blog.js    # Blog post management
-│       ├── newsletter.js       # Newsletter tab (subscribers, sends, tracking)
-│       ├── quotes.js           # Quote management
-│       └── visitor-logs/       # Session analysis, click events
+├── rsvp/                   # Private RSVP page (rsvp.franklisk.com)
+│   ├── index.html              # ⚠️ AUTO-GENERATED invitation page
+│   ├── index.template.html     # RSVP template source
+│   ├── updates/                # Trip update markdown files
+│   └── README.md               # RSVP documentation
 │
-├── supabase/
-│   ├── functions/          # Edge functions (see supabase/README.md)
-│   │   ├── _shared/                  # Shared utilities (email, cors, constants)
-│   │   ├── batch-qa-posts/           # Manual QA processing
-│   │   ├── check-function-health/    # Health check monitoring (cron)
-│   │   ├── delete-newsletter-send/   # Atomic newsletter deletion
-│   │   ├── generate-newsletter-summary/  # AI excerpt generation
-│   │   ├── generate-seahawks-post/   # AI blog generation (cron, 6hr)
-│   │   ├── newsletter-webhook/       # SendGrid click/bounce tracking
-│   │   ├── notify-comment/           # Email notifications (webhook)
-│   │   ├── notify-portfolio-contact/ # Portfolio contact emails (webhook)
-│   │   ├── notify-rsvp/              # RSVP email notifications (API call)
-│   │   ├── reply-portfolio-contact/  # Reply to portfolio contacts
-│   │   ├── preview-newsletter-content/   # HTML processing for email
-│   │   ├── process-notification-batches/ # Batch notification emails
-│   │   ├── revise-seahawks-post/     # Pipeline controls (Writer/Editor/QA)
-│   │   ├── rotate-daily-quote/       # Quote rotation (cron, hourly)
-│   │   ├── send-newsletter/          # SendGrid email sending
-│   │   ├── sync-wordpress-comments/  # WordPress comment scraping
-│   │   ├── sync-wordpress-posts/     # WordPress RSS sync
-│   │   └── track-open/               # Custom open tracking pixel
-│   └── migrations/         # Database migrations
+├── blog/                   # WordPress iframe wrapper
+│   ├── index.html              # ⚠️ AUTO-GENERATED
+│   ├── index.template.html     # Template source
+│   └── seo-config.js           # ⚠️ AUTO-GENERATED SEO config
 │
-├── tests/                  # Test suite
-│   ├── setup.js            # Test configuration
-│   ├── integration/        # Integration tests (real API calls)
-│   ├── rsvp/               # RSVP page tests (device detection)
-│   ├── stats/              # Dashboard tests
-│   └── updates/            # Blog tests
+├── cat/                    # Cat-related pages
+│   ├── cat-terms.html          # (served at /cat-terms via rewrite)
+│   └── flying-monkey.html      # (served at /flying-monkey via rewrite)
+│
+├── notfrank/               # NotFrankLisk.com page
+│   ├── index.html              # ⚠️ AUTO-GENERATED
+│   └── index.template.html     # Template source
+│
+├── assets/images/          # Portfolio SVG/PNG assets
+│
+├── supabase/               # Backend infrastructure
+│   ├── functions/              # 23 Edge functions (see supabase/README.md)
+│   ├── sql/                    # Database schema files (5 files)
+│   ├── migrations/             # Database migrations
+│   └── README.md               # Edge function documentation
+│
+├── tests/                  # Test suite (589 tests)
+│   ├── setup.js                # Test configuration
+│   ├── integration/            # Integration tests (real Supabase calls)
+│   ├── admin/                  # Admin dashboard tests
+│   ├── stats/                  # Dashboard tests
+│   ├── updates/                # Blog tests
+│   └── rsvp/                   # RSVP page tests
+│
+├── docs/                   # Documentation
+│   └── database-schema.md      # Full database reference (20KB)
+│
+├── scripts/                # Utility scripts
+│   ├── pre-commit              # Git pre-commit hook
+│   └── regenerate-posts.js     # Post regeneration utility
 │
 └── .github/workflows/      # CI/CD
-    └── ci.yml              # Automated testing
+    └── ci.yml                  # Automated testing
 ```
 
 ## Quick Start
@@ -282,26 +278,27 @@ vercel --prod
 
 ## Environment Variables
 
-Required in `.env`:
+Copy `.env.example` to `.env` and fill in your values:
 
-```text
-# API Keys
-ANTHROPIC_API_KEY=         # Claude API for AI generation
-TAVILY_API_KEY=            # News search for blog topics
-GIPHY_API_KEY=             # Reaction GIFs (optional)
-RESEND_API_KEY=            # Email notifications
-SENDGRID_API_KEY=          # Newsletter sending via SendGrid
-SENDGRID_WEBHOOK_VERIFICATION_KEY=  # Webhook signature verification (required)
-GOOGLE_API_KEY=            # Gemini 3.5 Pro for newsletter summaries
-
-# Supabase
-SUPABASE_URL=              # Project URL
-SUPABASE_ANON_KEY=         # Public key (frontend)
-SUPABASE_SERVICE_ROLE_KEY= # Service key (edge functions only)
-
-# Notifications
-NOTIFICATION_EMAIL=        # Email recipient for alerts
+```bash
+cp .env.example .env
 ```
+
+| Variable | Purpose | Required |
+|----------|---------|----------|
+| `SUPABASE_URL` | Supabase project URL | Yes |
+| `SUPABASE_ANON_KEY` | Public key (frontend) | Yes |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service key (edge functions) | Yes |
+| `ANTHROPIC_API_KEY` | Claude API for AI generation | Yes |
+| `GOOGLE_API_KEY` | Gemini for newsletter summaries | Yes |
+| `SENDGRID_API_KEY` | Newsletter email sending | Yes |
+| `SENDGRID_WEBHOOK_VERIFICATION_KEY` | Webhook signature verification | Yes |
+| `TAVILY_API_KEY` | News search for blog topics | Yes |
+| `RESEND_API_KEY` | Open notification emails | Yes |
+| `NOTIFICATION_EMAIL` | Email recipient for alerts | Yes |
+| `GIPHY_API_KEY` | Reaction GIFs | Optional |
+
+See `.env.example` for detailed setup instructions and links to get each API key.
 
 ## Database Schema
 
