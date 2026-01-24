@@ -12,9 +12,10 @@
  *
  * Direct edits to this file WILL BE OVERWRITTEN on next build.
  *
- * @see https://vercel.com/docs/routing-middleware/getting-started
+ * @see https://vercel.com/docs/routing-middleware/api
  * @see https://github.com/Glass-Finch/fl-domain-site/issues/466
  */
+import { rewrite, next } from '@vercel/functions';
 
 // Known domains handled by vercel.json rewrites
 // Generated from domain_routing_config.domains and domain_routing_config.subdomains
@@ -33,7 +34,7 @@ const KNOWN_HOSTS = [
 /**
  * Middleware entry point
  * @param {Request} request - Incoming request
- * @returns {Response|undefined} - Rewrite response or undefined to pass through
+ * @returns {Response} - Rewrite response or next() to pass through
  */
 export default function middleware(request) {
     try {
@@ -47,9 +48,9 @@ export default function middleware(request) {
             hostname.endsWith(`.${h}`)
         );
 
-        // Known domains → let vercel.json handle routing
+        // Known domains → pass through to vercel.json rewrites
         if (isKnownDomain) {
-            return undefined;
+            return next();
         }
 
         // Unknown domain → rewrite to portfolio (preserves query params)
@@ -61,15 +62,11 @@ export default function middleware(request) {
         const rewriteUrl = new URL(newPath, request.url);
         rewriteUrl.search = url.search; // Preserve ?device=frank, etc.
 
-        return new Response(null, {
-            status: 200,
-            headers: {
-                'x-middleware-rewrite': rewriteUrl.toString()
-            }
-        });
-    } catch {
-        // If URL parsing fails, let Vercel handle the malformed request
-        return undefined;
+        return rewrite(rewriteUrl);
+    } catch (error) {
+        // Log error for debugging, then let Vercel handle the malformed request
+        console.error('[middleware] Error processing request:', error);
+        return next();
     }
 }
 
