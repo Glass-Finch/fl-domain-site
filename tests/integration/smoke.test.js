@@ -223,7 +223,8 @@ describe('Mirror Domains', () => {
         expect(MIRRORS.length).toBeGreaterThan(0);
 
         for (const domain of MIRRORS) {
-            const { response } = await fetchWithRetry(`https://${domain}`);
+            // Use testUrl() to track failures for email notification
+            const response = await testUrl(`https://${domain}`);
             expect(response.status).toBe(200);
 
             // Should serve portfolio content (has hero section)

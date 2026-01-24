@@ -43,7 +43,7 @@ function createMockRequest(url, host) {
 }
 
 // =============================================================================
-// KNOWN DOMAIN TESTS (should pass through to vercel.json)
+// KNOWN DOMAIN TESTS (should pass through to vercel.json via next())
 // =============================================================================
 
 describe('Known Domains - Pass Through', () => {
@@ -58,16 +58,21 @@ describe('Known Domains - Pass Through', () => {
             FORCE_MEETS_OBJECT
         ];
 
-        it.each(primaryDomains)('%s returns undefined (pass through)', (domain) => {
+        it.each(primaryDomains)('%s returns next() response (pass through)', (domain) => {
             const request = createMockRequest(`https://${domain}/`, domain);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            // next() from @vercel/functions returns Response with x-middleware-next header
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
 
-        it.each(primaryDomains)('%s with path returns undefined', (domain) => {
+        it.each(primaryDomains)('%s with path returns next() response', (domain) => {
             const request = createMockRequest(`https://${domain}/some/path`, domain);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
     });
 
@@ -79,30 +84,38 @@ describe('Known Domains - Pass Through', () => {
             `www.${CAT_REDIRECT}`
         ];
 
-        it.each(wwwDomains)('%s returns undefined (pass through)', (domain) => {
+        it.each(wwwDomains)('%s returns next() response (pass through)', (domain) => {
             const request = createMockRequest(`https://${domain}/`, domain);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
     });
 
     describe('Subdomains', () => {
-        it(`${ADMIN_SUBDOMAIN} returns undefined`, () => {
+        it(`${ADMIN_SUBDOMAIN} returns next() response`, () => {
             const request = createMockRequest(`https://${ADMIN_SUBDOMAIN}/`, ADMIN_SUBDOMAIN);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
 
-        it(`${RSVP_SUBDOMAIN} returns undefined`, () => {
+        it(`${RSVP_SUBDOMAIN} returns next() response`, () => {
             const request = createMockRequest(`https://${RSVP_SUBDOMAIN}/`, RSVP_SUBDOMAIN);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
 
         it('arbitrary subdomain of known domain passes through', () => {
             const request = createMockRequest(`https://foo.${FRANK_PRIMARY}/`, `foo.${FRANK_PRIMARY}`);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
     });
 
@@ -110,14 +123,18 @@ describe('Known Domains - Pass Through', () => {
         it('uppercase domain passes through', () => {
             const request = createMockRequest(`https://${FRANK_PRIMARY.toUpperCase()}/`, FRANK_PRIMARY.toUpperCase());
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
 
         it('mixed case domain passes through', () => {
             const host = 'FrankLisk.COM';
             const request = createMockRequest(`https://${host}/`, host);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
     });
 });
@@ -128,21 +145,21 @@ describe('Known Domains - Pass Through', () => {
 
 describe('Unknown Domains - Rewrite to Portfolio', () => {
     describe('Mirror Domains', () => {
-        // Skip if no mirrors configured (per CLAUDE.md: no silent skips, but graceful handling)
-        if (MIRRORS.length === 0) {
-            it.skip('no mirror domains configured', () => {});
-        } else {
-            it.each(MIRRORS)('%s gets rewritten to portfolio', (domain) => {
-                const request = createMockRequest(`https://${domain}/`, domain);
-                const result = middleware(request);
+        // Fail loudly if no mirrors configured (per CLAUDE.md: no silent skips)
+        it('has mirror domains configured in DOMAIN_ROUTING_CONFIG', () => {
+            expect(MIRRORS.length).toBeGreaterThan(0);
+        });
 
-                expect(result).toBeInstanceOf(Response);
-                expect(result.status).toBe(200);
+        it.each(MIRRORS)('%s gets rewritten to portfolio', (domain) => {
+            const request = createMockRequest(`https://${domain}/`, domain);
+            const result = middleware(request);
 
-                const rewriteUrl = result.headers.get('x-middleware-rewrite');
-                expect(rewriteUrl).toContain('/portfolio/index.html');
-            });
-        }
+            expect(result).toBeInstanceOf(Response);
+            expect(result.status).toBe(200);
+
+            const rewriteUrl = result.headers.get('x-middleware-rewrite');
+            expect(rewriteUrl).toContain('/portfolio/index.html');
+        });
     });
 
     describe('Arbitrary Unknown Domains', () => {
@@ -236,6 +253,7 @@ describe('Edge Cases', () => {
 
         // Empty hostname is not a known domain, so should rewrite
         expect(result).toBeInstanceOf(Response);
+        expect(result.headers.get('x-middleware-rewrite')).toBeTruthy();
     });
 
     it('handles similar-looking but different domain', () => {
@@ -284,6 +302,13 @@ describe('Middleware Config', () => {
 // =============================================================================
 
 describe('Generated Middleware Validation', () => {
+    it('middleware.js imports from @vercel/functions', async () => {
+        // Verify generated file uses the correct Vercel API
+        const fs = await import('fs');
+        const content = fs.readFileSync('./middleware.js', 'utf8');
+        expect(content).toContain("import { rewrite, next } from '@vercel/functions'");
+    });
+
     it('KNOWN_HOSTS includes all primary domains from config', () => {
         // Read the generated middleware file content to verify KNOWN_HOSTS
         // This ensures the build script correctly populates the array
@@ -291,11 +316,12 @@ describe('Generated Middleware Validation', () => {
             .filter(([key]) => key !== 'mirrors')
             .map(([, value]) => value);
 
-        // Each primary domain should pass through (return undefined)
+        // Each primary domain should pass through (return next() response)
         primaryDomains.forEach(domain => {
             const request = createMockRequest(`https://${domain}/`, domain);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
     });
 
@@ -305,16 +331,18 @@ describe('Generated Middleware Validation', () => {
         subdomains.forEach(subdomain => {
             const request = createMockRequest(`https://${subdomain}/`, subdomain);
             const result = middleware(request);
-            expect(result).toBeUndefined();
+            expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-next')).toBe('1');
         });
     });
 
-    it('mirrors are NOT in KNOWN_HOSTS (handled by catch-all)', () => {
+    it('mirrors are NOT in KNOWN_HOSTS (handled by rewrite)', () => {
         // Mirror domains should be rewritten, not passed through
         MIRRORS.forEach(mirror => {
             const request = createMockRequest(`https://${mirror}/`, mirror);
             const result = middleware(request);
             expect(result).toBeInstanceOf(Response);
+            expect(result.headers.get('x-middleware-rewrite')).toBeTruthy();
         });
     });
 });
