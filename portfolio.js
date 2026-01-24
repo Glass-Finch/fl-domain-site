@@ -8,8 +8,8 @@
  * - Smooth scrolling for anchor links and CTA button
  */
 
-import { PORTFOLIO_CONFIG } from './portfolio-config.js';
-import { DOMAIN_ROUTING_CONFIG } from './domain-routing-config.js';
+import { PORTFOLIO_CONFIG } from './config/portfolio-config.js';
+import { DOMAIN_ROUTING_CONFIG } from './config/domain-routing-config.js';
 import { isFrank } from '/js/conditional-iframe.js';
 
 // Centralized domain config for PostMessage security

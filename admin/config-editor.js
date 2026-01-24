@@ -11,7 +11,7 @@
 import { updatePreview, updatePreviewDebounced } from './preview.js';
 import { trackChange } from './deploy.js';
 import { STORAGE_KEYS, TIMING } from './constants.js';
-import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 // Centralized email config
 const NOREPLY_EMAIL = DOMAIN_ROUTING_CONFIG.emails.noreply;

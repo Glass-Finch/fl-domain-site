@@ -5,7 +5,7 @@
 
 import { DOMUtils, DateUtils } from '../shared/utils.js';
 import supabaseConfig from '../js/supabase-config.js';
-import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 // Centralized email config
 const CONTACT_EMAIL = DOMAIN_ROUTING_CONFIG.emails.contact;
