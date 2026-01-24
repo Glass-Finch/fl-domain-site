@@ -1,10 +1,10 @@
 // Supabase Analytics Tracking System
 // Comprehensive visitor analytics for FrankLisk.com
 
-import supabaseConfig from './js/supabase-config.js';
-import { StorageUtils, LocationUtils } from './shared/utils.js';
-import { isFrank, isCat } from './js/conditional-iframe.js';
-import { deviceOverride } from './js/device-override.js';
+import supabaseConfig from '../js/supabase-config.js';
+import { StorageUtils, LocationUtils } from '../shared/utils.js';
+import { isFrank, isCat } from '../js/conditional-iframe.js';
+import { deviceOverride } from '../js/device-override.js';
 
 class AnalyticsTracker {
     constructor() {

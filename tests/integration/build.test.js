@@ -17,7 +17,7 @@ const ROOT = path.join(__dirname, '../..');
 
 describe('build output (integration)', () => {
     let originalIndex;
-    const indexPath = path.join(ROOT, 'index.html');
+    const indexPath = path.join(ROOT, 'portfolio', 'index.html');
 
     beforeAll(() => {
         // Save original index.html

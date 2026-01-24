@@ -122,12 +122,6 @@ Edge functions for syncing content from external WordPress sites:
 
 ```text
 fl-domain-site/
-├── index.html              # Portfolio homepage (⚠️ AUTO-GENERATED)
-├── index.template.html     # Portfolio template source
-├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
-├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
-├── analytics.js            # Visitor tracking (sessions, clicks)
-├── banner-quotes.js        # Banner quote system
 ├── build.js                # Build script - generates config files from Supabase
 ├── vercel.json             # Vercel deployment config
 ├── vitest.config.js        # Test runner configuration
@@ -181,8 +175,10 @@ fl-domain-site/
 │   ├── posts/                  # Individual post pages
 │   └── README.md               # Blog documentation
 │
-├── stats/                  # Analytics dashboard (see stats/README.md)
+├── stats/                  # Analytics dashboard + tracking (see stats/README.md)
 │   ├── index.html              # Dashboard UI (207KB, single-page app)
+│   ├── tracker.js              # Visitor tracking (sessions, clicks)
+│   ├── banner-quotes.js        # Banner quote display system
 │   ├── config.js               # Dashboard configuration
 │   ├── css/                    # Dashboard styles
 │   ├── js/                     # 22 modular JavaScript files
@@ -214,6 +210,12 @@ fl-domain-site/
 ├── notfrank/               # NotFrankLisk.com page
 │   ├── index.html              # ⚠️ AUTO-GENERATED
 │   └── index.template.html     # Template source
+│
+├── portfolio/              # Portfolio homepage (franklisk.com)
+│   ├── index.html              # ⚠️ AUTO-GENERATED
+│   ├── index.template.html     # Portfolio template source
+│   ├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
+│   └── portfolio.css           # Portfolio styles (hero layers, nav drawer)
 │
 ├── assets/images/          # Portfolio SVG/PNG assets
 │

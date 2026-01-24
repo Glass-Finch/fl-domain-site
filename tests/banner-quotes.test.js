@@ -85,7 +85,7 @@ describe('BannerQuotes.isEscapeFundTemplate()', () => {
         mockBannerEnabled = true;
 
         // Import the module to initialize it - tests use window.bannerQuotes
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
     });
 
     it('identifies escape fund template with {{total_amount}}', async () => {
@@ -146,7 +146,7 @@ describe('BannerQuotes.shouldShowEscapeFundBanner()', () => {
         mockIsCat = false;
         mockBannerEnabled = true;
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
 
         // Wait for setup to complete
@@ -159,7 +159,7 @@ describe('BannerQuotes.shouldShowEscapeFundBanner()', () => {
         mockIsCat = true;
         mockBannerEnabled = true;
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
         await bannerQuotes.setup();
 
@@ -170,7 +170,7 @@ describe('BannerQuotes.shouldShowEscapeFundBanner()', () => {
         mockIsCat = true;
         mockBannerEnabled = false;
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
         await bannerQuotes.setup();
 
@@ -204,7 +204,7 @@ describe('BannerQuotes.loadQuote() - Core Business Logic', () => {
         mockBannerEnabled = true;
         mockDailyQuote = escapeFundTemplate; // Simulate the bug scenario
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
 
         await bannerQuotes.loadQuote();
@@ -220,7 +220,7 @@ describe('BannerQuotes.loadQuote() - Core Business Logic', () => {
         mockBannerEnabled = true;
         mockDailyQuote = regularQuote;
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
 
         await bannerQuotes.loadQuote();
@@ -234,7 +234,7 @@ describe('BannerQuotes.loadQuote() - Core Business Logic', () => {
         mockBannerEnabled = true;
         mockAllQuotes = [escapeFundTemplate, regularQuote];
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
 
         await bannerQuotes.loadQuote();
@@ -248,7 +248,7 @@ describe('BannerQuotes.loadQuote() - Core Business Logic', () => {
         mockBannerEnabled = false;
         mockDailyQuote = regularQuote;
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
 
         await bannerQuotes.loadQuote();
@@ -264,7 +264,7 @@ describe('BannerQuotes.loadQuote() - Core Business Logic', () => {
         mockDailyQuote = escapeFundTemplate;
         mockAllQuotes = [escapeFundTemplate]; // Only escape fund, no regular quotes
 
-        await import('../banner-quotes.js');
+        await import('../stats/banner-quotes.js');
         const bannerQuotes = window.bannerQuotes;
 
         await bannerQuotes.loadQuote();

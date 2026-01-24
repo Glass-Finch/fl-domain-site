@@ -112,7 +112,7 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 
 | Generated File | Source |
 |----------------|--------|
-| `index.html` | `index.template.html` + Supabase configs |
+| `portfolio/index.html` | `portfolio/index.template.html` + Supabase configs |
 | `config/portfolio-config.js` | Supabase `portfolio_config` |
 | `config/rsvp-config.js` | Supabase `rsvp_config` |
 | `config/device-config.js` | Supabase `iframe_urls` |
@@ -155,7 +155,9 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
 
 ```text
 /                       # Root
-  index.html            # Portfolio homepage (generated)
+/portfolio/             # Portfolio homepage (franklisk.com)
+  index.html            # Portfolio page (generated)
+  index.template.html   # Template source
   portfolio.css         # Portfolio styles
   portfolio.js          # Portfolio JS
 /config/                # Generated config files (from build.js)
@@ -166,7 +168,9 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
 /js/                    # Core modules (device detection, routing, quotes)
 /updates/               # Seahawks blog system (Maqqi/Maki)
   /posts/               # Static post pages (Seahawks + WordPress)
-/stats/                 # Analytics dashboard (no auth)
+/stats/                 # Analytics dashboard + tracking
+  tracker.js            # Visitor tracking (sessions, clicks)
+  banner-quotes.js      # Banner quote display system
 /shared/                # Shared utilities
 /assets/images/         # Assets
 /supabase/functions/    # Edge functions
@@ -181,7 +185,7 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
 | `/js/conditional-iframe.js` | Device routing (`isFrank()`, `isCat()`) |
 | `/js/device-override.js` | URL param testing |
 | `/js/supabase-config.js` | Supabase client + imports from generated configs |
-| `/analytics.js` | Visitor tracking (sessions, clicks) |
+| `/stats/tracker.js` | Visitor tracking (sessions, clicks) |
 | `/build.js` | Build script (generates config files from Supabase) |
 | `/shared/` | Shared utilities (Date/DOM/Storage utils) |
 | `/updates/app.js` | Blog app (toggle, rendering) |
