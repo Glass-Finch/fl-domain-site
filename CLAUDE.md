@@ -113,15 +113,17 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 | Generated File | Source |
 |----------------|--------|
 | `index.html` | `index.template.html` + Supabase configs |
-| `portfolio-config.js` | Supabase `portfolio_config` |
-| `rsvp-config.js` | Supabase `rsvp_config` |
-| `device-config.js` | Supabase `iframe_urls` |
-| `domain-routing-config.js` | Supabase `domain_routing_config` |
+| `config/portfolio-config.js` | Supabase `portfolio_config` |
+| `config/rsvp-config.js` | Supabase `rsvp_config` |
+| `config/device-config.js` | Supabase `iframe_urls` |
+| `config/domain-routing-config.js` | Supabase `domain_routing_config` |
+| `config/trip-updates-config.js` | `/rsvp/updates/*.md` markdown files |
+| `config/seo-config.js` | Supabase `domain_routing_config` (portfolio SEO) |
 | `sitemap.xml`, `robots.txt` | Supabase `domain_routing_config` |
 | `updates/feed.xml` | Supabase `seahawks_posts` |
 | `blog/seo-config.js` | Supabase `domain_routing_config` |
 | `updates/index.html` | `updates/index.template.html` + config |
-| `not-frank.html` | `not-frank.template.html` + config |
+| `notfrank/index.html` | `notfrank/index.template.html` + config |
 | `blog/index.html` | `blog/index.template.html` + config |
 | `supabase/functions/_shared/domain-config.ts` | Supabase `domain_routing_config` |
 
@@ -156,6 +158,9 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
   index.html            # Portfolio homepage (generated)
   portfolio.css         # Portfolio styles
   portfolio.js          # Portfolio JS
+/config/                # Generated config files (from build.js)
+/cat/                   # Cat-related pages (cat-terms, flying-monkey)
+/notfrank/              # NotFrankLisk.com page
 /blog/                  # Original iframe+blog content
 /rsvp/                  # Private RSVP page
 /js/                    # Core modules (device detection, routing, quotes)
@@ -282,9 +287,17 @@ const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
 
 ## 8) Database & Edge Functions (Reference)
 
-### 8.1 Schema
+### 8.1 Schema Files
 
-Source of truth: `setup.sql` at repo root.
+For fresh database setup, run files in `supabase/sql/` in this order:
+
+| Order | File | Site | Tables |
+|-------|------|------|--------|
+| 1 | core.sql | Shared | Analytics, visitor logs, quotes, app_settings (12) |
+| 2 | portfolio.sql | franklisk.com | portfolio_contacts (1) |
+| 3 | rsvp.sql | rsvp.franklisk.com | rsvp_responses (1) |
+| 4 | blog.sql | fucktheseahawks.com | Seahawks + WordPress sync (9) |
+| 5 | newsletter.sql | summersavefile.com | Newsletter system (6) |
 
 ### 8.2 Migrations
 
@@ -293,7 +306,7 @@ npx supabase link --project-ref qgyxffmvtnjgwdnrpvaz
 npx supabase db push
 ```
 
-After applying: update `setup.sql`, delete migration file, commit.
+After applying: update the relevant `supabase/sql/*.sql` file, delete migration file, commit.
 
 ### 8.3 Edge function deployment
 
