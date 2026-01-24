@@ -108,5 +108,24 @@ export const RSVP_CONFIG = {
     },
     "eventDate": "2026-02-03",
     "faqHeader": "Pajama Party Q&A",
-    "minNoticeDays": 2
+    "emailStrings": {
+        "date": "Date",
+        "location": "Location",
+        "yesMessage": "Frank said yes to Vashon Island.",
+        "yesHeadline": "He pressed the button!",
+        "eventDetails": "Event Details",
+        "preheaderYes": "Frank said YES to the party!",
+        "rsvpDeadline": "RSVP Deadline",
+        "emailSubtitle": "Vashon Island Slumber Party",
+        "emailTitleYes": "YES! Frank is coming!",
+        "preferredDate": "Preferred date",
+        "needTimeMessage": "Frank selected a preferred departure date.",
+        "needTimeHeadline": "He picked a date!",
+        "responseReceived": "Response received",
+        "preheaderNeedTime": "Frank selected a preferred date",
+        "emailTitleNeedTime": "Frank needs more time"
+    },
+    "minNoticeDays": 2,
+    "display_location": "Vashon, WA",
+    "notification_recipient": "makijurowski@gmail.com"
 };

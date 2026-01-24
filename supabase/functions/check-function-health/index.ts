@@ -17,7 +17,14 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { corsHeaders, handleCors } from '../_shared/cors-utils.ts'
-import { NOTIFICATION_DEFAULTS } from '../_shared/constants.ts'
+import {
+    buildEmailHtml,
+    getFromName,
+    getFromEmail,
+    getSubjectPrefix,
+    escapeHtml
+} from '../_shared/email-template.ts'
+import { EMAIL_BRAND_CONFIG } from '../_shared/email-brand-config.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')
@@ -80,6 +87,46 @@ serve(async (req) => {
     // Send alert email if any functions are unhealthy
     if (unhealthy.length > 0 && RESEND_API_KEY && NOTIFICATION_EMAIL) {
         try {
+            // Get system brand colors for consistent styling
+            const { colors } = EMAIL_BRAND_CONFIG.brands.system
+
+            // Build body content for the shared template
+            const bodyHtml = `
+                <!-- Unhealthy Functions List -->
+                <p style="margin:0 0 16px;color:${colors.text_medium};font-size:15px;">
+                    The following functions are unhealthy:
+                </p>
+                ${unhealthy.map(f => `
+                    <div style="background:#fff3cd;padding:10px 14px;border-radius:6px;margin:8px 0;font-family:monospace;font-size:14px;color:#856404;">
+                        ${escapeHtml(f)}
+                    </div>
+                `).join('')}
+                ${errors.length > 0 ? `
+                    <div style="margin-top:20px;">
+                        <p style="margin:0 0 8px;color:${colors.text_dark};font-weight:600;">Errors:</p>
+                        ${errors.map(e => `
+                            <p style="margin:4px 0;color:#dc3545;font-size:13px;">${escapeHtml(e)}</p>
+                        `).join('')}
+                    </div>
+                ` : ''}
+                <!-- How to Fix -->
+                <div style="background:${colors.footer_bg};padding:16px;border-radius:8px;margin-top:20px;border-left:4px solid ${colors.accent};">
+                    <p style="margin:0 0 8px;color:${colors.text_dark};font-weight:600;">How to fix:</p>
+                    <p style="margin:0;color:${colors.text_medium};font-size:14px;line-height:1.8;">
+                        1. Check function logs: <code style="background:#f5f5f5;padding:2px 6px;border-radius:4px;">npx supabase functions logs &lt;function-name&gt;</code><br>
+                        2. Set missing secrets: <code style="background:#f5f5f5;padding:2px 6px;border-radius:4px;">npx supabase secrets set &lt;SECRET&gt;=&lt;value&gt;</code>
+                    </p>
+                </div>
+            `
+
+            const emailHtml = buildEmailHtml({
+                brand: 'system',
+                title: 'Edge Function Health Alert',
+                subtitle: `${unhealthy.length} function${unhealthy.length > 1 ? 's' : ''} unhealthy`,
+                bodyHtml,
+                preheaderText: `Health check failed: ${unhealthy.join(', ')}`
+            })
+
             const alertResponse = await fetch('https://api.resend.com/emails', {
                 method: 'POST',
                 headers: {
@@ -87,46 +134,10 @@ serve(async (req) => {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    from: `${NOTIFICATION_DEFAULTS.FROM_NAME} <${NOTIFICATION_DEFAULTS.FROM_EMAIL}>`,
+                    from: `${getFromName()} <${getFromEmail('system')}>`,
                     to: NOTIFICATION_EMAIL,
-                    subject: `⚠️ Edge Function Health Alert: ${unhealthy.length} unhealthy`,
-                    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
-    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .header { color: #dc3545; font-size: 20px; margin-bottom: 16px; }
-    .function { background: #fff3cd; padding: 8px 12px; border-radius: 6px; margin: 8px 0; font-family: monospace; }
-    .error { color: #dc3545; font-size: 13px; margin-top: 4px; }
-    .help { background: #e8f5e9; padding: 12px; border-radius: 8px; margin-top: 16px; }
-    code { background: #f5f5f5; padding: 2px 6px; border-radius: 4px; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="header">⚠️ Edge Function Health Check Failed</div>
-    <p>The following functions are unhealthy:</p>
-    ${unhealthy.map(f => `<div class="function">${f}</div>`).join('')}
-    ${errors.length > 0 ? `
-    <div style="margin-top: 16px;">
-      <strong>Errors:</strong>
-      ${errors.map(e => `<div class="error">${e}</div>`).join('')}
-    </div>
-    ` : ''}
-    <div class="help">
-      <strong>How to fix:</strong><br>
-      1. Check function logs: <code>npx supabase functions logs &lt;function-name&gt;</code><br>
-      2. Set missing secrets: <code>npx supabase secrets set &lt;SECRET&gt;=&lt;value&gt;</code>
-    </div>
-  </div>
-  <p style="text-align: center; color: #666; font-size: 12px;">
-    This is an automated health check alert.
-  </p>
-</body>
-</html>`.trim()
+                    subject: `${getSubjectPrefix('system')} Edge Function Health Alert: ${unhealthy.length} unhealthy`,
+                    html: emailHtml
                 })
             })
 

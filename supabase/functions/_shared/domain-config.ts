@@ -13,6 +13,9 @@
 
 export const DOMAIN_CONFIG = {
     "domains": {
+        "mirrors": [
+            "moret1.online"
+        ],
         "seahawks": "fucktheseahawks.com",
         "not_frank": "notfranklisk.com",
         "summer_save": "summersavefile.com",
@@ -56,7 +59,7 @@ export const DOMAIN_CONFIG = {
         }
     },
     "urls": {
-        "cat_terms": "https://catmoodyisabusive.com/cat-terms",
+        "cat_terms": "https://catmoodyisabusive.com/cat/cat-terms.html",
         "portfolio": "https://franklisk.com",
         "summer_blog": "https://summersavefile.com/",
         "seahawks_blog": "https://fucktheseahawks.com/",

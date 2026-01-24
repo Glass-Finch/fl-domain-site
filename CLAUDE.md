@@ -126,6 +126,7 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 | `notfrank/index.html` | `notfrank/index.template.html` + config |
 | `blog/index.html` | `blog/index.template.html` + config |
 | `supabase/functions/_shared/domain-config.ts` | Supabase `domain_routing_config` |
+| `supabase/functions/_shared/email-brand-config.ts` | Supabase `email_brand_config` |
 
 **To update:**
 

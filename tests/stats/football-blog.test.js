@@ -160,7 +160,8 @@ describe('Football Blog Module', () => {
             footballBlog.openEditModal(1);
 
             const link = document.getElementById('viewOnSiteLink');
-            expect(link.href).toBe(`https://${SEAHAWKS}/updates/posts/test-post-1`);
+            // URL is domain + /posts/slug (Vercel rewrites fucktheseahawks.com/* to /updates/*)
+            expect(link.href).toBe(`https://${SEAHAWKS}/posts/test-post-1`);
         });
 
         it('closes modal', async () => {

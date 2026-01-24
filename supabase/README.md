@@ -102,6 +102,55 @@ Handles SendGrid events (clicks, bounces, unsubscribes).
 
 Sends batched notification emails for opens/clicks (runs hourly via pg_cron, or manually via "Process Now" button in admin dashboard).
 
+## Shared Modules
+
+### Email Template System (`_shared/`)
+
+Centralized email templating with brand-specific styling. All notification emails use this shared system.
+
+**Files:**
+- `email-brand-config.ts` - ⚠️ AUTO-GENERATED from Supabase `email_brand_config` (via `npm run build`)
+- `email-template.ts` - Shared template builder (`buildEmailHtml()`, `escapeHtml()`, `formatDateTime()`)
+- `constants.ts` - Shared constants (`EMAIL_LABELS`, `TEST_EMAIL`, `isTestRequest()`)
+
+**Supported Brands:**
+
+| Brand | Domain | Subject Prefix |
+|-------|--------|----------------|
+| `franklisk` | FrankLisk.com | `[FrankLisk.com]` |
+| `seahawks` | FuckTheSeahawks.com | `[FuckTheSeahawks.com]` |
+| `rsvp` | rsvp.franklisk.com | `[RSVP]` |
+| `system` | System alerts | `[System]` |
+| `summersavefile` | SummerSaveFile.com | `[SummerSaveFile.com]` |
+
+**Usage:**
+```typescript
+import { buildEmailHtml, getFromHeader, getSubjectPrefix } from '../_shared/email-template.ts'
+
+const html = buildEmailHtml({
+    brand: 'franklisk',
+    title: 'New Contact Form Submission',
+    subtitle: 'FrankLisk.com',
+    bodyHtml: '<p>Your content here</p>',
+    preheaderText: 'Preview text for email clients'
+})
+
+const from = getFromHeader('franklisk')  // "Mail Bot <email@domain.com>"
+const prefix = getSubjectPrefix('franklisk')  // "[FrankLisk.com]"
+```
+
+**Template Features:**
+- Dark mode support (`@media (prefers-color-scheme: dark)`)
+- Mobile responsive (`@media (max-width: 600px)`)
+- Table-based layout for email client compatibility
+- XSS prevention via `escapeHtml()`
+- Optional banner image or text header
+
+**To Update Brand Config:**
+1. Edit `email_brand_config` in Supabase `app_settings`
+2. Run `npm run build`
+3. Commit regenerated `_shared/email-brand-config.ts`
+
 ## SQL Files
 
 ```
