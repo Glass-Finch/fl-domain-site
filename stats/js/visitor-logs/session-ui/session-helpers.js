@@ -3,13 +3,15 @@
 
 import { DOMUtils } from '../../../../shared/utils.js';
 import { DEVICE_CONFIG } from '../../../../config/device-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../../../config/domain-routing-config.js';
 
 // Use shared utilities
 export const escapeHtml = DOMUtils.escapeHtml;
 export const extractCommentIdFromUrl = DOMUtils.extractCommentIdFromUrl;
 
-// Config-based URLs for WordPress blog
+// Config-based URLs and domains
 const FRANK_BLOG_URL = DEVICE_CONFIG.frank_url;
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
 
 /**
  * Extract domain from URL
@@ -38,8 +40,8 @@ export function calculateSessionExtension(lastEvent, frankComments, blogPosts) {
         return 0;
     }
 
-    // Rule 2: No extension if last event came from franklisk.com referral
-    if (lastEvent.referral_url && lastEvent.referral_url.includes('franklisk.com')) {
+    // Rule 2: No extension if last event came from primary domain referral
+    if (lastEvent.referral_url && lastEvent.referral_url.includes(FRANK_PRIMARY)) {
         return 0;
     }
 

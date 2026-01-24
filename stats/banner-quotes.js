@@ -1,10 +1,10 @@
 // Banner Quotes System - Handles quote display with truncation and modal
 
-import quotesAPI from './js/quotes.js';
-import { quoteModal } from './components/quote-modal.js';
-import { bannerEditModal } from './components/banner-edit-modal.js';
-import { getEscapeFund, handleCatVisit, isCat, isEscapeFundBannerEnabled, replaceTemplateVariables } from './js/escape-fund.js';
-import { DOMAIN_ROUTING_CONFIG } from './config/domain-routing-config.js';
+import quotesAPI from '../js/quotes.js';
+import { quoteModal } from '../components/quote-modal.js';
+import { bannerEditModal } from '../components/banner-edit-modal.js';
+import { getEscapeFund, handleCatVisit, isCat, isEscapeFundBannerEnabled, replaceTemplateVariables } from '../js/escape-fund.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 // Centralized email config
 const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;

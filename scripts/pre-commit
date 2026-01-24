@@ -21,7 +21,7 @@ fi
 
 # Generated config files that should only be modified via build
 # These are auto-generated from Supabase by `npm run build`
-GENERATED_FILES="config/portfolio-config.js config/rsvp-config.js config/device-config.js config/domain-routing-config.js config/trip-updates-config.js config/seo-config.js supabase/functions/_shared/domain-config.ts sitemap.xml robots.txt updates/feed.xml index.html blog/seo-config.js updates/index.html notfrank/index.html blog/index.html"
+GENERATED_FILES="config/portfolio-config.js config/rsvp-config.js config/device-config.js config/domain-routing-config.js config/trip-updates-config.js config/seo-config.js supabase/functions/_shared/domain-config.ts sitemap.xml robots.txt updates/feed.xml portfolio/index.html blog/seo-config.js updates/index.html notfrank/index.html blog/index.html"
 
 # Check if any generated config is staged for commit
 STAGED_CONFIGS=""

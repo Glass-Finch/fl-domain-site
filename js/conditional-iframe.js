@@ -157,8 +157,15 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     }, 5000);
 
     // Helper to redirect while keeping overlay visible
-    function redirectTo(url) {
+    // Tracks redirect to sessionStorage for analytics pickup
+    function redirectTo(url, reason = 'conditional_iframe') {
         isRedirecting = true;
+        // Track redirect for analytics (picked up by analytics.js after redirect)
+        sessionStorage.setItem('domain_redirect', JSON.stringify({
+            from: window.location.hostname,
+            to: url,
+            reason: reason
+        }));
         window.location.href = url;
     }
 
@@ -180,7 +187,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
         // Preserve device param for testing (e.g., ?device=frank)
         const deviceParam = urlParams.get('device');
         const updatesUrl = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
-        redirectTo(updatesUrl);
+        redirectTo(updatesUrl, 'seahawks_domain');
         return;
     }
 
@@ -197,7 +204,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
                 const frankFinalUrl = deviceParam
                     ? `${frankRedirectUrl}${frankRedirectUrl.includes('?') ? '&' : '?'}device=${deviceParam}`
                     : frankRedirectUrl;
-                redirectTo(frankFinalUrl);
+                redirectTo(frankFinalUrl, 'frank_cat_domain');
                 return;
             }
         }
@@ -212,7 +219,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
             const catRedirectUrl = deviceParam
                 ? `https://${CAT_REDIRECT_DOMAIN}?source=frank&device=${deviceParam}`
                 : `https://${CAT_REDIRECT_DOMAIN}?source=frank`;
-            redirectTo(catRedirectUrl);
+            redirectTo(catRedirectUrl, 'cat_summer_domain');
             return;
         }
         // Cat on catmoodyisabusive.com gets the iframe experience
@@ -231,7 +238,7 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
                 try {
                     const targetHostname = new URL(otherDirectUrl).hostname;
                     if (targetHostname !== hostname) {
-                        redirectTo(otherDirectUrl);
+                        redirectTo(otherDirectUrl, 'other_visitor_redirect');
                         return;
                     }
                 } catch {

@@ -3,7 +3,7 @@
 
 import { state, applyIPFilter, buildVisitorQuery } from './utils.js';
 import { initializeTableResizing, TableSorter } from './table-utils.js';
-import { DateUtils } from '../../shared/utils.js';
+import { DateUtils, DOMUtils } from '../../shared/utils.js';
 import { TableClasses } from '../../shared/table-styles.js';
 import DASHBOARD_CONFIG from '../config.js';
 import { initializeClickEventsData } from './visitor-logs/click-events-ui.js';
@@ -323,7 +323,7 @@ function renderSessionsTable(data) {
                 </td>
                 <td class="px-6 py-4 text-sm">
                     ${session.device_label ?
-                        `<span class="px-2 py-1 text-xs bg-brand-blue bg-opacity-20 text-brand-blue rounded">${session.device_label}</span>` :
+                        `<button class="device-label-btn px-2 py-1 text-xs bg-brand-blue bg-opacity-20 text-brand-blue rounded hover:bg-opacity-30 cursor-pointer" data-session-id="${session.id}" data-fingerprint="${fingerprint.fingerprint_key}" data-current-label="${DOMUtils.escapeHtml(session.device_label)}">${DOMUtils.escapeHtml(session.device_label)}</button>` :
                         `<button class="device-label-btn px-2 py-1 text-xs bg-dark-elevated hover:bg-dark-border text-dark-text rounded" data-session-id="${session.id}" data-fingerprint="${fingerprint.fingerprint_key}">Label</button>`
                     }
                 </td>
@@ -348,7 +348,8 @@ function renderSessionsTable(data) {
             btn.addEventListener('click', (e) => {
                 const sessionId = e.target.dataset.sessionId;
                 const fingerprint = e.target.dataset.fingerprint;
-                showDeviceLabelModal(sessionId, fingerprint);
+                const currentLabel = e.target.dataset.currentLabel || null;
+                showDeviceLabelModal(sessionId, fingerprint, currentLabel);
             });
         });
 }
@@ -536,7 +537,6 @@ async function updateConnectionLabel(ip, label) {
             return;
         }
 
-        console.log(`Updated connection label for IP ${ip} to ${label || 'none'}`);
     } catch (error) {
         console.error('Error updating connection label:', error);
         alert('Failed to update connection label. Please try again.');
@@ -544,21 +544,30 @@ async function updateConnectionLabel(ip, label) {
 }
 
 // Device labeling functions
-function showDeviceLabelModal(sessionId, fingerprint) {
+function showDeviceLabelModal(sessionId, fingerprint, currentLabel = null) {
     const modal = document.getElementById('deviceLabelModal');
     const input = document.getElementById('deviceLabelInput');
     const applyAll = document.getElementById('applyToAllMatching');
     const saveBtn = document.getElementById('saveDeviceLabel');
     const cancelBtn = document.getElementById('cancelDeviceLabel');
+    const clearBtn = document.getElementById('clearDeviceLabel');
 
     if (!modal || !input || !applyAll || !saveBtn || !cancelBtn) {
         console.error('Device label modal elements not found');
         return;
     }
 
-    // Reset form
-    input.value = '';
+    // Pre-fill input with current label (if editing existing)
+    input.value = currentLabel || '';
     applyAll.checked = false;
+
+    // Update button text based on context
+    saveBtn.textContent = currentLabel ? 'Update' : 'Save';
+
+    // Show/hide clear button based on whether editing
+    if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !currentLabel);
+    }
 
     // Show modal
     modal.classList.remove('hidden');
@@ -572,9 +581,16 @@ function showDeviceLabelModal(sessionId, fingerprint) {
         }
 
         await updateDeviceLabel(sessionId, label, applyAll.checked ? fingerprint : null);
-        modal.classList.add('hidden');
-        saveBtn.removeEventListener('click', handleSave);
-        cancelBtn.removeEventListener('click', handleCancel);
+        cleanup();
+
+        // Reload the table to show updated labels
+        await loadRecentSessions();
+    };
+
+    // Handle clear (set label to null)
+    const handleClear = async () => {
+        await updateDeviceLabel(sessionId, null, applyAll.checked ? fingerprint : null);
+        cleanup();
 
         // Reload the table to show updated labels
         await loadRecentSessions();
@@ -582,25 +598,35 @@ function showDeviceLabelModal(sessionId, fingerprint) {
 
     // Handle cancel
     const handleCancel = () => {
+        cleanup();
+    };
+
+    // Cleanup function to remove listeners and hide modal
+    const cleanup = () => {
         modal.classList.add('hidden');
         saveBtn.removeEventListener('click', handleSave);
         cancelBtn.removeEventListener('click', handleCancel);
+        if (clearBtn) clearBtn.removeEventListener('click', handleClear);
+        document.removeEventListener('keydown', handleEscape);
     };
 
     saveBtn.addEventListener('click', handleSave);
     cancelBtn.addEventListener('click', handleCancel);
+    if (clearBtn) clearBtn.addEventListener('click', handleClear);
 
     // Close on escape
     const handleEscape = (e) => {
         if (e.key === 'Escape') {
             handleCancel();
-            document.removeEventListener('keydown', handleEscape);
         }
     };
     document.addEventListener('keydown', handleEscape);
 
-    // Focus input
+    // Focus input and select existing text for easy replacement
     input.focus();
+    if (currentLabel) {
+        input.select();
+    }
 }
 
 async function updateDeviceLabel(sessionId, label, fingerprint = null) {
@@ -630,7 +656,6 @@ async function updateDeviceLabel(sessionId, label, fingerprint = null) {
                 return;
             }
 
-            console.log(`Updated ${sessionIds.length} sessions with label "${label}"`);
         } else {
             // Update only this session
             const { error } = await state.supabase
@@ -644,7 +669,6 @@ async function updateDeviceLabel(sessionId, label, fingerprint = null) {
                 return;
             }
 
-            console.log(`Updated session ${sessionId} with label "${label}"`);
         }
     } catch (error) {
         console.error('Error updating device label:', error);

@@ -25,6 +25,35 @@
     {
       "source": "/flying-monkey",
       "destination": "/cat/flying-monkey.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "fucktheseahawks.com" }],
+      "destination": "/updates/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "summersavefile.com" }],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "catmoodyisabusive.com" }],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "notfranklisk.com" }],
+      "destination": "/notfrank/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "forcemeetsobject.com" }],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/",
+      "destination": "/portfolio/index.html"
     }
   ],
   "redirects": [

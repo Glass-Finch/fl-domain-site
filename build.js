@@ -2052,8 +2052,8 @@ export async function build() {
     console.log(`  Description: ${seo.description.substring(0, 50)}...`);
 
     // Read template file
-    const templatePath = path.join(ROOT, 'index.template.html');
-    const outputPath = path.join(ROOT, 'index.html');
+    const templatePath = path.join(ROOT, 'portfolio', 'index.template.html');
+    const outputPath = path.join(ROOT, 'portfolio', 'index.html');
 
     const template = fs.readFileSync(templatePath, 'utf8');
 
