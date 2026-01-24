@@ -5,7 +5,7 @@
  * Supabase operations are tested via integration tests.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
 
 const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
 

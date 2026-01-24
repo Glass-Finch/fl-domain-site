@@ -124,26 +124,34 @@ Edge functions for syncing content from external WordPress sites:
 fl-domain-site/
 ├── index.html              # Portfolio homepage
 ├── portfolio.js            # Portfolio JavaScript (menu, form, device detection)
-├── portfolio-config.js     # ⚠️ AUTO-GENERATED from Supabase portfolio_config
-├── rsvp-config.js          # ⚠️ AUTO-GENERATED from Supabase rsvp_config
-├── device-config.js        # ⚠️ AUTO-GENERATED from Supabase iframe_urls
-├── domain-routing-config.js # ⚠️ AUTO-GENERATED from Supabase domain_routing_config
-├── trip-updates-config.js  # ⚠️ AUTO-GENERATED from /rsvp/updates/*.md
 ├── sitemap.xml             # ⚠️ AUTO-GENERATED from domain config (for archivability)
 ├── robots.txt              # ⚠️ AUTO-GENERATED from domain config (for archivability)
 ├── portfolio.css           # Portfolio styles (hero layers, nav drawer)
 ├── build.js                # Build script - generates config files from Supabase
 ├── index.template.html     # HTML template with placeholders for SEO/routing
 ├── favicon.ico             # FL tag logo favicon
-├── cat-terms.html          # Static page (served at /cat-terms)
-├── flying-monkey.html      # Static page (served at /flying-monkey)
 ├── analytics.js            # Visitor tracking (sessions, clicks)
 ├── banner-quotes.js        # Banner quote system
 ├── config.js               # Root-level configuration
-├── seo-config.js           # SEO settings
 ├── vercel.json             # Vercel deployment config
-├── setup.sql               # Database schema (source of truth)
+├── supabase/sql/           # Database schema files (see supabase/sql/*.sql)
 ├── CLAUDE.md               # Technical reference for AI assistance
+│
+├── config/                 # ⚠️ AUTO-GENERATED config files (from build.js)
+│   ├── portfolio-config.js     # from Supabase portfolio_config
+│   ├── rsvp-config.js          # from Supabase rsvp_config
+│   ├── device-config.js        # from Supabase iframe_urls
+│   ├── domain-routing-config.js # from Supabase domain_routing_config
+│   └── trip-updates-config.js  # from /rsvp/updates/*.md
+│
+├── cat/                    # Cat-related pages
+│   ├── cat-terms.html          # (served at /cat-terms via rewrite)
+│   └── flying-monkey.html      # (served at /flying-monkey via rewrite)
+│
+├── notfrank/               # NotFrankLisk.com page
+│   ├── index.html              # ⚠️ AUTO-GENERATED (served at /not-frank via rewrite)
+│   ├── index.template.html     # Template source
+│   └── styles.css              # Page styles
 │
 ├── blog/                   # Letters from a Ghost (WordPress iframe, moved from root)
 │   ├── index.html          # Banner quotes + conditional iframe
@@ -248,7 +256,7 @@ open http://localhost:8000
 
 ## Setup
 
-1. **Database**: Create Supabase project, run `setup.sql`
+1. **Database**: Create Supabase project, run SQL files in `supabase/sql/` (see order in CLAUDE.md)
 2. **Config**: Update `js/supabase-config.js` with credentials
 3. **Edge Functions**: `cd supabase && supabase functions deploy`
 4. **Dashboard Auth**: Uses Supabase Auth with email allowlist (see `stats/js/auth.js`)
@@ -297,7 +305,7 @@ NOTIFICATION_EMAIL=        # Email recipient for alerts
 
 ## Database Schema
 
-Schema source of truth: `setup.sql` at project root.
+Schema source of truth: `supabase/sql/*.sql` files (run in order: core → portfolio → rsvp → blog → newsletter).
 
 ### Table Groups
 

@@ -43,7 +43,7 @@ export const DOMAIN_ROUTING_CONFIG = {
             "domain": "catmoodyisabusive.com"
         },
         "not_frank": {
-            "path": "/not-frank.html",
+            "path": "/notfrank",
             "domain": "notfranklisk.com"
         },
         "summer_blog": {

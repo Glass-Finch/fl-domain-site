@@ -17,6 +17,21 @@
     {
       "source": "/stats",
       "destination": "/stats/index.html"
+    },
+    {
+      "source": "/cat-terms",
+      "destination": "/cat/cat-terms.html"
+    },
+    {
+      "source": "/flying-monkey",
+      "destination": "/cat/flying-monkey.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/not-frank",
+      "destination": "/notfrank",
+      "permanent": true
     }
   ],
   "headers": [

@@ -5,7 +5,7 @@
 
 import { state, populateDomainDropdowns } from './utils.js';
 import { getEscapeFund, replaceTemplateVariables } from '../../js/escape-fund.js';
-import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
 
 // Centralized domain config
 const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;

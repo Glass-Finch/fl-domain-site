@@ -5,7 +5,7 @@ import { state, showError } from './utils.js';
 import { refreshSupabaseSession } from './services/state-manager.js';
 import DASHBOARD_CONFIG from '../config.js';
 import supabaseConfig from '../../js/supabase-config.js';
-import { DOMAIN_ROUTING_CONFIG } from '../../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
 
 // Only these emails can access the dashboard
 const ALLOWED_EMAILS = [DOMAIN_ROUTING_CONFIG.emails.dashboard_auth];

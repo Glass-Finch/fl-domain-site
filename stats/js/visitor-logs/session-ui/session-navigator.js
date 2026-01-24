@@ -10,7 +10,7 @@ import {
     calculateSessionExtension,
     getConfidenceBadge
 } from './session-helpers.js';
-import { DEVICE_CONFIG } from '../../../../device-config.js';
+import { DEVICE_CONFIG } from '../../../../config/device-config.js';
 
 // Extract hostname from config for internal domain detection
 const FRANK_HOSTNAME = new URL(DEVICE_CONFIG.frank_url).hostname;

@@ -5,7 +5,7 @@
  * No mocks needed - this is pure JavaScript logic.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
 

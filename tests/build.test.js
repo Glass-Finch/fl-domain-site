@@ -13,8 +13,8 @@ import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate, extractSlugFromUrl, buildCommentThread } from '../build.js';
-import { PORTFOLIO_CONFIG } from '../portfolio-config.js';
-import { DOMAIN_ROUTING_CONFIG } from '../domain-routing-config.js';
+import { PORTFOLIO_CONFIG } from '../config/portfolio-config.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 // Shorthand for domain config (naming convention: UPPER_SNAKE matching config key suffix)
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
