@@ -33,7 +33,17 @@
     },
     {
       "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.fucktheseahawks.com" }],
+      "destination": "/updates/$1"
+    },
+    {
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "summersavefile.com" }],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.summersavefile.com" }],
       "destination": "/blog/$1"
     },
     {
@@ -43,13 +53,33 @@
     },
     {
       "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.catmoodyisabusive.com" }],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "notfranklisk.com" }],
+      "destination": "/notfrank/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.notfranklisk.com" }],
       "destination": "/notfrank/$1"
     },
     {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "forcemeetsobject.com" }],
       "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.forcemeetsobject.com" }],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.franklisk.com" }],
+      "destination": "/portfolio/$1"
     },
     {
       "source": "/",
