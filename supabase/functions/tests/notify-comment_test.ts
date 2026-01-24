@@ -24,6 +24,7 @@
 
 import { assertEquals, assertExists, assert } from "jsr:@std/assert"
 import { COMMENT_NOTIFICATION } from "../_shared/constants.ts"
+import { getSubjectPrefix } from "../_shared/email-template.ts"
 
 // Require env vars - fail fast with clear message
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")
@@ -468,8 +469,12 @@ Deno.test("notify-comment", async (t) => {
     const email = await getEmailFromResend(body.emailId)
     assertExists(email, "Should retrieve email from Resend")
     assert(
-      email.subject.startsWith(COMMENT_NOTIFICATION.EMOJI_MAQQI),
-      `Subject should start with ${COMMENT_NOTIFICATION.EMOJI_MAQQI} for Maqqi, got: ${email.subject}`
+      email.subject.startsWith(getSubjectPrefix('seahawks')),
+      `Subject should start with ${getSubjectPrefix('seahawks')} prefix, got: ${email.subject}`
+    )
+    assert(
+      email.subject.includes("New Comment from"),
+      `Subject should include 'New Comment from', got: ${email.subject}`
     )
   })
 
@@ -494,8 +499,12 @@ Deno.test("notify-comment", async (t) => {
     const email = await getEmailFromResend(body.emailId)
     assertExists(email, "Should retrieve email from Resend")
     assert(
-      email.subject.startsWith(COMMENT_NOTIFICATION.EMOJI_MAKI),
-      `Subject should start with ${COMMENT_NOTIFICATION.EMOJI_MAKI} for Maki, got: ${email.subject}`
+      email.subject.startsWith(getSubjectPrefix('seahawks')),
+      `Subject should start with ${getSubjectPrefix('seahawks')} prefix, got: ${email.subject}`
+    )
+    assert(
+      email.subject.includes("New Comment from"),
+      `Subject should include 'New Comment from', got: ${email.subject}`
     )
   })
 
@@ -576,8 +585,12 @@ Deno.test("notify-comment", async (t) => {
     const email = await getEmailFromResend(body.emailId)
     assertExists(email, "Should retrieve email from Resend")
     assert(
-      email.subject.startsWith(COMMENT_NOTIFICATION.EMOJI_EDIT),
-      `Subject should start with ${COMMENT_NOTIFICATION.EMOJI_EDIT} for edit, got: ${email.subject}`
+      email.subject.startsWith(getSubjectPrefix('seahawks')),
+      `Subject should start with ${getSubjectPrefix('seahawks')} prefix, got: ${email.subject}`
+    )
+    assert(
+      email.subject.includes("Comment Edited by"),
+      `Subject should include 'Comment Edited by' for edits, got: ${email.subject}`
     )
   })
 

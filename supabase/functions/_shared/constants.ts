@@ -38,24 +38,45 @@ export const CONFIG_KEYS = {
     NEWSLETTER: 'newsletter_config',
     SPORTS_BLOG: 'sports_blog_config',
     IFRAME_URLS: 'iframe_urls',
-    PORTFOLIO_CONTACT: 'portfolio_contact_config'
+    PORTFOLIO_CONTACT: 'portfolio_contact_config',
+    RSVP: 'rsvp_config'
 } as const
 
 /**
- * Default values for notification emails
- * Centralized to avoid hardcoded strings in notification-utils.ts
- * Uses DOMAIN_CONFIG from generated domain-config.ts
+ * Shared email labels used across notification functions
+ * Centralizes UI strings to avoid hardcoding in templates
  */
-export const NOTIFICATION_DEFAULTS = {
-    FROM_EMAIL: DOMAIN_CONFIG.emails.noreply,
-    FROM_NAME: 'Mail Bot',
-    BANNER_URL: DOMAIN_CONFIG.urls.newsletter_banner,
-    BANNER_LINK: DOMAIN_CONFIG.urls.summer_blog,
-    FOOTER_TEXT: 'This is an admin notification from your newsletter system.'
+export const EMAIL_LABELS = {
+    // Common metadata labels
+    FROM: 'From',
+    SENDER: 'Sender',
+    EMAIL: 'Email',
+    TIME: 'Time',
+    LOCAL: 'Local',
+    TIMEZONE: 'Timezone',
+    EDITED: 'Edited',
+    // Device/location labels
+    DEVICE_LOCATION: 'Device & Location',
+    IP: 'IP',
+    LOCATION: 'Location',
+    DEVICE: 'Device',
+    SCREEN: 'Screen',
+    BROWSER: 'Browser',
+    OS: 'OS',
+    REFERRER: 'Referrer',
+    DIRECT_VISIT: 'Direct visit',
+    // Message labels
+    EDITED_MESSAGE: 'Edited Message',
+    ORIGINAL: 'Original',
+    // Generic
+    UNKNOWN: 'Unknown',
+    NO_EMAIL: 'No email',
+    NO_EMAIL_PROVIDED: 'No email provided'
 } as const
 
 /**
  * Comment notification constants (notify-comment edge function)
+ * NOTE: FROM_EMAIL and FROM_NAME moved to EMAIL_BRAND_CONFIG.brands.seahawks
  */
 export const COMMENT_NOTIFICATION = {
     // Source labels shown in email
@@ -63,25 +84,26 @@ export const COMMENT_NOTIFICATION = {
     SOURCE_MAQQI: 'Maqqi Mode (Contact)',
     // Self-destruct badge text (without HTML)
     SELF_DESTRUCT_BADGE: 'SELF-DESTRUCT 24H',
-    // Subject emoji prefixes
-    EMOJI_MAKI: '💬',
-    EMOJI_MAQQI: '📧',
-    EMOJI_EDIT: '✏️',
     // Skip response keys
     SKIP_SOFT_DELETE: 'soft_delete',
     SKIP_NO_MESSAGE_CHANGE: 'no_message_change',
-    // From address (from centralized config)
-    FROM_EMAIL: DOMAIN_CONFIG.emails.notify,
-    FROM_NAME: 'FuckTheSeahawks'
+    // Email titles
+    TITLE_NEW: 'New Comment',
+    TITLE_EDITED: 'Comment Edited',
+    SUBTITLE: 'FuckTheSeahawks.com',
+    // Supabase dashboard link (derived from SUPABASE_URL at runtime)
+    VIEW_IN_SUPABASE: 'View in Supabase'
 } as const
 
 /**
  * Portfolio contact notification constants (notify-portfolio-contact edge function)
+ * NOTE: FROM_EMAIL and FROM_NAME moved to EMAIL_BRAND_CONFIG.brands.franklisk
  */
 export const PORTFOLIO_NOTIFICATION = {
     EMOJI: '📬',
-    FROM_EMAIL: DOMAIN_CONFIG.emails.frank_summer,
-    FROM_NAME: 'FrankLisk.com Contact Form'
+    // Email titles
+    TITLE: 'New Contact Form Submission',
+    SUBTITLE: 'FrankLisk.com'
 } as const
 
 /**
@@ -104,20 +126,19 @@ export const TEST_EMAIL = {
 } as const
 
 /**
- * RSVP notification constants (notify-rsvp edge function)
- * Yu-Gi-Oh themed slumber party invitation responses
+ * Check if request is from integration tests
+ * Used to redirect test emails to Resend's sink address
+ * Checks both email pattern and user agent for consistent detection
  */
-export const RSVP_NOTIFICATION = {
-    EMOJI_YES: '🎉',
-    EMOJI_NEED_TIME: '🤔',
-    FROM_EMAIL: DOMAIN_CONFIG.emails.frank_summer,
-    FROM_NAME: 'RSVP Bot',
-    RECIPIENT: 'makijurowski@gmail.com',
-    // Raw date values (ISO format)
-    DEADLINE: '2026-01-22',
-    EVENT_DATE: '2026-02-03',
-    // Display strings for email templates
-    DISPLAY_DATE: 'February 3rd, 2026',
-    DISPLAY_DEADLINE: 'January 22nd',
-    DISPLAY_LOCATION: 'Vashon, WA'
-} as const
+export function isTestRequest(email?: string | null, userAgent?: string | null): boolean {
+    return email?.endsWith(TEST_EMAIL.PATTERN) ||
+           userAgent?.includes(TEST_EMAIL.USER_AGENT_PATTERN) ||
+           false
+}
+
+/**
+ * RSVP notification
+ * All config and strings are stored in Supabase rsvp_config
+ * FROM_EMAIL and FROM_NAME are in EMAIL_BRAND_CONFIG.brands.rsvp
+ */
+// No constants here - all RSVP config is in Supabase

@@ -5,12 +5,26 @@
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { escapeHtml } from '../_shared/email-utils.ts'
-import { COMMENT_NOTIFICATION, TEST_EMAIL } from '../_shared/constants.ts'
+import { COMMENT_NOTIFICATION, TEST_EMAIL, EMAIL_LABELS, isTestRequest } from '../_shared/constants.ts'
+import { EMAIL_BRAND_CONFIG } from '../_shared/email-brand-config.ts'
 import { handleHealthCheck } from '../_shared/health-utils.ts'
+import {
+  buildEmailHtml,
+  getFromEmail,
+  getFromName,
+  getSubjectPrefix,
+  escapeHtml
+} from '../_shared/email-template.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const NOTIFICATION_EMAIL = Deno.env.get('NOTIFICATION_EMAIL')
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
+
+// Derive Supabase project ID from URL for dashboard link
+const SUPABASE_PROJECT_ID = SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] || ''
+const SUPABASE_DASHBOARD_LINK = SUPABASE_PROJECT_ID
+  ? `https://supabase.com/dashboard/project/${SUPABASE_PROJECT_ID}/editor`
+  : ''
 
 interface CommentRecord {
   id: string
@@ -98,96 +112,109 @@ serve(async (req) => {
       })
     }
 
-    // Format the email (mobile-friendly HTML)
+    // Get brand colors for inline styles
+    const { colors } = EMAIL_BRAND_CONFIG.brands.seahawks
+
+    // Format the email using shared template
     const source = comment.is_frank ? COMMENT_NOTIFICATION.SOURCE_MAKI : COMMENT_NOTIFICATION.SOURCE_MAQQI
-    const ephemeralBadge = comment.self_destruct ? `<span style="background:#ff6b6b;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">${COMMENT_NOTIFICATION.SELF_DESTRUCT_BADGE}</span>` : ''
-    const replyInfo = comment.email ? comment.email : 'No email'
+    const ephemeralBadge = comment.self_destruct
+      ? `<span style="background:${colors.accent};color:${colors.banner_bg};padding:2px 8px;border-radius:4px;font-size:12px;margin-left:8px;">${COMMENT_NOTIFICATION.SELF_DESTRUCT_BADGE}</span>`
+      : ''
+    const replyInfo = comment.email ? comment.email : EMAIL_LABELS.NO_EMAIL
 
     // Location string
-    const location = [comment.city, comment.region, comment.country].filter(Boolean).join(', ') || 'Unknown'
+    const location = [comment.city, comment.region, comment.country].filter(Boolean).join(', ') || EMAIL_LABELS.UNKNOWN
 
     // Build the message section differently for edits (escape all user input)
     let messageHtml: string
     if (isUpdate && oldComment) {
       messageHtml = `
-        <div style="background:#fff3cd;padding:12px;border-radius:8px;margin-bottom:16px;">
-          <strong>Edited Message:</strong>
-          <p style="margin:8px 0 0 0;white-space:pre-wrap;">${escapeHtml(comment.message)}</p>
+        <div style="background:${colors.border};padding:12px;border-radius:8px;margin-bottom:12px;border-left:4px solid ${colors.accent};">
+          <p style="margin:0 0 4px;color:${colors.accent};font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">${EMAIL_LABELS.EDITED_MESSAGE}</p>
+          <p style="margin:0;color:${colors.text_medium};white-space:pre-wrap;font-size:15px;line-height:1.5;">${escapeHtml(comment.message)}</p>
         </div>
-        <div style="background:#f8f9fa;padding:12px;border-radius:8px;opacity:0.8;">
-          <strong>Original:</strong>
-          <p style="margin:8px 0 0 0;white-space:pre-wrap;text-decoration:line-through;">${escapeHtml(comment.original_message || oldComment.message)}</p>
+        <div style="background:${colors.card_bg};padding:12px;border-radius:8px;opacity:0.7;">
+          <p style="margin:0 0 4px;color:${colors.text_muted};font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">${EMAIL_LABELS.ORIGINAL}</p>
+          <p style="margin:0;color:${colors.text_muted};white-space:pre-wrap;text-decoration:line-through;font-size:14px;">${escapeHtml(comment.original_message || oldComment.message)}</p>
         </div>`
     } else {
       messageHtml = `
-        <div style="background:#f8f9fa;padding:12px;border-radius:8px;">
-          <p style="margin:0;white-space:pre-wrap;font-size:16px;">${escapeHtml(comment.message)}</p>
+        <div style="background:${colors.border};padding:16px;border-radius:8px;border-left:4px solid ${colors.accent};">
+          <p style="margin:0;color:${colors.text_medium};white-space:pre-wrap;font-size:16px;line-height:1.6;">${escapeHtml(comment.message)}</p>
         </div>`
     }
 
-    const emailHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
-    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .header { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-    .row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #eee; }
-    .row:last-child { border-bottom: none; }
-    .label { color: #666; font-size: 13px; }
-    .value { color: #333; font-size: 13px; text-align: right; }
-    a { color: #4CAF50; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <strong style="font-size:18px;">${escapeHtml(comment.name)}</strong>
-      ${ephemeralBadge}
-    </div>
-    ${messageHtml}
-  </div>
+    // Row helper for info cards
+    const row = (label: string, value: string) =>
+      `<tr><td style="color:${colors.text_muted};font-size:13px;padding:4px 0;">${label}</td><td style="color:${colors.text_medium};font-size:13px;padding:4px 0;text-align:right;">${escapeHtml(value)}</td></tr>`
 
-  <div class="card">
-    <div class="header">Sender</div>
-    <div class="row"><span class="label">Email</span><span class="value">${escapeHtml(replyInfo)}</span></div>
-    <div class="row"><span class="label">Source</span><span class="value">${source}</span></div>
-  </div>
+    // Build body content for the shared template
+    const bodyHtml = `
+      <!-- Commenter Name & Badge -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span style="font-size:20px;font-weight:600;color:${colors.text_dark};">${escapeHtml(comment.name)}</span>
+        ${ephemeralBadge}
+      </div>
 
-  <div class="card">
-    <div class="header">Device & Location</div>
-    <div class="row"><span class="label">IP</span><span class="value">${comment.ip_address || '?'}</span></div>
-    <div class="row"><span class="label">Location</span><span class="value">${escapeHtml(location)}</span></div>
-    <div class="row"><span class="label">Device</span><span class="value">${comment.device_type || '?'}</span></div>
-    <div class="row"><span class="label">Screen</span><span class="value">${comment.screen_resolution || '?'}</span></div>
-    <div class="row"><span class="label">Browser</span><span class="value">${comment.browser || '?'}</span></div>
-    <div class="row"><span class="label">OS</span><span class="value">${comment.os || '?'}</span></div>
-  </div>
+      <!-- Message -->
+      ${messageHtml}
 
-  <div class="card">
-    <div class="header">Time</div>
-    <div class="row"><span class="label">Local</span><span class="value">${comment.local_time || '?'}</span></div>
-    <div class="row"><span class="label">Timezone</span><span class="value">${comment.timezone || '?'}</span></div>
-    ${isUpdate ? `<div class="row"><span class="label">Edited</span><span class="value">${comment.edited_at || '?'}</span></div>` : ''}
-  </div>
+      <!-- Sender Info -->
+      <div style="background:${colors.card_bg};border-radius:8px;padding:16px;margin-top:16px;">
+        <p style="margin:0 0 12px;color:${colors.accent};font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:600;">${EMAIL_LABELS.SENDER}</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          ${row(EMAIL_LABELS.EMAIL, replyInfo)}
+          ${row('Source', source)}
+        </table>
+      </div>
 
-  <div style="text-align:center;padding:16px;">
-    <a href="https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/editor" style="font-size:13px;">View in Supabase</a>
-  </div>
-</body>
-</html>`.trim()
+      <!-- Device & Location -->
+      <div style="background:${colors.card_bg};border-radius:8px;padding:16px;margin-top:12px;">
+        <p style="margin:0 0 12px;color:${colors.accent};font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:600;">${EMAIL_LABELS.DEVICE_LOCATION}</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          ${row(EMAIL_LABELS.IP, comment.ip_address || '?')}
+          ${row(EMAIL_LABELS.LOCATION, location)}
+          ${row(EMAIL_LABELS.DEVICE, comment.device_type || '?')}
+          ${row(EMAIL_LABELS.SCREEN, comment.screen_resolution || '?')}
+          ${row(EMAIL_LABELS.BROWSER, comment.browser || '?')}
+          ${row(EMAIL_LABELS.OS, comment.os || '?')}
+        </table>
+      </div>
 
-    // Subject line differs for edits
-    const subjectPrefix = isUpdate
-      ? COMMENT_NOTIFICATION.EMOJI_EDIT
-      : (comment.is_frank ? COMMENT_NOTIFICATION.EMOJI_MAKI : COMMENT_NOTIFICATION.EMOJI_MAQQI)
-    const subjectAction = isUpdate ? 'edited' : 'new'
+      <!-- Time -->
+      <div style="background:${colors.card_bg};border-radius:8px;padding:16px;margin-top:12px;">
+        <p style="margin:0 0 12px;color:${colors.accent};font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:600;">${EMAIL_LABELS.TIME}</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          ${row(EMAIL_LABELS.LOCAL, comment.local_time || '?')}
+          ${row(EMAIL_LABELS.TIMEZONE, comment.timezone || '?')}
+          ${isUpdate ? row(EMAIL_LABELS.EDITED, comment.edited_at || '?') : ''}
+        </table>
+      </div>
+
+      <!-- Link to Supabase -->
+      ${SUPABASE_DASHBOARD_LINK ? `
+      <p style="margin:20px 0 0;text-align:center;">
+        <a href="${SUPABASE_DASHBOARD_LINK}" style="color:${colors.accent};font-size:13px;">${COMMENT_NOTIFICATION.VIEW_IN_SUPABASE}</a>
+      </p>
+      ` : ''}
+    `
+
+    const emailHtml = buildEmailHtml({
+      brand: 'seahawks',
+      title: isUpdate ? COMMENT_NOTIFICATION.TITLE_EDITED : COMMENT_NOTIFICATION.TITLE_NEW,
+      subtitle: COMMENT_NOTIFICATION.SUBTITLE,
+      bodyHtml,
+      preheaderText: `${isUpdate ? 'Edited' : 'New'} comment from ${comment.name}`
+    })
+
+    // Build subject with standardized prefix
+    const subject = isUpdate
+      ? `${getSubjectPrefix('seahawks')} Comment Edited by ${comment.name}`
+      : `${getSubjectPrefix('seahawks')} New Comment from ${comment.name}`
 
     // Send via Resend
     // Redirect test emails (from integration tests) to Resend's sink address
-    const isTestData = comment.email?.endsWith(TEST_EMAIL.PATTERN) || false
+    const isTestData = isTestRequest(comment.email, comment.user_agent)
     const recipient = isTestData ? TEST_EMAIL.SINK_ADDRESS : (payload.test_email || NOTIFICATION_EMAIL)
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -196,9 +223,9 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: `${COMMENT_NOTIFICATION.FROM_NAME} <${COMMENT_NOTIFICATION.FROM_EMAIL}>`,
+        from: `${getFromName()} <${getFromEmail('seahawks')}>`,
         to: recipient,
-        subject: `${subjectPrefix} ${comment.name} (${subjectAction}): "${comment.message.substring(0, 50)}${comment.message.length > 50 ? '...' : ''}"`,
+        subject,
         html: emailHtml,
       }),
     })
@@ -216,7 +243,8 @@ serve(async (req) => {
     })
   } catch (error) {
     console.error('Notification error:', error)
-    return new Response(JSON.stringify({ error: error.message }), {
+    const message = error instanceof Error ? error.message : String(error)
+    return new Response(JSON.stringify({ error: message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })

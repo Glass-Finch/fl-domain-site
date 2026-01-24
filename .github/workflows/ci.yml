@@ -79,12 +79,33 @@ jobs:
 
           echo "All edge functions healthy!"
 
+  edge-function-tests:
+    name: Edge Function Tests (Deno)
+    runs-on: ubuntu-latest
+    # Only run on push to main (not PRs) since it requires secrets
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [unit-tests]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run Deno tests
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: deno test --no-check --allow-all supabase/functions/tests/
+
   integration-tests:
     name: Integration Tests
     runs-on: ubuntu-latest
     # Only run on push to main (not PRs) since it requires secrets
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [unit-tests, config-verification]
+    needs: [unit-tests, config-verification, edge-function-tests]
 
     steps:
       - name: Checkout code

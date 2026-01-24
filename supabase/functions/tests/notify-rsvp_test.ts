@@ -20,7 +20,8 @@
 
 import { assertEquals, assertExists, assert } from "jsr:@std/assert"
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { RSVP_NOTIFICATION, TEST_EMAIL } from "../_shared/constants.ts"
+import { CONFIG_KEYS, TEST_EMAIL } from "../_shared/constants.ts"
+import { getFromEmail, getSubjectPrefix } from "../_shared/email-template.ts"
 
 // Require env vars - fail fast with clear message
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")
@@ -128,6 +129,28 @@ async function cleanupTestRecords(): Promise<void> {
     if (error) {
         console.error("Warning: Failed to cleanup test records:", error)
     }
+}
+
+/**
+ * Fetch RSVP config from Supabase app_settings
+ */
+async function getRSVPConfig(): Promise<{
+    eventDate: string
+    deadline: string
+    display_location: string
+    notification_recipient: string
+}> {
+    const { data, error } = await supabaseAdmin
+        .from("app_settings")
+        .select("setting_value")
+        .eq("setting_key", CONFIG_KEYS.RSVP)
+        .single()
+
+    if (error || !data) {
+        throw new Error(`Failed to fetch rsvp_config: ${error?.message}`)
+    }
+
+    return data.setting_value
 }
 
 /**
@@ -416,6 +439,7 @@ Deno.test("notify-rsvp", async (t) => {
 
     await t.step("email HTML includes event details", async () => {
         const payload = createRSVPPayload({ response: "yes" })
+        const rsvpConfig = await getRSVPConfig()
 
         const response = await callNotifyRSVP(payload)
         const body = await response.json()
@@ -427,12 +451,12 @@ Deno.test("notify-rsvp", async (t) => {
         const email = await getEmailFromResend(body.emailId)
         assertExists(email, "Should retrieve email from Resend")
         assert(
-            email.html.includes(RSVP_NOTIFICATION.DISPLAY_DATE),
-            `Email should include event date "${RSVP_NOTIFICATION.DISPLAY_DATE}"`
+            email.html.includes(rsvpConfig.display_location),
+            `Email should include location "${rsvpConfig.display_location}"`
         )
         assert(
-            email.html.includes(RSVP_NOTIFICATION.DISPLAY_LOCATION),
-            `Email should include location "${RSVP_NOTIFICATION.DISPLAY_LOCATION}"`
+            email.html.includes(rsvpConfig.deadline),
+            `Email should include deadline "${rsvpConfig.deadline}"`
         )
     })
 
@@ -448,9 +472,10 @@ Deno.test("notify-rsvp", async (t) => {
 
         const email = await getEmailFromResend(body.emailId)
         assertExists(email, "Should retrieve email from Resend")
+        const expectedFromEmail = getFromEmail('rsvp')
         assert(
-            email.from.includes(RSVP_NOTIFICATION.FROM_EMAIL),
-            `Email should be from ${RSVP_NOTIFICATION.FROM_EMAIL}, got: ${email.from}`
+            email.from.includes(expectedFromEmail),
+            `Email should be from ${expectedFromEmail}, got: ${email.from}`
         )
     })
 

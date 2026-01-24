@@ -6,9 +6,10 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { escapeHtml } from '../_shared/email-utils.ts'
 import { CONFIG_KEYS, PORTFOLIO_REPLY, TEST_EMAIL } from '../_shared/constants.ts'
 import { handleHealthCheck } from '../_shared/health-utils.ts'
+import { buildEmailHtml, escapeHtml } from '../_shared/email-template.ts'
+import { EMAIL_BRAND_CONFIG } from '../_shared/email-brand-config.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -97,60 +98,29 @@ serve(async (req) => {
     const senderName = fromName || config?.from_name || PORTFOLIO_REPLY.DEFAULT_FROM_NAME
     const senderEmail = fromEmail || config?.from_email || PORTFOLIO_REPLY.DEFAULT_FROM_EMAIL
 
-    // Build the email HTML
-    const emailHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin:0;padding:0;background-color:#f4f4f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f4;">
-    <tr>
-      <td align="center" style="padding:40px 20px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+    // Build the email HTML using shared template
+    const { colors } = EMAIL_BRAND_CONFIG.brands.franklisk
 
-          <!-- Header -->
-          <tr>
-            <td style="background-color:#1a3a1a;padding:24px 32px;">
-              <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:600;">${PORTFOLIO_REPLY.SUBJECT_PREFIX}</h1>
-              <p style="margin:8px 0 0;color:#D5C994;font-size:14px;">FrankLisk.com</p>
-            </td>
-          </tr>
+    const bodyHtml = `
+      <!-- Reply Message -->
+      <div style="margin-bottom: 24px;">
+        <p style="margin: 0; color: ${colors.text_dark}; font-size: 16px; line-height: 1.6; white-space: pre-wrap;">${escapeHtml(message)}</p>
+      </div>
 
-          <!-- Reply Message -->
-          <tr>
-            <td style="padding:32px;">
-              <p style="margin:0 0 24px;color:#1a3a1a;font-size:16px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(message)}</p>
-            </td>
-          </tr>
+      <!-- Original Message Quote -->
+      <div style="background: ${colors.footer_bg}; padding: 16px; border-radius: 6px; border-left: 4px solid ${colors.border};">
+        <p style="margin: 0 0 8px; color: ${colors.text_muted}; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Your original message:</p>
+        <p style="margin: 0; color: ${colors.text_muted}; font-size: 14px; line-height: 1.5; white-space: pre-wrap;">${escapeHtml(contact.message)}</p>
+      </div>
+    `
 
-          <!-- Original Message -->
-          <tr>
-            <td style="padding:0 32px 32px;">
-              <div style="background-color:#f8f9fa;border-radius:6px;padding:16px;border-left:4px solid #ccc;">
-                <p style="margin:0 0 8px;color:#666;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Your original message:</p>
-                <p style="margin:0;color:#666;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(contact.message)}</p>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="background-color:#f8f9fa;padding:20px 32px;border-top:1px solid #eee;">
-              <p style="margin:0;color:#999;font-size:12px;">
-                This is a reply to your message sent on ${new Date(contact.created_at).toLocaleDateString('en-US', { dateStyle: 'medium' })}.
-              </p>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`.trim()
+    const emailHtml = buildEmailHtml({
+      brand: 'franklisk',
+      title: PORTFOLIO_REPLY.SUBJECT_PREFIX,
+      subtitle: 'FrankLisk.com',
+      bodyHtml,
+      footerText: `Reply to your message from ${new Date(contact.created_at).toLocaleDateString('en-US', { dateStyle: 'medium' })}.`
+    })
 
     // Determine recipient (redirect test emails to sink)
     const isTestData = contact.email?.endsWith(TEST_EMAIL.PATTERN) || false

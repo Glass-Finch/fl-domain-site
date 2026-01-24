@@ -20,6 +20,7 @@
 
 import { assertEquals, assertExists, assert } from "jsr:@std/assert"
 import { PORTFOLIO_NOTIFICATION, CONFIG_KEYS } from "../_shared/constants.ts"
+import { getFromEmail, getFromName, getSubjectPrefix } from "../_shared/email-template.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 
 // Require env vars - fail fast with clear message
@@ -302,16 +303,18 @@ Deno.test({
   // CONSTANTS VERIFICATION
   // -------------------------------------------------------------------------
 
-  await t.step("PORTFOLIO_NOTIFICATION constants are defined", () => {
+  await t.step("Email config constants are defined", () => {
+    // PORTFOLIO_NOTIFICATION still has EMOJI
     assertExists(PORTFOLIO_NOTIFICATION.EMOJI)
-    assertExists(PORTFOLIO_NOTIFICATION.FROM_EMAIL)
-    assertExists(PORTFOLIO_NOTIFICATION.FROM_NAME)
-
-    // Verify expected values
     assertEquals(PORTFOLIO_NOTIFICATION.EMOJI, "📬")
-    assert(
-      PORTFOLIO_NOTIFICATION.FROM_EMAIL.includes("@"),
-      "FROM_EMAIL should be a valid email"
-    )
+
+    // FROM_EMAIL and FROM_NAME now come from EMAIL_BRAND_CONFIG via helpers
+    const fromEmail = getFromEmail('franklisk')
+    const fromName = getFromName()
+    const subjectPrefix = getSubjectPrefix('franklisk')
+
+    assert(fromEmail.includes("@"), "FROM_EMAIL should be a valid email")
+    assertExists(fromName, "FROM_NAME should be defined")
+    assertEquals(subjectPrefix, "[FrankLisk.com]", "Subject prefix should match")
   })
 }})
