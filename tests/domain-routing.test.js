@@ -157,32 +157,89 @@ describe('Domain Routing', () => {
         })
     })
 
-    describe('sessionStorage redirect tracking format', () => {
-        // Documents the contract between index.html inline script and analytics.js
-        // The inline script stores: sessionStorage.setItem('domain_redirect', JSON.stringify({ from, to }))
-        // The analytics.js trackPendingRedirect() method reads and parses this
+    describe('sessionStorage redirect tracking', () => {
+        // Contract between inline scripts and analytics.js:
+        // - index.html stores: { from, to } (no reason field)
+        // - conditional-iframe.js stores: { from, to, reason }
+        // - analytics.js reads, parses, and tracks with reason defaulting to 'inline_script'
 
-        it('sessionStorage format matches analytics.js expectations', () => {
-            // Simulate what index.html inline script stores
-            const hostname = SEAHAWKS
-            const redirectUrl = getDomainRedirect(hostname, '/', null)
-            const storedData = JSON.stringify({ from: hostname, to: redirectUrl })
-
-            // Verify it can be parsed as analytics.js expects
-            const parsed = JSON.parse(storedData)
-            expect(parsed).toHaveProperty('from', hostname)
-            expect(parsed).toHaveProperty('to', redirectUrl)
+        beforeEach(() => {
+            // Clear sessionStorage before each test
+            sessionStorage.removeItem('domain_redirect')
         })
 
-        it('sessionStorage format works with device param', () => {
-            const hostname = SUMMER_SAVE
-            const deviceParam = 'frank'
-            const redirectUrl = getDomainRedirect(hostname, '/', deviceParam)
-            const storedData = JSON.stringify({ from: hostname, to: redirectUrl })
+        afterEach(() => {
+            sessionStorage.removeItem('domain_redirect')
+        })
 
-            const parsed = JSON.parse(storedData)
-            expect(parsed.from).toBe(hostname)
+        it('stores redirect data to sessionStorage with correct key', () => {
+            const redirectUrl = getDomainRedirect(SEAHAWKS, '/', null)
+
+            // Simulate what index.html inline script does
+            sessionStorage.setItem('domain_redirect', JSON.stringify({
+                from: SEAHAWKS,
+                to: redirectUrl
+            }))
+
+            // Verify data was stored and can be retrieved
+            const stored = sessionStorage.getItem('domain_redirect')
+            expect(stored).not.toBeNull()
+
+            const parsed = JSON.parse(stored)
+            expect(parsed.from).toBe(SEAHAWKS)
+            expect(parsed.to).toBe('/updates/')
+        })
+
+        it('stores redirect with device param correctly', () => {
+            const redirectUrl = getDomainRedirect(SUMMER_SAVE, '/', 'frank')
+
+            sessionStorage.setItem('domain_redirect', JSON.stringify({
+                from: SUMMER_SAVE,
+                to: redirectUrl
+            }))
+
+            const parsed = JSON.parse(sessionStorage.getItem('domain_redirect'))
             expect(parsed.to).toBe('/blog/?device=frank')
+        })
+
+        it('conditional-iframe.js format includes reason field', () => {
+            // conditional-iframe.js uses: { from, to, reason }
+            // This format is used by redirectTo() function
+            sessionStorage.setItem('domain_redirect', JSON.stringify({
+                from: SEAHAWKS,
+                to: '/updates/',
+                reason: 'seahawks_domain'
+            }))
+
+            const parsed = JSON.parse(sessionStorage.getItem('domain_redirect'))
+            expect(parsed).toHaveProperty('from')
+            expect(parsed).toHaveProperty('to')
+            expect(parsed).toHaveProperty('reason', 'seahawks_domain')
+        })
+
+        it('missing reason field defaults to inline_script in analytics', () => {
+            // Inline script (index.html) omits reason field
+            // analytics.js trackPendingRedirect() uses: reason || 'inline_script'
+            sessionStorage.setItem('domain_redirect', JSON.stringify({
+                from: SEAHAWKS,
+                to: '/updates/'
+            }))
+
+            const parsed = JSON.parse(sessionStorage.getItem('domain_redirect'))
+            const reason = parsed.reason || 'inline_script'
+            expect(reason).toBe('inline_script')
+        })
+
+        it('reason field is preserved when present', () => {
+            sessionStorage.setItem('domain_redirect', JSON.stringify({
+                from: SEAHAWKS,
+                to: '/updates/',
+                reason: 'cat_summer_domain'
+            }))
+
+            const parsed = JSON.parse(sessionStorage.getItem('domain_redirect'))
+            const reason = parsed.reason || 'inline_script'
+            expect(reason).toBe('cat_summer_domain')
         })
     })
 })

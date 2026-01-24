@@ -175,10 +175,11 @@ class AnalyticsTracker {
         sessionStorage.removeItem('domain_redirect');
 
         try {
-            const { from, to } = JSON.parse(redirectData);
+            const { from, to, reason } = JSON.parse(redirectData);
             await this.trackCustomEvent('domain_redirect', {
                 from_domain: from,
-                redirect_to: to
+                redirect_to: to,
+                reason: reason || 'inline_script'
             });
         } catch {
             // Invalid JSON data, ignore
