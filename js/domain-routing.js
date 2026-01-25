@@ -28,7 +28,7 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
     hostname = hostname.toLowerCase();
 
     // Only redirect homepage
-    if (pathname !== '/') return null;
+    if (pathname !== '/') {return null;}
 
     // Loop through redirect-enabled routes only
     const routes = DOMAIN_ROUTING_CONFIG.routes || {};

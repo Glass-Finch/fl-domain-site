@@ -41,8 +41,8 @@ export function initDeploy() {
     publishCancelBtn = document.getElementById('publish-cancel');
     changesListEl = document.getElementById('publish-changes-list');
 
-    if (!publishBtn) return;
-    if (initialized) return;
+    if (!publishBtn) {return;}
+    if (initialized) {return;}
 
     publishBtn.addEventListener('click', showConfirmModal);
     publishConfirmBtn?.addEventListener('click', handleConfirmedPublish);
@@ -50,7 +50,7 @@ export function initDeploy() {
 
     // Close modal on overlay click
     publishModal?.addEventListener('click', (e) => {
-        if (e.target === publishModal) hideModal();
+        if (e.target === publishModal) {hideModal();}
     });
 
     initialized = true;
@@ -76,7 +76,7 @@ export function clearTrackedChanges() {
  * Show confirmation modal with changes summary
  */
 function showConfirmModal() {
-    if (currentState === STATES.PUBLISHING) return;
+    if (currentState === STATES.PUBLISHING) {return;}
 
     // Populate changes list
     if (changesListEl) {
@@ -116,7 +116,7 @@ async function handleConfirmedPublish() {
  * 3. Clear localStorage draft
  */
 async function executePublish() {
-    if (currentState === STATES.PUBLISHING) return;
+    if (currentState === STATES.PUBLISHING) {return;}
 
     setState(STATES.PUBLISHING);
 
@@ -184,7 +184,7 @@ async function getDeployHookUrl() {
 function setState(state) {
     currentState = state;
 
-    if (!publishBtn) return;
+    if (!publishBtn) {return;}
 
     // Update button text using DEPLOY constants
     const buttonTextMap = {

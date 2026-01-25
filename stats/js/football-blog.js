@@ -47,7 +47,7 @@ const SUPABASE_FUNCTIONS_URL = supabaseConfig.supabaseUrl + '/functions/v1';
 // Use shared utilities
 const escapeHtml = DOMUtils.escapeHtml;
 const formatDate = (dateString) => {
-    if (!dateString) return '-';
+    if (!dateString) {return '-';}
     return DateUtils.formatDateWithTimezone(dateString).replace(/, \d{1,2}:\d{2}\s?(AM|PM)?/, '');
 };
 
@@ -88,12 +88,12 @@ function createStatusBadge(visible) {
  * @returns {string} Truncated text
  */
 function truncateText(text, maxLength) {
-    if (!text) return '';
+    if (!text) {return '';}
     return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
 }
 
 export async function loadFootballBlogData() {
-    if (isLoading) return;
+    if (isLoading) {return;}
     isLoading = true;
 
     const tbody = document.getElementById('footballBlogTableBody');
@@ -124,7 +124,7 @@ export async function loadFootballBlogData() {
                 .single()
         ]);
 
-        if (postsResult.error) throw postsResult.error;
+        if (postsResult.error) {throw postsResult.error;}
 
         allPosts = postsResult.data || [];
         blogConfig = settingsResult.data?.setting_value?.seahawks?.generation || null;
@@ -187,7 +187,7 @@ function getDraftKey(postId) {
  * @param {object} draft - Draft data { title, preview, content, savedAt }
  */
 export function saveDraft(postId, draft) {
-    if (!postId) return;
+    if (!postId) {return;}
     try {
         const draftData = {
             ...draft,
@@ -205,10 +205,10 @@ export function saveDraft(postId, draft) {
  * @returns {object|null} Draft data or null if not found
  */
 export function loadDraft(postId) {
-    if (!postId) return null;
+    if (!postId) {return null;}
     try {
         const stored = localStorage.getItem(getDraftKey(postId));
-        if (!stored) return null;
+        if (!stored) {return null;}
         return JSON.parse(stored);
     } catch (e) {
         console.error('Failed to load draft:', e);
@@ -221,7 +221,7 @@ export function loadDraft(postId) {
  * @param {number} postId - Post ID
  */
 export function clearDraft(postId) {
-    if (!postId) return;
+    if (!postId) {return;}
     try {
         localStorage.removeItem(getDraftKey(postId));
     } catch (e) {
@@ -236,9 +236,9 @@ export function clearDraft(postId) {
  * @returns {boolean} True if draft has changes vs current post
  */
 export function hasDraftChanges(postId, draft) {
-    if (!draft) return false;
+    if (!draft) {return false;}
     const post = allPosts.find(p => p.id === postId);
-    if (!post) return false;
+    if (!post) {return false;}
 
     return draft.title !== post.title ||
            draft.preview !== post.preview ||
@@ -261,7 +261,7 @@ function getCurrentFormValues() {
  * Debounced auto-save handler
  */
 function debouncedSaveDraft() {
-    if (!currentEditPostId) return;
+    if (!currentEditPostId) {return;}
 
     if (draftDebounceTimer) {
         clearTimeout(draftDebounceTimer);
@@ -289,7 +289,7 @@ function debouncedSaveDraft() {
 function showDraftBanner(draft) {
     const banner = document.getElementById('draftRestorationBanner');
     const timeSpan = document.getElementById('draftSavedTime');
-    if (!banner || !timeSpan) return;
+    if (!banner || !timeSpan) {return;}
 
     const savedAt = new Date(draft.savedAt);
     const timeStr = DateUtils.formatDateWithTimezone(savedAt);
@@ -313,10 +313,10 @@ function hideDraftBanner() {
  * Restore draft to form fields
  */
 export function restoreDraft() {
-    if (!currentEditPostId) return;
+    if (!currentEditPostId) {return;}
 
     const draft = loadDraft(currentEditPostId);
-    if (!draft) return;
+    if (!draft) {return;}
 
     // Populate form fields with draft values
     document.getElementById('editPostTitle').value = draft.title || '';
@@ -336,7 +336,7 @@ export function restoreDraft() {
  * Discard draft and keep original post content
  */
 export function discardDraft() {
-    if (!currentEditPostId) return;
+    if (!currentEditPostId) {return;}
 
     clearDraft(currentEditPostId);
     hideDraftBanner();
@@ -348,12 +348,12 @@ export function discardDraft() {
  * @returns {boolean} True if user confirms or no changes, false to cancel
  */
 export function confirmPipelineWithUnsavedChanges() {
-    if (!currentEditPostId) return true;
+    if (!currentEditPostId) {return true;}
 
     const formValues = getCurrentFormValues();
     const post = allPosts.find(p => p.id === currentEditPostId);
 
-    if (!post) return true;
+    if (!post) {return true;}
 
     const hasChanges = formValues.title !== post.title ||
                        formValues.preview !== post.preview ||
@@ -384,7 +384,7 @@ function setupAutoSaveListeners() {
 
 function displayPostsTable(posts) {
     const tbody = document.getElementById('footballBlogTableBody');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     tbody.innerHTML = '';
 
@@ -483,7 +483,7 @@ export async function toggleVisibility(postId, currentVisible) {
             .update({ visible: newVisible })
             .eq('id', postId);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Reload data
         await loadFootballBlogData();
@@ -505,7 +505,7 @@ export async function deletePost(postId) {
             .delete()
             .eq('id', postId);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Reload data
         await loadFootballBlogData();
@@ -562,10 +562,10 @@ export async function generateNewPost() {
 
 // Initialize Quill editor (called once)
 function initQuillEditor() {
-    if (quillEditor) return;
+    if (quillEditor) {return;}
 
     const editorContainer = document.getElementById('editPostContentEditor');
-    if (!editorContainer || !window.Quill) return;
+    if (!editorContainer || !window.Quill) {return;}
 
     quillEditor = new Quill('#editPostContentEditor', {
         theme: 'snow',
@@ -638,7 +638,7 @@ function getEditorContent() {
 // Open edit modal
 export function openEditModal(postId) {
     const post = allPosts.find(p => p.id === postId);
-    if (!post) return;
+    if (!post) {return;}
 
     currentEditPostId = postId;
 
@@ -729,8 +729,8 @@ async function fetchVersionHistory(postId) {
             .eq('post_id', postId)
             .order('version', { ascending: false });
 
-        if (error) throw error;
-        if (!data || data.length === 0) return [];
+        if (error) {throw error;}
+        if (!data || data.length === 0) {return [];}
 
         // Get current post to compare against
         const currentPost = allPosts.find(p => p.id === postId);
@@ -767,7 +767,7 @@ async function fetchVersionHistory(postId) {
 // Populate version dropdown with history
 function populateVersionDropdown(history) {
     const dropdown = document.getElementById('versionHistoryDropdown');
-    if (!dropdown) return;
+    if (!dropdown) {return;}
 
     // Clear existing options except first
     dropdown.innerHTML = '<option value="">Compare versions...</option>';
@@ -806,17 +806,17 @@ export function onVersionSelect(versionStr) {
         // "History" option selected - clear diff
         selectedHistoryVersion = null;
         clearVersionDiff();
-        if (restoreBtn) restoreBtn.classList.add('hidden');
+        if (restoreBtn) {restoreBtn.classList.add('hidden');}
         return;
     }
 
     const version = parseInt(versionStr, 10);
     const historyEntry = versionHistory.find(v => v.version === version);
-    if (!historyEntry) return;
+    if (!historyEntry) {return;}
 
     selectedHistoryVersion = historyEntry;
     showVersionDiff(historyEntry);
-    if (restoreBtn) restoreBtn.classList.remove('hidden');
+    if (restoreBtn) {restoreBtn.classList.remove('hidden');}
 }
 
 // Show diff between selected version and current post
@@ -826,14 +826,14 @@ function showVersionDiff(oldVersion) {
     const label = document.getElementById('diffVersionLabel');
     const clearBtn = document.getElementById('clearDiffBtn');
 
-    if (!container || !content) return;
+    if (!container || !content) {return;}
 
     const currentPost = allPosts.find(p => p.id === currentEditPostId);
-    if (!currentPost) return;
+    if (!currentPost) {return;}
 
     // Set text from config
     label.textContent = `${STRINGS.version.comparing} v${oldVersion.version} ${STRINGS.version.withCurrent}`;
-    if (clearBtn) clearBtn.textContent = STRINGS.version.clearButton;
+    if (clearBtn) {clearBtn.textContent = STRINGS.version.clearButton;}
 
     // Generate diffs for each field
     const fields = [
@@ -889,19 +889,19 @@ export function clearVersionDiff() {
     const dropdown = document.getElementById('versionHistoryDropdown');
     const restoreBtn = document.getElementById('restoreVersionBtn');
 
-    if (container) container.classList.add('hidden');
-    if (dropdown) dropdown.value = '';
-    if (restoreBtn) restoreBtn.classList.add('hidden');
+    if (container) {container.classList.add('hidden');}
+    if (dropdown) {dropdown.value = '';}
+    if (restoreBtn) {restoreBtn.classList.add('hidden');}
 
     selectedHistoryVersion = null;
 }
 
 // Restore post to a previous version
 export async function restoreVersion() {
-    if (!selectedHistoryVersion || !currentEditPostId) return;
+    if (!selectedHistoryVersion || !currentEditPostId) {return;}
 
     const confirmMsg = STRINGS.version.restoreConfirm.replace('{version}', selectedHistoryVersion.version);
-    if (!confirm(confirmMsg)) return;
+    if (!confirm(confirmMsg)) {return;}
 
     try {
         const { error } = await state.supabase
@@ -913,7 +913,7 @@ export async function restoreVersion() {
             })
             .eq('id', currentEditPostId);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Reload data and refresh modal
         await loadFootballBlogData();
@@ -946,7 +946,7 @@ export async function restoreVersion() {
 // Setup modal event listeners (called once on first load)
 function setupModalListeners() {
     const modal = document.getElementById('editPostModal');
-    if (!modal || modal.dataset.listenersAttached) return;
+    if (!modal || modal.dataset.listenersAttached) {return;}
 
     // Close on backdrop click
     modal.addEventListener('click', (e) => {
@@ -964,19 +964,19 @@ function setupModalListeners() {
 
     // Wire up pipeline buttons in edit modal
     document.getElementById('editModalWriterBtn')?.addEventListener('click', () => {
-        if (!confirmPipelineWithUnsavedChanges()) return;
+        if (!confirmPipelineWithUnsavedChanges()) {return;}
         const postId = currentEditPostId;
         closeEditModal();
         openPipelineModal(postId, 'writer');
     });
     document.getElementById('editModalEditorBtn')?.addEventListener('click', () => {
-        if (!confirmPipelineWithUnsavedChanges()) return;
+        if (!confirmPipelineWithUnsavedChanges()) {return;}
         const postId = currentEditPostId;
         closeEditModal();
         openPipelineModal(postId, 'editor');
     });
     document.getElementById('editModalQaBtn')?.addEventListener('click', () => {
-        if (!confirmPipelineWithUnsavedChanges()) return;
+        if (!confirmPipelineWithUnsavedChanges()) {return;}
         const postId = currentEditPostId;
         closeEditModal();
         openPipelineModal(postId, 'qa');
@@ -990,7 +990,7 @@ function setupModalListeners() {
 
 // Save post
 export async function savePost() {
-    if (!currentEditPostId) return;
+    if (!currentEditPostId) {return;}
 
     const postIdToSave = currentEditPostId;
 
@@ -1009,7 +1009,7 @@ export async function savePost() {
             })
             .eq('id', postIdToSave);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Clear draft on successful save
         clearDraft(postIdToSave);
@@ -1040,7 +1040,7 @@ export function toggleSettingsPanel() {
 
 // Load settings into form
 function loadSettingsForm() {
-    if (!blogConfig) return;
+    if (!blogConfig) {return;}
 
     const models = blogConfig.models || {};
 
@@ -1093,7 +1093,7 @@ async function updateBlogConfig(path, value) {
             .eq('setting_key', 'sports_blog_config')
             .single();
 
-        if (fetchError) throw fetchError;
+        if (fetchError) {throw fetchError;}
 
         const config = data.setting_value;
 
@@ -1115,7 +1115,7 @@ async function updateBlogConfig(path, value) {
             .update({ setting_value: config })
             .eq('setting_key', 'sports_blog_config');
 
-        if (updateError) throw updateError;
+        if (updateError) {throw updateError;}
 
         // Visual feedback
         showSaveSuccess();
@@ -1212,7 +1212,7 @@ export function openPipelineModal(postId, step) {
     }
 
     const post = allPosts.find(p => p.id === postId);
-    if (!post) return;
+    if (!post) {return;}
 
     currentPipelinePostId = postId;
     currentPipelineStep = step;
@@ -1272,11 +1272,11 @@ export function closePipelineModal() {
  * Submit pipeline request
  */
 export async function submitPipeline() {
-    if (!currentPipelinePostId || !currentPipelineStep) return;
+    if (!currentPipelinePostId || !currentPipelineStep) {return;}
 
     // Prevent double-click
     const submitBtn = document.getElementById('pipelineSubmitBtn');
-    if (submitBtn.disabled) return;
+    if (submitBtn.disabled) {return;}
     submitBtn.disabled = true;
 
     const postId = currentPipelinePostId;
@@ -1435,7 +1435,7 @@ export async function submitPipeline() {
 function updateStepDisplay(step, status, summary) {
     const stepEl = document.getElementById(`pipelineStep_${step}`);
     const summaryEl = document.getElementById(`pipelineStepSummary_${step}`);
-    if (!stepEl) return;
+    if (!stepEl) {return;}
 
     const iconContainer = stepEl.querySelector('span:first-child');
     const labelEl = stepEl.querySelector('span:nth-child(2)');
@@ -1498,7 +1498,7 @@ export function cancelPipeline() {
  */
 export function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
-    if (!container) return;
+    if (!container) {return;}
 
     const colors = {
         success: 'bg-brand-green/20 border-brand-green/30 text-brand-green',
@@ -1538,7 +1538,7 @@ export function showToast(message, type = 'success') {
 
 function setupPipelineModalListeners() {
     const modal = document.getElementById('pipelineModal');
-    if (!modal || modal.dataset.listenersAttached) return;
+    if (!modal || modal.dataset.listenersAttached) {return;}
 
     // Close on backdrop click
     modal.addEventListener('click', (e) => {
@@ -1549,7 +1549,7 @@ function setupPipelineModalListeners() {
 
     // Close on Escape key, submit on Enter (when not in textarea)
     document.addEventListener('keydown', (e) => {
-        if (modal.classList.contains('hidden')) return;
+        if (modal.classList.contains('hidden')) {return;}
 
         if (e.key === 'Escape') {
             closePipelineModal();

@@ -61,7 +61,7 @@ export function renderPost(post) {
     showVisibilityNotice(post.visible);
 
     const container = document.getElementById('post-container');
-    if (!container) return;
+    if (!container) {return;}
 
     const dateInfo = formatDate(post.published_at || post.created_at);
     const readTime = estimateReadTime(post.content || '');

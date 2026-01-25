@@ -22,7 +22,7 @@ const SESSIONS_TABLE_WIDTHS = ['12%', '12%', '13%', '8%', '8%', '7%', '9%', '10%
  * @returns {string|null} Domain or null if extraction fails
  */
 function extractDomain(url) {
-    if (!url) return null;
+    if (!url) {return null;}
     try {
         return new URL(url).hostname;
     } catch {
@@ -80,7 +80,7 @@ export async function loadUniqueVisitorTable() {
         const visitorStats = {};
         data?.forEach(session => {
             const ip = session.ip_address;
-            if (!ip) return;
+            if (!ip) {return;}
 
             if (!visitorStats[ip]) {
                 visitorStats[ip] = {
@@ -150,7 +150,7 @@ export async function loadUniqueVisitorTable() {
 
 function renderUniqueVisitorsTable(data) {
     const tbody = document.getElementById('uniqueVisitorsTableBody');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     // Apply row limit after sorting
     const displayData = data.slice(0, state.maxVisitorRows === 1000 ? data.length : state.maxVisitorRows);
@@ -270,7 +270,7 @@ export async function loadRecentSessions() {
 
 function renderSessionsTable(data) {
     const tbody = document.getElementById('sessionsTableBody');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     tbody.innerHTML = '';
 
@@ -367,7 +367,7 @@ export async function loadGeographicDistribution() {
                 locationStats[key] = { count: 0, cities: new Set() };
             }
             locationStats[key].count++;
-            if (session.city) locationStats[key].cities.add(session.city);
+            if (session.city) {locationStats[key].cities.add(session.city);}
         });
 
         const sortedLocations = Object.entries(locationStats)
@@ -375,7 +375,7 @@ export async function loadGeographicDistribution() {
             .slice(0, 10);
 
         const container = document.getElementById('geographicList');
-        if (!container) return;
+        if (!container) {return;}
         
         container.innerHTML = '';
 
@@ -417,7 +417,7 @@ export async function loadOperatingSystems() {
             .slice(0, 10);
 
         const container = document.getElementById('osList');
-        if (!container) return;
+        if (!container) {return;}
         
         container.innerHTML = '';
 
@@ -505,7 +505,7 @@ export async function loadVisitorAnalytics() {
 
         Object.entries(elements).forEach(([id, value]) => {
             const element = document.getElementById(id);
-            if (element) element.textContent = value;
+            if (element) {element.textContent = value;}
         });
 
         const progressBar = document.getElementById('returningPercentBar');
@@ -606,13 +606,13 @@ function showDeviceLabelModal(sessionId, fingerprint, currentLabel = null) {
         modal.classList.add('hidden');
         saveBtn.removeEventListener('click', handleSave);
         cancelBtn.removeEventListener('click', handleCancel);
-        if (clearBtn) clearBtn.removeEventListener('click', handleClear);
+        if (clearBtn) {clearBtn.removeEventListener('click', handleClear);}
         document.removeEventListener('keydown', handleEscape);
     };
 
     saveBtn.addEventListener('click', handleSave);
     cancelBtn.addEventListener('click', handleCancel);
-    if (clearBtn) clearBtn.addEventListener('click', handleClear);
+    if (clearBtn) {clearBtn.addEventListener('click', handleClear);}
 
     // Close on escape
     const handleEscape = (e) => {
@@ -755,7 +755,7 @@ export async function loadClickEvents() {
 
 function renderInteractionsTable(data) {
     const tbody = document.getElementById('clicksTableBody');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     tbody.innerHTML = '';
 

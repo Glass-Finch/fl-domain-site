@@ -123,7 +123,7 @@ export class DeviceDetector {
      * @returns {string} Formatted version like "18.3.2" or "N/A"
      */
     getFormattedIOSVersion() {
-        if (!this.iosVersion) return 'N/A';
+        if (!this.iosVersion) {return 'N/A';}
         return this.iosVersion.replace(/_/g, '.');
     }
 

@@ -23,7 +23,7 @@ export function hideAllVisualizations() {
 
     containers.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.classList.add('hidden');
+        if (el) {el.classList.add('hidden');}
     });
 }
 
@@ -35,7 +35,7 @@ export function hideAllVisualizations() {
  */
 export function showOverview(snapshot, timezone = 'CT', formatTimezone = null) {
     const container = document.getElementById('snapshot-overview');
-    if (!container) return;
+    if (!container) {return;}
 
     document.getElementById('overview-total-events').textContent = snapshot.total_events;
 

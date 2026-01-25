@@ -128,7 +128,7 @@ export function updateDashboardState(updates) {
 
 // Specific getters for common operations
 export function getDateFilter() {
-    if (dashboardState.currentTimePeriod === 'all') return null;
+    if (dashboardState.currentTimePeriod === 'all') {return null;}
 
     return {
         start: dashboardState.customStartDate
@@ -218,7 +218,7 @@ export function getFilteredIPs() {
 export function addFilteredIP(ip) {
     if (!dashboardState.filteredIPs.includes(ip)) {
         dashboardState.filteredIPs.push(ip);
-        if (settingsLoaded) debouncedSaveSettings();
+        if (settingsLoaded) {debouncedSaveSettings();}
     }
 }
 
@@ -226,7 +226,7 @@ export function removeFilteredIP(ip) {
     const index = dashboardState.filteredIPs.indexOf(ip);
     if (index > -1) {
         dashboardState.filteredIPs.splice(index, 1);
-        if (settingsLoaded) debouncedSaveSettings();
+        if (settingsLoaded) {debouncedSaveSettings();}
     }
 }
 
@@ -237,7 +237,7 @@ export function setFilteredIPs(ips) {
 
 export function clearFilteredIPs() {
     dashboardState.filteredIPs = [];
-    if (settingsLoaded) debouncedSaveSettings();
+    if (settingsLoaded) {debouncedSaveSettings();}
 }
 
 // ============================================================================
@@ -252,7 +252,7 @@ export function addBlockedEmail(email) {
     const normalized = email.toLowerCase().trim();
     if (normalized && !dashboardState.blockedEmails.includes(normalized)) {
         dashboardState.blockedEmails.push(normalized);
-        if (settingsLoaded) debouncedSaveSettings();
+        if (settingsLoaded) {debouncedSaveSettings();}
     }
 }
 
@@ -260,13 +260,13 @@ export function removeBlockedEmail(email) {
     const index = dashboardState.blockedEmails.indexOf(email);
     if (index > -1) {
         dashboardState.blockedEmails.splice(index, 1);
-        if (settingsLoaded) debouncedSaveSettings();
+        if (settingsLoaded) {debouncedSaveSettings();}
     }
 }
 
 export function clearBlockedEmails() {
     dashboardState.blockedEmails = [];
-    if (settingsLoaded) debouncedSaveSettings();
+    if (settingsLoaded) {debouncedSaveSettings();}
 }
 
 // ============================================================================
@@ -369,7 +369,7 @@ export async function savePersistedSettings() {
  * Waits 1 second after last change before saving
  */
 export function debouncedSaveSettings() {
-    if (saveTimeout) clearTimeout(saveTimeout);
+    if (saveTimeout) {clearTimeout(saveTimeout);}
     saveTimeout = setTimeout(savePersistedSettings, 1000);
 }
 

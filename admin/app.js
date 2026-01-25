@@ -103,7 +103,7 @@ function updateHeaderButtons(tabId) {
  * Set button enabled/disabled state using CSS classes
  */
 function setButtonState(btn, enabled) {
-    if (!btn) return;
+    if (!btn) {return;}
     btn.disabled = !enabled;
     btn.classList.toggle('btn-disabled', !enabled);
 }

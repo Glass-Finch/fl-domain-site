@@ -118,7 +118,7 @@ async function renderRedirectsView() {
  */
 function renderSessionsView() {
     const container = document.getElementById('sessionsViewContainer');
-    if (!container) return;
+    if (!container) {return;}
 
     const sessionGroups = groupEventsBySession(allEvents);
     const allSessions = Object.entries(sessionGroups)
@@ -250,7 +250,7 @@ function renderSessionsView() {
  */
 function renderQuotesView() {
     const container = document.getElementById('quotesViewContainer');
-    if (!container) return;
+    if (!container) {return;}
 
     const interactions = analyzeQuoteInteractions(allEvents);
     const metrics = getQuoteMetrics(interactions);
@@ -324,7 +324,7 @@ function renderQuotesView() {
 function renderIframeView() {
     const statsContainer = document.getElementById('iframeStatsCards');
     const detailsContainer = document.getElementById('iframeViewContainer');
-    if (!statsContainer || !detailsContainer) return;
+    if (!statsContainer || !detailsContainer) {return;}
 
     const sessionAnalysis = analyzeIframeInteractions(allEvents);
     const stats = getIframeStats(sessionAnalysis);

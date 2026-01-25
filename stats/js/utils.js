@@ -32,7 +32,7 @@ export async function initializeSupabase() {
 
 // Date and time utilities
 export function getDateFilter() {
-    if (state.currentTimePeriod === 'all') return null;
+    if (state.currentTimePeriod === 'all') {return null;}
 
     return {
         start: state.customStartDate ? new Date(state.customStartDate).toISOString() : null,
@@ -100,7 +100,7 @@ export function processTimeSeriesData(data, days) {
     
     data?.forEach(item => {
         const date = new Date(item.created_at).toLocaleDateString();
-        if (Object.hasOwn(result, date)) result[date]++;
+        if (Object.hasOwn(result, date)) {result[date]++;}
     });
     
     return result;
@@ -110,7 +110,7 @@ export function processDeviceData(data) {
     const counts = { mobile: 0, desktop: 0, tablet: 0 };
     data?.forEach(session => {
         const device = session.device_type || 'desktop';
-        if (Object.hasOwn(counts, device)) counts[device]++;
+        if (Object.hasOwn(counts, device)) {counts[device]++;}
     });
     return counts;
 }
@@ -200,8 +200,8 @@ export function buildVisitorQuery(select = '*') {
     query = applyDeviceFilter(query);
 
     const dateFilter = getDateFilter();
-    if (dateFilter?.start) query = query.gte('created_at', dateFilter.start);
-    if (dateFilter?.end) query = query.lte('created_at', dateFilter.end);
+    if (dateFilter?.start) {query = query.gte('created_at', dateFilter.start);}
+    if (dateFilter?.end) {query = query.lte('created_at', dateFilter.end);}
 
     return query;
 }
@@ -217,8 +217,8 @@ export async function getFilteredData(table, dateField, daysBack = null, ipField
     }
 
     const dateFilter = getDateFilter();
-    if (dateFilter?.start) query = query.gte(dateField, dateFilter.start);
-    if (dateFilter?.end) query = query.lte(dateField, dateFilter.end);
+    if (dateFilter?.start) {query = query.gte(dateField, dateFilter.start);}
+    if (dateFilter?.end) {query = query.lte(dateField, dateFilter.end);}
 
     // Apply IP filtering if field is specified
     if (ipField) {
@@ -324,7 +324,7 @@ export async function exportToCSV() {
     try {
         // Check for config-driven export first
         let config = CSV_EXPORT_CONFIGS[section];
-        if (typeof config === 'string') config = CSV_EXPORT_CONFIGS[config]; // Handle aliases
+        if (typeof config === 'string') {config = CSV_EXPORT_CONFIGS[config];} // Handle aliases
 
         if (config) {
             // Config-driven export
@@ -399,17 +399,17 @@ export async function exportToCSV() {
                     const bannerEditsByIP = {};
 
                     allPageViews?.forEach(pv => {
-                        if (!pageViewsBySession[pv.session_id]) pageViewsBySession[pv.session_id] = [];
+                        if (!pageViewsBySession[pv.session_id]) {pageViewsBySession[pv.session_id] = [];}
                         pageViewsBySession[pv.session_id].push(pv);
                     });
 
                     allClickEvents?.forEach(ce => {
-                        if (!clickEventsBySession[ce.session_id]) clickEventsBySession[ce.session_id] = [];
+                        if (!clickEventsBySession[ce.session_id]) {clickEventsBySession[ce.session_id] = [];}
                         clickEventsBySession[ce.session_id].push(ce);
                     });
 
                     allBannerEdits?.forEach(be => {
-                        if (!bannerEditsByIP[be.ip_address]) bannerEditsByIP[be.ip_address] = [];
+                        if (!bannerEditsByIP[be.ip_address]) {bannerEditsByIP[be.ip_address] = [];}
                         bannerEditsByIP[be.ip_address].push(be);
                     });
 
@@ -440,7 +440,7 @@ export async function exportToCSV() {
                             const sessionStart = s.session_start ? new Date(s.session_start) : null;
                             const sessionEnd = s.session_end ? new Date(s.session_end) : null;
 
-                            if (!sessionStart) return false;
+                            if (!sessionStart) {return false;}
 
                             // Match if banner was created during session or within 1 hour after
                             const oneHourAfter = sessionEnd ? new Date(sessionEnd.getTime() + 3600000) : new Date(sessionStart.getTime() + 3600000);

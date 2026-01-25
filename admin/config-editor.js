@@ -82,7 +82,7 @@ async function loadConfig() {
             .eq('setting_key', 'portfolio_config')
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         config = data.setting_value;
 
@@ -144,7 +144,7 @@ async function loadNotificationConfig() {
             .eq('setting_key', 'portfolio_contact_config')
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
         notificationConfig = data.setting_value;
         populateNotificationFields();
     } catch (error) {
@@ -196,7 +196,7 @@ function handleNotificationChange(e) {
                 .update({ setting_value: notificationConfig })
                 .eq('setting_key', 'portfolio_contact_config');
 
-            if (error) throw error;
+            if (error) {throw error;}
         } catch (error) {
             console.error('Failed to save notification config:', error);
             // Rollback on failure
@@ -388,7 +388,7 @@ export async function saveConfigToSupabase() {
             .update({ setting_value: config })
             .eq('setting_key', 'portfolio_config');
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Clear draft on successful save
         clearDraft();

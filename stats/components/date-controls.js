@@ -15,8 +15,8 @@ export function setupDateControls() {
     // Date range controls
     const startDateInput = document.getElementById('startDate');
     const endDateInput = document.getElementById('endDate');
-    if (startDateInput) startDateInput.addEventListener('change', updateCustomDateRange);
-    if (endDateInput) endDateInput.addEventListener('change', updateCustomDateRange);
+    if (startDateInput) {startDateInput.addEventListener('change', updateCustomDateRange);}
+    if (endDateInput) {endDateInput.addEventListener('change', updateCustomDateRange);}
 
     // Timezone control
     const timezoneSelect = document.getElementById('timezoneSelect');

@@ -37,7 +37,7 @@ export async function loadQuotesData() {
             .select('*')
             .order('created_at', { ascending: false });
 
-        if (quotesError) throw quotesError;
+        if (quotesError) {throw quotesError;}
 
         // Filter out Cat's escape fund template (contains template variables)
         // This template is managed separately in Banner Edits section
@@ -131,7 +131,7 @@ const autoSaveField = debounce(async (quoteId, field, value) => {
             .update(updateData)
             .eq('id', quoteId);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Show visual feedback (brief green border)
         const element = document.querySelector(`[data-quote-id="${quoteId}"][data-field="${field}"]`);
@@ -152,7 +152,7 @@ const autoSaveField = debounce(async (quoteId, field, value) => {
 
 async function displayQuotesTable(quotes) {
     const tbody = document.getElementById('quotesTableBody');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     tbody.innerHTML = '';
 
@@ -180,12 +180,12 @@ async function displayQuotesTable(quotes) {
                 let bVal = b[sortColumn];
 
                 // Handle null/undefined values
-                if (aVal === null || aVal === undefined) aVal = '';
-                if (bVal === null || bVal === undefined) bVal = '';
+                if (aVal === null || aVal === undefined) {aVal = '';}
+                if (bVal === null || bVal === undefined) {bVal = '';}
 
                 // Convert to lowercase for string comparison
-                if (typeof aVal === 'string') aVal = aVal.toLowerCase();
-                if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+                if (typeof aVal === 'string') {aVal = aVal.toLowerCase();}
+                if (typeof bVal === 'string') {bVal = bVal.toLowerCase();}
 
                 if (sortDirection === 'asc') {
                     return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
@@ -210,7 +210,7 @@ async function displayQuotesTable(quotes) {
 
         // Combine in the desired order
         const result = [...notifications];
-        if (currentDaily) result.push(currentDaily);
+        if (currentDaily) {result.push(currentDaily);}
         result.push(...others);
 
         return result;
@@ -454,7 +454,7 @@ window.refreshCurrentQuote = async function() {
             .eq('active', true)
             .eq('type', 'quote');
 
-        if (error || !quotes || quotes.length === 0) return;
+        if (error || !quotes || quotes.length === 0) {return;}
 
         // Pick a random quote
         const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
@@ -543,7 +543,7 @@ window.setAsDaily = async function(quoteId) {
             .update({ active: true })
             .eq('id', quoteId);
 
-        if (activeError) throw activeError;
+        if (activeError) {throw activeError;}
 
         // Update the quote_settings table
         const { error } = await state.supabase
@@ -600,7 +600,7 @@ window.addNewQuoteRow = async function() {
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Reload the table to show the new quote
         await loadQuotesData();
@@ -636,7 +636,7 @@ window.deleteQuote = async function(quoteId) {
             .delete()
             .eq('id', quoteId);
 
-        if (error) throw error;
+        if (error) {throw error;}
         loadQuotesData();
     } catch (error) {
         console.error('Error deleting quote:', error);
@@ -653,7 +653,7 @@ async function checkAndRotateDailyQuote() {
             .select('current_quote_id, last_updated')
             .single();
 
-        if (settingsError || !settings) return;
+        if (settingsError || !settings) {return;}
 
         // Check if 24 hours have passed
         const lastUpdated = new Date(settings.last_updated);
@@ -797,8 +797,8 @@ export async function loadOverviewQuote() {
             const totalEl = document.getElementById('overviewTotalQuotes');
             const activeEl = document.getElementById('overviewActiveQuotes');
 
-            if (totalEl) totalEl.textContent = totalQuotes;
-            if (activeEl) activeEl.textContent = activeQuotes;
+            if (totalEl) {totalEl.textContent = totalQuotes;}
+            if (activeEl) {activeEl.textContent = activeQuotes;}
         }
     } catch (error) {
         console.error('Error loading overview quote:', error);
@@ -814,7 +814,7 @@ window.refreshOverviewQuote = async function() {
             .eq('active', true)
             .eq('type', 'quote');
 
-        if (error || !quotes || quotes.length === 0) return;
+        if (error || !quotes || quotes.length === 0) {return;}
 
         // Pick a random quote
         const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
@@ -867,7 +867,7 @@ export async function loadRecentBannerEdits() {
         const result = await quotesAPI.getUserBannerHistory(1);
 
         const container = document.getElementById('recentBannerEditsList');
-        if (!container) return;
+        if (!container) {return;}
 
         if (result.success && result.data && result.data.length > 0) {
             const edit = result.data[0];

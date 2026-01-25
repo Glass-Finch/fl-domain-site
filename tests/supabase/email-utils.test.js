@@ -25,7 +25,7 @@ function createMockBuildEmailHtml(options = {}) {
 
     return vi.fn((params) => {
         mockCalls.buildEmailHtml.push(params);
-        if (error) throw new Error(error);
+        if (error) {throw new Error(error);}
         return result;
     });
 }
@@ -36,7 +36,7 @@ function createMockProcessWordPressContent(options = {}) {
 
     return vi.fn((content, postSlug) => {
         mockCalls.processWordPressContent.push({ content, postSlug });
-        if (error) throw new Error(error);
+        if (error) {throw new Error(error);}
         return result;
     });
 }
@@ -45,7 +45,7 @@ function createMockProcessWordPressContent(options = {}) {
 function createMockAddUtmTracking() {
     return vi.fn((url, campaign, content) => {
         mockCalls.addUtmTracking.push({ url, campaign, content });
-        if (!url) return url;
+        if (!url) {return url;}
         const separator = url.includes('?') ? '&' : '?';
         return `${url}${separator}utm_source=newsletter&utm_medium=email&utm_campaign=${campaign}&utm_content=${content}`;
     });

@@ -68,7 +68,7 @@ function initializeCommentTracking() {
  */
 async function loadBlogPostsDropdown() {
     const select = document.getElementById('comment-post-url');
-    if (!select) return;
+    if (!select) {return;}
 
     try {
         const supabase = await supabaseConfig.getClient();
@@ -78,7 +78,7 @@ async function loadBlogPostsDropdown() {
             .order('published_at', { ascending: false })
             .limit(100);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         select.innerHTML = '<option value="">Select a blog post (optional)</option>' +
             (data || []).map(post =>
@@ -133,8 +133,8 @@ async function handleAddSingleComment() {
         // Clear inputs
         dateInput.value = '';
         timeInput.value = '';
-        if (commentTextInput) commentTextInput.value = '';
-        if (postUrlInput) postUrlInput.value = '';
+        if (commentTextInput) {commentTextInput.value = '';}
+        if (postUrlInput) {postUrlInput.value = '';}
 
         // Reload list
         await loadCommentsList();
@@ -162,11 +162,11 @@ async function handleBulkImportComments() {
         const comments = [];
 
         for (const line of lines) {
-            if (!line.trim()) continue;
+            if (!line.trim()) {continue;}
 
             // Expected format: DATE\tTIME\tCOMMENT_TEXT\tPOST_URL
             const parts = line.split('\t');
-            if (parts.length < 2) continue;
+            if (parts.length < 2) {continue;}
 
             const date = parts[0].trim();
             const time = parts[1].trim();
@@ -193,7 +193,7 @@ async function handleBulkImportComments() {
             .from('frank_comments')
             .insert(comments);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         textarea.value = '';
         await loadCommentsList();
@@ -210,7 +210,7 @@ async function handleBulkImportComments() {
  */
 export async function loadCommentsList() {
     const tbody = document.getElementById('comments-list-body');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     try {
         const supabase = await supabaseConfig.getClient();
@@ -220,7 +220,7 @@ export async function loadCommentsList() {
             .order('comment_timestamp', { ascending: false })
             .limit(100);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         if (!data || data.length === 0) {
             tbody.innerHTML = '<tr><td colspan="4" class="analytics-table-td text-center text-dark-muted">No comments yet</td></tr>';
@@ -260,7 +260,7 @@ export async function loadCommentsList() {
  */
 export async function loadBlogPosts() {
     const tbody = document.getElementById('blog-posts-body');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     try {
         const supabase = await supabaseConfig.getClient();
@@ -270,7 +270,7 @@ export async function loadBlogPosts() {
             .order('published_at', { ascending: false })
             .limit(50);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         if (!data || data.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" class="analytics-table-td text-center text-dark-muted">No blog posts yet. Click "Sync WordPress & Recalculate" to import posts.</td></tr>';
@@ -333,7 +333,7 @@ export async function viewPostDetails(postId) {
             .eq('id', postId)
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Create a simple modal with post details
         const modal = `
@@ -378,7 +378,7 @@ export async function loadAuthorMappings() {
             .select('*')
             .order('person_type', { ascending: true });
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         const makiNames = data?.filter(m => m.person_type === 'maki') || [];
         const frankNames = data?.filter(m => m.person_type === 'frank') || [];
@@ -402,7 +402,7 @@ export async function loadAuthorMappings() {
  */
 function renderAuthorNames(containerId, names) {
     const container = document.getElementById(containerId);
-    if (!container) return;
+    if (!container) {return;}
 
     if (names.length === 0) {
         container.innerHTML = '<p class="text-dark-muted text-sm">No names mapped yet</p>';
@@ -465,7 +465,7 @@ async function addAuthorMapping(name, personType) {
  * Delete author mapping (exposed globally for onclick handlers)
  */
 window.deleteAuthorMapping = async function(mappingId) {
-    if (!confirm('Remove this name mapping?')) return;
+    if (!confirm('Remove this name mapping?')) {return;}
 
     try {
         const supabase = await supabaseConfig.getClient();
@@ -474,7 +474,7 @@ window.deleteAuthorMapping = async function(mappingId) {
             .delete()
             .eq('id', mappingId);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         await loadAuthorMappings();
     } catch (err) {
@@ -554,7 +554,7 @@ export async function loadCommentStats() {
             .from('blog_comments')
             .select('is_maki, is_frank');
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         const total = data?.length || 0;
         const maki = data?.filter(c => c.is_maki).length || 0;
@@ -566,9 +566,9 @@ export async function loadCommentStats() {
         const frankDisplay = document.getElementById('frank-comments-display');
         const unmatchedDisplay = document.getElementById('unmatched-authors-display');
 
-        if (makiDisplay) makiDisplay.textContent = `${maki} Maki`;
-        if (frankDisplay) frankDisplay.textContent = `${frank} Frank`;
-        if (unmatchedDisplay) unmatchedDisplay.textContent = `${unmatched} Unmatched`;
+        if (makiDisplay) {makiDisplay.textContent = `${maki} Maki`;}
+        if (frankDisplay) {frankDisplay.textContent = `${frank} Frank`;}
+        if (unmatchedDisplay) {unmatchedDisplay.textContent = `${unmatched} Unmatched`;}
 
         // Also update old IDs if they exist (for backwards compatibility)
         const oldComments = document.getElementById('comments-found');
@@ -576,10 +576,10 @@ export async function loadCommentStats() {
         const oldFrank = document.getElementById('frank-comments-count');
         const oldUnmatched = document.getElementById('unmatched-authors-count');
 
-        if (oldComments) oldComments.textContent = total;
-        if (oldMaki) oldMaki.textContent = maki;
-        if (oldFrank) oldFrank.textContent = frank;
-        if (oldUnmatched) oldUnmatched.textContent = unmatched;
+        if (oldComments) {oldComments.textContent = total;}
+        if (oldMaki) {oldMaki.textContent = maki;}
+        if (oldFrank) {oldFrank.textContent = frank;}
+        if (oldUnmatched) {oldUnmatched.textContent = unmatched;}
     } catch (err) {
         console.error('Error loading comment stats:', err);
     }
@@ -597,7 +597,7 @@ export async function loadUnmatchedAuthors() {
             .eq('is_maki', false)
             .eq('is_frank', false);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Count occurrences
         const authorCounts = {};

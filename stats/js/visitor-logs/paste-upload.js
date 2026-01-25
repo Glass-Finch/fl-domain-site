@@ -21,10 +21,10 @@ export function parsePastedLogs(text) {
     const entries = text.split(/Add a note|(\n\s*\n\s*\n)/);
 
     for (const entry of entries) {
-        if (!entry || !entry.trim()) continue;
+        if (!entry || !entry.trim()) {continue;}
 
         const lines = entry.split('\n').map(l => l.trim()).filter(l => l);
-        if (lines.length === 0) continue;
+        if (lines.length === 0) {continue;}
 
         const event = parseEntry(lines);
         if (event && event.timestamp && event.landed_url) {
@@ -57,7 +57,7 @@ function parseEntry(lines) {
 
     for (const line of lines) {
         // Skip empty lines
-        if (!line) continue;
+        if (!line) {continue;}
 
         // Handle "From: <url>"
         if (line.startsWith('From:')) {
@@ -194,7 +194,7 @@ export async function processPastedUpload(state, callbacks) {
 
     try {
         // Disable calculate analysis button during processing
-        if (disableCalculateButton) disableCalculateButton();
+        if (disableCalculateButton) {disableCalculateButton();}
 
         // Get textarea value
         const textarea = document.getElementById('paste-logs-input');
@@ -259,7 +259,7 @@ export async function processPastedUpload(state, callbacks) {
             .eq('id', state.currentSnapshotId)
             .single();
 
-        if (origSnapshotError) throw origSnapshotError;
+        if (origSnapshotError) {throw origSnapshotError;}
 
         // Fetch ALL events from original snapshot
         const { data: originalEvents, error: fetchOriginalError } = await supabase
@@ -268,7 +268,7 @@ export async function processPastedUpload(state, callbacks) {
             .eq('snapshot_id', state.currentSnapshotId)
             .order('timestamp', { ascending: true });
 
-        if (fetchOriginalError) throw fetchOriginalError;
+        if (fetchOriginalError) {throw fetchOriginalError;}
 
         // Sort new pasted events by timestamp
         events.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -319,7 +319,7 @@ export async function processPastedUpload(state, callbacks) {
             .select()
             .single();
 
-        if (createSnapshotError) throw createSnapshotError;
+        if (createSnapshotError) {throw createSnapshotError;}
 
         // Combine original + new pasted events
         // Prepare ALL events for insertion (original + new)
@@ -396,7 +396,7 @@ export async function processPastedUpload(state, callbacks) {
             .eq('snapshot_id', newSnapshot.id)
             .order('timestamp', { ascending: true });
 
-        if (fetchError) throw fetchError;
+        if (fetchError) {throw fetchError;}
 
         // Calculate metadata for NEW snapshot
         const sortedEvents = allEvents.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -424,7 +424,7 @@ export async function processPastedUpload(state, callbacks) {
             .eq('id', newSnapshot.id)
             .single();
 
-        if (snapshotError) throw snapshotError;
+        if (snapshotError) {throw snapshotError;}
 
         // Show results
         showUploadResults(metadata.total_events, added, totalSkipped, metadata.session_count);

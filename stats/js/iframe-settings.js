@@ -75,7 +75,7 @@ export async function saveIframeSettings() {
     const otherDirectOtherDomainsInput = document.getElementById('otherDirectOtherDomains');
     const status = document.getElementById('iframeSettingsStatus');
 
-    if (!frankInput || !catTextarea || !defaultInput || !status) return;
+    if (!frankInput || !catTextarea || !defaultInput || !status) {return;}
 
     try {
         // Parse Cat's URLs (one per line)
@@ -148,7 +148,7 @@ export async function saveIframeSettings() {
  */
 function showStatus(message, type = 'success') {
     const status = document.getElementById('iframeSettingsStatus');
-    if (!status) return;
+    if (!status) {return;}
 
     status.textContent = message;
     status.className = `text-sm ${type === 'error' ? 'text-red-400' : 'text-green-400'}`;
