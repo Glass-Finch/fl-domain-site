@@ -122,9 +122,9 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 | `config/trip-updates-config.js` | `/rsvp/updates/*.md` markdown files |
 | `config/seo-config.js` | Supabase `domain_routing_config` (portfolio SEO) |
 | `sitemap.xml`, `robots.txt` | Supabase `domain_routing_config` |
-| `updates/feed.xml` | Supabase `seahawks_posts` |
+| `seahawks/feed.xml` | Supabase `seahawks_posts` |
 | `blog/seo-config.js` | Supabase `domain_routing_config` |
-| `updates/index.html` | `updates/index.template.html` + config |
+| `seahawks/index.html` | `seahawks/index.template.html` + config |
 | `notfrank/index.html` | `notfrank/index.template.html` + config |
 | `blog/index.html` | `blog/index.template.html` + config |
 | `supabase/functions/_shared/domain-config.ts` | Supabase `domain_routing_config` |
@@ -272,9 +272,11 @@ deno test --allow-all supabase/functions/tests/
 **Config shorthand pattern:**
 
 ```js
-const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
-const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
-const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
+const SEAHAWKS_PATH = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+const STYLIZED_DOMAIN = DOMAIN_ROUTING_CONFIG.stylized_domains[SEAHAWKS];
 ```
 
 ### 7.2 HTML/CSS

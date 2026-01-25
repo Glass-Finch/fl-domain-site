@@ -29,7 +29,7 @@ Toggle visibility is controlled by device fingerprinting (iOS version matching):
 ## Files
 
 ```
-updates/
+seahawks/
 ├── index.html          # Homepage with posts and comment section
 ├── app.js              # Main application (CRUD, modes, UI)
 ├── utils.js            # Shared helpers (device detection, location)

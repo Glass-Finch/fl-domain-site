@@ -27,7 +27,7 @@ A sophisticated multi-domain web application featuring device-based access contr
 
 ## Architecture
 
-All domain routing is handled by `vercel.json` host-based rewrites. Primary domains, subdomains, mirror domains (e.g., `moret1.online`), and Vercel preview URLs are all configured statically in vercel.json. The routing rules match the request's `Host` header and rewrite to the appropriate folder (e.g., `franklisk.com` → `/portfolio/`, `fucktheseahawks.com` → `/updates/`).
+All domain routing is handled by `vercel.json` host-based rewrites. Primary domains, subdomains, mirror domains (e.g., `moret1.online`), and Vercel preview URLs are all configured statically in vercel.json. The routing rules match the request's `Host` header and rewrite to the appropriate folder (e.g., `franklisk.com` → `/portfolio/`, `fucktheseahawks.com` → `/seahawks/`).
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
@@ -35,7 +35,7 @@ All domain routing is handled by `vercel.json` host-based rewrites. Primary doma
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
-│  │  index.html  │  │   /updates/  │  │       /stats/        │  │
+│  │  index.html  │  │  /seahawks/  │  │       /stats/        │  │
 │  │  Portfolio   │  │  Seahawks    │  │  Analytics Dashboard │  │
 │  └──────┬───────┘  └──────┬───────┘  └──────────┬───────────┘  │
 │         │                 │                      │               │
@@ -84,7 +84,7 @@ The system identifies devices by iOS version and screen resolution rather than I
 ?device=reset    # Clear override
 ```
 
-### Dual-Layer Content System (`/updates/`)
+### Dual-Layer Content System (Seahawks Blog)
 
 The blog operates with two distinct modes:
 
@@ -100,7 +100,7 @@ The blog operates with two distinct modes:
 
 **Private Mode (Maki)**: Accessible only to recognized devices. Provides secure messaging with edit/delete capabilities and time-based message expiration.
 
-See [`updates/README.md`](updates/README.md) for detailed blog documentation.
+See [`seahawks/README.md`](seahawks/README.md) for detailed blog documentation.
 
 ### Analytics Dashboard (`/stats/`)
 
@@ -174,7 +174,7 @@ fl-domain-site/
 │   ├── colors.js               # Color utility constants
 │   └── table-styles.js         # Table styling utilities
 │
-├── updates/                # Seahawks AI Blog (fucktheseahawks.com)
+├── seahawks/              # Seahawks AI Blog (fucktheseahawks.com)
 │   ├── index.html              # ⚠️ AUTO-GENERATED blog listing
 │   ├── index.template.html     # Blog template source
 │   ├── app.js                  # Dual-mode application (Maqqi/Maki)
@@ -239,7 +239,7 @@ fl-domain-site/
 │   ├── admin/                  # Admin dashboard tests
 │   ├── stats/                  # Dashboard tests
 │   ├── supabase/               # Edge function tests
-│   ├── updates/                # Blog tests
+│   ├── seahawks/               # Blog tests
 │   └── rsvp/                   # RSVP page tests
 │
 ├── docs/                   # Documentation
