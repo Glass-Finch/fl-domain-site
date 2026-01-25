@@ -18,9 +18,19 @@ export default [
             }
         },
         rules: {
+            // Existing rules
             'no-unused-vars': 'error',
             'no-console': 'off',
             'prefer-const': 'error',
+
+            // Stricter rules (#273) - enforced as errors
+            'eqeqeq': 'error',                      // === instead of ==
+            'no-var': 'error',                      // let/const only
+            'curly': 'error',                       // braces required
+            'no-throw-literal': 'error',            // throw Error objects
+            'no-return-await': 'error',             // no unnecessary await
+            'no-duplicate-imports': 'error',        // single import per module
+            'no-template-curly-in-string': 'error', // catch ${} in regular strings
         }
     },
     // Test files - add vitest globals

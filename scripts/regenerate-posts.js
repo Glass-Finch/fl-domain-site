@@ -145,9 +145,9 @@ async function fetchRecentMemory(daysBack = 30) {
 
     const jokes = [], metaphors = [], signoffs = []
     for (const item of data) {
-        if (item.type === 'joke' && jokes.length < 20) jokes.push(item.content)
-        if (item.type === 'metaphor' && metaphors.length < 20) metaphors.push(item.content)
-        if (item.type === 'signoff' && signoffs.length < 10) signoffs.push(item.content)
+        if (item.type === 'joke' && jokes.length < 20) {jokes.push(item.content)}
+        if (item.type === 'metaphor' && metaphors.length < 20) {metaphors.push(item.content)}
+        if (item.type === 'signoff' && signoffs.length < 10) {signoffs.push(item.content)}
     }
     return { jokes, metaphors, signoffs }
 }
@@ -182,7 +182,7 @@ ${signOffAvoidance}${feedbackContext}
 
 Be Roger. Turn it up.`
 
-    return await callGemini(systemPrompt, userPrompt)
+    return callGemini(systemPrompt, userPrompt)
 }
 
 async function formatPost(config, draftContent, searchTerms, recentTopics = [], memory = {}, qaFeedback = []) {
@@ -197,9 +197,9 @@ async function formatPost(config, draftContent, searchTerms, recentTopics = [], 
     let memoryContext = ''
     if (memory.jokes?.length > 0 || memory.metaphors?.length > 0 || memory.signoffs?.length > 0) {
         memoryContext = '\n=== DO NOT REUSE THESE (recently used) ===\n'
-        if (memory.jokes?.length > 0) memoryContext += `\nRECENT JOKES:\n${memory.jokes.slice(0, 10).map(j => `- "${j}"`).join('\n')}`
-        if (memory.metaphors?.length > 0) memoryContext += `\nRECENT METAPHORS:\n${memory.metaphors.slice(0, 10).map(m => `- "${m}"`).join('\n')}`
-        if (memory.signoffs?.length > 0) memoryContext += `\nRECENT SIGN-OFFS:\n${memory.signoffs.slice(0, 5).map(s => `- "${s}"`).join('\n')}`
+        if (memory.jokes?.length > 0) {memoryContext += `\nRECENT JOKES:\n${memory.jokes.slice(0, 10).map(j => `- "${j}"`).join('\n')}`}
+        if (memory.metaphors?.length > 0) {memoryContext += `\nRECENT METAPHORS:\n${memory.metaphors.slice(0, 10).map(m => `- "${m}"`).join('\n')}`}
+        if (memory.signoffs?.length > 0) {memoryContext += `\nRECENT SIGN-OFFS:\n${memory.signoffs.slice(0, 5).map(s => `- "${s}"`).join('\n')}`}
     }
 
     const qaSection = qaFeedback.length > 0
@@ -240,7 +240,7 @@ ${draftContent}
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
-        if (!jsonMatch) throw new Error('No JSON found')
+        if (!jsonMatch) {throw new Error('No JSON found')}
         const parsed = JSON.parse(jsonMatch[0])
         parsed.needs_rewrite = parsed.needs_rewrite || false
         parsed.rewrite_feedback = parsed.rewrite_feedback || []
@@ -297,7 +297,7 @@ HAS GIF: ${hasGif ? 'Yes' : 'No'}`
 
     try {
         const jsonMatch = response.match(/\{[\s\S]*\}/)
-        if (!jsonMatch) throw new Error('No JSON found')
+        if (!jsonMatch) {throw new Error('No JSON found')}
         const parsed = JSON.parse(jsonMatch[0])
         parsed.needs_rewrite = parsed.needs_rewrite || false
         parsed.issues = parsed.issues || []
@@ -332,8 +332,8 @@ function validatePostContent(content, title) {
     }
 
     // Forbidden formatting
-    if (/<h[1-6][^>]*>/i.test(content)) errors.push('Contains header tags')
-    if (/<ul>|<ol>|<li>/i.test(content)) errors.push('Contains list tags')
+    if (/<h[1-6][^>]*>/i.test(content)) {errors.push('Contains header tags')}
+    if (/<ul>|<ol>|<li>/i.test(content)) {errors.push('Contains list tags')}
 
     return { valid: errors.length === 0, errors }
 }
@@ -445,9 +445,9 @@ async function regeneratePost(postId) {
     }
 
     // Apply QA minor edits
-    if (review.edited_content) edited.content = review.edited_content
-    if (review.edited_title) edited.title = review.edited_title
-    if (review.edited_preview) edited.preview = review.edited_preview
+    if (review.edited_content) {edited.content = review.edited_content}
+    if (review.edited_title) {edited.title = review.edited_title}
+    if (review.edited_preview) {edited.preview = review.edited_preview}
 
     console.log(`  QA: ${review.passed ? 'PASSED' : 'Issues noted'}`)
 
@@ -511,10 +511,10 @@ async function regeneratePost(postId) {
     if (review.extracted_jokes?.length || review.extracted_metaphors?.length || review.extracted_signoff) {
         const items = []
         for (const joke of (review.extracted_jokes || [])) {
-            if (joke?.trim()) items.push({ type: 'joke', content: joke.trim(), post_id: post.id })
+            if (joke?.trim()) {items.push({ type: 'joke', content: joke.trim(), post_id: post.id })}
         }
         for (const metaphor of (review.extracted_metaphors || [])) {
-            if (metaphor?.trim()) items.push({ type: 'metaphor', content: metaphor.trim(), post_id: post.id })
+            if (metaphor?.trim()) {items.push({ type: 'metaphor', content: metaphor.trim(), post_id: post.id })}
         }
         if (review.extracted_signoff?.trim()) {
             items.push({ type: 'signoff', content: review.extracted_signoff.trim(), post_id: post.id })

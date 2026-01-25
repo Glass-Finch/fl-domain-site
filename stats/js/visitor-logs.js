@@ -64,23 +64,23 @@ const state = {
 // Helper functions for Calculate Analysis button state
 function enableCalculateButton() {
     const btn = document.getElementById('calculate-analysis-btn');
-    if (btn) btn.disabled = false;
+    if (btn) {btn.disabled = false;}
 }
 
 function disableCalculateButton() {
     const btn = document.getElementById('calculate-analysis-btn');
-    if (btn) btn.disabled = true;
+    if (btn) {btn.disabled = true;}
 }
 
 // Helper functions for Export CSV button state
 function enableExportButton() {
     const btn = document.getElementById('export-csv-btn');
-    if (btn) btn.disabled = false;
+    if (btn) {btn.disabled = false;}
 }
 
 function disableExportButton() {
     const btn = document.getElementById('export-csv-btn');
-    if (btn) btn.disabled = true;
+    if (btn) {btn.disabled = true;}
 }
 
 // Initialize the module
@@ -187,22 +187,22 @@ function updateDataSourceDisplay(sourceName, sourceData) {
     switch(sourceName) {
         case 'blog_posts': {
             const postsCount = document.getElementById('blog-posts-count');
-            if (postsCount) postsCount.textContent = statusText;
+            if (postsCount) {postsCount.textContent = statusText;}
             break;
         }
         case 'blog_comments': {
             const commentsSum = document.getElementById('blog-comments-summary');
-            if (commentsSum) commentsSum.textContent = statusText;
+            if (commentsSum) {commentsSum.textContent = statusText;}
             break;
         }
         case 'frank_comments': {
             const frankCount = document.getElementById('frank-comments-count-display');
-            if (frankCount) frankCount.textContent = statusText;
+            if (frankCount) {frankCount.textContent = statusText;}
             break;
         }
         case 'visitor_logs': {
             const logsCount = document.getElementById('visitor-logs-count');
-            if (logsCount) logsCount.textContent = statusText;
+            if (logsCount) {logsCount.textContent = statusText;}
             break;
         }
     }
@@ -227,7 +227,7 @@ function getStatusText(sourceName, data) {
 
 // Check for data staleness
 async function checkDataStaleness(sources) {
-    if (!sources) return;
+    if (!sources) {return;}
 
     const postsUpdate = sources.find(s => s.source_name === 'blog_posts');
     const commentsUpdate = sources.find(s => s.source_name === 'blog_comments');
@@ -334,16 +334,16 @@ function setupEventListeners() {
             const uploadInterface = document.getElementById('csv-upload-interface');
             const inlineResults = document.getElementById('upload-results-inline');
 
-            if (uploadInterface) uploadInterface.classList.remove('hidden');
-            if (inlineResults) inlineResults.classList.add('hidden');
+            if (uploadInterface) {uploadInterface.classList.remove('hidden');}
+            if (inlineResults) {inlineResults.classList.add('hidden');}
 
             // Reset file input
             const fileInput = document.getElementById('log-file-input');
-            if (fileInput) fileInput.value = '';
+            if (fileInput) {fileInput.value = '';}
 
             // Disable upload button
             const uploadBtn = document.getElementById('upload-log-btn');
-            if (uploadBtn) uploadBtn.disabled = true;
+            if (uploadBtn) {uploadBtn.disabled = true;}
         });
     }
 
@@ -418,8 +418,8 @@ function setupEventListeners() {
         clearPasteBtn.addEventListener('click', () => {
             const textarea = document.getElementById('paste-logs-input');
             const statusDiv = document.getElementById('paste-status');
-            if (textarea) textarea.value = '';
-            if (statusDiv) statusDiv.textContent = '';
+            if (textarea) {textarea.value = '';}
+            if (statusDiv) {statusDiv.textContent = '';}
         });
     }
 
@@ -505,7 +505,7 @@ async function handleMatchDevices() {
 
     try {
         // Disable button and show status
-        if (btn) btn.disabled = true;
+        if (btn) {btn.disabled = true;}
         if (statusDiv) {
             statusDiv.classList.remove('hidden');
             statusDiv.innerHTML = '<div class="text-sm text-brand-blue">Matching devices...</div>';
@@ -536,7 +536,7 @@ async function handleMatchDevices() {
 
             // Hide status after 5 seconds
             setTimeout(() => {
-                if (statusDiv) statusDiv.classList.add('hidden');
+                if (statusDiv) {statusDiv.classList.add('hidden');}
             }, 5000);
         }
     } catch (error) {
@@ -546,7 +546,7 @@ async function handleMatchDevices() {
         }
     } finally {
         // Re-enable button
-        if (btn) btn.disabled = false;
+        if (btn) {btn.disabled = false;}
     }
 }
 
@@ -600,8 +600,8 @@ async function handleCalculateAnalysis() {
     }
 
     console.log('Analysis calculated for snapshot:', state.currentSnapshotId);
-    if (startDate?.value) console.log('Start date:', startDate.value);
-    if (endDate?.value) console.log('End date:', endDate.value);
+    if (startDate?.value) {console.log('Start date:', startDate.value);}
+    if (endDate?.value) {console.log('End date:', endDate.value);}
 }
 
 // Confirm field mapping and process upload
@@ -676,7 +676,7 @@ async function recalculateSessionsForSnapshot(snapshotId) {
             .eq('snapshot_id', snapshotId)
             .order('timestamp', { ascending: true });
 
-        if (eventsError) throw eventsError;
+        if (eventsError) {throw eventsError;}
 
         // Fetch all Frank comments from blog_comments
         const { data: blogComments, error: commentsError } = await state.supabase
@@ -685,7 +685,7 @@ async function recalculateSessionsForSnapshot(snapshotId) {
             .eq('is_frank', true)
             .order('comment_date', { ascending: true });
 
-        if (commentsError) throw commentsError;
+        if (commentsError) {throw commentsError;}
 
         // Map blog_comments to expected format for detectSessions
         const comments = (blogComments || []).map(c => ({
@@ -723,8 +723,8 @@ async function recalculateSessionsForSnapshot(snapshotId) {
             const batchProgress = (batchNum / totalBatches) * 10;
             const progressBar = document.getElementById('wp-sync-progress-bar');
             const statusText = document.getElementById('wp-sync-status');
-            if (progressBar) progressBar.style.width = `${90 + batchProgress}%`;
-            if (statusText) statusText.textContent = `Updating sessions... batch ${batchNum}/${totalBatches}`;
+            if (progressBar) {progressBar.style.width = `${90 + batchProgress}%`;}
+            if (statusText) {statusText.textContent = `Updating sessions... batch ${batchNum}/${totalBatches}`;}
 
             // Update each event in the batch
             // Note: Supabase doesn't support bulk UPDATE with different values per row,
@@ -756,7 +756,7 @@ async function recalculateSessionsForSnapshot(snapshotId) {
                     })
                     .eq('comment_id', comment.comment_id);
 
-                if (error) console.error(`Error updating comment ${comment.id}:`, error);
+                if (error) {console.error(`Error updating comment ${comment.id}:`, error);}
             }
             console.log('✅ All comments updated with session assignments');
         }
@@ -787,7 +787,7 @@ async function recalculateSessionsForSnapshot(snapshotId) {
 function showUploadResults(total, added, skipped, sessions) {
     // Hide upload interface
     const uploadInterface = document.getElementById('csv-upload-interface');
-    if (uploadInterface) uploadInterface.classList.add('hidden');
+    if (uploadInterface) {uploadInterface.classList.add('hidden');}
 
     // Show inline results in card #1
     const inlineResults = document.getElementById('upload-results-inline');
@@ -795,8 +795,8 @@ function showUploadResults(total, added, skipped, sessions) {
         const addedEl = document.getElementById('result-events-added-inline');
         const sessionsEl = document.getElementById('result-sessions-inline');
 
-        if (addedEl) addedEl.textContent = added;
-        if (sessionsEl) sessionsEl.textContent = sessions;
+        if (addedEl) {addedEl.textContent = added;}
+        if (sessionsEl) {sessionsEl.textContent = sessions;}
 
         inlineResults.classList.remove('hidden');
     }
@@ -809,10 +809,10 @@ function showUploadResults(total, added, skipped, sessions) {
         const oldSkippedEl = document.getElementById('result-events-skipped');
         const oldSessionsEl = document.getElementById('result-sessions');
 
-        if (oldTotalEl) oldTotalEl.textContent = total;
-        if (oldAddedEl) oldAddedEl.textContent = added;
-        if (oldSkippedEl) oldSkippedEl.textContent = skipped;
-        if (oldSessionsEl) oldSessionsEl.textContent = sessions;
+        if (oldTotalEl) {oldTotalEl.textContent = total;}
+        if (oldAddedEl) {oldAddedEl.textContent = added;}
+        if (oldSkippedEl) {oldSkippedEl.textContent = skipped;}
+        if (oldSessionsEl) {oldSessionsEl.textContent = sessions;}
 
         resultsDiv.classList.remove('hidden');
     }
@@ -831,7 +831,7 @@ async function loadSnapshots() {
             .select('*')
             .order('uploaded_at', { ascending: false });
 
-        if (error) throw error;
+        if (error) {throw error;}
         console.log(`Loaded ${data?.length || 0} snapshots`);
 
         // Update dropdown
@@ -891,7 +891,7 @@ async function loadSnapshots() {
 
                 // Enable delete button
                 const deleteBtn = document.getElementById('delete-snapshot-btn');
-                if (deleteBtn) deleteBtn.disabled = false;
+                if (deleteBtn) {deleteBtn.disabled = false;}
 
                 // Enable calculate analysis and export buttons
                 enableCalculateButton();
@@ -1051,7 +1051,7 @@ async function loadSnapshotData(snapshotId) {
                 .eq('snapshot_id', snapshotId)
                 .order('timestamp', { ascending: true });
 
-            if (eventsError) throw eventsError;
+            if (eventsError) {throw eventsError;}
 
             events = eventsData;
 
@@ -1087,7 +1087,7 @@ async function loadSnapshotData(snapshotId) {
 
 // Handle delete snapshot
 async function handleDeleteSnapshot() {
-    if (!state.currentSnapshotId) return;
+    if (!state.currentSnapshotId) {return;}
 
     const snapshotName = state.currentSnapshot?.snapshot_name || state.currentSnapshot?.file_name || 'this snapshot';
 
@@ -1101,7 +1101,7 @@ async function handleDeleteSnapshot() {
             .delete()
             .eq('id', state.currentSnapshotId);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Reset state
         state.currentSnapshotId = null;
@@ -1110,7 +1110,7 @@ async function handleDeleteSnapshot() {
 
         // Clear dropdown selection
         const selector = document.getElementById('snapshot-selector');
-        if (selector) selector.value = '';
+        if (selector) {selector.value = '';}
 
         // Disable delete button
         document.getElementById('delete-snapshot-btn').disabled = true;
@@ -1166,7 +1166,7 @@ async function navigateToBlogPost(postId, commentId = null) {
         document.querySelectorAll('section[id$="-section"]').forEach(s => s.classList.add('hidden'));
         // Show data collection section (find parent section)
         const section = document.getElementById('data-collection-section');
-        if (section) section.classList.remove('hidden');
+        if (section) {section.classList.remove('hidden');}
     }
 
     // Ensure blog data view is visible
@@ -1212,7 +1212,7 @@ async function navigateToBlogPost(postId, commentId = null) {
 
 // Wrapper for WordPress sync - delegates to wordpress-sync.js module
 async function autoSyncWordPressData(snapshotId) {
-    return await autoSyncWP(snapshotId, recalculateSessionsForSnapshot, loadBlogPosts);
+    return autoSyncWP(snapshotId, recalculateSessionsForSnapshot, loadBlogPosts);
 }
 
 // Note: Blog view functions (initializeScrapingUI, setBlogTimezone, toggleBlogDataView,

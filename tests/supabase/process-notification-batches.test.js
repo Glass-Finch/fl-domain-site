@@ -339,6 +339,7 @@ describe('process-notification-batches Edge Function', () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    // eslint-disable-next-line no-template-curly-in-string -- intentional literal string for test
                     from: '${NOREPLY_EMAIL}',
                     to: 'admin@example.com',
                     subject: 'Digest',
@@ -346,6 +347,7 @@ describe('process-notification-batches Edge Function', () => {
                 })
             });
 
+            // eslint-disable-next-line no-template-curly-in-string -- intentional literal string for test
             expect(mockCalls.resendCalls[0].body.from).toBe('${NOREPLY_EMAIL}');
         });
 

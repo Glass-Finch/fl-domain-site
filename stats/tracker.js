@@ -74,21 +74,21 @@ class AnalyticsTracker {
         
         // Detect browser - order matters for iOS browsers
         let browser = 'Unknown';
-        if (ua.includes('CriOS')) browser = 'Chrome';        // Chrome on iOS
-        else if (ua.includes('FxiOS')) browser = 'Firefox';  // Firefox on iOS
-        else if (ua.includes('EdgiOS')) browser = 'Edge';    // Edge on iOS
-        else if (ua.includes('Edg')) browser = 'Edge';       // Edge desktop
-        else if (ua.includes('Chrome')) browser = 'Chrome';  // Chrome desktop
-        else if (ua.includes('Firefox')) browser = 'Firefox';
-        else if (ua.includes('Safari')) browser = 'Safari';
+        if (ua.includes('CriOS')) {browser = 'Chrome';}        // Chrome on iOS
+        else if (ua.includes('FxiOS')) {browser = 'Firefox';}  // Firefox on iOS
+        else if (ua.includes('EdgiOS')) {browser = 'Edge';}    // Edge on iOS
+        else if (ua.includes('Edg')) {browser = 'Edge';}       // Edge desktop
+        else if (ua.includes('Chrome')) {browser = 'Chrome';}  // Chrome desktop
+        else if (ua.includes('Firefox')) {browser = 'Firefox';}
+        else if (ua.includes('Safari')) {browser = 'Safari';}
         
         // Detect OS (check mobile OS first before desktop OS)
         let os = 'Unknown';
-        if (ua.includes('iPhone') || ua.includes('iPad') || ua.includes('iPod')) os = 'iOS';
-        else if (ua.includes('Android')) os = 'Android';
-        else if (ua.includes('Windows')) os = 'Windows';
-        else if (ua.includes('Mac')) os = 'macOS';
-        else if (ua.includes('Linux')) os = 'Linux';
+        if (ua.includes('iPhone') || ua.includes('iPad') || ua.includes('iPod')) {os = 'iOS';}
+        else if (ua.includes('Android')) {os = 'Android';}
+        else if (ua.includes('Windows')) {os = 'Windows';}
+        else if (ua.includes('Mac')) {os = 'macOS';}
+        else if (ua.includes('Linux')) {os = 'Linux';}
         
         return {
             user_agent: ua,
@@ -102,7 +102,7 @@ class AnalyticsTracker {
     }
 
     async getLocationInfo() {
-        return await LocationUtils.getIPv4Location();
+        return LocationUtils.getIPv4Location();
     }
 
     async trackSession(deviceInfo, locationInfo) {
@@ -170,7 +170,7 @@ class AnalyticsTracker {
 
     async trackPendingRedirect() {
         const redirectData = sessionStorage.getItem('domain_redirect');
-        if (!redirectData) return;
+        if (!redirectData) {return;}
 
         sessionStorage.removeItem('domain_redirect');
 

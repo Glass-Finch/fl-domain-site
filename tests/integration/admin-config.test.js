@@ -16,7 +16,7 @@ describe('Admin Config Editor Integration', () => {
             .eq('setting_key', 'portfolio_config')
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
         originalConfig = JSON.parse(JSON.stringify(data.setting_value));
     });
 

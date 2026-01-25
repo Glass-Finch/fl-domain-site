@@ -54,7 +54,7 @@ function cycleLogo() {
  * @returns {string} Plain text
  */
 function stripHtml(html) {
-    if (!html) return '';
+    if (!html) {return '';}
     const div = document.createElement('div');
     div.innerHTML = html;
     return div.textContent || div.innerText || '';
@@ -66,7 +66,7 @@ function stripHtml(html) {
  * @returns {string} Decoded text
  */
 function decodeHtmlEntities(text) {
-    if (!text) return '';
+    if (!text) {return '';}
     const textarea = document.createElement('textarea');
     textarea.innerHTML = text;
     return textarea.value;
@@ -143,10 +143,10 @@ function updateCommentSection() {
 
     if (currentMode === 'maki') {
         // Maki mode: Show comments, use "Comments" terminology
-        if (title) title.textContent = BLOG_CONFIG.strings.commentsTitle;
-        if (submitBtn) submitBtn.textContent = BLOG_CONFIG.strings.postComment;
-        if (commentsList) commentsList.classList.add('visible');
-        if (selfDestructToggle) selfDestructToggle.classList.add('visible');
+        if (title) {title.textContent = BLOG_CONFIG.strings.commentsTitle;}
+        if (submitBtn) {submitBtn.textContent = BLOG_CONFIG.strings.postComment;}
+        if (commentsList) {commentsList.classList.add('visible');}
+        if (selfDestructToggle) {selfDestructToggle.classList.add('visible');}
 
         // Set info box immediately (don't wait for loadComments)
         if (infoBox) {
@@ -161,10 +161,10 @@ function updateCommentSection() {
         loadComments();
     } else {
         // Maqqi mode: Contact form only
-        if (title) title.textContent = BLOG_CONFIG.strings.contactTitle;
-        if (submitBtn) submitBtn.textContent = BLOG_CONFIG.strings.sendMessage;
-        if (commentsList) commentsList.classList.remove('visible');
-        if (selfDestructToggle) selfDestructToggle.classList.remove('visible');
+        if (title) {title.textContent = BLOG_CONFIG.strings.contactTitle;}
+        if (submitBtn) {submitBtn.textContent = BLOG_CONFIG.strings.sendMessage;}
+        if (commentsList) {commentsList.classList.remove('visible');}
+        if (selfDestructToggle) {selfDestructToggle.classList.remove('visible');}
 
         // Show Maqqi mode info box
         if (infoBox) {
@@ -180,7 +180,7 @@ function updateCommentSection() {
  */
 function updateInfoBox() {
     const infoBox = document.getElementById('comments-info');
-    if (!infoBox) return;
+    if (!infoBox) {return;}
 
     if (currentMode === 'maki') {
         // Always show Maki mode explanation (even when comments exist)
@@ -291,7 +291,7 @@ function renderPostsList(posts, append = false) {
     if (append) {
         // Remove existing load more button before appending
         const existingBtn = container.querySelector('.load-more-container');
-        if (existingBtn) existingBtn.remove();
+        if (existingBtn) {existingBtn.remove();}
         container.insertAdjacentHTML('beforeend', postsHtml);
     } else {
         container.innerHTML = postsHtml;
@@ -475,7 +475,7 @@ async function loadMorePosts() {
  */
 function togglePost(postId) {
     const post = postsData.find(p => p.id === postId || p.id === parseInt(postId) || String(p.id) === String(postId));
-    if (!post) return;
+    if (!post) {return;}
 
     // If clicking same post, collapse it
     if (expandedPostId === postId) {
@@ -501,7 +501,7 @@ function togglePost(postId) {
  * @returns {boolean} True if featured image exists in content
  */
 function hasDuplicateFeaturedImage(content, featuredImageUrl) {
-    if (!featuredImageUrl || !content) return false;
+    if (!featuredImageUrl || !content) {return false;}
 
     // Create a temporary div to parse the HTML
     const div = document.createElement('div');
@@ -536,7 +536,7 @@ function expandPost(post) {
     const button = container.querySelector('.read-more-btn');
     const thumbnailImg = container.querySelector('.post-card-image');
 
-    if (!expandedDiv) return;
+    if (!expandedDiv) {return;}
 
     // Add expanded class to container
     container.classList.add('is-expanded');
@@ -630,7 +630,7 @@ function collapsePost(postId) {
         button.style.display = '';
     }
 
-    if (!container) return;
+    if (!container) {return;}
 
     // Restore featured image from figure wrapper back to plain img
     const figure = container.querySelector('.expanded-featured-figure');
@@ -701,7 +701,7 @@ function initToggle() {
     const toggle = document.getElementById('author-toggle');
     const checkbox = document.getElementById('mode-toggle');
 
-    if (!toggle || !checkbox) return;
+    if (!toggle || !checkbox) {return;}
 
     // Explicit redundant check: never show for Cat
     if (isCat()) {
@@ -828,10 +828,10 @@ const Lightbox = (() => {
      * Navigate gallery by direction (-1 = prev, 1 = next)
      */
     function navigateGallery(direction) {
-        if (!state.gallery || state.gallery.length <= 1) return;
+        if (!state.gallery || state.gallery.length <= 1) {return;}
 
         const newIndex = state.galleryIndex + direction;
-        if (newIndex < 0 || newIndex >= state.gallery.length) return;
+        if (newIndex < 0 || newIndex >= state.gallery.length) {return;}
 
         state.galleryIndex = newIndex;
         const item = state.gallery[state.galleryIndex];
@@ -865,7 +865,7 @@ const Lightbox = (() => {
      * Open lightbox with single image (no gallery)
      */
     function open(src, captionText = '') {
-        if (!elements && !cacheElements()) return;
+        if (!elements && !cacheElements()) {return;}
 
         state.gallery = null;
         state.galleryIndex = 0;
@@ -879,8 +879,8 @@ const Lightbox = (() => {
      * Open lightbox with gallery of images
      */
     function openGallery(images, startIndex = 0) {
-        if (!elements && !cacheElements()) return;
-        if (!images || images.length === 0) return;
+        if (!elements && !cacheElements()) {return;}
+        if (!images || images.length === 0) {return;}
 
         state.gallery = images;
         state.galleryIndex = Math.min(startIndex, images.length - 1);
@@ -895,7 +895,7 @@ const Lightbox = (() => {
      * Close lightbox and reset state
      */
     function close() {
-        if (!elements) return;
+        if (!elements) {return;}
 
         // Clear hint timeout
         if (hintTimeout) {
@@ -948,7 +948,7 @@ const Lightbox = (() => {
      * Initialize Hammer.js gestures
      */
     function initGestures() {
-        if (typeof Hammer === 'undefined' || !elements?.container) return;
+        if (typeof Hammer === 'undefined' || !elements?.container) {return;}
 
         hammerInstance = new Hammer(elements.container);
         hammerInstance.get('pinch').set({ enable: true });
@@ -1000,8 +1000,8 @@ const Lightbox = (() => {
             if (!state.isZoomed) {
                 // Gallery navigation: horizontal swipe (when gallery active)
                 if (state.gallery && state.gallery.length > 1 && Math.abs(e.deltaX) > 80 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-                    if (e.deltaX < -80) navigateGallery(1);   // swipe left = next
-                    if (e.deltaX > 80) navigateGallery(-1);   // swipe right = prev
+                    if (e.deltaX < -80) {navigateGallery(1);}   // swipe left = next
+                    if (e.deltaX > 80) {navigateGallery(-1);}   // swipe right = prev
                     elements.container.style.transform = '';
                     elements.container.style.opacity = '';
                     return;
@@ -1066,8 +1066,8 @@ const Lightbox = (() => {
      * Initialize lightbox (call once on page load)
      */
     function init() {
-        if (isInitialized) return;
-        if (!cacheElements()) return;
+        if (isInitialized) {return;}
+        if (!cacheElements()) {return;}
 
         isInitialized = true;
 
@@ -1143,7 +1143,7 @@ const Lightbox = (() => {
 
         // Keyboard navigation
         document.addEventListener('keydown', (e) => {
-            if (!elements.modal.classList.contains('active')) return;
+            if (!elements.modal.classList.contains('active')) {return;}
 
             if (e.key === 'Escape') {
                 close();
@@ -1224,10 +1224,10 @@ function renderComments(comments, container) {
  * Load comments from database (Maki mode only)
  */
 async function loadComments() {
-    if (currentMode !== 'maki') return;
+    if (currentMode !== 'maki') {return;}
 
     const container = document.getElementById('comments-list');
-    if (!container) return;
+    if (!container) {return;}
 
     // CHECK PRELOADED DATA FIRST
     if (window.PRELOADED?.comments) {
@@ -1258,7 +1258,7 @@ async function loadComments() {
             'Comments query'
         );
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         renderComments(comments, container);
     } catch (error) {
@@ -1279,7 +1279,7 @@ function showConfirmModal(message, onConfirm) {
     const confirmBtn = document.getElementById('confirm-modal-confirm');
     const cancelBtn = document.getElementById('confirm-modal-cancel');
 
-    if (!modal) return;
+    if (!modal) {return;}
 
     messageEl.textContent = message;
     modal.classList.add('active');
@@ -1303,7 +1303,7 @@ function showConfirmModal(message, onConfirm) {
 
     // Close on overlay click
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) handleCancel();
+        if (e.target === modal) {handleCancel();}
     }, { once: true });
 }
 
@@ -1316,7 +1316,7 @@ function editComment(commentId) {
     const bodyEl = document.getElementById(`comment-body-${commentId}`);
     const actionsEl = commentItem?.querySelector('.comment-actions');
 
-    if (!commentItem || !bodyEl) return;
+    if (!commentItem || !bodyEl) {return;}
 
     // Get current message text
     const currentMessage = bodyEl.textContent;
@@ -1333,7 +1333,7 @@ function editComment(commentId) {
     `;
 
     // Hide action buttons
-    if (actionsEl) actionsEl.style.display = 'none';
+    if (actionsEl) {actionsEl.style.display = 'none';}
 
     // Focus textarea
     const textarea = document.getElementById(`comment-edit-textarea-${commentId}`);
@@ -1357,7 +1357,7 @@ function cancelEdit() {
  */
 async function saveEdit(commentId) {
     const textarea = document.getElementById(`comment-edit-textarea-${commentId}`);
-    if (!textarea) return;
+    if (!textarea) {return;}
 
     const newMessage = textarea.value.trim();
     if (!newMessage) {
@@ -1379,7 +1379,7 @@ async function saveEdit(commentId) {
             .eq('id', commentId)
             .single();
 
-        if (fetchError) throw fetchError;
+        if (fetchError) {throw fetchError;}
 
         // Prepare update data
         const updateData = {
@@ -1398,7 +1398,7 @@ async function saveEdit(commentId) {
             .update(updateData)
             .eq('id', commentId);
 
-        if (updateError) throw updateError;
+        if (updateError) {throw updateError;}
 
         // Reload comments to show updated state
         loadComments();
@@ -1426,7 +1426,7 @@ function deleteComment(commentId) {
                 .update({ is_deleted: true })
                 .eq('id', commentId);
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             // Reload comments
             loadComments();
@@ -1449,7 +1449,7 @@ function getDeviceInfo() {
  * Uses robust IPv4 lookup with fallbacks
  */
 async function getIpInfo() {
-    return await LocationUtils.getIPv4Location();
+    return LocationUtils.getIPv4Location();
 }
 
 /**
@@ -1466,7 +1466,7 @@ async function submitComment(event) {
     const messageInput = document.getElementById('comment-message');
     const selfDestructCheckbox = document.getElementById('self-destruct-checkbox');
 
-    if (!form || !messageInput) return;
+    if (!form || !messageInput) {return;}
 
     // Disable form during submission
     submitBtn.disabled = true;
@@ -1521,7 +1521,7 @@ async function submitComment(event) {
                 page_url: window.location.href
             });
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Success
         statusEl.textContent = isFrankMode
@@ -1544,8 +1544,8 @@ async function submitComment(event) {
         // Restore name/email from localStorage after reset
         const savedName = localStorage.getItem('seahawks_comment_name');
         const savedEmail = localStorage.getItem('seahawks_comment_email');
-        if (savedName && nameInput) nameInput.value = savedName;
-        if (savedEmail && emailInput) emailInput.value = savedEmail;
+        if (savedName && nameInput) {nameInput.value = savedName;}
+        if (savedEmail && emailInput) {emailInput.value = savedEmail;}
 
         // Reload comments if in Maki mode
         if (isFrankMode) {
@@ -1568,7 +1568,7 @@ function initCommentForm() {
     const nameInput = document.getElementById('comment-name');
     const emailInput = document.getElementById('comment-email');
 
-    if (!form) return;
+    if (!form) {return;}
 
     // Load saved values from localStorage (wrapped in try-catch for mobile browsers)
     try {
@@ -1636,7 +1636,7 @@ window.deleteComment = deleteComment;
  */
 function initScrollToTop() {
     const btn = document.getElementById('scroll-to-top');
-    if (!btn) return;
+    if (!btn) {return;}
 
     const scrollThreshold = 300;
 
