@@ -22,11 +22,12 @@ const SEO_CONFIG = {
     },
 
     // Contact Information (from domain_routing_config)
-    email: "admin@franklisk.com",
+    email: "makijurowski@gmail.com",
     domains: [
-            [
-                    "moret1.online"
-            ],
+            "moret1.online",
+            "fatha.site",
+            "levit9.online",
+            "lonel.online",
             "fucktheseahawks.com",
             "notfranklisk.com",
             "summersavefile.com",
@@ -102,7 +103,7 @@ const SEO_CONFIG = {
             },
             "contactPoint": {
                 "@type": "ContactPoint",
-                "email": "admin@franklisk.com",
+                "email": "makijurowski@gmail.com",
                 "contactType": "business inquiries"
             },
             "priceRange": "$$",
@@ -129,7 +130,7 @@ const SEO_CONFIG = {
             },
             "contactPoint": {
                 "@type": "ContactPoint",
-                "email": "admin@franklisk.com",
+                "email": "makijurowski@gmail.com",
                 "contactType": "personal"
             },
             "url": "https://franklisk.com/blog",
@@ -157,7 +158,7 @@ const SEO_CONFIG = {
                     "name": "How can I contact Frank Lisk?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "You can contact the domain registrant at admin@franklisk.com for domain transfer inquiries."
+                        "text": "You can contact the domain registrant at makijurowski@gmail.com for domain transfer inquiries."
                     }
                 },
                 {
