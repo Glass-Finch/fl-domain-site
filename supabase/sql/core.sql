@@ -13,6 +13,9 @@
 --      - Config: app_settings, escape_fund, data_source_updates
 --   3. Indexes
 --   4. Functions
+--      - 4.1 Trigger Functions
+--      - 4.2 Utility Functions
+--      - 4.3 Domain Sync Functions (#467)
 --   5. Triggers
 --   6. Views
 --   7. Default Data
@@ -397,6 +400,97 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- ----------------------------------------------------------------------------
+-- 4.3 Domain Sync Functions
+-- ----------------------------------------------------------------------------
+-- Sync verified domains to Edge Config via notify-domain edge function
+-- Requires: pg_net extension, vault secrets (notify_domain_url, domain_notify_secret)
+-- @see https://github.com/Glass-Finch/fl-domain-site/issues/467
+
+-- Sync domain to Edge Config when vercel_verified changes to true
+-- Used for domains that go through the verification flow
+CREATE OR REPLACE FUNCTION sync_domain_to_edge_config()
+RETURNS TRIGGER AS $$
+DECLARE
+    function_url TEXT;
+    service_key TEXT;
+BEGIN
+    -- Only trigger when vercel_verified changes to true
+    IF NEW.vercel_verified = true AND (OLD.vercel_verified IS NULL OR OLD.vercel_verified = false) THEN
+        -- Get secrets from vault
+        SELECT decrypted_secret INTO function_url
+        FROM vault.decrypted_secrets
+        WHERE name = 'notify_domain_url';
+
+        SELECT decrypted_secret INTO service_key
+        FROM vault.decrypted_secrets
+        WHERE name = 'domain_notify_secret';
+
+        -- Validate secrets exist
+        IF function_url IS NULL OR service_key IS NULL THEN
+            RAISE WARNING 'Domain sync skipped: vault secrets not configured (notify_domain_url or domain_notify_secret)';
+            RETURN NEW;
+        END IF;
+
+        -- Call notify-domain edge function via pg_net (async, non-blocking)
+        PERFORM net.http_post(
+            url := function_url,
+            headers := jsonb_build_object(
+                'Content-Type', 'application/json',
+                'Authorization', 'Bearer ' || service_key
+            ),
+            body := jsonb_build_object('domain', NEW.domain)
+        );
+
+        RAISE LOG 'Domain sync triggered for: %', NEW.domain;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Sync new domain to Edge Config when inserted with vercel_verified=true
+-- Used for legacy/manual domains that are already verified
+CREATE OR REPLACE FUNCTION sync_new_domain_to_edge_config()
+RETURNS TRIGGER AS $$
+DECLARE
+    function_url TEXT;
+    service_key TEXT;
+BEGIN
+    -- Only trigger for newly inserted domains that are already verified
+    IF NEW.vercel_verified = true THEN
+        -- Get secrets from vault
+        SELECT decrypted_secret INTO function_url
+        FROM vault.decrypted_secrets
+        WHERE name = 'notify_domain_url';
+
+        SELECT decrypted_secret INTO service_key
+        FROM vault.decrypted_secrets
+        WHERE name = 'domain_notify_secret';
+
+        -- Validate secrets exist
+        IF function_url IS NULL OR service_key IS NULL THEN
+            RAISE WARNING 'Domain sync skipped: vault secrets not configured';
+            RETURN NEW;
+        END IF;
+
+        -- Call notify-domain edge function
+        PERFORM net.http_post(
+            url := function_url,
+            headers := jsonb_build_object(
+                'Content-Type', 'application/json',
+                'Authorization', 'Bearer ' || service_key
+            ),
+            body := jsonb_build_object('domain', NEW.domain)
+        );
+
+        RAISE LOG 'New domain sync triggered for: %', NEW.domain;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- ============================================================================
 -- 5. TRIGGERS
 -- ============================================================================
@@ -418,6 +512,20 @@ CREATE TRIGGER update_data_source_updates_updated_at
     BEFORE UPDATE ON data_source_updates
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
+
+-- Domain sync triggers - fire when domains are verified or inserted
+-- @see https://github.com/Glass-Finch/fl-domain-site/issues/467
+DROP TRIGGER IF EXISTS on_domain_verified ON domains;
+CREATE TRIGGER on_domain_verified
+    AFTER UPDATE ON domains
+    FOR EACH ROW
+    EXECUTE FUNCTION sync_domain_to_edge_config();
+
+DROP TRIGGER IF EXISTS on_domain_inserted ON domains;
+CREATE TRIGGER on_domain_inserted
+    AFTER INSERT ON domains
+    FOR EACH ROW
+    EXECUTE FUNCTION sync_new_domain_to_edge_config();
 
 -- ============================================================================
 -- 6. VIEWS

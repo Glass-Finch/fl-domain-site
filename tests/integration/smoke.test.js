@@ -16,6 +16,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { env } from './setup.js';
 import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
 import { DEVICE_CONFIG } from '../../config/device-config.js';
+import { buildEmailHtml, getFromHeader } from '../../supabase/functions/_shared/email-template.ts';
 
 // =============================================================================
 // CONFIG CONSTANTS (follow pattern from tests/routing.test.js, tests/build.test.js)
@@ -209,28 +210,29 @@ describe('Feeds & Sitemaps', () => {
 });
 
 // =============================================================================
-// MIRROR DOMAINS (Catch-All Fallback) - #466
+// MIRROR DOMAINS (Edge Config Routing) - #467
 // =============================================================================
 
 describe('Mirror Domains', () => {
-    // Test domains served via the catch-all fallback (domains not in vercel.json rewrites)
     // Mirror domains configured in DOMAIN_ROUTING_CONFIG.domains.mirrors
-
+    // These are routed via Vercel Edge Config lookup in middleware.js
     const MIRRORS = DOMAIN_ROUTING_CONFIG.domains.mirrors || [];
 
-    it('catch-all serves portfolio for mirror domains', async () => {
-        // Require at least one mirror domain (no silent skips per CLAUDE.md)
+    // Fail loudly if no mirrors configured (per CLAUDE.md: no silent skips)
+    it('has mirror domains configured', () => {
         expect(MIRRORS.length).toBeGreaterThan(0);
+    });
 
-        for (const domain of MIRRORS) {
-            // Use testUrl() to track failures for email notification
-            const response = await testUrl(`https://${domain}`);
-            expect(response.status).toBe(200);
+    // Test each mirror domain individually (better granularity in reports)
+    it.each(MIRRORS)('%s returns 200', async (domain) => {
+        const res = await testUrl(`https://${domain}`);
+        expect(res.status).toBe(200);
+    }, TIMEOUT);
 
-            // Should serve portfolio content (has hero section)
-            const html = await response.text();
-            expect(html).toContain('id="hero"');
-        }
+    it.each(MIRRORS)('%s serves portfolio content (has hero section)', async (domain) => {
+        const { response } = await fetchWithRetry(`https://${domain}`);
+        const html = await response.text();
+        expect(html).toContain('id="hero"');
     }, TIMEOUT);
 });
 
@@ -288,6 +290,22 @@ afterAll(async () => {
     const branch = process.env.GITHUB_REF_NAME || 'unknown';
 
     try {
+        // Build email using system brand template
+        const emailHtml = buildEmailHtml({
+            brand: 'system',
+            title: 'Smoke Test Failures',
+            subtitle: `Deployment: ${commitSha} (${branch})`,
+            bodyHtml: `
+                <h3 style="color: #DC2626; margin: 0 0 16px 0;">❌ Failed URLs</h3>
+                <ul style="margin: 0; padding-left: 20px;">${failureList}</ul>
+                ${slowList}
+                <p style="margin-top: 16px; color: #6b7280;">
+                    Run locally: <code style="background: #f3f4f6; padding: 2px 6px; border-radius: 4px;">npm run test:smoke</code>
+                </p>
+            `,
+            preheaderText: `${failures.length} URL(s) broken after deployment`
+        });
+
         const emailRes = await fetch('https://api.resend.com/emails', {
             method: 'POST',
             headers: {
@@ -295,17 +313,10 @@ afterAll(async () => {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                from: `Smoke Tests <${NOREPLY_EMAIL}>`,
+                from: getFromHeader('system'),
                 to: ADMIN_EMAIL,
-                subject: `🚨 SMOKE TEST FAILED: ${failures.length} URL(s) broken`,
-                html: `
-                    <h2>Smoke Test Failures</h2>
-                    <p><strong>Deployment:</strong> ${commitSha} (${branch})</p>
-                    <h3>❌ Failed URLs</h3>
-                    <ul>${failureList}</ul>
-                    ${slowList}
-                    <p>Run locally: <code>npm run test:smoke</code></p>
-                `
+                subject: `🚨 [System] Smoke test failed: ${failures.length} URL(s) broken`,
+                html: emailHtml
             })
         });
 

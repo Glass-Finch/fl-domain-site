@@ -14,7 +14,10 @@
 export const DOMAIN_CONFIG = {
     "domains": {
         "mirrors": [
-            "moret1.online"
+            "moret1.online",
+            "fatha.site",
+            "levit9.online",
+            "lonel.online"
         ],
         "seahawks": "fucktheseahawks.com",
         "not_frank": "notfranklisk.com",
@@ -29,7 +32,7 @@ export const DOMAIN_CONFIG = {
         "admin": "admin.franklisk.com"
     },
     "emails": {
-        "admin": "admin@franklisk.com",
+        "admin": "makijurowski@gmail.com",
         "notify": "notify@summersavefile.com",
         "contact": "frank@franklisk.com",
         "noreply": "noreply@summersavefile.com",
