@@ -3,7 +3,7 @@
  * Tests real Supabase queries for array CRUD operations
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { supabase } from './setup.js';
+import { supabase, cleanupTestData } from './setup.js';
 
 describe('Admin Array Editor Integration', () => {
     let originalConfig;
@@ -16,7 +16,7 @@ describe('Admin Array Editor Integration', () => {
             .eq('setting_key', 'portfolio_config')
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
         originalConfig = JSON.parse(JSON.stringify(data.setting_value));
     });
 
@@ -28,6 +28,8 @@ describe('Admin Array Editor Integration', () => {
                 .update({ setting_value: originalConfig })
                 .eq('setting_key', 'portfolio_config');
         }
+        // Safety net cleanup (for consistency with other test files)
+        await cleanupTestData();
     });
 
     describe('Array Structure', () => {

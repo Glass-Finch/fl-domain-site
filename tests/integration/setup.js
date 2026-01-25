@@ -46,3 +46,53 @@ export function hoursAgo(hours) {
 export function daysAgo(days) {
     return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
+
+/**
+ * Clean up test data across all tables (#317)
+ * Deletes records with *@test.local emails or test markers
+ * Uses service role client to bypass RLS
+ *
+ * Call this in afterAll to ensure cleanup even if tests fail
+ */
+export async function cleanupTestData() {
+    const results = { deleted: {}, errors: [] };
+
+    // Tables that have test data with @test.local emails
+    // Only include tables with verified email columns
+    const tablesWithEmail = [
+        { table: 'portfolio_contacts', emailColumn: 'email' },
+        { table: 'seahawks_comments', emailColumn: 'email' }
+    ];
+
+    for (const { table, emailColumn } of tablesWithEmail) {
+        try {
+            const { data, error } = await supabase
+                .from(table)
+                .delete()
+                .like(emailColumn, '%@test.local')
+                .select('id');
+
+            if (error) {
+                // Only log non-trivial errors (ignore "no rows" which isn't an error)
+                if (!error.message.includes('no rows')) {
+                    results.errors.push(`${table}: ${error.message}`);
+                }
+            } else if (data?.length > 0) {
+                results.deleted[table] = data.length;
+            }
+        } catch {
+            // Table might not exist - ignore
+        }
+    }
+
+    // Log summary only if something happened
+    const totalDeleted = Object.values(results.deleted).reduce((a, b) => a + b, 0);
+    if (totalDeleted > 0) {
+        console.log(`🧹 Cleaned up ${totalDeleted} test record(s):`, results.deleted);
+    }
+    if (results.errors.length > 0) {
+        console.warn('⚠️  Cleanup errors:', results.errors);
+    }
+
+    return results;
+}

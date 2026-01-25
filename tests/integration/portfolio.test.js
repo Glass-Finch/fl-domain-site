@@ -5,7 +5,7 @@
  * Makes REAL API calls - run with: npm run test:integration
  */
 import { describe, it, expect, afterAll } from 'vitest'
-import { supabase } from './setup.js'
+import { supabase, cleanupTestData } from './setup.js'
 
 // Track test data for cleanup
 const testRecordIds = []
@@ -13,7 +13,7 @@ const testRecordIds = []
 describe('Portfolio Contacts Table', () => {
 
     afterAll(async () => {
-        // Clean up test data
+        // Clean up tracked test data by ID
         if (testRecordIds.length > 0) {
             const { error } = await supabase
                 .from('portfolio_contacts')
@@ -26,6 +26,9 @@ describe('Portfolio Contacts Table', () => {
                 console.log(`Cleaned up ${testRecordIds.length} test record(s)`)
             }
         }
+
+        // Safety net: clean up any @test.local records that weren't tracked (#317)
+        await cleanupTestData()
     })
 
     it('table exists and is accessible', async () => {
