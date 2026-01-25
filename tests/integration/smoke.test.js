@@ -280,7 +280,7 @@ afterAll(async () => {
     ).join('\n');
 
     const slowList = slowResponses.length > 0
-        ? `<h3>⚠️ Slow Responses</h3><ul>${slowResponses.map(s =>
+        ? `<h3>Slow Responses</h3><ul>${slowResponses.map(s =>
             `<li><code>${s.url}</code> — ${s.duration}ms</li>`
         ).join('\n')}</ul>`
         : '';
@@ -296,7 +296,7 @@ afterAll(async () => {
             title: 'Smoke Test Failures',
             subtitle: `Deployment: ${commitSha} (${branch})`,
             bodyHtml: `
-                <h3 style="color: #DC2626; margin: 0 0 16px 0;">❌ Failed URLs</h3>
+                <h3 style="color: #DC2626; margin: 0 0 16px 0;">Failed URLs</h3>
                 <ul style="margin: 0; padding-left: 20px;">${failureList}</ul>
                 ${slowList}
                 <p style="margin-top: 16px; color: #6b7280;">
@@ -315,7 +315,7 @@ afterAll(async () => {
             body: JSON.stringify({
                 from: getFromHeader('system'),
                 to: ADMIN_EMAIL,
-                subject: `🚨 [System] Smoke Test Failed: ${failures.length} URL(s) broken`,
+                subject: `[System] Smoke Test Failed: ${failures.length} URL(s) broken`,
                 html: emailHtml
             })
         });

@@ -289,6 +289,7 @@ const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
 - Don't edit generated files directly
 - No placeholders/stubs without permission
 - Don't duplicate code to avoid understanding existing patterns
+- Don't add emojis to user-facing content (emails, HTML, notifications) unless explicitly requested
 
 ---
 
