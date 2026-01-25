@@ -22,14 +22,14 @@
 
   <!-- Seahawks blog: fucktheseahawks.com -->
   <url>
-    <loc>https://fucktheseahawks.com/updates/</loc>
+    <loc>https://fucktheseahawks.com/seahawks/</loc>
     <priority>0.9</priority>
     <changefreq>daily</changefreq>
   </url>
 
   <!-- RSS Feed (archivable blog content) -->
   <url>
-    <loc>https://fucktheseahawks.com/updates/feed.xml</loc>
+    <loc>https://fucktheseahawks.com/seahawks/feed.xml</loc>
     <priority>0.5</priority>
     <changefreq>daily</changefreq>
   </url>

@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateUpdatesIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate, extractSlugFromUrl, buildCommentThread } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateSeahawksIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate, extractSlugFromUrl, buildCommentThread } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../config/portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
@@ -107,11 +107,13 @@ describe('generateDomainRoutingScript', () => {
         const script = generateDomainRoutingScript(DOMAIN_ROUTING_CONFIG);
 
         // These should come from the config routes
+        const seahawksPath = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+        const catBlogPath = DOMAIN_ROUTING_CONFIG.routes.cat_blog.path;
         expect(script).toContain(`hostname.includes('${SEAHAWKS}')`);
-        expect(script).toContain('/updates/');
+        expect(script).toContain(seahawksPath);
         expect(script).toContain(`hostname.includes('${CAT_REDIRECT}')`);
         expect(script).toContain(`hostname.includes('${SUMMER_SAVE}')`);
-        expect(script).toContain('/blog/');
+        expect(script).toContain(catBlogPath);
     });
 
     test('includes sessionStorage tracking', () => {
@@ -134,6 +136,7 @@ describe('generateDomainRoutingScript', () => {
     test('generates correct script for single route', () => {
         const config = {
             routes: {
+                seahawks_blog: { domain: 'test.com', path: '/single/' },
                 test_route: { domain: 'test.com', path: '/single/' }
             }
         };
@@ -146,6 +149,7 @@ describe('generateDomainRoutingScript', () => {
     test('handles domain with hyphens in generated script', () => {
         const config = {
             routes: {
+                seahawks_blog: { domain: 'test.com', path: '/test/' },
                 hyphen_route: { domain: 'my-hyphen-site.com', path: '/path/' }
             }
         };
@@ -156,6 +160,7 @@ describe('generateDomainRoutingScript', () => {
     test('includes pathname check in generated script', () => {
         const config = {
             routes: {
+                seahawks_blog: { domain: 'test.com', path: '/test/' },
                 test_route: { domain: 'test.com', path: '/path/' }
             }
         };
@@ -355,7 +360,7 @@ describe('generateTripUpdatesConfigJS', () => {
             const result = generateTripUpdatesConfigJS();
 
             expect(result).toContain('TRIP_UPDATES_CONFIG = []');
-            expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('No rsvp/updates directory found'));
+            expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('No updates found'));
         });
 
         test('generates empty config when directory exists but has no markdown files', () => {
@@ -697,7 +702,7 @@ Content.`;
             const result = generateTripUpdatesConfigJS();
 
             expect(result).toContain('AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY');
-            expect(result).toContain('Source of truth: Markdown files in /rsvp/updates/');
+            expect(result).toContain('Source of truth: Markdown files in updates directory');
         });
 
         test('exports TRIP_UPDATES_CONFIG constant', () => {
@@ -851,7 +856,7 @@ describe('generateBlogSeoConfigJS', () => {
     });
 });
 
-describe('generateUpdatesIndexHTML', () => {
+describe('generateSeahawksIndexHTML', () => {
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -859,7 +864,7 @@ describe('generateUpdatesIndexHTML', () => {
     test('returns null if template missing', () => {
         vi.spyOn(fs, 'existsSync').mockReturnValue(false);
 
-        const result = generateUpdatesIndexHTML(DOMAIN_ROUTING_CONFIG);
+        const result = generateSeahawksIndexHTML(DOMAIN_ROUTING_CONFIG);
 
         expect(result).toBeNull();
     });
@@ -870,7 +875,7 @@ describe('generateUpdatesIndexHTML', () => {
             '<link rel="canonical" href="{{SEAHAWKS_URL}}">'
         );
 
-        const result = generateUpdatesIndexHTML(DOMAIN_ROUTING_CONFIG);
+        const result = generateSeahawksIndexHTML(DOMAIN_ROUTING_CONFIG);
 
         expect(result).toContain(`https://${SEAHAWKS}`);
         expect(result).not.toContain('{{SEAHAWKS_URL}}');
@@ -1106,7 +1111,8 @@ describe('generateStaticPostPages', () => {
 
         await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
 
-        expect(writtenContent).toContain(`https://${SEAHAWKS}/updates/posts/test-post-slug`);
+        const seahawksPath = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+        expect(writtenContent).toContain(`https://${SEAHAWKS}${seahawksPath}posts/test-post-slug`);
         expect(writtenContent).not.toContain('{{CANONICAL_URL}}');
     });
 
@@ -1309,7 +1315,8 @@ describe('generateStaticPostPages', () => {
 
         await generateStaticPostPages(DOMAIN_ROUTING_CONFIG);
 
-        expect(writtenPaths.every(p => p.includes('updates/posts/'))).toBe(true);
+        const seahawksDir = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.dir;
+        expect(writtenPaths.every(p => p.includes(`${seahawksDir}/posts/`))).toBe(true);
         expect(writtenPaths.some(p => p.endsWith('test-post-slug.html'))).toBe(true);
         expect(writtenPaths.some(p => p.endsWith('featured-image-post.html'))).toBe(true);
     });

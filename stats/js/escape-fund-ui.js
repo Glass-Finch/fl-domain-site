@@ -249,7 +249,8 @@ function getHelperTextForDomain(domain) {
     const catUrls = iframeSettings?.cat || [];
     const defaultUrl = iframeSettings?.default || 'Not set';
     const otherRedirectCatDomain = iframeSettings?.other_direct_cat_domain;
-    const otherRedirectOtherDomains = iframeSettings?.other_direct_other_domains;
+    const otherRedirectOtherDomains = iframeSettings?.unknown_visitor_redirect_url
+        || iframeSettings?.other_direct_other_domains; // Fallback for migration
 
     let frankText, catText, otherText;
 

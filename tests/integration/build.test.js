@@ -10,10 +10,14 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { build } from '../../build.js';
+import { DOMAIN_ROUTING_CONFIG } from '../../config/domain-routing-config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.join(__dirname, '../..');
+
+// Blog directory from config (no hardcoded paths)
+const SEAHAWKS_DIR = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.dir;
 
 describe('build output (integration)', () => {
     let originalIndex;
@@ -79,13 +83,13 @@ describe('build output (integration)', () => {
 });
 
 describe('generateStaticWordPressPosts (integration)', () => {
-    const wordpressPostsDir = path.join(ROOT, 'updates', 'posts', 'wordpress');
+    const wordpressPostsDir = path.join(ROOT, SEAHAWKS_DIR, 'posts', 'wordpress');
 
     test('generates HTML files from real WordPress data', async () => {
         // Run full build which includes WordPress post generation
         await build();
 
-        // Should have created updates/posts/wordpress directory
+        // Should have created the wordpress posts directory
         expect(fs.existsSync(wordpressPostsDir)).toBe(true);
 
         // Get list of generated files
@@ -110,7 +114,7 @@ describe('generateStaticWordPressPosts (integration)', () => {
             expect(content).toContain('<link rel="canonical"');
 
             // Should link to shared CSS (not inline CSS)
-            expect(content).toContain('/updates/styles.css');
+            expect(content).toContain(`/${SEAHAWKS_DIR}/styles.css`);
 
             // Should use correct comment class names from styles.css
             if (content.includes('comment-item') || content.includes('no-comments')) {
@@ -137,7 +141,7 @@ describe('generateStaticWordPressPosts (integration)', () => {
             // If has comment elements (not just HTML comments), should use correct class names
             // Check for actual comment divs, not HTML comments like <!-- Comments Section -->
             if (content.includes('class="comment') || content.includes('class="no-comments')) {
-                // These are the correct class names from /updates/styles.css
+                // These are the correct class names from the shared styles.css
                 expect(content).toMatch(/comment-item|comment-body|comment-time|no-comments/);
             }
         }

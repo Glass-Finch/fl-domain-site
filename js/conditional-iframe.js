@@ -186,8 +186,10 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     if (isSeahawksDomain && isHomepage) {
         // Preserve device param for testing (e.g., ?device=frank)
         const deviceParam = urlParams.get('device');
-        const updatesUrl = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
-        redirectTo(updatesUrl, 'seahawks_domain');
+        // Path from config (no fallback)
+        const seahawksPath = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+        const seahawksUrl = deviceParam ? `${seahawksPath}?device=${deviceParam}` : seahawksPath;
+        redirectTo(seahawksUrl, 'seahawks_domain');
         return;
     }
 
@@ -227,12 +229,13 @@ export async function initConditionalIframe(iframeId = 'embedded-content') {
     }
     // Other visitor redirect logic
     else {
-        // Check homepage OR /blog/ path (catmoodyisabusive.com redirects to /blog/ first)
-        const isRedirectablePath = isHomepage || pathname === '/blog/' || pathname === '/blog';
+        // Check homepage OR cat blog path (from config)
+        const catBlogPath = DOMAIN_ROUTING_CONFIG.routes.cat_blog.path;
+        const isRedirectablePath = isHomepage || pathname === catBlogPath || pathname === catBlogPath.replace(/\/$/, '');
         if (isRedirectablePath) {
             const otherDirectUrl = isCatDomain
                 ? DEVICE_CONFIGS.other_direct_cat_domain
-                : DEVICE_CONFIGS.other_direct_other_domains;
+                : DEVICE_CONFIGS.unknown_visitor_redirect_url;
 
             if (otherDirectUrl) {
                 try {

@@ -41,24 +41,48 @@ export const DOMAIN_CONFIG = {
     },
     "routes": {
         "rsvp": {
+            "dir": "rsvp",
             "path": "/rsvp/",
             "domain": "rsvp.franklisk.com"
         },
+        "admin": {
+            "dir": "admin",
+            "path": "/admin/",
+            "domain": "admin.franklisk.com"
+        },
         "cat_blog": {
+            "dir": "blog",
             "path": "/blog/",
             "domain": "catmoodyisabusive.com"
         },
         "not_frank": {
-            "path": "/notfrank",
-            "domain": "notfranklisk.com"
+            "dir": "notfrank",
+            "path": "/notfrank/",
+            "domain": "notfranklisk.com",
+            "legacy_path": "/not-frank/"
+        },
+        "portfolio": {
+            "dir": "portfolio",
+            "path": "/portfolio/",
+            "domain": "franklisk.com"
         },
         "summer_blog": {
+            "dir": "blog",
             "path": "/blog/",
             "domain": "summersavefile.com"
         },
         "seahawks_blog": {
-            "path": "/updates/",
-            "domain": "fucktheseahawks.com"
+            "dir": "seahawks",
+            "path": "/seahawks/",
+            "domain": "fucktheseahawks.com",
+            "rss_title": "fucktheseahawks.com | Daily NFL Roasts",
+            "legacy_path": "/updates/",
+            "rss_description": "Daily Seahawks hate from a mom of four. Because neon green is a cry for help, not a uniform choice."
+        },
+        "force_meets_object": {
+            "dir": "blog",
+            "path": "/blog/",
+            "domain": "forcemeetsobject.com"
         }
     },
     "urls": {
@@ -68,6 +92,15 @@ export const DOMAIN_CONFIG = {
         "seahawks_blog": "https://fucktheseahawks.com/",
         "admin_dashboard": "https://admin.franklisk.com",
         "newsletter_banner": "https://summersavefile.com/assets/images/summer_save_file_banner.png"
+    },
+    "stylized_domains": {
+        "franklisk.com": "FrankLisk.com",
+        "franklinlisk.com": "FranklinLisk.com",
+        "notfranklisk.com": "NotFrankLisk.com",
+        "summersavefile.com": "SummerSaveFile.com",
+        "fucktheseahawks.com": "FuckTheSeahawks.com",
+        "forcemeetsobject.com": "ForceMeetsObject.com",
+        "catmoodyisabusive.com": "CatMoodyIsAbusive.com"
     }
 } as const;
 

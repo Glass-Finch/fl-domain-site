@@ -8,6 +8,7 @@ import { BLOG_CONFIG } from './config.js';
 import { getSupabase, formatDate, estimateReadTime, escapeHtml } from './utils.js';
 import { isFrank, isCat, loadDeviceConfigs } from '/js/conditional-iframe.js';
 import { LocationUtils, DeviceUtils } from '/shared/utils.js';
+import { DOMAIN_ROUTING_CONFIG } from '/config/domain-routing-config.js';
 
 // State
 let postsData = [];
@@ -27,11 +28,12 @@ const WORDPRESS_PAGES_TO_FILTER = [
     'Latest Comments'
 ];
 
-// Logo cycling for comparison
+// Logo cycling for comparison - path from config (no fallback)
+const SEAHAWKS_PATH = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
 const LOGOS = [
-    '/updates/images/FuckTheSeahawks-1.png',
-    '/updates/images/FuckTheSeahawks-2.png',
-    '/updates/images/FuckTheSeahawks-3.png'
+    `${SEAHAWKS_PATH}images/FuckTheSeahawks-1.png`,
+    `${SEAHAWKS_PATH}images/FuckTheSeahawks-2.png`,
+    `${SEAHAWKS_PATH}images/FuckTheSeahawks-3.png`
 ];
 let currentLogoIndex = 0;
 

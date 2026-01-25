@@ -33,6 +33,6 @@ export const DEVICE_CONFIG = {
     ],
     "default_url": "https://franklisk.shubadub.com",
     "other_direct_cat_domain": "https://franklisk.com",
-    "other_direct_other_domains": "",
+    "unknown_visitor_redirect_url": "",
     "frank_redirect_from_cat_domain": "https://franklisk.com"
 };

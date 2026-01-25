@@ -14,6 +14,9 @@
 
 import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
+// Routes that should trigger inline redirects (others handled by vercel.json)
+const REDIRECT_ROUTES = ['seahawks_blog', 'summer_blog', 'cat_blog', 'not_frank', 'force_meets_object'];
+
 /**
  * Determine redirect URL based on domain
  * @param {string} hostname - e.g., 'fucktheseahawks.com'
@@ -27,14 +30,15 @@ export function getDomainRedirect(hostname, pathname, deviceParam) {
     // Only redirect homepage
     if (pathname !== '/') return null;
 
-    // Loop through configured routes
+    // Loop through redirect-enabled routes only
     const routes = DOMAIN_ROUTING_CONFIG.routes || {};
-    for (const route of Object.values(routes)) {
-        if (hostname.includes(route.domain)) {
+    for (const routeKey of REDIRECT_ROUTES) {
+        const route = routes[routeKey];
+        if (route && hostname.includes(route.domain)) {
             return deviceParam ? `${route.path}?device=${deviceParam}` : route.path;
         }
     }
 
-    // franklisk.com and others → no redirect (show portfolio)
+    // franklisk.com and others → no redirect (show portfolio via vercel.json)
     return null;
 }

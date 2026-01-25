@@ -24,17 +24,18 @@ const SEO_CONFIG = {
     // Contact Information (from domain_routing_config)
     email: "makijurowski@gmail.com",
     domains: [
+            "rsvp.franklisk.com",
+            "admin.franklisk.com",
+            "catmoodyisabusive.com",
+            "notfranklisk.com",
+            "franklisk.com",
+            "summersavefile.com",
+            "fucktheseahawks.com",
+            "forcemeetsobject.com",
             "moret1.online",
             "fatha.site",
             "levit9.online",
-            "lonel.online",
-            "fucktheseahawks.com",
-            "notfranklisk.com",
-            "summersavefile.com",
-            "catmoodyisabusive.com",
-            "franklisk.com",
-            "franklinlisk.com",
-            "forcemeetsobject.com"
+            "lonel.online"
     ],
 
     // Professions/Interests (for keyword targeting)
@@ -74,20 +75,21 @@ const SEO_CONFIG = {
             "Franklin Lisk Cedar Rapids Iowa"
         ],
 
-        // Canonical URL - PORTFOLIO (root, not /blog)
+        // Canonical URL - PORTFOLIO (root path)
         canonicalUrl: "https://franklisk.com",
         alternateUrls: [
+                  "https://rsvp.franklisk.com",
+                  "https://admin.franklisk.com",
+                  "https://catmoodyisabusive.com",
+                  "https://notfranklisk.com",
+                  "https://franklisk.com",
+                  "https://summersavefile.com",
+                  "https://fucktheseahawks.com",
+                  "https://forcemeetsobject.com",
                   "https://moret1.online",
                   "https://fatha.site",
                   "https://levit9.online",
-                  "https://lonel.online",
-                  "https://fucktheseahawks.com",
-                  "https://notfranklisk.com",
-                  "https://summersavefile.com",
-                  "https://catmoodyisabusive.com",
-                  "https://franklisk.com",
-                  "https://franklinlisk.com",
-                  "https://forcemeetsobject.com"
+                  "https://lonel.online"
         ],
 
         // Open Graph specific
@@ -144,17 +146,18 @@ const SEO_CONFIG = {
             },
             "url": "https://franklisk.com",
             "sameAs": [
+                      "https://rsvp.franklisk.com",
+                      "https://admin.franklisk.com",
+                      "https://catmoodyisabusive.com",
+                      "https://notfranklisk.com",
+                      "https://franklisk.com",
+                      "https://summersavefile.com",
+                      "https://fucktheseahawks.com",
+                      "https://forcemeetsobject.com",
                       "https://moret1.online",
                       "https://fatha.site",
                       "https://levit9.online",
-                      "https://lonel.online",
-                      "https://fucktheseahawks.com",
-                      "https://notfranklisk.com",
-                      "https://summersavefile.com",
-                      "https://catmoodyisabusive.com",
-                      "https://franklisk.com",
-                      "https://franklinlisk.com",
-                      "https://forcemeetsobject.com"
+                      "https://lonel.online"
             ]
         },
 

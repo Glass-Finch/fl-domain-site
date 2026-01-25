@@ -24,17 +24,18 @@ const SEO_CONFIG = {
     // Contact Information (from domain_routing_config)
     email: "makijurowski@gmail.com",
     domains: [
+            "rsvp.franklisk.com",
+            "admin.franklisk.com",
+            "catmoodyisabusive.com",
+            "notfranklisk.com",
+            "franklisk.com",
+            "summersavefile.com",
+            "fucktheseahawks.com",
+            "forcemeetsobject.com",
             "moret1.online",
             "fatha.site",
             "levit9.online",
-            "lonel.online",
-            "fucktheseahawks.com",
-            "notfranklisk.com",
-            "summersavefile.com",
-            "catmoodyisabusive.com",
-            "franklisk.com",
-            "franklinlisk.com",
-            "forcemeetsobject.com"
+            "lonel.online"
     ],
 
     // Professions/Interests (for keyword targeting)
@@ -74,11 +75,11 @@ const SEO_CONFIG = {
             "Franklin Lisk Cedar Rapids Iowa"
         ],
 
-        // Canonical URL - BLOG SPECIFIC (from domain_routing_config)
-        canonicalUrl: "https://franklisk.com/blog",
+        // Canonical URL (from domain_routing_config)
+        canonicalUrl: "https://franklisk.com/blog/",
         alternateUrls: [
-                  "https://franklinlisk.com/blog",
-                  "https://franklisk.com/blog"
+                  "https://franklinlisk.com/blog/",
+                  "https://franklisk.com/blog/"
         ],
 
         // Open Graph specific
@@ -133,10 +134,10 @@ const SEO_CONFIG = {
                 "email": "makijurowski@gmail.com",
                 "contactType": "personal"
             },
-            "url": "https://franklisk.com/blog",
+            "url": "https://franklisk.com/blog/",
             "sameAs": [
-                      "https://franklinlisk.com/blog",
-                      "https://franklisk.com/blog"
+                      "https://franklinlisk.com/blog/",
+                      "https://franklisk.com/blog/"
             ]
         },
 

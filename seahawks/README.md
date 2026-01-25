@@ -102,7 +102,7 @@ Skips notification for soft deletes and non-message field updates.
 ```bash
 cd /path/to/fl-domain-site
 python3 -m http.server 8000
-open http://localhost:8000/updates/
+open http://localhost:8000/seahawks/
 ```
 
 ## Deployment

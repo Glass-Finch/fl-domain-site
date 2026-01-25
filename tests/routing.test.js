@@ -43,7 +43,9 @@ vi.mock('../js/supabase-config.js', () => ({
         cat_urls: hoistedConfig.cat_urls,
         default_url: hoistedConfig.default_url,
         other_direct_cat_domain: hoistedConfig.other_direct_cat_domain,
-        other_direct_other_domains: hoistedConfig.other_direct_other_domains,
+        // New name for clarity (unknown visitors on non-cat domains)
+        unknown_visitor_redirect_url: hoistedConfig.unknown_visitor_redirect_url
+            || hoistedConfig.other_direct_other_domains,
         frank_redirect_from_cat_domain: hoistedConfig.frank_redirect_from_cat_domain
     }
 }));
@@ -243,7 +245,7 @@ describe('Domain Detection', () => {
  * |-------------------------|----------------|------------------------------|----------------------|
  * | summer_save_file_domain | No redirect    | Redirect to cat_redirect...  | No redirect          |
  * | cat_redirect_domain     | Redirect to FL | No redirect (shows iframe)   | Redirect to FL       |
- * | seahawks_domain         | /updates/      | /updates/                    | /updates/            |
+ * | seahawks_domain         | (config path)  | (config path)                | (config path)        |
  */
 /**
  * Expired Device Filtering Tests
@@ -284,7 +286,7 @@ describe('Expired Device Filtering', () => {
                 cat_urls: ['https://example.com/cat'],
                 default_url: 'https://example.com/default',
                 other_direct_cat_domain: 'https://franklisk.com',
-                other_direct_other_domains: '',
+                unknown_visitor_redirect_url: '',
                 frank_redirect_from_cat_domain: 'https://franklisk.com'
             }
         }));
@@ -308,7 +310,8 @@ describe('Expired Device Filtering', () => {
                 cat_urls: hoistedConfig.cat_urls,
                 default_url: hoistedConfig.default_url,
                 other_direct_cat_domain: hoistedConfig.other_direct_cat_domain,
-                other_direct_other_domains: hoistedConfig.other_direct_other_domains,
+                unknown_visitor_redirect_url: hoistedConfig.unknown_visitor_redirect_url
+                    || hoistedConfig.other_direct_other_domains,
                 frank_redirect_from_cat_domain: hoistedConfig.frank_redirect_from_cat_domain
             }
         }));
@@ -450,7 +453,7 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
             const conditionalIframe = await import('../js/conditional-iframe.js');
             await conditionalIframe.initConditionalIframe('embedded-content');
 
-            // other_direct_other_domains is empty string, so no redirect
+            // unknown_visitor_redirect_url is empty string, so no redirect
             expect(redirectUrl).toBeNull();
             expect(mockIframe.src).toBe(DEVICE_CONFIG.frank_url);
         });
@@ -518,8 +521,9 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
             window.location.search = '';
         });
 
-        it('Cat on seahawks_domain redirects to /updates/ (NOT blocked)', async () => {
-            // AC: seahawks_domain/?device=cat → shows /updates/
+        it('Cat on seahawks_domain redirects to blog path (NOT blocked)', async () => {
+            // AC: seahawks_domain/?device=cat → shows blog path from config
+            const seahawksPath = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
             deviceDetector.getDeviceInfo.mockReturnValue({
                 iosVersion: '18_7_1',
                 browser: 'safari',
@@ -530,11 +534,12 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
             const conditionalIframe = await import('../js/conditional-iframe.js');
             await conditionalIframe.initConditionalIframe('embedded-content');
 
-            // Seahawks domain homepage redirects to /updates/ regardless of device
-            expect(redirectUrl).toBe('/updates/');
+            // Seahawks domain homepage redirects to config path regardless of device
+            expect(redirectUrl).toBe(seahawksPath);
         });
 
         it('Cat on seahawks_domain with device param preserves param', async () => {
+            const seahawksPath = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
             window.location.search = '?device=cat';
 
             deviceDetector.getDeviceInfo.mockReturnValue({
@@ -547,7 +552,7 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
             const conditionalIframe = await import('../js/conditional-iframe.js');
             await conditionalIframe.initConditionalIframe('embedded-content');
 
-            expect(redirectUrl).toBe('/updates/?device=cat');
+            expect(redirectUrl).toBe(`${seahawksPath}?device=cat`);
         });
     });
 });

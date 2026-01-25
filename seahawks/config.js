@@ -8,16 +8,19 @@
 
 import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
-// Centralized URL config
+// All from config - no fallbacks
 const SEAHAWKS_BLOG_URL = DOMAIN_ROUTING_CONFIG.urls.seahawks_blog;
+const SEAHAWKS_PATH = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+const SEAHAWKS_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const SEAHAWKS_DISPLAY_DOMAIN = DOMAIN_ROUTING_CONFIG.stylized_domains[SEAHAWKS_DOMAIN];
 
 export const BLOG_CONFIG = {
     // Debug mode - set to true to show error messages on screen
     debug: false,
 
-    // Site info
+    // Site info - derived from config
     siteName: 'Fuck The Seahawks',
-    siteTitle: 'FuckTheSeahawks.com | Daily NFL Updates',
+    siteTitle: `${SEAHAWKS_DISPLAY_DOMAIN} | Daily NFL Updates`,
     siteUrl: SEAHAWKS_BLOG_URL,
 
     // Supabase connection (same as js/supabase-config.js)
@@ -54,29 +57,29 @@ export const BLOG_CONFIG = {
         sendError: 'Failed to send. Please try again.'
     },
 
-    // Mode-specific configurations
+    // Mode-specific configurations (image paths derived from config)
     modes: {
         maqqi: {
             table: 'seahawks_posts',
-            authorPhoto: '/updates/images/maqqi.png',
+            authorPhoto: `${SEAHAWKS_PATH}images/maqqi.png`,
             authorName: 'May "Maqqi" Q. Lück',
             authorTagline: 'Definitely not an alien in disguise.',
             subtitle: 'Because neon green is a cry for help, not a uniform choice.',
             avatarZoom: '165%',
             avatarPosition: 'center 18%',
-            sidebarBg: '/updates/images/sidebar-bg-all.png',
+            sidebarBg: `${SEAHAWKS_PATH}images/sidebar-bg-all.png`,
             sidebarBgPosition: 'center top',
             defaultLogoIndex: 0  // FuckTheSeahawks-1.png
         },
         maki: {
             table: 'blog_posts',
-            authorPhoto: '/updates/images/maki.png',
+            authorPhoto: `${SEAHAWKS_PATH}images/maki.png`,
             authorName: 'Maki',
             authorTagline: 'Definitely not secretly writing this blog.',
             subtitle: 'Personal musings from someone stuck on an island, literally.',
             avatarZoom: '120%',
             avatarPosition: 'center 25%',
-            sidebarBg: '/updates/images/sidebar-bg.png',
+            sidebarBg: `${SEAHAWKS_PATH}images/sidebar-bg.png`,
             sidebarBgPosition: 'center top',
             defaultLogoIndex: 1  // FuckTheSeahawks-2.png
         }

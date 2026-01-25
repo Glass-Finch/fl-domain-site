@@ -135,6 +135,8 @@ export const RSVP_CONFIG = ${JSON.stringify(config, null, 4)};
  */
 export function generateDeviceConfigJS(iframeUrls) {
     // Transform iframe_urls format to device config format
+    // Note: unknown_visitor_redirect_url is the new name for other_direct_other_domains
+    // Fallback to old name for backwards compatibility during migration
     const config = {
         frank_devices: iframeUrls.frank_devices || [],
         cat_devices: iframeUrls.cat_devices || [],
@@ -142,7 +144,8 @@ export function generateDeviceConfigJS(iframeUrls) {
         cat_urls: iframeUrls.cat || [],
         default_url: iframeUrls.default || '',
         other_direct_cat_domain: iframeUrls.other_direct_cat_domain || '',
-        other_direct_other_domains: iframeUrls.other_direct_other_domains || '',
+        unknown_visitor_redirect_url: iframeUrls.unknown_visitor_redirect_url
+            || iframeUrls.other_direct_other_domains || '',
         frank_redirect_from_cat_domain: iframeUrls.frank_redirect_from_cat_domain || ''
     };
 
@@ -164,17 +167,98 @@ export const DEVICE_CONFIG = ${JSON.stringify(config, null, 4)};
 }
 
 /**
+ * Derive domains object from routes for backwards compatibility
+ * Routes are the source of truth; this creates the old structure for consumers
+ */
+function deriveDomainsFromRoutes(routes) {
+    const domains = {
+        mirrors: [] // Portfolio mirrors
+    };
+
+    for (const [routeKey, route] of Object.entries(routes)) {
+        const domain = route.primary_domain;
+        if (!domain) continue;
+
+        // Map route keys to legacy domain key names
+        switch (routeKey) {
+            case 'portfolio':
+                domains.frank_primary = domain;
+                if (route.alt_domains?.[0]) {
+                    domains.frank_full_name = route.alt_domains[0];
+                }
+                domains.mirrors = route.mirrors || [];
+                break;
+            case 'seahawks_blog':
+                domains.seahawks = domain;
+                break;
+            case 'summer_blog':
+                domains.summer_save = domain;
+                // Blog mirrors like forcemeetsobject.com
+                if (route.mirrors?.[0]) {
+                    domains.force_meets_object = route.mirrors[0];
+                }
+                break;
+            case 'cat_blog':
+                domains.cat_redirect = domain;
+                break;
+            case 'not_frank':
+                domains.not_frank = domain;
+                break;
+            // admin and rsvp go to subdomains, not domains
+        }
+    }
+
+    return domains;
+}
+
+/**
+ * Derive subdomains object from routes for backwards compatibility
+ */
+function deriveSubdomainsFromRoutes(routes) {
+    const subdomains = {};
+    if (routes.admin?.primary_domain) subdomains.admin = routes.admin.primary_domain;
+    if (routes.rsvp?.primary_domain) subdomains.rsvp = routes.rsvp.primary_domain;
+    return subdomains;
+}
+
+/**
+ * Get all domains from routes (for SEO sameAs, vercel config, etc.)
+ * Supports both new structure (primary_domain) and old structure (domain)
+ */
+function getAllDomainsFromRoutes(routes) {
+    const domains = new Set();
+    for (const route of Object.values(routes)) {
+        // Support both new (primary_domain) and old (domain) structures
+        const mainDomain = route.primary_domain || route.domain;
+        if (mainDomain) domains.add(mainDomain);
+        (route.alt_domains || []).forEach(d => domains.add(d));
+        (route.mirrors || []).forEach(d => domains.add(d));
+    }
+    return [...domains];
+}
+
+/**
  * Generate domain-routing-config.js from Supabase domain_routing_config
  * Contains domain constants, emails, routes, and URLs used for routing logic
+ *
+ * Routes are the source of truth. The domains and subdomains objects are
+ * derived from routes for backwards compatibility with existing consumers.
  */
 export function generateDomainRoutingConfigJS(domainRouting) {
-    // New nested structure - pass through directly
+    const routes = domainRouting.routes || {};
+
+    // Derive domains and subdomains from routes if not provided directly
+    // This supports both old structure (with domains/subdomains) and new structure (routes only)
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const subdomains = domainRouting.subdomains || deriveSubdomainsFromRoutes(routes);
+
     const config = {
-        domains: domainRouting.domains || {},
-        subdomains: domainRouting.subdomains || {},
+        domains,
+        subdomains,
         emails: domainRouting.emails || {},
-        routes: domainRouting.routes || {},
-        urls: domainRouting.urls || {}
+        routes,
+        urls: domainRouting.urls || {},
+        stylized_domains: domainRouting.stylized_domains || {}
     };
 
     return `/**
@@ -197,14 +281,24 @@ export const DOMAIN_ROUTING_CONFIG = ${JSON.stringify(config, null, 4)};
 /**
  * Generate domain-config.ts for edge functions from Supabase domain_routing_config
  * TypeScript version of the same config for use in Deno edge functions
+ *
+ * Routes are the source of truth. The domains and subdomains objects are
+ * derived from routes for backwards compatibility with existing consumers.
  */
 export function generateDomainConfigTS(domainRouting) {
+    const routes = domainRouting.routes || {};
+
+    // Derive domains and subdomains from routes if not provided directly
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const subdomains = domainRouting.subdomains || deriveSubdomainsFromRoutes(routes);
+
     const config = {
-        domains: domainRouting.domains || {},
-        subdomains: domainRouting.subdomains || {},
+        domains,
+        subdomains,
         emails: domainRouting.emails || {},
-        routes: domainRouting.routes || {},
-        urls: domainRouting.urls || {}
+        routes,
+        urls: domainRouting.urls || {},
+        stylized_domains: domainRouting.stylized_domains || {}
     };
 
     return `/**
@@ -269,39 +363,72 @@ export function generateVercelJson(domainRouting) {
     const rewrites = [];
 
     // 1. Subdomains first (most specific)
-    if (domainRouting.subdomains?.admin) {
+    // Helper functions defined below - need routes first
+    const routes = domainRouting.routes || {};
+
+    // Derive domains and subdomains from routes (supports both old and new config structures)
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const subdomains = domainRouting.subdomains || deriveSubdomainsFromRoutes(routes);
+
+    const getRouteDir = (routeKey) => {
+        const routeDir = routes[routeKey]?.dir;
+        if (!routeDir) throw new Error(`Missing routes.${routeKey}.dir in domain_routing_config`);
+        return routeDir;
+    };
+
+    const getRoutePath = (routeKey) => {
+        const routePath = routes[routeKey]?.path;
+        if (!routePath) throw new Error(`Missing routes.${routeKey}.path in domain_routing_config`);
+        return routePath;
+    };
+
+    // Use derived subdomains (works with both old and new config structures)
+    if (subdomains.admin) {
         rewrites.push({
             source: '/(.*)',
-            has: [{ type: 'host', value: domainRouting.subdomains.admin }],
-            destination: '/admin/$1'
+            has: [{ type: 'host', value: subdomains.admin }],
+            destination: `/${getRouteDir('admin')}/$1`
         });
     }
-    if (domainRouting.subdomains?.rsvp) {
+    if (subdomains.rsvp) {
         rewrites.push({
             source: '/(.*)',
-            has: [{ type: 'host', value: domainRouting.subdomains.rsvp }],
-            destination: '/rsvp/$1'
+            has: [{ type: 'host', value: subdomains.rsvp }],
+            destination: `/${getRouteDir('rsvp')}/$1`
         });
     }
 
-    // 2. Static path rewrites (no host condition)
-    rewrites.push(
-        { source: '/stats', destination: '/stats/index.html' },
-        { source: '/cat-terms', destination: '/cat/cat-terms.html' },
-        { source: '/flying-monkey', destination: '/cat/flying-monkey.html' }
-    );
+    // 2. Static path rewrites (no host condition) - from config
+    const staticRewrites = domainRouting.static_rewrites || [];
+    if (staticRewrites.length === 0) {
+        throw new Error('Missing static_rewrites in domain_routing_config');
+    }
+    for (const rewrite of staticRewrites) {
+        rewrites.push({
+            source: rewrite.source,
+            destination: rewrite.destination
+        });
+    }
 
-    // 3. Primary domains with their destinations
+    // 3. Primary domains with their destinations (paths from config)
+    // Helper: convert route path to rewrite destination (appends $1 capture group)
+    const getDestPath = (routeKey) => {
+        const routePath = getRoutePath(routeKey);
+        return `${routePath.replace(/\/$/, '')}/$1`
+    };
+
+    // Use derived domains (works with both old and new config structures)
+    // Note: force_meets_object is now a mirror of summer_blog, points to same destination
     const domainMappings = [
-        { key: 'seahawks', destination: '/updates/$1' },
-        { key: 'summer_save', destination: '/blog/$1' },
-        { key: 'cat_redirect', destination: '/blog/$1' },
-        { key: 'not_frank', destination: '/notfrank/$1' },
-        { key: 'force_meets_object', destination: '/blog/$1' }
+        { key: 'seahawks', destination: getDestPath('seahawks_blog') },
+        { key: 'summer_save', destination: getDestPath('summer_blog') },
+        { key: 'cat_redirect', destination: getDestPath('cat_blog') },
+        { key: 'not_frank', destination: getDestPath('not_frank') },
+        { key: 'force_meets_object', destination: getDestPath('summer_blog') } // Blog mirror → summer_blog path
     ];
 
     for (const { key, destination } of domainMappings) {
-        const domain = domainRouting.domains?.[key];
+        const domain = domains[key];
         if (domain) {
             // Bare domain
             rewrites.push({
@@ -318,34 +445,38 @@ export function generateVercelJson(domainRouting) {
         }
     }
 
-    // 4. Mirror domains → /portfolio/$1
-    const mirrors = domainRouting.domains?.mirrors || [];
+    // 4. Mirror domains → portfolio (destination from config)
+    // Uses derived domains.mirrors (works with both old and new config structures)
+    const portfolioDest = getDestPath('portfolio');
+    const mirrors = domains.mirrors || [];
     for (const mirror of mirrors) {
         // Bare domain
         rewrites.push({
             source: '/(.*)',
             has: [{ type: 'host', value: mirror }],
-            destination: '/portfolio/$1'
+            destination: portfolioDest
         });
         // WWW variant
         rewrites.push({
             source: '/(.*)',
             has: [{ type: 'host', value: `www.${mirror}` }],
-            destination: '/portfolio/$1'
+            destination: portfolioDest
         });
     }
 
-    // 5. Vercel preview URLs → /portfolio/$1
-    // Read project_name, team_slug, and branches from config, with fallbacks
-    const vercelProjectName = domainRouting.vercel?.project_name || 'fl-domain-site';
-    const vercelTeamSlug = domainRouting.vercel?.team_slug || 'maki-jurowskis-projects';
-    const vercelBranches = domainRouting.vercel?.branches || ['main'];
+    // 5. Vercel preview URLs → portfolio (destination from config)
+    if (!domainRouting.vercel?.project_name) throw new Error('Missing vercel.project_name in domain_routing_config');
+    if (!domainRouting.vercel?.team_slug) throw new Error('Missing vercel.team_slug in domain_routing_config');
+    if (!domainRouting.vercel?.branches?.length) throw new Error('Missing vercel.branches in domain_routing_config');
+    const vercelProjectName = domainRouting.vercel.project_name;
+    const vercelTeamSlug = domainRouting.vercel.team_slug;
+    const vercelBranches = domainRouting.vercel.branches;
 
     // Production URL
     rewrites.push({
         source: '/(.*)',
         has: [{ type: 'host', value: `${vercelProjectName}.vercel.app` }],
-        destination: '/portfolio/$1'
+        destination: portfolioDest
     });
 
     // Git branch URLs (for each configured branch)
@@ -353,7 +484,7 @@ export function generateVercelJson(domainRouting) {
         rewrites.push({
             source: '/(.*)',
             has: [{ type: 'host', value: `${vercelProjectName}-git-${branch}-${vercelTeamSlug}.vercel.app` }],
-            destination: '/portfolio/$1'
+            destination: portfolioDest
         });
     }
 
@@ -361,25 +492,40 @@ export function generateVercelJson(domainRouting) {
     rewrites.push({
         source: '/(.*)',
         has: [{ type: 'host', value: `${vercelProjectName}-(?<hash>[a-z0-9]+)-${vercelTeamSlug}.vercel.app` }],
-        destination: '/portfolio/$1'
+        destination: portfolioDest
     });
 
-    // 6. Portfolio domains (frank_primary, frank_full_name) → /portfolio/$1
+    // 6. Portfolio domains (frank_primary, frank_full_name)
+    // Uses derived domains (works with both old and new config structures)
     const portfolioDomains = ['frank_primary', 'frank_full_name'];
     for (const key of portfolioDomains) {
-        const domain = domainRouting.domains?.[key];
+        const domain = domains[key];
         if (domain) {
             // Bare domain
             rewrites.push({
                 source: '/(.*)',
                 has: [{ type: 'host', value: domain }],
-                destination: '/portfolio/$1'
+                destination: portfolioDest
             });
             // WWW variant
             rewrites.push({
                 source: '/(.*)',
                 has: [{ type: 'host', value: `www.${domain}` }],
-                destination: '/portfolio/$1'
+                destination: portfolioDest
+            });
+        }
+    }
+
+    // Build redirects array
+    const redirects = [];
+
+    // Add legacy_path redirects (from config)
+    for (const [routeKey, route] of Object.entries(routes)) {
+        if (route.legacy_path && route.path && route.legacy_path !== route.path) {
+            redirects.push({
+                source: `${route.legacy_path.replace(/\/$/, '')}/:path*`,
+                destination: `${route.path.replace(/\/$/, '')}/:path*`,
+                permanent: true
             });
         }
     }
@@ -391,13 +537,7 @@ export function generateVercelJson(domainRouting) {
         trailingSlash: false,
         cleanUrls: true,
         rewrites,
-        redirects: [
-            {
-                source: '/not-frank',
-                destination: '/notfrank',
-                permanent: true
-            }
-        ],
+        redirects,
         headers: [
             {
                 source: '/(.*)',
@@ -415,7 +555,7 @@ export function generateVercelJson(domainRouting) {
 
 
 /**
- * Generate trip-updates-config.js from markdown files in /rsvp/updates/
+ * Generate trip-updates-config.js from markdown files
  * Parses frontmatter (date, title, images) and content (markdown → HTML)
  * Sorts updates by date descending (newest first)
  */
@@ -425,14 +565,14 @@ export function generateTripUpdatesConfigJS() {
 
     // Check if updates directory exists
     if (!fs.existsSync(updatesDir)) {
-        console.log('  No rsvp/updates directory found - generating empty config');
+        console.log('  No updates found - generating empty config');
         return generateEmptyTripUpdatesConfig();
     }
 
     // Find all markdown files
     const files = fs.readdirSync(updatesDir).filter(f => f.endsWith('.md'));
     if (files.length === 0) {
-        console.log('  No markdown files found in rsvp/updates - generating empty config');
+        console.log('  No markdown files found - generating empty config');
         return generateEmptyTripUpdatesConfig();
     }
 
@@ -499,16 +639,16 @@ export function generateTripUpdatesConfigJS() {
     // Sort by date descending (newest first)
     updates.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    console.log(`  Processed ${updates.length} trip update(s)`);
+    console.log(`  Processed ${updates.length} update(s)`);
 
     return `/**
  * ⚠️  AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY ⚠️
  *
- * Source of truth: Markdown files in /rsvp/updates/
+ * Source of truth: Markdown files in updates directory
  * Generated by: npm run build (build.js)
  *
  * To add/edit updates:
- *   1. Create/edit markdown files in /rsvp/updates/
+ *   1. Create/edit markdown files in updates directory
  *   2. Run: npm run build
  *
  * Direct edits to this file WILL BE OVERWRITTEN on next build.
@@ -525,11 +665,11 @@ function generateEmptyTripUpdatesConfig() {
     return `/**
  * ⚠️  AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY ⚠️
  *
- * Source of truth: Markdown files in /rsvp/updates/
+ * Source of truth: Markdown files in updates directory
  * Generated by: npm run build (build.js)
  *
  * To add updates:
- *   1. Create markdown files in /rsvp/updates/
+ *   1. Create markdown files in updates directory
  *   2. Run: npm run build
  *
  * Direct edits to this file WILL BE OVERWRITTEN on next build.
@@ -579,7 +719,7 @@ export function generatePortfolioConfigJS(config) {
  * Generated by: npm run build (build.js)
  *
  * To make changes:
- *   1. Update via /admin/ dashboard, OR
+ *   1. Update via admin dashboard, OR
  *   2. Update Supabase app_settings directly
  *   3. Run: npm run build
  *
@@ -614,10 +754,12 @@ export function generateDomainRoutingScript(domainRouting) {
     }
 
     // Generate route checks from config
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
     const routeChecks = routeEntries.map(([, route]) => {
         const { domain, path } = route;
-        // Determine comment based on path
-        const comment = path === '/updates/'
+        // Determine comment based on path (seahawks blog doesn't have conditional logic)
+        const comment = path === seahawksPath
             ? `// ${domain} → ${path}`
             : `// ${domain} → ${path} (handles Cat/Frank/Other logic there)`;
 
@@ -1053,7 +1195,10 @@ function generateRSSXML(posts, feedConfig, domain) {
         const postDate = new Date(post.published_at).toUTCString();
         // Use slug for URL (post page queries by slug, not id)
         const postSlug = post.slug || post.id;
-        const postLink = `https://${domain}/updates/posts/${encodeURIComponent(postSlug)}`;
+        // Derive path from feedConfig (appends posts subdirectory and slug)
+        const blogPath = feedConfig.seahawksPath;
+        if (!blogPath) throw new Error('Missing seahawksPath in RSS feedConfig');
+        const postLink = `https://${domain}${blogPath}posts/${encodeURIComponent(postSlug)}`;
 
         return `    <item>
       <title>${escapeXML(post.title)}</title>
@@ -1080,14 +1225,26 @@ ${items}
 
 /**
  * Generate RSS feed file for the blog
- * Fetches recent posts from Supabase and writes to /updates/feed.xml
+ * Fetches recent posts from Supabase and writes to feed.xml in the seahawks dir
  * @param {Object} domainRouting - Domain routing config from Supabase
  */
 export async function generateRSSFeed(domainRouting) {
     console.log('\nGenerating RSS feed...');
 
     const seahawksDomain = domainRouting.domains?.seahawks;
-    const blogUrl = `https://${seahawksDomain}/updates/`;
+    const seahawksBlog = domainRouting.routes?.seahawks_blog;
+    // All from config - no fallbacks
+    const seahawksPath = seahawksBlog?.path;
+    const seahawksDir = seahawksBlog?.dir;
+    const rssTitle = seahawksBlog?.rss_title;
+    const rssDescription = seahawksBlog?.rss_description;
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
+    if (!seahawksDir) throw new Error('Missing routes.seahawks_blog.dir in config');
+    if (!rssTitle) throw new Error('Missing routes.seahawks_blog.rss_title in config');
+    if (!rssDescription) throw new Error('Missing routes.seahawks_blog.rss_description in config');
+    if (!rssTitle) throw new Error('Missing routes.seahawks_blog.rss_title in config');
+    if (!rssDescription) throw new Error('Missing routes.seahawks_blog.rss_description in config');
+    const blogUrl = `https://${seahawksDomain}${seahawksPath}`;
 
     try {
         const posts = await fetchRecentPosts(20);
@@ -1097,12 +1254,14 @@ export async function generateRSSFeed(domainRouting) {
         }
 
         const rss = generateRSSXML(posts || [], {
-            title: `${seahawksDomain} | Daily NFL Roasts`,
+            title: rssTitle,
             link: blogUrl,
-            description: 'Daily Seahawks hate from a mom of four. Because neon green is a cry for help, not a uniform choice.'
+            description: rssDescription,
+            seahawksPath: seahawksPath
         }, seahawksDomain);
 
-        const feedPath = path.join(ROOT, 'updates', 'feed.xml');
+        // Filesystem directory from config
+        const feedPath = path.join(ROOT, seahawksDir, 'feed.xml');
         fs.writeFileSync(feedPath, rss);
         console.log(`  Generated: ${feedPath} (${posts?.length || 0} posts)`);
 
@@ -1234,7 +1393,13 @@ export function escapeHTML(str) {
 export async function generateStaticPostPages(domainRouting) {
     console.log('\nGenerating static blog post pages...');
 
-    const templatePath = path.join(ROOT, 'updates', 'posts', 'post.template.html');
+    // All from config - no fallbacks
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    const seahawksDir = domainRouting.routes?.seahawks_blog?.dir;
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
+    if (!seahawksDir) throw new Error('Missing routes.seahawks_blog.dir in config');
+
+    const templatePath = path.join(ROOT, seahawksDir, 'posts', 'post.template.html');
     if (!fs.existsSync(templatePath)) {
         console.warn('  ⚠️  post.template.html not found - skipping post generation');
         return 0;
@@ -1246,7 +1411,7 @@ export async function generateStaticPostPages(domainRouting) {
         console.warn('  ⚠️  seahawks domain not found in config - skipping post generation');
         return 0;
     }
-    const postsDir = path.join(ROOT, 'updates', 'posts');
+    const postsDir = path.join(ROOT, seahawksDir, 'posts');
 
     // Ensure posts directory exists
     fs.mkdirSync(postsDir, { recursive: true });
@@ -1270,7 +1435,7 @@ export async function generateStaticPostPages(domainRouting) {
 
             const dateInfo = formatPostDate(post.published_at);
             const readTime = estimateReadTime(post.content);
-            const canonicalUrl = `https://${seahawksDomain}/updates/posts/${encodeURIComponent(slug)}`;
+            const canonicalUrl = `https://${seahawksDomain}${seahawksPath}posts/${encodeURIComponent(slug)}`;
 
             // Generate featured image HTML if present
             let featuredImageHtml = '';
@@ -1303,9 +1468,10 @@ export async function generateStaticPostPages(domainRouting) {
                 .replace(/\{\{READ_TIME\}\}/g, readTime)
                 .replace(/\{\{FEATURED_IMAGE\}\}/g, featuredImageHtml)
                 .replace(/\{\{CONTENT\}\}/g, post.content || '<p>No content available.</p>')
-                .replace(/\{\{COMMENTS_SECTION\}\}/g, ''); // No comments on Seahawks posts
+                .replace(/\{\{COMMENTS_SECTION\}\}/g, '') // No comments on Seahawks posts
+                .replace(/\{\{SEAHAWKS_PATH\}\}/g, seahawksPath); // Asset paths from config
 
-            // Write to {slug}.html (Vercel cleanUrls serves at /updates/posts/{slug})
+            // Write to {slug}.html (Vercel cleanUrls serves at /{seahawksDir}/posts/{slug})
             const filePath = path.join(postsDir, `${slug}.html`);
             fs.writeFileSync(filePath, html);
             generated++;
@@ -1443,7 +1609,7 @@ export function buildCommentThread(comments) {
     let colorIndex = 0;
 
     // Recursive function to render a comment and its replies
-    // Uses class names from /updates/styles.css for consistency with Seahawks blog
+    // Uses class names from blog styles.css for visual consistency
     function renderComment(comment, depth = 0) {
         const nestedClass = depth > 0 ? ' comment-nested' : '';
         const colorClass = `color-${colorIndex % colorCount}`;
@@ -1459,7 +1625,7 @@ export function buildCommentThread(comments) {
             .replace(/\n\n/g, '</p><p>')
             .replace(/\n/g, '<br>');
 
-        // Class names match /updates/styles.css:
+        // Class names match blog styles.css:
         // .comment-item, .comment-header, .comment-author, .comment-time, .comment-body
         // Color classes for visual distinction: .color-0 through .color-5
         let html = `
@@ -1492,18 +1658,24 @@ export function buildCommentThread(comments) {
  * Creates {slug}.html files for each post for Wayback Machine archivability
  * @returns {Promise<number>} Number of posts generated
  */
-export async function generateStaticWordPressPosts() {
+export async function generateStaticWordPressPosts(domainRouting) {
     console.log('\nGenerating static WordPress blog post pages...');
 
+    // Get dir and path from config - no fallbacks
+    const seahawksDir = domainRouting.routes?.seahawks_blog?.dir;
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    if (!seahawksDir) throw new Error('Missing routes.seahawks_blog.dir in config');
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
+
     // Use the same template as Seahawks posts - it's the same blog, different data source
-    const templatePath = path.join(ROOT, 'updates', 'posts', 'post.template.html');
+    const templatePath = path.join(ROOT, seahawksDir, 'posts', 'post.template.html');
     if (!fs.existsSync(templatePath)) {
-        console.warn('  ⚠️  updates/posts/post.template.html not found - skipping WordPress post generation');
+        console.warn(`  ⚠️  ${seahawksDir}/posts/post.template.html not found - skipping WordPress post generation`);
         return 0;
     }
 
     const template = fs.readFileSync(templatePath, 'utf8');
-    const postsDir = path.join(ROOT, 'updates', 'posts', 'wordpress');
+    const postsDir = path.join(ROOT, seahawksDir, 'posts', 'wordpress');
 
     // Ensure posts directory exists
     fs.mkdirSync(postsDir, { recursive: true });
@@ -1571,7 +1743,8 @@ export async function generateStaticWordPressPosts() {
                 .replace(/\{\{READ_TIME\}\}/g, readTime)
                 .replace(/\{\{FEATURED_IMAGE\}\}/g, featuredImageHtml)
                 .replace(/\{\{CONTENT\}\}/g, post.content || '<p>No content available.</p>')
-                .replace(/\{\{COMMENTS_SECTION\}\}/g, commentsSection);
+                .replace(/\{\{COMMENTS_SECTION\}\}/g, commentsSection)
+                .replace(/\{\{SEAHAWKS_PATH\}\}/g, seahawksPath); // Asset paths from config
 
             // Write to {slug}.html
             const filePath = path.join(postsDir, `${slug}.html`);
@@ -1591,11 +1764,14 @@ export async function generateStaticWordPressPosts() {
  * Generate sitemap.xml from domain routing config
  * Includes ALL domains and subdomains for Wayback Machine archivability
  * @param {Object} domainRouting - Domain routing config from Supabase
+ *
+ * Routes are the source of truth. Domains/subdomains are derived if not provided.
  */
 export function generateSitemapXML(domainRouting) {
-    const domains = domainRouting.domains || {};
-    const subdomains = domainRouting.subdomains || {};
     const routes = domainRouting.routes || {};
+    // Derive domains and subdomains from routes (supports both old and new config structures)
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const subdomains = domainRouting.subdomains || deriveSubdomainsFromRoutes(routes);
 
     // Build URL entries dynamically from config
     const urlEntries = [];
@@ -1608,32 +1784,35 @@ export function generateSitemapXML(domainRouting) {
             changefreq: 'monthly',
             comment: 'Primary domain: Portfolio'
         });
-        // Blog iframe page on primary domain
-        urlEntries.push({
-            loc: `https://${domains.frank_primary}/blog/`,
-            priority: '0.6',
-            changefreq: 'weekly',
-            comment: 'Blog iframe page'
-        });
+        // Blog iframe page on primary domain (uses summer_blog path)
+        if (routes.summer_blog?.path) {
+            urlEntries.push({
+                loc: `https://${domains.frank_primary}${routes.summer_blog.path}`,
+                priority: '0.6',
+                changefreq: 'weekly',
+                comment: 'Blog iframe page'
+            });
+        }
     }
 
     // Seahawks blog domain
-    if (domains.seahawks) {
+    if (domains.seahawks && routes.seahawks_blog?.path) {
+        const seahawksPath = routes.seahawks_blog.path;
         urlEntries.push({
-            loc: `https://${domains.seahawks}/updates/`,
+            loc: `https://${domains.seahawks}${seahawksPath}`,
             priority: '0.9',
             changefreq: 'daily',
             comment: `Seahawks blog: ${domains.seahawks}`
         });
         urlEntries.push({
-            loc: `https://${domains.seahawks}/updates/feed.xml`,
+            loc: `https://${domains.seahawks}${seahawksPath}feed.xml`,
             priority: '0.5',
             changefreq: 'daily',
             comment: 'RSS Feed (archivable blog content)'
         });
     }
 
-    // Summer Save domain (newsletter/blog)
+    // Summer Save domain (newsletter site)
     if (domains.summer_save) {
         urlEntries.push({
             loc: `https://${domains.summer_save}/`,
@@ -1742,22 +1921,30 @@ export function generateSitemapXML(domainRouting) {
 /**
  * Generate blog/seo-config.js from domain routing config
  * @param {Object} domainRouting - Domain routing config from Supabase
+ *
+ * Routes are the source of truth. Domains are derived if not provided.
  */
 export function generateBlogSeoConfigJS(domainRouting) {
-    const domains = domainRouting.domains || {};
+    const routes = domainRouting.routes || {};
+    // Derive domains from routes (supports both old and new config structures)
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
     const emails = domainRouting.emails || {};
+    const stylizedDomains = domainRouting.stylized_domains || {};
 
-    // Build domain list for SEO (flatten mirrors array, filter empty values)
-    const allDomains = Object.values(domains)
-        .flatMap(d => Array.isArray(d) ? d : [d])
-        .filter(Boolean);
+    // Build domain list for SEO (get all domains from routes + mirrors from domains object)
+    const routeDomains = getAllDomainsFromRoutes(routes);
+    const mirrorDomains = domains.mirrors || [];
+    const allDomains = [...new Set([...routeDomains, ...mirrorDomains])];
     const primaryDomain = domains.frank_primary;
+    const primaryDomainStylized = stylizedDomains[primaryDomain] || primaryDomain;
     const adminEmail = emails.admin;
 
-    // Build sameAs URLs for schema.org (all domains with /blog path)
+    // Build sameAs URLs for schema.org (all domains with blog path from config)
+    const blogPath = routes.summer_blog?.path;
+    if (!blogPath) throw new Error('Missing routes.summer_blog.path in domain_routing_config');
     const sameAsUrls = [domains.frank_full_name, domains.frank_primary]
         .filter(Boolean)
-        .map(d => `https://${d}/blog`);
+        .map(d => `https://${d}${blogPath}`);
 
     return `/**
  * ⚠️  AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY ⚠️
@@ -1800,7 +1987,7 @@ const SEO_CONFIG = {
 
     // SEO Metadata
     seo: {
-        title: "FrankLisk.com",
+        title: "${primaryDomainStylized}",
         description: "This website has no affliation with Frank (Franklin Gerald Lisk) or Cat (Catherine Diane Moody).",
 
         // Long-tail keyword combinations
@@ -1823,8 +2010,8 @@ const SEO_CONFIG = {
             "Franklin Lisk Cedar Rapids Iowa"
         ],
 
-        // Canonical URL - BLOG SPECIFIC (from domain_routing_config)
-        canonicalUrl: "https://${primaryDomain}/blog",
+        // Canonical URL (from domain_routing_config)
+        canonicalUrl: "https://${primaryDomain}${blogPath}",
         alternateUrls: ${JSON.stringify(sameAsUrls, null, 12).replace(/^/gm, '        ').trim()},
 
         // Open Graph specific
@@ -1879,7 +2066,7 @@ const SEO_CONFIG = {
                 "email": "${adminEmail}",
                 "contactType": "personal"
             },
-            "url": "https://${primaryDomain}/blog",
+            "url": "https://${primaryDomain}${blogPath}",
             "sameAs": ${JSON.stringify(sameAsUrls, null, 16).replace(/^/gm, '            ').trim()}
         },
 
@@ -1923,19 +2110,25 @@ const SEO_CONFIG = {
  * Generate config/seo-config.js for portfolio from domain routing config
  * Key difference from blog: uses root URLs, includes all 7 domains
  * @param {Object} domainRouting - Domain routing config from Supabase
+ *
+ * Routes are the source of truth. Domains are derived if not provided.
  */
 export function generatePortfolioSeoConfigJS(domainRouting) {
-    const domains = domainRouting.domains || {};
+    const routes = domainRouting.routes || {};
+    // Derive domains from routes (supports both old and new config structures)
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
     const emails = domainRouting.emails || {};
+    const stylizedDomains = domainRouting.stylized_domains || {};
 
-    // Build domain list for SEO (flatten mirrors array, filter empty values)
-    const allDomains = Object.values(domains)
-        .flatMap(d => Array.isArray(d) ? d : [d])
-        .filter(Boolean);
+    // Build domain list for SEO (get all domains from routes + mirrors from domains object)
+    const routeDomains = getAllDomainsFromRoutes(routes);
+    const mirrorDomains = domains.mirrors || [];
+    const allDomains = [...new Set([...routeDomains, ...mirrorDomains])];
     const primaryDomain = domains.frank_primary;
+    const primaryDomainStylized = stylizedDomains[primaryDomain] || primaryDomain;
     const adminEmail = emails.admin;
 
-    // Build sameAs URLs for schema.org - ALL domains with root paths (not /blog)
+    // Build sameAs URLs for schema.org - ALL domains with root paths
     const allDomainUrls = allDomains.map(d => `https://${d}`);
 
     return `/**
@@ -1979,7 +2172,7 @@ const SEO_CONFIG = {
 
     // SEO Metadata
     seo: {
-        title: "FrankLisk.com",
+        title: "${primaryDomainStylized}",
         description: "This website has no affliation with Frank (Franklin Gerald Lisk) or Cat (Catherine Diane Moody).",
 
         // Long-tail keyword combinations
@@ -2002,7 +2195,7 @@ const SEO_CONFIG = {
             "Franklin Lisk Cedar Rapids Iowa"
         ],
 
-        // Canonical URL - PORTFOLIO (root, not /blog)
+        // Canonical URL - PORTFOLIO (root path)
         canonicalUrl: "https://${primaryDomain}",
         alternateUrls: ${JSON.stringify(allDomainUrls, null, 12).replace(/^/gm, '        ').trim()},
 
@@ -2099,23 +2292,59 @@ const SEO_CONFIG = {
 }
 
 /**
- * Generate updates/index.html from template
+ * Generate seahawks index.html from template
  * @param {Object} domainRouting - Domain routing config from Supabase
  */
-export function generateUpdatesIndexHTML(domainRouting) {
-    const templatePath = path.join(ROOT, 'updates', 'index.template.html');
+export function generateSeahawksIndexHTML(domainRouting) {
+    // Get dir from config - no fallbacks
+    const seahawksDir = domainRouting.routes?.seahawks_blog?.dir;
+    if (!seahawksDir) throw new Error('Missing routes.seahawks_blog.dir in config');
+
+    const templatePath = path.join(ROOT, seahawksDir, 'index.template.html');
 
     if (!fs.existsSync(templatePath)) {
-        console.warn('⚠️  updates/index.template.html not found - skipping generation');
+        console.warn(`⚠️  ${seahawksDir}/index.template.html not found - skipping generation`);
         return null;
     }
 
     const template = fs.readFileSync(templatePath, 'utf8');
-    const seahawksDomain = domainRouting.domains?.seahawks;
+    // Derive domains from routes (supports both old and new config structures)
+    const routes = domainRouting.routes || {};
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const seahawksDomain = domains.seahawks;
     const seahawksUrl = `https://${seahawksDomain}`;
 
+    // Get path from config for asset substitution
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
+
     return template
-        .replace(/\{\{SEAHAWKS_URL\}\}/g, seahawksUrl);
+        .replace(/\{\{SEAHAWKS_URL\}\}/g, seahawksUrl)
+        .replace(/\{\{SEAHAWKS_PATH\}\}/g, seahawksPath);
+}
+
+/**
+ * Generate seahawks posts/index.html from template (fallback page for dynamic post loading)
+ * @param {Object} domainRouting - Domain routing config from Supabase
+ */
+export function generateSeahawksPostsIndexHTML(domainRouting) {
+    // Get dir and path from config - no fallbacks
+    const seahawksDir = domainRouting.routes?.seahawks_blog?.dir;
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    if (!seahawksDir) throw new Error('Missing routes.seahawks_blog.dir in config');
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
+
+    const templatePath = path.join(ROOT, seahawksDir, 'posts', 'index.template.html');
+
+    if (!fs.existsSync(templatePath)) {
+        console.warn(`⚠️  ${seahawksDir}/posts/index.template.html not found - skipping generation`);
+        return null;
+    }
+
+    const template = fs.readFileSync(templatePath, 'utf8');
+
+    return template
+        .replace(/\{\{SEAHAWKS_PATH\}\}/g, seahawksPath);
 }
 
 /**
@@ -2131,7 +2360,10 @@ export function generateNotFrankHTML(domainRouting) {
     }
 
     const template = fs.readFileSync(templatePath, 'utf8');
-    const notFrankDomain = domainRouting.domains?.not_frank;
+    // Derive domains from routes (supports both old and new config structures)
+    const routes = domainRouting.routes || {};
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const notFrankDomain = domains.not_frank;
     const notFrankUrl = `https://${notFrankDomain}`;
 
     return template
@@ -2152,7 +2384,9 @@ export function generateBlogIndexHTML(domainRouting) {
     }
 
     const template = fs.readFileSync(templatePath, 'utf8');
-    const domains = domainRouting.domains || {};
+    // Derive domains from routes (supports both old and new config structures)
+    const routes = domainRouting.routes || {};
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
 
     // Domain values from config (no fallbacks - config is source of truth)
     const catRedirectDomain = domains.cat_redirect;
@@ -2178,7 +2412,10 @@ export function generateBlogIndexHTML(domainRouting) {
  * @param {Object} domainRouting - Domain routing config from Supabase
  */
 export function generateRobotsTxt(domainRouting) {
-    const frankDomain = domainRouting.domains?.frank_primary;
+    // Derive domains from routes (supports both old and new config structures)
+    const routes = domainRouting.routes || {};
+    const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
+    const frankDomain = domains.frank_primary;
 
     return `# robots.txt for ${frankDomain} and related domains
 #
@@ -2267,6 +2504,12 @@ export async function build() {
     const footerContent = renderFooterHTML(config);
     console.log('  Pre-rendered: hero, nav, about, contact, social, footer');
 
+    // Get paths from config for noscript links (reusing existing route data, no Supabase duplication)
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    const summerBlogPath = domainRouting.routes?.summer_blog?.path;
+    if (!seahawksPath) throw new Error('Missing routes.seahawks_blog.path in config');
+    if (!summerBlogPath) throw new Error('Missing routes.summer_blog.path in config');
+
     // Replace placeholders
     const output = template
         .replace('{{SEO_TITLE}}', seo.title)
@@ -2280,6 +2523,9 @@ export async function build() {
         .replace('{{OG_TYPE}}', seo.og.type)
         .replace('{{OG_SITE_NAME}}', seo.og.siteName)
         .replace('{{DOMAIN_ROUTING_SCRIPT}}', routingScript)
+        // Noscript link paths (from routes config)
+        .replace('{{SEAHAWKS_PATH}}', seahawksPath)
+        .replace('{{SUMMER_BLOG_PATH}}', summerBlogPath)
         // Pre-rendered content placeholders
         .replace('{{HERO_CONTENT}}', heroContent)
         .replace('{{NAV_LINKS}}', navLinksContent)
@@ -2384,7 +2630,7 @@ export async function build() {
     await generateStaticPostPages(domainRouting);
 
     // Generate static WordPress blog post pages with comments (archivability)
-    await generateStaticWordPressPosts();
+    await generateStaticWordPressPosts(domainRouting);
 
     // Generate sitemap.xml (from domain config, not hardcoded)
     console.log('\nGenerating sitemap.xml...');
@@ -2414,13 +2660,25 @@ export async function build() {
     fs.writeFileSync(portfolioSeoConfigPath, portfolioSeoConfigContent);
     console.log(`Generated: ${portfolioSeoConfigPath}`);
 
-    // Generate updates/index.html from template
-    console.log('\nGenerating updates/index.html...');
-    const updatesIndexContent = generateUpdatesIndexHTML(domainRouting);
-    if (updatesIndexContent) {
-        const updatesIndexPath = path.join(ROOT, 'updates', 'index.html');
-        fs.writeFileSync(updatesIndexPath, updatesIndexContent);
-        console.log(`Generated: ${updatesIndexPath}`);
+    // Generate seahawks index.html from template (dir from config)
+    const seahawksDir = domainRouting.routes?.seahawks_blog?.dir;
+    if (seahawksDir) {
+        console.log(`\nGenerating ${seahawksDir}/index.html...`);
+        const seahawksIndexContent = generateSeahawksIndexHTML(domainRouting);
+        if (seahawksIndexContent) {
+            const seahawksIndexPath = path.join(ROOT, seahawksDir, 'index.html');
+            fs.writeFileSync(seahawksIndexPath, seahawksIndexContent);
+            console.log(`Generated: ${seahawksIndexPath}`);
+        }
+
+        // Generate seahawks posts/index.html from template (fallback for dynamic loading)
+        console.log(`Generating ${seahawksDir}/posts/index.html...`);
+        const seahawksPostsIndexContent = generateSeahawksPostsIndexHTML(domainRouting);
+        if (seahawksPostsIndexContent) {
+            const seahawksPostsIndexPath = path.join(ROOT, seahawksDir, 'posts', 'index.html');
+            fs.writeFileSync(seahawksPostsIndexPath, seahawksPostsIndexContent);
+            console.log(`Generated: ${seahawksPostsIndexPath}`);
+        }
     }
 
     // Generate notfrank/index.html from template
@@ -2440,6 +2698,33 @@ export async function build() {
         fs.writeFileSync(blogIndexPath, blogIndexContent);
         console.log(`Generated: ${blogIndexPath}`);
     }
+
+    // Generate list of generated files for pre-commit validation
+    // All paths relative to repo root, using config values where applicable
+    // (seahawksDir already defined above from domainRouting.routes.seahawks_blog.dir)
+    const generatedFiles = [
+        'config/portfolio-config.js',
+        'config/rsvp-config.js',
+        'config/device-config.js',
+        'config/domain-routing-config.js',
+        'config/trip-updates-config.js',
+        'config/seo-config.js',
+        'supabase/functions/_shared/domain-config.ts',
+        'supabase/functions/_shared/email-brand-config.ts',
+        'sitemap.xml',
+        'robots.txt',
+        `${seahawksDir}/feed.xml`,
+        `${seahawksDir}/index.html`,
+        `${seahawksDir}/posts/index.html`,
+        'portfolio/index.html',
+        'blog/seo-config.js',
+        'notfrank/index.html',
+        'blog/index.html',
+        'vercel.json'
+    ];
+    const generatedFilesPath = path.join(CONFIG_DIR, 'generated-files.txt');
+    fs.writeFileSync(generatedFilesPath, generatedFiles.join('\n'));
+    console.log(`\nGenerated: ${generatedFilesPath}`);
 
     console.log('\nBuild complete!');
 }

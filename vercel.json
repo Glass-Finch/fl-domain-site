@@ -44,7 +44,7 @@
           "value": "fucktheseahawks.com"
         }
       ],
-      "destination": "/updates/$1"
+      "destination": "/seahawks/$1"
     },
     {
       "source": "/(.*)",
@@ -54,7 +54,7 @@
           "value": "www.fucktheseahawks.com"
         }
       ],
-      "destination": "/updates/$1"
+      "destination": "/seahawks/$1"
     },
     {
       "source": "/(.*)",
@@ -299,8 +299,13 @@
   ],
   "redirects": [
     {
-      "source": "/not-frank",
-      "destination": "/notfrank",
+      "source": "/not-frank/:path*",
+      "destination": "/notfrank/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/updates/:path*",
+      "destination": "/seahawks/:path*",
       "permanent": true
     }
   ],

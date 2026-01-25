@@ -86,6 +86,7 @@
 
 - **Create or use an issue BEFORE implementing.** The issue is the spec and defines AC/done.
 - **Typos/trivial tweaks:** OK without an issue (still need a descriptive commit message).
+- **For all work:** Update GH issue/AC FIRST before implementation. Expanded scope = updated AC.
 
 ### 3.2 No duplicate issues
 
@@ -163,13 +164,13 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
   portfolio.css         # Portfolio styles
   portfolio.js          # Portfolio JS
 /config/                # Generated config files (from build.js)
-/cat/                   # Cat-related pages (cat-terms, flying-monkey)
+/cat/                   # Cat-related pages
 /notfrank/              # NotFrankLisk.com page
-/blog/                  # Original iframe+blog content
+/blog/                  # Blog content
 /rsvp/                  # Private RSVP page
 /js/                    # Core modules (device detection, routing, quotes)
-/updates/               # Seahawks blog system (Maqqi/Maki)
-  /posts/               # Static post pages (Seahawks + WordPress)
+/seahawks/              # Seahawks blog system (dir from config)
+  /posts/               # Static post pages
 /stats/                 # Analytics dashboard + tracking
   tracker.js            # Visitor tracking (sessions, clicks)
   banner-quotes.js      # Banner quote display system
@@ -190,8 +191,8 @@ Markdown content here. Supports **bold**, *italic*, [links](url), etc.
 | `/stats/tracker.js` | Visitor tracking (sessions, clicks) |
 | `/build.js` | Build script (generates config files from Supabase) |
 | `/shared/` | Shared utilities (Date/DOM/Storage utils) |
-| `/updates/app.js` | Blog app (toggle, rendering) |
-| `/updates/styles.css` | Blog styles (shared by all blog pages) |
+| `/seahawks/app.js` | Blog app (toggle, rendering) |
+| `/seahawks/styles.css` | Blog styles (shared by all blog pages) |
 
 ---
 
@@ -392,11 +393,11 @@ Steps: Topic selection → News fetch → Draft → Editor → QA → Code valid
 
 ### 11.3 Static post pages
 
-Both Seahawks and WordPress posts use ONE template at `/updates/posts/post.template.html`:
+Both Seahawks and WordPress posts use ONE template (path from config):
 
 - Same sidebar (branding, author card, mode toggle)
-- Seahawks posts → `/updates/posts/{slug}.html` (no comments)
-- WordPress posts → `/updates/posts/wordpress/{slug}.html` (comments if present)
+- Seahawks posts → `{config.dir}/posts/{slug}.html` (no comments)
+- WordPress posts → `{config.dir}/posts/wordpress/{slug}.html` (comments if present)
 
 ---
 
