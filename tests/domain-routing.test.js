@@ -9,33 +9,38 @@ import { describe, it, expect } from 'vitest'
 import { getDomainRedirect } from '../js/domain-routing.js'
 import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js'
 
-// Shorthand for readability
+// Shorthand for readability - domains
 const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks
 const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect
 const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary
 const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.domains.summer_save
 
+// Shorthand for readability - paths (from config)
+const SEAHAWKS_PATH = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path
+const CAT_BLOG_PATH = DOMAIN_ROUTING_CONFIG.routes.cat_blog.path
+const SUMMER_BLOG_PATH = DOMAIN_ROUTING_CONFIG.routes.summer_blog.path
+
 describe('Domain Routing', () => {
 
     describe('seahawks_domain', () => {
 
-        it('redirects homepage to /updates/', () => {
+        it('redirects homepage to config path', () => {
             const result = getDomainRedirect(SEAHAWKS, '/', null)
-            expect(result).toBe('/updates/')
+            expect(result).toBe(SEAHAWKS_PATH)
         })
 
-        it('redirects www subdomain homepage to /updates/', () => {
+        it('redirects www subdomain homepage to config path', () => {
             const result = getDomainRedirect(`www.${SEAHAWKS}`, '/', null)
-            expect(result).toBe('/updates/')
+            expect(result).toBe(SEAHAWKS_PATH)
         })
 
         it('preserves device param on redirect', () => {
             const result = getDomainRedirect(SEAHAWKS, '/', 'frank')
-            expect(result).toBe('/updates/?device=frank')
+            expect(result).toBe(`${SEAHAWKS_PATH}?device=frank`)
         })
 
-        it('does not redirect /updates/ path', () => {
-            const result = getDomainRedirect(SEAHAWKS, '/updates/', null)
+        it('does not redirect when already at config path', () => {
+            const result = getDomainRedirect(SEAHAWKS, SEAHAWKS_PATH, null)
             expect(result).toBeNull()
         })
 
@@ -46,42 +51,42 @@ describe('Domain Routing', () => {
 
         it('handles uppercase hostname', () => {
             const result = getDomainRedirect(SEAHAWKS.toUpperCase(), '/', null)
-            expect(result).toBe('/updates/')
+            expect(result).toBe(SEAHAWKS_PATH)
         })
     })
 
-    describe('cat_redirect_domain (redirects to /blog/ for conditional-iframe.js)', () => {
-        // cat_redirect_domain redirects homepage to /blog/ where conditional-iframe.js
+    describe('cat_redirect_domain (redirects to config path for conditional-iframe.js)', () => {
+        // cat_redirect_domain redirects homepage to config path where conditional-iframe.js
         // handles device-specific routing (Cat sees iframe, others redirect to frank_primary_domain)
 
-        it('redirects homepage to /blog/', () => {
+        it('redirects homepage to config path', () => {
             const result = getDomainRedirect(CAT_REDIRECT, '/', null)
-            expect(result).toBe('/blog/')
+            expect(result).toBe(CAT_BLOG_PATH)
         })
 
-        it('redirects www subdomain homepage to /blog/', () => {
+        it('redirects www subdomain homepage to config path', () => {
             const result = getDomainRedirect(`www.${CAT_REDIRECT}`, '/', null)
-            expect(result).toBe('/blog/')
+            expect(result).toBe(CAT_BLOG_PATH)
         })
 
         it('preserves device param on redirect', () => {
             const result = getDomainRedirect(CAT_REDIRECT, '/', 'frank')
-            expect(result).toBe('/blog/?device=frank')
+            expect(result).toBe(`${CAT_BLOG_PATH}?device=frank`)
         })
 
         it('preserves cat device param on redirect', () => {
             const result = getDomainRedirect(CAT_REDIRECT, '/', 'cat')
-            expect(result).toBe('/blog/?device=cat')
+            expect(result).toBe(`${CAT_BLOG_PATH}?device=cat`)
         })
 
-        it('does not redirect /blog/ path', () => {
-            const result = getDomainRedirect(CAT_REDIRECT, '/blog/', null)
+        it('does not redirect when already at config path', () => {
+            const result = getDomainRedirect(CAT_REDIRECT, CAT_BLOG_PATH, null)
             expect(result).toBeNull()
         })
 
         it('handles uppercase hostname', () => {
             const result = getDomainRedirect(CAT_REDIRECT.toUpperCase(), '/', null)
-            expect(result).toBe('/blog/')
+            expect(result).toBe(CAT_BLOG_PATH)
         })
     })
 
@@ -97,13 +102,13 @@ describe('Domain Routing', () => {
             expect(result).toBeNull()
         })
 
-        it('does not redirect /blog/ path', () => {
-            const result = getDomainRedirect(FRANK_PRIMARY, '/blog/', null)
+        it('does not redirect blog path', () => {
+            const result = getDomainRedirect(FRANK_PRIMARY, CAT_BLOG_PATH, null)
             expect(result).toBeNull()
         })
 
-        it('does not redirect /updates/ path', () => {
-            const result = getDomainRedirect(FRANK_PRIMARY, '/updates/', null)
+        it('does not redirect seahawks path', () => {
+            const result = getDomainRedirect(FRANK_PRIMARY, SEAHAWKS_PATH, null)
             expect(result).toBeNull()
         })
 
@@ -147,13 +152,13 @@ describe('Domain Routing', () => {
 
         it('handles undefined device param', () => {
             const result = getDomainRedirect(SEAHAWKS, '/', undefined)
-            expect(result).toBe('/updates/')
+            expect(result).toBe(SEAHAWKS_PATH)
         })
 
         it('handles empty string device param', () => {
             // Empty string is falsy, should not append to URL
             const result = getDomainRedirect(SEAHAWKS, '/', '')
-            expect(result).toBe('/updates/')
+            expect(result).toBe(SEAHAWKS_PATH)
         })
     })
 
@@ -187,7 +192,7 @@ describe('Domain Routing', () => {
 
             const parsed = JSON.parse(stored)
             expect(parsed.from).toBe(SEAHAWKS)
-            expect(parsed.to).toBe('/updates/')
+            expect(parsed.to).toBe(SEAHAWKS_PATH)
         })
 
         it('stores redirect with device param correctly', () => {
@@ -199,7 +204,7 @@ describe('Domain Routing', () => {
             }))
 
             const parsed = JSON.parse(sessionStorage.getItem('domain_redirect'))
-            expect(parsed.to).toBe('/blog/?device=frank')
+            expect(parsed.to).toBe(`${SUMMER_BLOG_PATH}?device=frank`)
         })
 
         it('conditional-iframe.js format includes reason field', () => {
@@ -207,7 +212,7 @@ describe('Domain Routing', () => {
             // This format is used by redirectTo() function
             sessionStorage.setItem('domain_redirect', JSON.stringify({
                 from: SEAHAWKS,
-                to: '/updates/',
+                to: SEAHAWKS_PATH,
                 reason: 'seahawks_domain'
             }))
 
@@ -222,7 +227,7 @@ describe('Domain Routing', () => {
             // analytics.js trackPendingRedirect() uses: reason || 'inline_script'
             sessionStorage.setItem('domain_redirect', JSON.stringify({
                 from: SEAHAWKS,
-                to: '/updates/'
+                to: SEAHAWKS_PATH
             }))
 
             const parsed = JSON.parse(sessionStorage.getItem('domain_redirect'))
@@ -233,7 +238,7 @@ describe('Domain Routing', () => {
         it('reason field is preserved when present', () => {
             sessionStorage.setItem('domain_redirect', JSON.stringify({
                 from: SEAHAWKS,
-                to: '/updates/',
+                to: SEAHAWKS_PATH,
                 reason: 'cat_summer_domain'
             }))
 

@@ -21,6 +21,14 @@
             return;
         }
 
+        // admin.franklisk.com → /admin/ (handles Cat/Frank/Other logic there)
+        if (hostname.includes('admin.franklisk.com') && pathname === '/') {
+            const url = deviceParam ? `/admin/?device=${deviceParam}` : '/admin/';
+            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
+            window.location.replace(url);
+            return;
+        }
+
         // catmoodyisabusive.com → /blog/ (handles Cat/Frank/Other logic there)
         if (hostname.includes('catmoodyisabusive.com') && pathname === '/') {
             const url = deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
@@ -29,9 +37,17 @@
             return;
         }
 
-        // notfranklisk.com → /notfrank (handles Cat/Frank/Other logic there)
+        // notfranklisk.com → /notfrank/ (handles Cat/Frank/Other logic there)
         if (hostname.includes('notfranklisk.com') && pathname === '/') {
-            const url = deviceParam ? `/notfrank?device=${deviceParam}` : '/notfrank';
+            const url = deviceParam ? `/notfrank/?device=${deviceParam}` : '/notfrank/';
+            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
+            window.location.replace(url);
+            return;
+        }
+
+        // franklisk.com → /portfolio/ (handles Cat/Frank/Other logic there)
+        if (hostname.includes('franklisk.com') && pathname === '/') {
+            const url = deviceParam ? `/portfolio/?device=${deviceParam}` : '/portfolio/';
             sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;
@@ -45,9 +61,17 @@
             return;
         }
 
-        // fucktheseahawks.com → /updates/
+        // fucktheseahawks.com → /seahawks/
         if (hostname.includes('fucktheseahawks.com') && pathname === '/') {
-            const url = deviceParam ? `/updates/?device=${deviceParam}` : '/updates/';
+            const url = deviceParam ? `/seahawks/?device=${deviceParam}` : '/seahawks/';
+            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
+            window.location.replace(url);
+            return;
+        }
+
+        // forcemeetsobject.com → /blog/ (handles Cat/Frank/Other logic there)
+        if (hostname.includes('forcemeetsobject.com') && pathname === '/') {
+            const url = deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
             sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
             window.location.replace(url);
             return;
@@ -136,8 +160,8 @@
     <noscript>
         <div class="noscript-notice">
             <strong>Multi-domain site:</strong>
-            <a href="/updates/">FuckTheSeahawks.com</a> |
-            <a href="/blog/">Blog</a> |
+            <a href="/seahawks/">FuckTheSeahawks.com</a> |
+            <a href="/blog/">SummerSaveFile.com</a> |
             Viewing: Frank Lisk Portfolio
         </div>
     </noscript>

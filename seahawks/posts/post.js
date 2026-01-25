@@ -4,6 +4,12 @@
  */
 
 import { getSupabase, formatDate, estimateReadTime, escapeHtml } from '../utils.js';
+import { DOMAIN_ROUTING_CONFIG } from '/config/domain-routing-config.js';
+
+// Config values (no fallbacks)
+const SEAHAWKS_PATH = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+const SEAHAWKS_DOMAIN = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const SITE_DISPLAY_DOMAIN = DOMAIN_ROUTING_CONFIG.stylized_domains[SEAHAWKS_DOMAIN];
 
 /**
  * Extract slug from URL path
@@ -11,7 +17,10 @@ import { getSupabase, formatDate, estimateReadTime, escapeHtml } from '../utils.
  */
 export function getSlugFromPath() {
     const path = window.location.pathname;
-    const match = path.match(/\/updates\/posts\/([^/]+)/);
+    // Build regex from config path to match posts URL pattern
+    const escapedPath = SEAHAWKS_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`${escapedPath}posts/([^/]+)`);
+    const match = path.match(regex);
     return match ? decodeURIComponent(match[1]) : null;
 }
 
@@ -19,14 +28,14 @@ export function getSlugFromPath() {
  * Show 404 not found state
  */
 function showNotFound() {
-    document.title = 'Post Not Found | FuckTheSeahawks.com';
+    document.title = `Post Not Found | ${SITE_DISPLAY_DOMAIN}`;
     const container = document.getElementById('post-container');
     if (container) {
         container.innerHTML = `
             <div class="post-not-found">
                 <h1>Post Not Found</h1>
                 <p>The post you're looking for doesn't exist or may have been removed.</p>
-                <a href="/updates/" class="back-link">← Back to Updates</a>
+                <a href="${SEAHAWKS_PATH}" class="back-link">← Back to Blog</a>
             </div>
         `;
     }
@@ -48,7 +57,7 @@ function showVisibilityNotice(visible) {
  * @param {Object} post - Post data from database
  */
 export function renderPost(post) {
-    document.title = `${post.title} | FuckTheSeahawks.com`;
+    document.title = `${post.title} | ${SITE_DISPLAY_DOMAIN}`;
     showVisibilityNotice(post.visible);
 
     const container = document.getElementById('post-container');

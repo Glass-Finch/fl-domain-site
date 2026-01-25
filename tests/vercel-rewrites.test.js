@@ -47,14 +47,20 @@ describe('vercel.json Domain Rewrites', () => {
     });
 
     describe('Primary Domain Rewrites', () => {
+        // Helper to get rewrite destination from config route
+        const getDestFromRoute = (routeKey) => {
+            const path = DOMAIN_ROUTING_CONFIG.routes[routeKey]?.path;
+            return `${path.replace(/\/$/, '')}/$1`;
+        };
+
         const primaryDomains = [
-            { domain: FRANK_PRIMARY, destination: '/portfolio/$1' },
-            { domain: FRANK_FULL_NAME, destination: '/portfolio/$1' },
-            { domain: SEAHAWKS, destination: '/updates/$1' },
-            { domain: SUMMER_SAVE, destination: '/blog/$1' },
-            { domain: CAT_REDIRECT, destination: '/blog/$1' },
-            { domain: NOT_FRANK, destination: '/notfrank/$1' },
-            { domain: FORCE_MEETS_OBJECT, destination: '/blog/$1' }
+            { domain: FRANK_PRIMARY, destination: getDestFromRoute('portfolio') },
+            { domain: FRANK_FULL_NAME, destination: getDestFromRoute('portfolio') },
+            { domain: SEAHAWKS, destination: getDestFromRoute('seahawks_blog') },
+            { domain: SUMMER_SAVE, destination: getDestFromRoute('summer_blog') },
+            { domain: CAT_REDIRECT, destination: getDestFromRoute('cat_blog') },
+            { domain: NOT_FRANK, destination: getDestFromRoute('not_frank') },
+            { domain: FORCE_MEETS_OBJECT, destination: getDestFromRoute('force_meets_object') }
         ];
 
         it.each(primaryDomains)('$domain → $destination', ({ domain, destination }) => {

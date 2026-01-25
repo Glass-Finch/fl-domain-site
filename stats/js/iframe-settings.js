@@ -45,9 +45,12 @@ export async function loadIframeSettings() {
             otherDirectCatDomainInput.value = settings.other_direct_cat_domain;
         }
 
-        // Load redirect for other visitors on other domains
-        if (otherDirectOtherDomainsInput && settings.other_direct_other_domains) {
-            otherDirectOtherDomainsInput.value = settings.other_direct_other_domains;
+        // Load redirect for other visitors on other domains (unknown visitors)
+        // Fallback to old key name during migration period
+        const unknownVisitorRedirect = settings.unknown_visitor_redirect_url
+            || settings.other_direct_other_domains;
+        if (otherDirectOtherDomainsInput && unknownVisitorRedirect) {
+            otherDirectOtherDomainsInput.value = unknownVisitorRedirect;
         }
 
         // Load Frank's redirect from catmoodyisabusive.com
@@ -109,9 +112,9 @@ export async function saveIframeSettings() {
             settings.other_direct_cat_domain = otherDirectCatDomainInput.value.trim();
         }
 
-        // Add optional redirect URL for other visitors on other domains
+        // Add optional redirect URL for unknown visitors on other domains
         if (otherDirectOtherDomainsInput && otherDirectOtherDomainsInput.value.trim()) {
-            settings.other_direct_other_domains = otherDirectOtherDomainsInput.value.trim();
+            settings.unknown_visitor_redirect_url = otherDirectOtherDomainsInput.value.trim();
         }
 
         // Add optional redirect URL for Frank on catmoodyisabusive.com
