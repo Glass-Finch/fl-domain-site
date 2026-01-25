@@ -116,7 +116,7 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 | `portfolio/index.html` | `portfolio/index.template.html` + Supabase configs |
 | `config/portfolio-config.js` | Supabase `portfolio_config` |
 | `config/rsvp-config.js` | Supabase `rsvp_config` |
-| `config/device-config.js` | Supabase `iframe_urls` |
+| `config/device-config.js` | Supabase `device_fingerprints` + `iframe_urls` |
 | `config/domain-routing-config.js` | Supabase `domain_routing_config` |
 | `vercel.json` | Supabase `domain_routing_config` (domains, mirrors, subdomains, vercel preview URLs) |
 | `config/trip-updates-config.js` | `/rsvp/updates/*.md` markdown files |
@@ -135,6 +135,32 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 1. Update Supabase config (usually `app_settings`) or markdown files (`/rsvp/updates/`)
 2. Run `npm run build`
 3. Commit regenerated outputs (after approval)
+
+### 4.1 Single Source of Truth Pattern
+
+**All configuration flows from Supabase.** Never hardcode values that exist in Supabase.
+
+```
+Supabase (source) → build.js → config/*.js (generated) → runtime JS/tests
+```
+
+**Examples:**
+- Device presets: `device_fingerprints` → `device-config.js` → `device-override.js`
+- Domain paths: `domain_routing_config` → `domain-routing-config.js` → all JS modules
+- CSS paths: Use `DOMAIN_ROUTING_CONFIG.routes.*.path` not hardcoded `/styles.css`
+
+**When adding new config:**
+1. Store in Supabase `app_settings` (or appropriate table)
+2. Update `build.js` to fetch and generate config file
+3. Import from generated config in runtime code
+4. Tests should import from generated config to validate against real data
+
+**Never:**
+- Hardcode domain names, paths, or device fingerprints
+- Duplicate Supabase values in multiple places
+- Create "fallback" constants that could drift from Supabase
+
+---
 
 **Trip Updates Markdown Format (`/rsvp/updates/*.md`):**
 
