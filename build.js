@@ -785,7 +785,9 @@ export function generateDomainRoutingScript(domainRouting) {
     // Generate route checks from config
     const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
     if (!seahawksPath) {throw new Error('Missing routes.seahawks_blog.path in config');}
-    const routeChecks = routeEntries.map(([, route]) => {
+    const routeChecks = routeEntries
+        .filter(([key]) => key !== 'portfolio')  // Skip portfolio - it's the default (Vercel already serves it)
+        .map(([, route]) => {
         const { domain, path } = route;
         // Determine comment based on path (seahawks blog doesn't have conditional logic)
         const comment = path === seahawksPath

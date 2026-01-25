@@ -53,14 +53,6 @@
             return;
         }
 
-        // franklisk.com → /portfolio/ (handles Cat/Frank/Other logic there)
-        if (hostname.includes('franklisk.com') && pathname === '/') {
-            const url = deviceParam ? `/portfolio/?device=${deviceParam}` : '/portfolio/';
-            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
-            window.location.replace(url);
-            return;
-        }
-
         // summersavefile.com → /blog/ (handles Cat/Frank/Other logic there)
         if (hostname.includes('summersavefile.com') && pathname === '/') {
             const url = deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';
