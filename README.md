@@ -27,7 +27,7 @@ A sophisticated multi-domain web application featuring device-based access contr
 
 ## Architecture
 
-Mirror domains (e.g., `moret1.online`) are handled by [Vercel Edge Middleware](https://vercel.com/docs/routing-middleware/getting-started) (`middleware.js`), which rewrites unknown domains to serve the portfolio. Known domains are handled by `vercel.json` rewrites.
+Mirror domains (e.g., `moret1.online`) are handled by [Vercel Edge Middleware](https://vercel.com/docs/routing-middleware/getting-started) (`middleware.js`), which looks up domains in [Vercel Edge Config](https://vercel.com/docs/storage/edge-config) for <1ms routing and rewrites to serve the portfolio. Known domains pass through to `vercel.json` rewrites. New mirror domains are synced automatically via the `notify-domain` edge function when verified.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
@@ -357,6 +357,7 @@ Schema source of truth: `supabase/sql/*.sql` files (run in order: core → portf
 | `delete-newsletter-send` | API call | Delete newsletter send records |
 | `check-function-health` | API call | Health check endpoint for edge functions |
 | `newsletter` | API call | Newsletter management wrapper |
+| `notify-domain` | DB trigger / API | Sync mirror domains to Vercel Edge Config |
 
 ## For Developers
 

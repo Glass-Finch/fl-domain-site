@@ -102,6 +102,32 @@ Handles SendGrid events (clicks, bounces, unsubscribes).
 
 Sends batched notification emails for opens/clicks (runs hourly via pg_cron, or manually via "Process Now" button in admin dashboard).
 
+### notify-domain
+
+Syncs mirror domain configurations to Vercel Edge Config for <1ms routing. Called by fl-server-site after a domain is verified, or triggered by database triggers when `domains.vercel_verified` changes.
+
+**Flow:**
+1. Domain verified in Vercel → `vercel_verified=true` in `domains` table
+2. Database trigger fires → calls `notify-domain` edge function
+3. Function reads from `domains` table → syncs to Vercel Edge Config
+4. Middleware uses Edge Config for instant domain lookups
+
+**Invoke:**
+```bash
+curl -X POST https://[project-ref].supabase.co/functions/v1/notify-domain \
+  -H "Authorization: Bearer [domain-notify-secret]" \
+  -H "Content-Type: application/json" \
+  -d '{"domain": "example.com"}'
+```
+
+**Parameters:**
+- `domain: string` - Specific domain to sync, or `"all"` to sync all verified domains
+
+**Required Secrets:**
+- `DOMAIN_NOTIFY_SECRET` - Auth token for this function
+- `VERCEL_TOKEN` - Vercel API token
+- `EDGE_CONFIG_ID` - Vercel Edge Config ID
+
 ## Shared Modules
 
 ### Email Template System (`_shared/`)
