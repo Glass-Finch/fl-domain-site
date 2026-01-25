@@ -21,6 +21,9 @@ const FORCE_MEETS_OBJECT = DOMAIN_ROUTING_CONFIG.domains.force_meets_object;
 
 const ADMIN_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.admin;
 const RSVP_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.rsvp;
+const STATS_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.stats;
+const BLOG_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.blog;
+const SEAHAWKS_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.seahawks;
 
 // Mirror domains (should be in vercel.json rewrites)
 const MIRRORS = DOMAIN_ROUTING_CONFIG.domains.mirrors || [];
@@ -96,20 +99,28 @@ describe('vercel.json Domain Rewrites', () => {
     });
 
     describe('Subdomain Rewrites', () => {
-        it(`${ADMIN_SUBDOMAIN} → /admin/$1`, () => {
-            const rewrite = vercelConfig.rewrites.find(r =>
-                r.has?.[0]?.value === ADMIN_SUBDOMAIN
-            );
-            expect(rewrite).toBeDefined();
-            expect(rewrite.destination).toBe('/admin/$1');
-        });
+        // Helper to get expected destination from route config
+        const getDestFromRoute = (routeKey) => {
+            const dir = DOMAIN_ROUTING_CONFIG.routes[routeKey]?.dir;
+            return `/${dir}/$1`;
+        };
 
-        it(`${RSVP_SUBDOMAIN} → /rsvp/$1`, () => {
+        // Subdomain to route mapping (matches build.js generateVercelJson logic)
+        const subdomainRoutes = [
+            { subdomain: ADMIN_SUBDOMAIN, routeKey: 'admin' },
+            { subdomain: RSVP_SUBDOMAIN, routeKey: 'rsvp' },
+            { subdomain: STATS_SUBDOMAIN, routeKey: 'stats' },
+            { subdomain: BLOG_SUBDOMAIN, routeKey: 'summer_blog' },
+            { subdomain: SEAHAWKS_SUBDOMAIN, routeKey: 'seahawks_blog' }
+        ];
+
+        it.each(subdomainRoutes)('$subdomain → route $routeKey', ({ subdomain, routeKey }) => {
+            const expectedDest = getDestFromRoute(routeKey);
             const rewrite = vercelConfig.rewrites.find(r =>
-                r.has?.[0]?.value === RSVP_SUBDOMAIN
+                r.has?.[0]?.value === subdomain
             );
             expect(rewrite).toBeDefined();
-            expect(rewrite.destination).toBe('/rsvp/$1');
+            expect(rewrite.destination).toBe(expectedDest);
         });
     });
 

@@ -26,6 +26,7 @@ const SEO_CONFIG = {
     domains: [
             "rsvp.franklisk.com",
             "admin.franklisk.com",
+            "stats.franklisk.com",
             "catmoodyisabusive.com",
             "notfranklisk.com",
             "franklisk.com",
@@ -80,6 +81,7 @@ const SEO_CONFIG = {
         alternateUrls: [
                   "https://rsvp.franklisk.com",
                   "https://admin.franklisk.com",
+                  "https://stats.franklisk.com",
                   "https://catmoodyisabusive.com",
                   "https://notfranklisk.com",
                   "https://franklisk.com",
@@ -148,6 +150,7 @@ const SEO_CONFIG = {
             "sameAs": [
                       "https://rsvp.franklisk.com",
                       "https://admin.franklisk.com",
+                      "https://stats.franklisk.com",
                       "https://catmoodyisabusive.com",
                       "https://notfranklisk.com",
                       "https://franklisk.com",

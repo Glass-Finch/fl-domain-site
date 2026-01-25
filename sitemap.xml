@@ -96,4 +96,25 @@
     <priority>0.4</priority>
     <changefreq>monthly</changefreq>
   </url>
+
+  <!-- Stats subdomain: stats.franklisk.com -->
+  <url>
+    <loc>https://stats.franklisk.com/</loc>
+    <priority>0.6</priority>
+    <changefreq>daily</changefreq>
+  </url>
+
+  <!-- Blog subdomain: blog.franklisk.com -->
+  <url>
+    <loc>https://blog.franklisk.com/</loc>
+    <priority>0.7</priority>
+    <changefreq>daily</changefreq>
+  </url>
+
+  <!-- Seahawks subdomain: seahawks.franklisk.com -->
+  <url>
+    <loc>https://seahawks.franklisk.com/</loc>
+    <priority>0.7</priority>
+    <changefreq>daily</changefreq>
+  </url>
 </urlset>

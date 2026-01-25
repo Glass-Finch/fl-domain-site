@@ -31,6 +31,9 @@ const FORCE_MEETS_OBJECT = DOMAIN_ROUTING_CONFIG.domains.force_meets_object;
 
 const ADMIN_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.admin;
 const RSVP_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.rsvp;
+const STATS_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.stats;
+const BLOG_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.blog;
+const SEAHAWKS_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.seahawks;
 
 const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
 
@@ -119,8 +122,16 @@ describe('Primary Domains', () => {
 });
 
 describe('Subdomains', () => {
-    it(`${ADMIN_SUBDOMAIN} returns 200`, async () => {
-        const res = await testUrl(`https://${ADMIN_SUBDOMAIN}`);
+    // Subdomains that should return 200 (public access)
+    const publicSubdomains = [
+        ADMIN_SUBDOMAIN,
+        STATS_SUBDOMAIN,
+        BLOG_SUBDOMAIN,
+        SEAHAWKS_SUBDOMAIN
+    ];
+
+    it.each(publicSubdomains)('%s returns 200', async (subdomain) => {
+        const res = await testUrl(`https://${subdomain}`);
         expect(res.status).toBe(200);
     }, TIMEOUT);
 
