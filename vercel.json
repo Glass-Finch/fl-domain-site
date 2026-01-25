@@ -6,12 +6,22 @@
   "rewrites": [
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "admin.franklisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "admin.franklisk.com"
+        }
+      ],
       "destination": "/admin/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "rsvp.franklisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "rsvp.franklisk.com"
+        }
+      ],
       "destination": "/rsvp/$1"
     },
     {
@@ -28,72 +38,262 @@
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "fucktheseahawks.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "fucktheseahawks.com"
+        }
+      ],
       "destination": "/updates/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.fucktheseahawks.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.fucktheseahawks.com"
+        }
+      ],
       "destination": "/updates/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "summersavefile.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "summersavefile.com"
+        }
+      ],
       "destination": "/blog/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.summersavefile.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.summersavefile.com"
+        }
+      ],
       "destination": "/blog/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "catmoodyisabusive.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "catmoodyisabusive.com"
+        }
+      ],
       "destination": "/blog/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.catmoodyisabusive.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.catmoodyisabusive.com"
+        }
+      ],
       "destination": "/blog/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "notfranklisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "notfranklisk.com"
+        }
+      ],
       "destination": "/notfrank/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.notfranklisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.notfranklisk.com"
+        }
+      ],
       "destination": "/notfrank/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "forcemeetsobject.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "forcemeetsobject.com"
+        }
+      ],
       "destination": "/blog/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.forcemeetsobject.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.forcemeetsobject.com"
+        }
+      ],
       "destination": "/blog/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "franklinlisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "moret1.online"
+        }
+      ],
       "destination": "/portfolio/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.franklinlisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.moret1.online"
+        }
+      ],
       "destination": "/portfolio/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "franklisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "fatha.site"
+        }
+      ],
       "destination": "/portfolio/$1"
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.franklisk.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.fatha.site"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "levit9.online"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.levit9.online"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "lonel.online"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.lonel.online"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "fl-domain-site.vercel.app"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "fl-domain-site-git-main-maki-jurowskis-projects.vercel.app"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "fl-domain-site-git-dev-jan25-maki-jurowskis-projects.vercel.app"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "fl-domain-site-(?<hash>[a-z0-9]+)-maki-jurowskis-projects.vercel.app"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "franklisk.com"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.franklisk.com"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "franklinlisk.com"
+        }
+      ],
+      "destination": "/portfolio/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.franklinlisk.com"
+        }
+      ],
       "destination": "/portfolio/$1"
     }
   ],

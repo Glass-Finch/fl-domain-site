@@ -117,7 +117,7 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 | `config/rsvp-config.js` | Supabase `rsvp_config` |
 | `config/device-config.js` | Supabase `iframe_urls` |
 | `config/domain-routing-config.js` | Supabase `domain_routing_config` |
-| `middleware.js` | Supabase `domain_routing_config` + Vercel Edge Config |
+| `vercel.json` | Supabase `domain_routing_config` (domains, mirrors, subdomains, vercel preview URLs) |
 | `config/trip-updates-config.js` | `/rsvp/updates/*.md` markdown files |
 | `config/seo-config.js` | Supabase `domain_routing_config` (portfolio SEO) |
 | `sitemap.xml`, `robots.txt` | Supabase `domain_routing_config` |
