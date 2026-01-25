@@ -2,11 +2,15 @@
 
 > ⛔ **STOP. READ BEFORE DOING ANYTHING.** ⛔
 >
-> **You MUST get explicit approval before committing or merging.**
+> **You MUST get explicit approval before committing, merging, or deploying.**
+>
+> **NEVER push code to production without human review.**
 >
 > **Workflow:** Code → Show diff → **ASK "Ready to commit?"** → **WAIT** → Approval → Commit
 >
-> **Plan approval ≠ commit approval. Ask and wait.**
+> **Deployments (edge functions, Vercel, etc.) also require explicit approval.**
+>
+> **Plan approval ≠ commit approval ≠ deploy approval. Ask and wait at each step.**
 
 ---
 
@@ -60,7 +64,16 @@
 
 - Commit without explicit "yes"
 - Merge without explicit "yes"
+- Deploy to production without explicit "yes"
+- Push unreviewed code to production (edge functions, Vercel, etc.)
 - Announce committing ("Now I'll commit…") instead of asking and waiting
+
+**Deployments require separate approval:**
+
+After committing, if deployment is needed (edge functions, Vercel rebuild, etc.):
+1. **ASK:** "Ready to deploy [function-name]?"
+2. **WAIT** for explicit "yes"
+3. Deploy
 
 ### 2.2 Pre-commit checklist
 
@@ -431,6 +444,10 @@ Both Seahawks and WordPress posts use ONE template (path from config):
 
 > ⛔ **FINAL REMINDER** ⛔
 >
+> **NEVER push code to production without human review.**
+>
 > **Before ANY commit:** show diff → ask **"Ready to commit?"** → wait for explicit "yes."
 >
 > **Before ANY merge:** ask **"Ready to merge?"** → wait for explicit "yes."
+>
+> **Before ANY deployment (edge functions, Vercel, etc.):** ask **"Ready to deploy?"** → wait for explicit "yes."
