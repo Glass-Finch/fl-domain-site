@@ -1,8 +1,8 @@
 /**
- * Domain Routing Sync API
+ * Domain Routing Config Sync API
  *
  * Called by fl-server-site after a domain is verified in Vercel.
- * Reads from the shared `domains` table and syncs to Edge Config.
+ * Updates the domain_routing_config.mirrors array in Supabase app_settings.
  *
  * POST /notify-domain
  * Body: { domain: "example.com" } - domain to sync (or "all" to sync all)
@@ -13,7 +13,10 @@
  * - Vercel status (verified, nameservers set)
  * - disabled/redirect_to for routing control
  *
- * @see https://github.com/Glass-Finch/fl-domain-site/issues/467
+ * NOTE: This endpoint triggers a Vercel deploy hook (if VERCEL_DEPLOY_HOOK is configured)
+ * which regenerates vercel.json with the updated mirrors. No manual intervention required.
+ *
+ * @see https://github.com/Glass-Finch/fl-domain-site/issues/466
  */
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -24,12 +27,7 @@ import { handleHealthCheck } from '../_shared/health-utils.ts'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 const DOMAIN_NOTIFY_SECRET = Deno.env.get('DOMAIN_NOTIFY_SECRET') || ''
-const VERCEL_TOKEN = Deno.env.get('VERCEL_TOKEN') || ''
-const EDGE_CONFIG_ID = Deno.env.get('EDGE_CONFIG_ID') || ''
-const VERCEL_TEAM_ID = Deno.env.get('VERCEL_TEAM_ID') || 'team_e7nfy7ywhu83fkzCHPkRwlbH'
-
-// Default destination for mirror domains
-const DEFAULT_DESTINATION = '/portfolio'
+const VERCEL_DEPLOY_HOOK = Deno.env.get('VERCEL_DEPLOY_HOOK') || ''
 
 interface DomainRecord {
   domain: string
@@ -40,12 +38,6 @@ interface DomainRecord {
 
 interface DomainPayload {
   domain: string  // Domain to sync, or "all" to sync all verified domains
-}
-
-interface EdgeConfigDomains {
-  [domain: string]: {
-    destination: string
-  }
 }
 
 /**
@@ -75,17 +67,6 @@ async function getActiveDomains(
   return data || []
 }
 
-// Known primary domains (handled by vercel.json, not Edge Config routing)
-const KNOWN_PRIMARY_DOMAINS = [
-  'franklisk.com',
-  'franklinlisk.com',
-  'fucktheseahawks.com',
-  'summersavefile.com',
-  'catmoodyisabusive.com',
-  'notfranklisk.com',
-  'forcemeetsobject.com'
-]
-
 /**
  * Update domain_routing_config.domains.mirrors in app_settings
  * Keeps the config in sync for tests and other code that reads from there
@@ -94,12 +75,7 @@ async function updateDomainRoutingConfig(
   supabase: ReturnType<typeof createClient>,
   allDomains: DomainRecord[]
 ): Promise<void> {
-  // Filter to mirror domains only (exclude primary domains)
-  const mirrorDomains = allDomains
-    .filter(d => !KNOWN_PRIMARY_DOMAINS.includes(d.domain))
-    .map(d => d.domain)
-
-  // Get current config
+  // Get current config to determine which domains are "primary" (non-mirror)
   const { data: current, error: getError } = await supabase
     .from('app_settings')
     .select('setting_value')
@@ -111,8 +87,19 @@ async function updateDomainRoutingConfig(
     return
   }
 
-  // Update mirrors array
   const config = current.setting_value
+
+  // Extract primary domains from config (all domain values except 'mirrors')
+  const primaryDomains = Object.entries(config.domains || {})
+    .filter(([key]) => key !== 'mirrors')
+    .map(([, value]) => value as string)
+
+  // Filter to mirror domains only (exclude primary domains)
+  const mirrorDomains = allDomains
+    .filter(d => !primaryDomains.includes(d.domain))
+    .map(d => d.domain)
+
+  // Update mirrors array in the config we already fetched
   config.domains.mirrors = mirrorDomains
 
   // Save back
@@ -129,75 +116,12 @@ async function updateDomainRoutingConfig(
   console.log(`Updated domain_routing_config.mirrors: ${mirrorDomains.join(', ')}`)
 }
 
-/**
- * Sync domains to Vercel Edge Config
- * Merges with existing domains (doesn't overwrite unrelated keys)
- */
-async function syncToEdgeConfig(domains: DomainRecord[]): Promise<void> {
-  // Build domain mapping
-  const domainMapping: EdgeConfigDomains = {}
-  for (const d of domains) {
-    // Use redirect_to if set, otherwise default to portfolio
-    const destination = d.redirect_to || DEFAULT_DESTINATION
-    domainMapping[d.domain] = { destination }
-  }
-
-  // Get current Edge Config to merge
-  const getResponse = await fetch(
-    `https://api.vercel.com/v1/edge-config/${EDGE_CONFIG_ID}/items?teamId=${VERCEL_TEAM_ID}`,
-    {
-      headers: { 'Authorization': `Bearer ${VERCEL_TOKEN}` }
-    }
-  )
-
-  if (!getResponse.ok) {
-    throw new Error(`Failed to read Edge Config: ${await getResponse.text()}`)
-  }
-
-  const items = await getResponse.json()
-  const existingItem = items.find((item: { key: string }) => item.key === 'domains')
-  const existingDomains = existingItem?.value || {}
-
-  // Merge: keep existing domains, add/update new ones
-  const mergedDomains = {
-    ...existingDomains,
-    ...domainMapping
-  }
-
-  // Update Edge Config
-  const patchResponse = await fetch(
-    `https://api.vercel.com/v1/edge-config/${EDGE_CONFIG_ID}/items?teamId=${VERCEL_TEAM_ID}`,
-    {
-      method: 'PATCH',
-      headers: {
-        'Authorization': `Bearer ${VERCEL_TOKEN}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        items: [{
-          operation: 'upsert',
-          key: 'domains',
-          value: mergedDomains
-        }]
-      })
-    }
-  )
-
-  if (!patchResponse.ok) {
-    throw new Error(`Failed to update Edge Config: ${await patchResponse.text()}`)
-  }
-
-  console.log(`Edge Config synced: ${domains.length} domain(s)`)
-}
-
 serve(async (req) => {
   // Health check endpoint
   const healthResponse = handleHealthCheck(req, [
     'SUPABASE_URL',
     'SUPABASE_SERVICE_ROLE_KEY',
-    'DOMAIN_NOTIFY_SECRET',
-    'VERCEL_TOKEN',
-    'EDGE_CONFIG_ID'
+    'DOMAIN_NOTIFY_SECRET'
   ], 'notify-domain')
   if (healthResponse) return healthResponse
 
@@ -264,10 +188,7 @@ serve(async (req) => {
       })
     }
 
-    // Sync to Edge Config
-    await syncToEdgeConfig(domains)
-
-    // Also update domain_routing_config.domains.mirrors in app_settings
+    // Update domain_routing_config.domains.mirrors in app_settings
     // This keeps the config in sync for tests and build.js
     if (payload.domain === 'all') {
       await updateDomainRoutingConfig(supabase, domains)
@@ -278,13 +199,34 @@ serve(async (req) => {
     }
 
     const syncedDomains = domains.map(d => d.domain)
-    console.log(`Domains synced: ${syncedDomains.join(', ')}`)
+    console.log(`Domains synced to config: ${syncedDomains.join(', ')}`)
+
+    // Trigger Vercel deploy to regenerate vercel.json with new domains
+    let deployTriggered = false
+    if (VERCEL_DEPLOY_HOOK) {
+      try {
+        const deployResponse = await fetch(VERCEL_DEPLOY_HOOK, { method: 'POST' })
+        if (deployResponse.ok) {
+          console.log('Triggered Vercel deploy')
+          deployTriggered = true
+        } else {
+          console.error('Failed to trigger Vercel deploy:', await deployResponse.text())
+        }
+      } catch (deployError) {
+        console.error('Error triggering Vercel deploy:', deployError)
+      }
+    } else {
+      console.log('VERCEL_DEPLOY_HOOK not configured - skipping deploy trigger')
+    }
 
     return new Response(JSON.stringify({
       success: true,
       synced: syncedDomains,
       count: domains.length,
-      message: `Synced ${domains.length} domain(s) to Edge Config`
+      deployTriggered,
+      message: deployTriggered
+        ? `Updated ${domains.length} domain(s) and triggered Vercel deploy. Smoke tests will run automatically.`
+        : `Updated ${domains.length} domain(s) in domain_routing_config. Deploy manually or configure VERCEL_DEPLOY_HOOK.`
     }), {
       headers: { 'Content-Type': 'application/json' }
     })

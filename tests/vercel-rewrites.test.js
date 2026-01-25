@@ -1,0 +1,148 @@
+/**
+ * Tests for vercel.json Domain Rewrites
+ *
+ * All domain routing is handled by vercel.json host-based rewrites.
+ * These tests validate that vercel.json contains the expected domain mappings.
+ *
+ * @see https://github.com/Glass-Finch/fl-domain-site/issues/466
+ */
+import { describe, it, expect, beforeAll } from 'vitest';
+import fs from 'fs';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
+
+// Shorthand for domain config (naming convention per CLAUDE.md)
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const SUMMER_SAVE = DOMAIN_ROUTING_CONFIG.domains.summer_save;
+const CAT_REDIRECT = DOMAIN_ROUTING_CONFIG.domains.cat_redirect;
+const NOT_FRANK = DOMAIN_ROUTING_CONFIG.domains.not_frank;
+const FRANK_FULL_NAME = DOMAIN_ROUTING_CONFIG.domains.frank_full_name;
+const FORCE_MEETS_OBJECT = DOMAIN_ROUTING_CONFIG.domains.force_meets_object;
+
+const ADMIN_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.admin;
+const RSVP_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.rsvp;
+
+// Mirror domains (should be in vercel.json rewrites)
+const MIRRORS = DOMAIN_ROUTING_CONFIG.domains.mirrors || [];
+
+// Vercel config (with fallbacks matching build.js)
+const VERCEL_PROJECT_NAME = DOMAIN_ROUTING_CONFIG.vercel?.project_name || 'fl-domain-site';
+const VERCEL_TEAM_SLUG = DOMAIN_ROUTING_CONFIG.vercel?.team_slug || 'maki-jurowskis-projects';
+
+// =============================================================================
+// VERCEL.JSON DOMAIN REWRITES
+// =============================================================================
+
+describe('vercel.json Domain Rewrites', () => {
+    let vercelConfig;
+
+    beforeAll(() => {
+        const content = fs.readFileSync('./vercel.json', 'utf8');
+        vercelConfig = JSON.parse(content);
+    });
+
+    it('has rewrites array', () => {
+        expect(vercelConfig.rewrites).toBeDefined();
+        expect(Array.isArray(vercelConfig.rewrites)).toBe(true);
+    });
+
+    describe('Primary Domain Rewrites', () => {
+        const primaryDomains = [
+            { domain: FRANK_PRIMARY, destination: '/portfolio/$1' },
+            { domain: FRANK_FULL_NAME, destination: '/portfolio/$1' },
+            { domain: SEAHAWKS, destination: '/updates/$1' },
+            { domain: SUMMER_SAVE, destination: '/blog/$1' },
+            { domain: CAT_REDIRECT, destination: '/blog/$1' },
+            { domain: NOT_FRANK, destination: '/notfrank/$1' },
+            { domain: FORCE_MEETS_OBJECT, destination: '/blog/$1' }
+        ];
+
+        it.each(primaryDomains)('$domain → $destination', ({ domain, destination }) => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === domain
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe(destination);
+        });
+    });
+
+    describe('Mirror Domain Rewrites', () => {
+        // Fail loudly if no mirrors configured (per CLAUDE.md: no silent skips)
+        it('has mirror domains configured in DOMAIN_ROUTING_CONFIG', () => {
+            expect(MIRRORS.length).toBeGreaterThan(0);
+        });
+
+        it.each(MIRRORS)('%s has rewrite to /portfolio/$1', (domain) => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === domain
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe('/portfolio/$1');
+        });
+
+        it.each(MIRRORS)('www.%s has rewrite to /portfolio/$1', (domain) => {
+            const wwwRewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === `www.${domain}`
+            );
+            expect(wwwRewrite).toBeDefined();
+            expect(wwwRewrite.destination).toBe('/portfolio/$1');
+        });
+    });
+
+    describe('Subdomain Rewrites', () => {
+        it(`${ADMIN_SUBDOMAIN} → /admin/$1`, () => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === ADMIN_SUBDOMAIN
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe('/admin/$1');
+        });
+
+        it(`${RSVP_SUBDOMAIN} → /rsvp/$1`, () => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === RSVP_SUBDOMAIN
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe('/rsvp/$1');
+        });
+    });
+
+    describe('Vercel Preview URL Rewrites', () => {
+        it(`${VERCEL_PROJECT_NAME}.vercel.app → /portfolio/$1`, () => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === `${VERCEL_PROJECT_NAME}.vercel.app`
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe('/portfolio/$1');
+        });
+
+        it(`${VERCEL_PROJECT_NAME}-git-main-${VERCEL_TEAM_SLUG}.vercel.app → /portfolio/$1`, () => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value === `${VERCEL_PROJECT_NAME}-git-main-${VERCEL_TEAM_SLUG}.vercel.app`
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe('/portfolio/$1');
+        });
+
+        it('has regex pattern for deployment preview URLs', () => {
+            const rewrite = vercelConfig.rewrites.find(r =>
+                r.has?.[0]?.value?.includes(`${VERCEL_PROJECT_NAME}-`) &&
+                r.has?.[0]?.value?.includes('vercel.app') &&
+                r.has?.[0]?.value?.includes('(?<')
+            );
+            expect(rewrite).toBeDefined();
+            expect(rewrite.destination).toBe('/portfolio/$1');
+        });
+    });
+});
+
+// =============================================================================
+// NO MIDDLEWARE FILE
+// =============================================================================
+
+describe('Middleware Removed', () => {
+    it('middleware.js should not exist (routing handled by vercel.json)', () => {
+        const exists = fs.existsSync('./middleware.js');
+        expect(exists).toBe(false);
+    });
+});

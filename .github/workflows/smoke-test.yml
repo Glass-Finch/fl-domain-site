@@ -11,7 +11,7 @@ jobs:
   smoke-tests:
     name: Smoke Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60  # Allow time for retries
 
     # Only run on successful production deployments
     # deployment_status.state: 'success' | 'failure' | 'pending'
@@ -34,13 +34,31 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Wait for CDN propagation after Vercel deploy
-      - name: Wait for CDN propagation
+      # Wait 10 minutes for DNS propagation (new domains may take time)
+      - name: Wait for DNS propagation
         run: |
-          echo "Waiting 60s for CDN propagation..."
-          sleep 60
+          echo "Waiting 10 minutes for DNS propagation..."
+          sleep 600
 
-      - name: Run smoke tests
+      - name: Run smoke tests (attempt 1)
+        id: smoke_test_1
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: npm run test:smoke
+
+      # If first attempt failed, wait 30 minutes and retry
+      - name: Wait before retry
+        if: steps.smoke_test_1.outcome == 'failure'
+        run: |
+          echo "First smoke test attempt failed. Waiting 30 minutes before retry..."
+          sleep 1800
+
+      - name: Run smoke tests (attempt 2)
+        if: steps.smoke_test_1.outcome == 'failure'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -49,8 +67,15 @@ jobs:
         run: npm run test:smoke
 
       - name: Report deployment URL
-        if: github.event_name == 'deployment_status'
+        if: success() && github.event_name == 'deployment_status'
         run: |
           echo "✅ Smoke tests passed for deployment:"
           echo "   URL: ${{ github.event.deployment_status.target_url }}"
           echo "   Environment: ${{ github.event.deployment_status.environment }}"
+
+      - name: Report failure
+        if: failure()
+        run: |
+          echo "❌ Smoke tests failed after 2 attempts"
+          echo "   URL: ${{ github.event.deployment_status.target_url }}"
+          echo "   Check the test output above for details"

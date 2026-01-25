@@ -27,7 +27,7 @@ A sophisticated multi-domain web application featuring device-based access contr
 
 ## Architecture
 
-Mirror domains (e.g., `moret1.online`) are handled by [Vercel Edge Middleware](https://vercel.com/docs/routing-middleware/getting-started) (`middleware.js`), which rewrites unknown domains to serve the portfolio. Known domains are handled by `vercel.json` rewrites.
+All domain routing is handled by `vercel.json` host-based rewrites. Primary domains, subdomains, mirror domains (e.g., `moret1.online`), and Vercel preview URLs are all configured statically in vercel.json. The routing rules match the request's `Host` header and rewrite to the appropriate folder (e.g., `franklisk.com` → `/portfolio/`, `fucktheseahawks.com` → `/updates/`).
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
@@ -130,8 +130,7 @@ Edge functions for syncing content from external WordPress sites:
 ```text
 fl-domain-site/
 ├── build.js                # Build script - generates config files from Supabase
-├── middleware.js           # ⚠️ AUTO-GENERATED Vercel Edge middleware for mirror domains
-├── vercel.json             # Vercel deployment config
+├── vercel.json             # Vercel deployment config (source of truth for domain routing)
 ├── vitest.config.js        # Test runner configuration
 ├── eslint.config.js        # ESLint configuration
 ├── sitemap.xml             # ⚠️ AUTO-GENERATED from domain config
@@ -235,7 +234,7 @@ fl-domain-site/
 │
 ├── tests/                  # Test suite (649 tests)
 │   ├── setup.js                # Test configuration
-│   ├── middleware.test.js      # Vercel Edge middleware tests
+│   ├── vercel-rewrites.test.js # Vercel.json domain rewrite validation
 │   ├── integration/            # Integration tests (real Supabase calls)
 │   ├── admin/                  # Admin dashboard tests
 │   ├── stats/                  # Dashboard tests
@@ -357,6 +356,7 @@ Schema source of truth: `supabase/sql/*.sql` files (run in order: core → portf
 | `delete-newsletter-send` | API call | Delete newsletter send records |
 | `check-function-health` | API call | Health check endpoint for edge functions |
 | `newsletter` | API call | Newsletter management wrapper |
+| `notify-domain` | DB trigger / API | Sync mirror domains to Vercel Edge Config |
 
 ## For Developers
 
