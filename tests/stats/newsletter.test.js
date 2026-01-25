@@ -890,7 +890,7 @@ describe('Newsletter Module', () => {
 
             // Explicitly set checkbox checked (HTML attribute doesn't always set property)
             const checkbox = document.getElementById('newsletterUseResendNotify');
-            if (checkbox) checkbox.checked = true;
+            if (checkbox) {checkbox.checked = true;}
 
             await newsletter.saveAllNewsletterSettings();
 

@@ -27,7 +27,7 @@ export function extractDomain(url) {
 // NOTE: Uses standard time offsets (CST/PST/EST/MST) - does NOT handle DST automatically
 // For DST periods, times may be off by 1 hour. For precise DST handling, use a library like date-fns-tz
 export function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'America/Chicago') {
-    if (!timestampStr) return timestampStr;
+    if (!timestampStr) {return timestampStr;}
 
     // If already ISO format with timezone, return as-is
     if (timestampStr.includes('Z') || (timestampStr.includes('T') && timestampStr.match(/[+-]\d{2}:\d{2}$/))) {
@@ -133,9 +133,9 @@ export function normalizeTimestampWithTimezone(timestampStr, sourceTimezone = 'A
 //       -> "life-update-for-august"
 // Handles URL encoding and emoji normalization
 export function extractPostSlug(url) {
-    if (!url) return null;
+    if (!url) {return null;}
     const match = url.match(/\/(\d{4})\/(\d{2})\/(\d{2})\/([^/]+)/);
-    if (!match) return null;
+    if (!match) {return null;}
 
     let slug = match[4];
 
@@ -161,7 +161,7 @@ export function extractPostSlug(url) {
 // Detect sessions from events
 // Enhanced session detection with catmoodyisabusive.com referral, 60min gap, and tiered comment assignment
 export function detectSessions(events, comments = []) {
-    if (events.length === 0 && comments.length === 0) return { events: [], comments: [] };
+    if (events.length === 0 && comments.length === 0) {return { events: [], comments: [] };}
 
     // STEP 1: Session detection for page visit events only
     const sessionizedEvents = [];

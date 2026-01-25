@@ -6,7 +6,12 @@
  * - Add ?device=frank or ?device=cat to URL to test
  * - Add ?ios=18_3_2&screen=375x667 for custom device
  * - Add ?device=reset to clear override
+ *
+ * Note: Device presets derive from Supabase device_fingerprints (via generated config).
+ * Screen dimensions are hardcoded since Supabase doesn't store screen data.
  */
+
+import { DEVICE_CONFIG } from '../config/device-config.js';
 
 export class DeviceOverride {
     constructor() {
@@ -30,10 +35,14 @@ export class DeviceOverride {
                 return;
             }
 
+            // Presets derived from Supabase device_fingerprints (single source of truth)
+            // Screen dimensions are hardcoded since Supabase doesn't store screen data
+            const frankDevice = DEVICE_CONFIG.frank_devices[0] || {};
+            const catDevice = DEVICE_CONFIG.cat_devices[0] || {};
             const presets = {
-                'frank': { iosVersion: '18_3_2', screen: '375x667', browser: 'chrome' },
-                'cat': { iosVersion: '18_7_1', screen: '414x896', browser: 'safari' },
-                'cat-instagram': { iosVersion: '18_7_1', screen: '828x1792', browser: 'safari' }
+                'frank': { ...frankDevice, screen: '375x667' },
+                'cat': { ...catDevice, screen: '414x896' },
+                'cat-instagram': { ...catDevice, screen: '828x1792' }
             };
 
             if (presets[devicePreset]) {

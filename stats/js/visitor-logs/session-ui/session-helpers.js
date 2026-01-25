@@ -19,7 +19,7 @@ const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
  * @returns {string} Domain or 'Direct' if no URL
  */
 export function extractDomain(url) {
-    if (!url || url === 'Direct') return 'Direct';
+    if (!url || url === 'Direct') {return 'Direct';}
     try {
         return new URL(url).hostname;
     } catch {
@@ -97,7 +97,7 @@ export function getEventTypeBadge(eventType) {
  * @returns {string} HTML for badge
  */
 export function getDeviceLabelBadge(deviceLabel) {
-    if (!deviceLabel) return '-';
+    if (!deviceLabel) {return '-';}
 
     if (deviceLabel === 'Frank') {
         return '<span class="px-2 py-0.5 bg-brand-blue text-white text-xs rounded">Frank</span>';

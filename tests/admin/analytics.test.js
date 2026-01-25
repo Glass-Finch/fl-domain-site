@@ -50,8 +50,8 @@ function createErrorMockSupabase() {
                 // Chain methods return the proxy
                 return () => new Proxy({}, {
                     get: function handler(_, p) {
-                        if (p === 'then') return terminalMock.then;
-                        if (p === 'catch') return terminalMock.catch;
+                        if (p === 'then') {return terminalMock.then;}
+                        if (p === 'catch') {return terminalMock.catch;}
                         return () => new Proxy({}, { get: handler });
                     }
                 });

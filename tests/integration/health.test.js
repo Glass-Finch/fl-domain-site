@@ -120,7 +120,7 @@ describe('Configuration Health', () => {
         expect(data.setting_value.seahawks).toBeDefined();
     });
 
-    it('has iframe_urls device config in app_settings', async () => {
+    it('has iframe_urls URL config in app_settings', async () => {
         const { data, error } = await supabase
             .from('app_settings')
             .select('setting_value')
@@ -130,6 +130,24 @@ describe('Configuration Health', () => {
         expect(error).toBeNull();
         expect(data.setting_value).toBeDefined();
         expect(data.setting_value.frank).toBeDefined();
+    });
+
+    it('has device_fingerprints config in app_settings (#417)', async () => {
+        const { data, error } = await supabase
+            .from('app_settings')
+            .select('setting_value')
+            .eq('setting_key', 'device_fingerprints')
+            .single();
+
+        expect(error).toBeNull();
+        expect(data.setting_value).toBeDefined();
+        // Validate arrays exist and are non-empty
+        expect(data.setting_value.frank_devices).toBeInstanceOf(Array);
+        expect(data.setting_value.frank_devices.length).toBeGreaterThan(0);
+        expect(data.setting_value.cat_devices).toBeInstanceOf(Array);
+        expect(data.setting_value.cat_devices.length).toBeGreaterThan(0);
+        // Validate device structure (iosVersion required)
+        expect(data.setting_value.frank_devices[0].iosVersion).toBeDefined();
     });
 
     it('sports_blog_config has required fields', async () => {

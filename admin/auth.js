@@ -81,7 +81,7 @@ export async function initAuth() {
 function hasValidSession() {
     try {
         const session = localStorage.getItem(STORAGE_KEYS.SESSION);
-        if (!session) return false;
+        if (!session) {return false;}
 
         const { expires } = JSON.parse(session);
         const expiresDate = new Date(expires);
@@ -204,7 +204,7 @@ export function isUserAuthenticated() {
 export function getSessionInfo() {
     try {
         const session = localStorage.getItem(STORAGE_KEYS.SESSION);
-        if (!session) return null;
+        if (!session) {return null;}
         return JSON.parse(session);
     } catch {
         return null;

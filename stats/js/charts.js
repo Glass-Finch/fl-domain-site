@@ -6,7 +6,7 @@ import { ChartColors } from '../../shared/colors.js';
 
 // Chart creation utilities
 export function destroyChart(chartKey) {
-    if (state.charts[chartKey]) state.charts[chartKey].destroy();
+    if (state.charts[chartKey]) {state.charts[chartKey].destroy();}
 }
 
 export function createChart(canvasId, config) {

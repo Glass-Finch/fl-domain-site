@@ -27,7 +27,7 @@ export function calculateSummaryStats(events, timezone = 'CT') {
     const sessions = {};
     events.forEach(event => {
         const sn = event.session_number;
-        if (!sessions[sn]) sessions[sn] = [];
+        if (!sessions[sn]) {sessions[sn] = [];}
         sessions[sn].push(event);
     });
 
@@ -41,7 +41,7 @@ export function calculateSummaryStats(events, timezone = 'CT') {
 
     // Sessions by hour (0-23) - using selected timezone
     const sessionsByHour = {};
-    for (let h = 0; h < 24; h++) sessionsByHour[h] = 0;
+    for (let h = 0; h < 24; h++) {sessionsByHour[h] = 0;}
 
     Object.values(sessions).forEach(sessionEvents => {
         const hour = getHour(sessionEvents[0].timestamp);
@@ -71,7 +71,7 @@ export function calculateSummaryStats(events, timezone = 'CT') {
  */
 export function renderSummaryVisuals(stats) {
     const container = document.getElementById('summary-visuals');
-    if (!container) return;
+    if (!container) {return;}
 
     // Show container
     container.classList.remove('hidden');
@@ -100,7 +100,7 @@ export function renderSummaryVisuals(stats) {
  */
 function renderHourlyChart(sessionsByHour) {
     const hourChartEl = document.getElementById('chart-sessions-by-hour');
-    if (!hourChartEl) return;
+    if (!hourChartEl) {return;}
 
     const maxSessions = Math.max(...Object.values(sessionsByHour));
     hourChartEl.innerHTML = '';
@@ -155,7 +155,7 @@ function renderHourlyChart(sessionsByHour) {
  */
 function renderDailyChart(elementId, dataByDay, itemName) {
     const chartEl = document.getElementById(elementId);
-    if (!chartEl) return;
+    if (!chartEl) {return;}
 
     const days = Object.keys(dataByDay).sort();
     const maxValue = Math.max(...Object.values(dataByDay));

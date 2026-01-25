@@ -16,7 +16,7 @@ let supabaseClient = null;
  */
 async function ensureSupabaseLoaded() {
     // Already loaded via HTML script tag
-    if (window.supabase) return true;
+    if (window.supabase) {return true;}
 
     // Dynamically inject and wait for onload (guaranteed to fire when ready)
     return new Promise((resolve, reject) => {
@@ -34,7 +34,7 @@ async function ensureSupabaseLoaded() {
  * @returns {Promise<Object|null>} Supabase client instance or null if not available
  */
 export async function getSupabase() {
-    if (supabaseClient) return supabaseClient;
+    if (supabaseClient) {return supabaseClient;}
 
     try {
         await ensureSupabaseLoaded();
@@ -132,7 +132,7 @@ export function hasImage(post) {
  * @returns {string} Escaped HTML string
  */
 export function escapeHtml(text) {
-    if (!text) return '';
+    if (!text) {return '';}
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;

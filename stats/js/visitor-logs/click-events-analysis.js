@@ -98,7 +98,7 @@ export function groupEventsBySession(events) {
 
     events.forEach(event => {
         const sessionId = event.session_id;
-        if (!sessionId) return;
+        if (!sessionId) {return;}
 
         if (!sessionGroups[sessionId]) {
             sessionGroups[sessionId] = [];
@@ -123,7 +123,7 @@ export function groupEventsBySession(events) {
  * @returns {Object|null} - Parsed object or null if invalid
  */
 export function parseEventData(elementUrl) {
-    if (!elementUrl) return null;
+    if (!elementUrl) {return null;}
 
     try {
         return JSON.parse(elementUrl);
@@ -151,7 +151,7 @@ export function analyzeQuoteInteractions(events) {
 
     quoteEvents.forEach(event => {
         const eventData = parseEventData(event.element_url);
-        if (!eventData || !eventData.quote_id) return;
+        if (!eventData || !eventData.quote_id) {return;}
 
         const quoteId = eventData.quote_id;
         const sessionId = event.session_id;
@@ -272,7 +272,7 @@ export function analyzeIframeInteractions(events) {
     const sessionGroups = {};
     iframeEvents.forEach(event => {
         const sessionId = event.session_id;
-        if (!sessionId) return;
+        if (!sessionId) {return;}
 
         if (!sessionGroups[sessionId]) {
             sessionGroups[sessionId] = [];
@@ -353,7 +353,7 @@ export function getIframeStats(sessionAnalysis) {
  * @returns {string} - Formatted duration
  */
 function formatDuration(seconds) {
-    if (seconds === null || seconds === undefined) return 'N/A';
+    if (seconds === null || seconds === undefined) {return 'N/A';}
 
     if (seconds < 60) {
         return `${seconds}s`;

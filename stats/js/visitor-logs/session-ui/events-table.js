@@ -21,7 +21,7 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
     const tbody = document.getElementById('events-table-body');
     const searchInput = document.getElementById('events-search');
 
-    if (!container || !tbody) return;
+    if (!container || !tbody) {return;}
 
     // Fetch blog posts and comments
     const { data: blogPosts } = await state.supabase
@@ -164,10 +164,10 @@ export async function renderEventsTable(events, state, navigateToBlogPost, timez
             const row = document.createElement('tr');
             let rowClass = 'border-b border-dark-border hover:bg-dark-elevated transition-colors';
 
-            if (event.type === 'blog_post') rowClass += ' bg-success bg-opacity-5';
-            if (event.type === 'maki_comment') rowClass += ' bg-brand-purple bg-opacity-5';
-            if (event.type === 'frank_comment') rowClass += ' bg-brand-blue bg-opacity-5';
-            if (event.type === 'click_event') rowClass += ' bg-brand-green bg-opacity-5';
+            if (event.type === 'blog_post') {rowClass += ' bg-success bg-opacity-5';}
+            if (event.type === 'maki_comment') {rowClass += ' bg-brand-purple bg-opacity-5';}
+            if (event.type === 'frank_comment') {rowClass += ' bg-brand-blue bg-opacity-5';}
+            if (event.type === 'click_event') {rowClass += ' bg-brand-green bg-opacity-5';}
 
             row.className = rowClass;
 

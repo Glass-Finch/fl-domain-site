@@ -3,7 +3,7 @@
  * Tests real Supabase queries for portfolio_contacts CRUD
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { supabase } from './setup.js';
+import { supabase, cleanupTestData } from './setup.js';
 
 describe('Admin Contacts Integration', () => {
     let testContactId;
@@ -21,18 +21,21 @@ describe('Admin Contacts Integration', () => {
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
         testContactId = data.id;
     });
 
     afterAll(async () => {
-        // Clean up test data
+        // Clean up test data by ID
         if (testContactId) {
             await supabase
                 .from('portfolio_contacts')
                 .delete()
                 .eq('id', testContactId);
         }
+
+        // Safety net: clean up any @test.local records that weren't tracked (#317)
+        await cleanupTestData();
     });
 
     it('fetches contacts ordered by created_at desc', async () => {

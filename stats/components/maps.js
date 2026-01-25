@@ -23,7 +23,7 @@ export async function loadVisitorMap() {
         });
 
         const mapContainer = document.getElementById('visitorMap');
-        if (!mapContainer) return;
+        if (!mapContainer) {return;}
 
         mapContainer.innerHTML = '<div id="worldMap" class="map-container-full"></div>';
 

@@ -13,7 +13,7 @@ const extractCommentIdFromUrl = DOMUtils.extractCommentIdFromUrl;
  * @returns {string} Escaped value
  */
 function escapeCSV(value) {
-    if (value === null || value === undefined) return '';
+    if (value === null || value === undefined) {return '';}
 
     const str = String(value);
 
@@ -51,7 +51,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
                 .eq('snapshot_id', state.currentSnapshotId)
                 .order('timestamp', { ascending: true });
 
-            if (error) throw error;
+            if (error) {throw error;}
             events = data;
         }
 
@@ -61,7 +61,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             .select('*')
             .order('published_at', { ascending: true });
 
-        if (postsError) throw postsError;
+        if (postsError) {throw postsError;}
 
         // Fetch ALL comments (Frank + Maki)
         const { data: allComments, error: commentsError } = await supabase
@@ -70,7 +70,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             .or('is_frank.eq.true,is_maki.eq.true')
             .order('comment_date', { ascending: true });
 
-        if (commentsError) throw commentsError;
+        if (commentsError) {throw commentsError;}
 
         // Fetch click events with IP addresses (join with visitor_sessions)
         // Filter by date range matching the snapshot
@@ -87,7 +87,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             .lte('timestamp', snapshotEndDate)
             .order('timestamp', { ascending: true });
 
-        if (clicksError) throw clicksError;
+        if (clicksError) {throw clicksError;}
 
         // Flatten the click events data
         const clickEvents = clickEventsData ? clickEventsData.map(ce => ({
@@ -160,7 +160,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
             const clickTime = new Date(clickEvent.timestamp);
             const clickKey = `${clickEvent.session_id}-${clickEvent.timestamp}`;
 
-            if (assignedClickEvents.has(clickKey)) return;
+            if (assignedClickEvents.has(clickKey)) {return;}
 
             // Find matching session
             let matchedSessionNum = null;
@@ -186,7 +186,7 @@ export async function exportSnapshotToCSV(state, formatTimezone) {
         const allMatchedIPs = new Set();
         Object.values(sessionMetadata).forEach(session => {
             session.matchedClicks.forEach(click => {
-                if (click.ip_address) allMatchedIPs.add(click.ip_address);
+                if (click.ip_address) {allMatchedIPs.add(click.ip_address);}
             });
         });
 

@@ -87,7 +87,7 @@ export async function toggleBlogDataView() {
     const viewDiv = document.getElementById('blog-data-view');
     const btn = document.getElementById('view-blog-data-btn');
 
-    if (!viewDiv) return;
+    if (!viewDiv) {return;}
 
     if (viewDiv.classList.contains('hidden')) {
         // Show and load data
@@ -106,7 +106,7 @@ export async function toggleBlogDataView() {
  */
 export async function loadPostsWithComments() {
     const container = document.getElementById('posts-with-comments-list');
-    if (!container) return;
+    if (!container) {return;}
 
     try {
         // Fetch all blog posts with comment counts
@@ -115,7 +115,7 @@ export async function loadPostsWithComments() {
             .select('*')
             .order('published_at', { ascending: false });
 
-        if (postsError) throw postsError;
+        if (postsError) {throw postsError;}
 
         if (!posts || posts.length === 0) {
             container.innerHTML = '<p class="text-dark-muted text-sm">No blog posts found. Sync blog data first.</p>';
@@ -202,7 +202,7 @@ async function loadPostContentAndComments(postId, postContent, container) {
             .eq('post_id', postId)
             .order('comment_date', { ascending: true });
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         html += '<div class="bg-dark-surface p-4 rounded-lg border border-dark-border">';
         html += `<h4 class="text-white font-medium mb-3">Comments (${comments?.length || 0})</h4>`;

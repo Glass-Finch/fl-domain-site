@@ -9,7 +9,7 @@
  * @returns {string|null} iOS version like "18_3_2" or null if not iOS
  */
 export function parseIOSVersion(userAgent) {
-    if (!userAgent) return null;
+    if (!userAgent) {return null;}
 
     // Look for "iPhone OS X_Y_Z" or "iPhone OS X_Y" pattern
     const match = userAgent.match(/iPhone OS (\d+)[_.](\d+)(?:[_.](\d+))?/);
@@ -62,6 +62,6 @@ export function deviceFingerprintsMatch(session1, session2) {
  * @returns {string} Formatted version like "18.3.2"
  */
 export function formatIOSVersion(iosVersion) {
-    if (!iosVersion) return 'N/A';
+    if (!iosVersion) {return 'N/A';}
     return iosVersion.replace(/_/g, '.');
 }

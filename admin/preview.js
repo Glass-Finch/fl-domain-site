@@ -20,7 +20,7 @@ export function initPreview() {
     previewContainer = document.getElementById('device-preview-container');
 
     // Only set up event listeners once to prevent memory leaks
-    if (initialized) return;
+    if (initialized) {return;}
 
     // Preview button (header)
     document.getElementById('preview-btn')?.addEventListener('click', togglePreview);
@@ -51,7 +51,7 @@ function closePreview() {
  * @param {*} value - New value
  */
 export function updatePreview(path, value) {
-    if (!previewIframe?.contentWindow) return;
+    if (!previewIframe?.contentWindow) {return;}
 
     previewIframe.contentWindow.postMessage({
         type: 'config-update',
@@ -76,7 +76,7 @@ export function updatePreviewDebounced(path, value) {
  * Reload preview iframe (for complex changes like arrays)
  */
 export function reloadPreview() {
-    if (!previewIframe) return;
+    if (!previewIframe) {return;}
     const currentSrc = previewIframe.src;
     previewIframe.src = currentSrc;
 }

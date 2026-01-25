@@ -3,8 +3,7 @@
  * Handles subscriber management, post preview, and sending via SendGrid
  */
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/stats/config.js';
-import DASHBOARD_CONFIG from '/stats/config.js';
+import DASHBOARD_CONFIG, { SUPABASE_URL, SUPABASE_ANON_KEY } from '/stats/config.js';
 import { DOMUtils } from '../../shared/utils.js';
 import supabaseConfig from '../../js/supabase-config.js';
 import { getBlockedEmails } from './utils.js';
@@ -102,7 +101,7 @@ async function getSupabaseHeaders(isEdgeFunction = false) {
  */
 function setButtonLoading(selector, loadingText) {
     const btn = document.querySelector(selector);
-    if (!btn) return { btn: null, restore: () => {} };
+    if (!btn) {return { btn: null, restore: () => {} };}
     const originalText = btn.textContent;
     btn.disabled = true;
     btn.textContent = loadingText;
@@ -137,9 +136,9 @@ async function throwIfNotOk(response, context = '') {
  * @returns {string}
  */
 export function formatDate(dateString, includeTime = false) {
-    if (!dateString) return STRINGS.notAvailable;
+    if (!dateString) {return STRINGS.notAvailable;}
     const date = new Date(dateString);
-    if (isNaN(date.getTime())) return STRINGS.notAvailable;
+    if (isNaN(date.getTime())) {return STRINGS.notAvailable;}
     return includeTime ? date.toLocaleString() : date.toLocaleDateString();
 }
 
@@ -258,7 +257,7 @@ export async function cleanup() {
  * Polls every 2 minutes - only checks if there are scheduled sends
  */
 function startScheduledSendPolling() {
-    if (scheduledSendPoller) return;
+    if (scheduledSendPoller) {return;}
 
     scheduledSendPoller = setInterval(async () => {
         const hasScheduled = sendHistory.some(s => s.status === 'scheduled');
@@ -403,7 +402,7 @@ export async function saveAllNewsletterSettings() {
  */
 async function loadSubscribers() {
     const list = document.getElementById('subscriberList');
-    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
+    if (list) {list.innerHTML = createStatusHtml(STRINGS.loading);}
 
     try {
         const response = await fetch(
@@ -415,7 +414,7 @@ async function loadSubscribers() {
         renderSubscribers();
     } catch (error) {
         console.error('Failed to load subscribers:', error);
-        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+        if (list) {list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');}
     }
 }
 
@@ -426,9 +425,9 @@ function renderSubscribers() {
     const list = document.getElementById('subscriberList');
     const count = document.getElementById('newsletterSubscriberCount');
 
-    if (count) count.textContent = subscribers.length;
+    if (count) {count.textContent = subscribers.length;}
 
-    if (!list) return;
+    if (!list) {return;}
 
     if (subscribers.length === 0) {
         list.innerHTML = createStatusHtml(STRINGS.noSubscribers);
@@ -507,7 +506,7 @@ export async function addSubscriber() {
  * Remove a subscriber (soft delete)
  */
 export async function removeSubscriber(id) {
-    if (!confirm(STRINGS.removeConfirm)) return;
+    if (!confirm(STRINGS.removeConfirm)) {return;}
 
     const { restore } = setButtonLoading(`button[data-subscriber-id="${id}"]`, STRINGS.removing);
 
@@ -533,7 +532,7 @@ export async function removeSubscriber(id) {
  */
 async function loadPosts() {
     const list = document.getElementById('newsletterPostsList');
-    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
+    if (list) {list.innerHTML = createStatusHtml(STRINGS.loading);}
 
     try {
         // Fetch posts and send status in parallel
@@ -568,7 +567,7 @@ async function loadPosts() {
         renderPosts();
     } catch (error) {
         console.error('Failed to load posts:', error);
-        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+        if (list) {list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');}
     }
 }
 
@@ -577,7 +576,7 @@ async function loadPosts() {
  */
 function renderPosts() {
     const list = document.getElementById('newsletterPostsList');
-    if (!list) return;
+    if (!list) {return;}
 
     if (posts.length === 0) {
         list.innerHTML = createStatusHtml(STRINGS.noPosts);
@@ -609,7 +608,7 @@ function renderPosts() {
  */
 async function loadSendHistory() {
     const list = document.getElementById('newsletterSendHistory');
-    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
+    if (list) {list.innerHTML = createStatusHtml(STRINGS.loading);}
 
     try {
         const response = await fetch(
@@ -625,7 +624,7 @@ async function loadSendHistory() {
         renderSendHistory();
     } catch (error) {
         console.error('Failed to load send history:', error);
-        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+        if (list) {list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');}
     }
 }
 
@@ -677,7 +676,7 @@ async function updateScheduledToSent() {
  */
 function renderSendHistory() {
     const list = document.getElementById('newsletterSendHistory');
-    if (!list) return;
+    if (!list) {return;}
 
     if (sendHistory.length === 0) {
         list.innerHTML = createStatusHtml(STRINGS.noSends);
@@ -722,7 +721,7 @@ async function toggleSendDetails(sendId) {
     const item = detailsDiv?.closest('.send-history-item');
     const chevron = item?.querySelector('.send-chevron');
 
-    if (!detailsDiv) return;
+    if (!detailsDiv) {return;}
 
     // Toggle visibility
     const isHidden = detailsDiv.classList.contains('hidden');
@@ -773,7 +772,7 @@ async function loadSendDetails(sendId, detailsDiv) {
             const sorted = [...recipients].sort((a, b) => {
                 const aOpens = opensByEmail[a]?.length || 0;
                 const bOpens = opensByEmail[b]?.length || 0;
-                if (aOpens !== bOpens) return bOpens - aOpens;
+                if (aOpens !== bOpens) {return bOpens - aOpens;}
                 return a.localeCompare(b);
             });
 
@@ -833,7 +832,7 @@ async function loadSendDetails(sendId, detailsDiv) {
  */
 async function loadRecentOpens() {
     const list = document.getElementById('newsletterRecentOpens');
-    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
+    if (list) {list.innerHTML = createStatusHtml(STRINGS.loading);}
 
     try {
         const url = applyEmailBlocklist(`${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc&limit=20`);
@@ -843,7 +842,7 @@ async function loadRecentOpens() {
         renderRecentOpens();
     } catch (error) {
         console.error('Failed to load recent opens:', error);
-        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+        if (list) {list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');}
     }
 }
 
@@ -852,7 +851,7 @@ async function loadRecentOpens() {
  */
 function renderRecentOpens() {
     const list = document.getElementById('newsletterRecentOpens');
-    if (!list) return;
+    if (!list) {return;}
 
     // Safety check in case API returns non-array (e.g., error object)
     if (!Array.isArray(recentOpens) || recentOpens.length === 0) {
@@ -882,7 +881,7 @@ function renderRecentOpens() {
  */
 async function loadRecentClicks() {
     const list = document.getElementById('newsletterRecentClicks');
-    if (list) list.innerHTML = createStatusHtml(STRINGS.loading);
+    if (list) {list.innerHTML = createStatusHtml(STRINGS.loading);}
 
     try {
         const url = applyEmailBlocklist(`${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc&limit=20`);
@@ -892,7 +891,7 @@ async function loadRecentClicks() {
         renderRecentClicks();
     } catch (error) {
         console.error('Failed to load recent clicks:', error);
-        if (list) list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+        if (list) {list.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');}
     }
 }
 
@@ -904,7 +903,7 @@ async function loadRecentClicks() {
  * @returns {string | null} - Human-readable label or null if no utm_content
  */
 export function parseUtmContent(url) {
-    if (!url) return null;
+    if (!url) {return null;}
     try {
         const urlObj = new URL(url);
         const utmContent = urlObj.searchParams.get('utm_content');
@@ -933,7 +932,7 @@ export function parseUtmContent(url) {
  */
 function renderRecentClicks() {
     const list = document.getElementById('newsletterRecentClicks');
-    if (!list) return;
+    if (!list) {return;}
 
     // Safety check in case API returns non-array (e.g., error object)
     if (!Array.isArray(recentClicks) || recentClicks.length === 0) {
@@ -993,7 +992,7 @@ let activitySortDirection = 'desc'; // 'asc' or 'desc'
  * Debounce activity log email search
  */
 export function debounceActivitySearch() {
-    if (activitySearchTimeout) clearTimeout(activitySearchTimeout);
+    if (activitySearchTimeout) {clearTimeout(activitySearchTimeout);}
     activitySearchTimeout = setTimeout(() => loadActivityLog(), 300);
 }
 
@@ -1080,7 +1079,7 @@ export async function loadActivityLog(direction) {
         activityLogPage = 0; // Reset to first page on filter change
     }
 
-    if (resultsEl) resultsEl.innerHTML = createStatusHtml(STRINGS.loading);
+    if (resultsEl) {resultsEl.innerHTML = createStatusHtml(STRINGS.loading);}
 
     // Get filter values
     const dateRange = document.getElementById('activityLogDateRange')?.value || '7d';
@@ -1123,7 +1122,7 @@ export async function loadActivityLog(direction) {
         applyActivitySort();
     } catch (error) {
         console.error('Failed to load activity log:', error);
-        if (resultsEl) resultsEl.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');
+        if (resultsEl) {resultsEl.innerHTML = createStatusHtml(STRINGS.failedToLoad, 'error');}
     }
 }
 
@@ -1132,8 +1131,8 @@ export async function loadActivityLog(direction) {
  */
 async function fetchActivityOpens(dateFilter, emailSearch) {
     let url = `${SUPABASE_URL}/rest/v1/newsletter_opens?select=*,newsletter_sends(subject)&order=opened_at.desc`;
-    if (dateFilter) url += `&opened_at=gte.${dateFilter}`;
-    if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
+    if (dateFilter) {url += `&opened_at=gte.${dateFilter}`;}
+    if (emailSearch) {url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;}
     url = applyEmailBlocklist(url);
 
     const response = await fetch(url, { headers: await getSupabaseHeaders() });
@@ -1146,8 +1145,8 @@ async function fetchActivityOpens(dateFilter, emailSearch) {
  */
 async function fetchActivityClicks(dateFilter, emailSearch) {
     let url = `${SUPABASE_URL}/rest/v1/newsletter_clicks?select=*,newsletter_sends(subject)&order=clicked_at.desc`;
-    if (dateFilter) url += `&clicked_at=gte.${dateFilter}`;
-    if (emailSearch) url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;
+    if (dateFilter) {url += `&clicked_at=gte.${dateFilter}`;}
+    if (emailSearch) {url += `&email=ilike.*${encodeURIComponent(emailSearch)}*`;}
     url = applyEmailBlocklist(url);
 
     const response = await fetch(url, { headers: await getSupabaseHeaders() });
@@ -1160,7 +1159,7 @@ async function fetchActivityClicks(dateFilter, emailSearch) {
  */
 function renderActivityLog() {
     const resultsEl = document.getElementById('activityLogResults');
-    if (!resultsEl) return;
+    if (!resultsEl) {return;}
 
     if (!activityLogData.length) {
         resultsEl.innerHTML = createStatusHtml(STRINGS.noActivity || 'No activity found');
@@ -1218,7 +1217,7 @@ function updateActivityPagination() {
     const prevBtn = document.getElementById('activityLogPrev');
     const nextBtn = document.getElementById('activityLogNext');
 
-    if (!paginationEl) return;
+    if (!paginationEl) {return;}
 
     const totalPages = Math.ceil(activityLogTotalCount / ACTIVITY_LOG_PAGE_SIZE);
 
@@ -1232,10 +1231,10 @@ function updateActivityPagination() {
     const start = activityLogPage * ACTIVITY_LOG_PAGE_SIZE + 1;
     const end = Math.min((activityLogPage + 1) * ACTIVITY_LOG_PAGE_SIZE, activityLogTotalCount);
 
-    if (countEl) countEl.textContent = `${start}-${end} of ${activityLogTotalCount}`;
-    if (pageEl) pageEl.textContent = `Page ${activityLogPage + 1}/${totalPages}`;
-    if (prevBtn) prevBtn.disabled = activityLogPage === 0;
-    if (nextBtn) nextBtn.disabled = activityLogPage >= totalPages - 1;
+    if (countEl) {countEl.textContent = `${start}-${end} of ${activityLogTotalCount}`;}
+    if (pageEl) {pageEl.textContent = `Page ${activityLogPage + 1}/${totalPages}`;}
+    if (prevBtn) {prevBtn.disabled = activityLogPage === 0;}
+    if (nextBtn) {nextBtn.disabled = activityLogPage >= totalPages - 1;}
 }
 
 /**
@@ -1288,7 +1287,7 @@ export function toggleNewsletterSettings() {
  */
 export async function openNewsletterPreview(postId) {
     const post = posts.find(p => p.post_id === postId);
-    if (!post) return;
+    if (!post) {return;}
 
     currentPreviewPost = post;
     currentPreviewFormat = 'full';
@@ -1308,9 +1307,9 @@ export async function openNewsletterPreview(postId) {
     const defaultIntro = newsletterConfig.default_intro_text || '';
 
     subjectEl.value = defaultSubject;
-    if (taglineEl) taglineEl.value = defaultTagline;
+    if (taglineEl) {taglineEl.value = defaultTagline;}
     introEl.value = defaultIntro;
-    if (scheduleEl) scheduleEl.value = '';  // Clear schedule on each preview open
+    if (scheduleEl) {scheduleEl.value = '';}  // Clear schedule on each preview open
 
     // Update format button styles (don't load content yet - wait until after modal is shown)
     const fullBtn = document.getElementById('previewFullBtn');
@@ -1318,7 +1317,7 @@ export async function openNewsletterPreview(postId) {
     const regenerateBtn = document.getElementById('regenerateSummaryBtn');
     fullBtn.className = 'px-3 py-1 text-sm rounded-lg bg-brand-purple text-white';
     summaryBtn.className = 'px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white';
-    if (regenerateBtn) regenerateBtn.classList.add('hidden');
+    if (regenerateBtn) {regenerateBtn.classList.add('hidden');}
 
     // Show modal
     document.getElementById('newsletterPreviewModal').classList.remove('hidden');
@@ -1356,11 +1355,11 @@ export async function setPreviewFormat(format) {
     if (format === 'full') {
         fullBtn.className = 'px-3 py-1 text-sm rounded-lg bg-brand-purple text-white';
         summaryBtn.className = 'px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white';
-        if (regenerateBtn) regenerateBtn.classList.add('hidden');
+        if (regenerateBtn) {regenerateBtn.classList.add('hidden');}
     } else {
         fullBtn.className = 'px-3 py-1 text-sm rounded-lg bg-dark-elevated text-dark-muted hover:text-white';
         summaryBtn.className = 'px-3 py-1 text-sm rounded-lg bg-brand-purple text-white';
-        if (regenerateBtn) regenerateBtn.classList.remove('hidden');
+        if (regenerateBtn) {regenerateBtn.classList.remove('hidden');}
     }
 
     await updatePreviewContent();
@@ -1375,7 +1374,7 @@ export async function setPreviewFormat(format) {
  */
 async function updatePreviewContent() {
     const container = document.getElementById('newsletterPreviewContent');
-    if (!currentPreviewPost) return;
+    if (!currentPreviewPost) {return;}
 
     // Cancel any in-flight request
     if (previewAbortController) {
@@ -1408,7 +1407,7 @@ async function updatePreviewContent() {
                 return;
             }
         } catch (error) {
-            if (error.name === 'AbortError') return; // Request was cancelled, ignore
+            if (error.name === 'AbortError') {return;} // Request was cancelled, ignore
             console.error('Failed to generate summary:', error);
             container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.summaryFailed}</div>`;
             return;
@@ -1445,7 +1444,7 @@ async function updatePreviewContent() {
             container.innerHTML = `<div class="text-center py-8 text-red-500">${escapeHtml(result.error || STRINGS.previewFailed)}</div>`;
         }
     } catch (error) {
-        if (error.name === 'AbortError') return; // Request was cancelled, ignore
+        if (error.name === 'AbortError') {return;} // Request was cancelled, ignore
         console.error('Failed to load preview:', error);
         container.innerHTML = `<div class="text-center py-8 text-red-500">${STRINGS.previewFailed}</div>`;
     }
@@ -1463,14 +1462,14 @@ function removePrefersDarkMedia(html) {
     while ((match = regex.exec(html)) !== null) {
         const startIndex = match.index;
         const braceIndex = html.indexOf('{', startIndex);
-        if (braceIndex === -1) continue;
+        if (braceIndex === -1) {continue;}
 
         // Count braces to find matching close
         let depth = 1;
         let i = braceIndex + 1;
         while (i < html.length && depth > 0) {
-            if (html[i] === '{') depth++;
-            else if (html[i] === '}') depth--;
+            if (html[i] === '{') {depth++;}
+            else if (html[i] === '}') {depth--;}
             i++;
         }
 
@@ -1483,7 +1482,7 @@ function removePrefersDarkMedia(html) {
  * Apply current theme to preview content
  */
 function applyPreviewTheme(container) {
-    if (!cachedPreviewHtml) return;
+    if (!cachedPreviewHtml) {return;}
 
     // Remove problematic CSS rules that cause page bleed (#271)
     // - body { ... } selector affects the actual page body
@@ -1592,7 +1591,7 @@ export function setPreviewTheme(theme) {
  * Regenerate AI summary (forces new generation)
  */
 export async function regenerateSummary() {
-    if (!currentPreviewPost || currentPreviewFormat !== 'summary') return;
+    if (!currentPreviewPost || currentPreviewFormat !== 'summary') {return;}
 
     const container = document.getElementById('newsletterPreviewContent');
     const regenerateBtn = document.getElementById('regenerateSummaryBtn');

@@ -156,7 +156,7 @@ export async function isEscapeFundBannerEnabled() {
  * @returns {string} Text with replaced values
  */
 export function replaceTemplateVariables(text, fund) {
-    if (!text) return text;
+    if (!text) {return text;}
 
     const totalFormatted = fund.total_amount.toLocaleString();
     const catFormatted = fund.cat_contribution.toLocaleString();

@@ -12,7 +12,7 @@ class QuotesAPI {
     }
 
     async init() {
-        if (this.supabase) return;
+        if (this.supabase) {return;}
         this.supabase = await supabaseConfig.getClient();
     }
 
@@ -63,7 +63,7 @@ class QuotesAPI {
                 .select()
                 .single();
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             // Get the actual quote to return
             const { data: quote } = await this.supabase
@@ -88,7 +88,7 @@ class QuotesAPI {
                 .select('*')
                 .order('created_at', { ascending: false });
 
-            if (error) throw error;
+            if (error) {throw error;}
             return { success: true, data, error: null };
         } catch (error) {
             return { success: false, data: [], error: error.message };
@@ -105,7 +105,7 @@ class QuotesAPI {
                 .select()
                 .single();
 
-            if (error) throw error;
+            if (error) {throw error;}
             return { success: true, data };
         } catch (error) {
             return { success: false, data: null, error: error.message };
@@ -123,7 +123,7 @@ class QuotesAPI {
                 .select()
                 .single();
 
-            if (error) throw error;
+            if (error) {throw error;}
             return { success: true, data };
         } catch (error) {
             return { success: false, data: null, error: error.message };
@@ -139,7 +139,7 @@ class QuotesAPI {
                 .delete()
                 .eq('id', id);
 
-            if (error) throw error;
+            if (error) {throw error;}
             return { success: true, data: null, error: null };
         } catch (error) {
             return { success: false, data: null, error: error.message };
@@ -166,7 +166,7 @@ class QuotesAPI {
                 .limit(1)
                 .maybeSingle();
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             return { success: true, data };
         } catch (error) {
@@ -193,7 +193,7 @@ class QuotesAPI {
                 .select()
                 .single();
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             return { success: true, data };
         } catch (error) {
@@ -210,7 +210,7 @@ class QuotesAPI {
                 .select('*')
                 .limit(limit);
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             return { success: true, data };
         } catch (error) {
@@ -229,7 +229,7 @@ class QuotesAPI {
                 .eq('setting_key', 'banner_settings')
                 .maybeSingle();
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             // Default to editing enabled if no setting exists
             return {
@@ -257,7 +257,7 @@ class QuotesAPI {
                 .select()
                 .single();
 
-            if (error) throw error;
+            if (error) {throw error;}
 
             return { success: true, data: data.setting_value };
         } catch (error) {

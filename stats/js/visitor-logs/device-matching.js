@@ -94,8 +94,8 @@ export async function matchVisitorLogsToSessions(supabase, snapshotId = null, ti
                 matchedSessionId = match.session.session_id;
                 timeDiffMinutes = match.timeDiff;
                 results.matched++;
-                if (deviceLabel === 'Frank') results.frank++;
-                if (deviceLabel === 'Cat') results.cat++;
+                if (deviceLabel === 'Frank') {results.frank++;}
+                if (deviceLabel === 'Cat') {results.cat++;}
             } else {
                 // Multiple matches - check if both Frank and Cat
                 const labels = [...new Set(matchingSessions.map(m => m.session.device_label))];
@@ -114,8 +114,8 @@ export async function matchVisitorLogsToSessions(supabase, snapshotId = null, ti
                     matchedSessionId = match.session.session_id;
                     timeDiffMinutes = match.timeDiff;
                     results.matched++;
-                    if (deviceLabel === 'Frank') results.frank++;
-                    if (deviceLabel === 'Cat') results.cat++;
+                    if (deviceLabel === 'Frank') {results.frank++;}
+                    if (deviceLabel === 'Cat') {results.cat++;}
                 }
             }
 
@@ -172,7 +172,7 @@ export async function getMatchingStats(supabase, snapshotId) {
             .select('device_label')
             .eq('snapshot_id', snapshotId);
 
-        if (error) return { error: error.message };
+        if (error) {return { error: error.message };}
 
         const stats = {
             total: data.length,
@@ -207,7 +207,7 @@ export async function clearDeviceLabels(supabase, snapshotId = null) {
 
         const { error } = await query.not('device_label', 'is', null);
 
-        if (error) return { error: error.message };
+        if (error) {return { error: error.message };}
 
         return { success: true };
     } catch (error) {

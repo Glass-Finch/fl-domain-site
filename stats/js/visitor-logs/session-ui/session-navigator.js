@@ -27,7 +27,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
     const container = document.getElementById('sessions-navigator');
     const listContainer = document.getElementById('sessions-list');
 
-    if (!container || !listContainer) return;
+    if (!container || !listContainer) {return;}
 
     // Load ALL comments (Frank + Maki) from blog_comments
     let comments = [];
@@ -195,7 +195,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
 
         comments.forEach(c => {
             // Skip if already assigned to another session
-            if (assignedComments.has(c.comment_id)) return;
+            if (assignedComments.has(c.comment_id)) {return;}
 
             const commentTime = new Date(c.comment_date);
 
@@ -227,7 +227,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
 
         // Add click events from visitor_sessions that match this session's time window
         Object.entries(clickEventsBySessionId).forEach(([, webClickEvents]) => {
-            if (webClickEvents.length === 0) return;
+            if (webClickEvents.length === 0) {return;}
 
             // Check if any click event in this web session falls within the visitor log session time window
             const windowStart = sessionStartTime;
@@ -235,7 +235,7 @@ export async function renderSessionNavigator(events, state, timezone = 'CT', for
 
             webClickEvents.forEach(clickEvent => {
                 const clickKey = `${clickEvent.session_id}-${clickEvent.timestamp}`;
-                if (assignedClickEvents.has(clickKey)) return;
+                if (assignedClickEvents.has(clickKey)) {return;}
 
                 const clickTime = new Date(clickEvent.timestamp);
 

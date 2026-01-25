@@ -158,7 +158,7 @@ async function loadCurrentActiveBanner() {
 
             // Start revert timer
             updateRevertTimer();
-            if (revertTimerInterval) clearInterval(revertTimerInterval);
+            if (revertTimerInterval) {clearInterval(revertTimerInterval);}
             revertTimerInterval = setInterval(updateRevertTimer, 60000); // Update every minute
 
         } else {
@@ -178,10 +178,10 @@ async function loadCurrentActiveBanner() {
 }
 
 function updateRevertTimer() {
-    if (!currentActiveBanner) return;
+    if (!currentActiveBanner) {return;}
 
     const timerEl = document.getElementById('revertTimer');
-    if (!timerEl) return;
+    if (!timerEl) {return;}
 
     const createdAt = new Date(currentActiveBanner.created_at);
     const revertAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000);
@@ -227,7 +227,7 @@ function updateRevertTimer() {
 
 function renderBannerEditsTable(data) {
     const tbody = document.getElementById('bannerEditsTableBody');
-    if (!tbody) return;
+    if (!tbody) {return;}
 
     tbody.innerHTML = '';
 
@@ -322,7 +322,7 @@ window.expandEditField = function(element) {
 
 // Highlight visitors by IP (frontend-only, no backend filtering)
 window.filterVisitorsByIP = async function(ipAddress) {
-    if (!ipAddress) return;
+    if (!ipAddress) {return;}
 
     // Switch to visitors section
     const { switchSection } = await import('./navigation.js');
@@ -340,7 +340,7 @@ function highlightIPRows(ipAddress) {
 
     tables.forEach(tableId => {
         const tbody = document.getElementById(tableId);
-        if (!tbody) return;
+        if (!tbody) {return;}
 
         const rows = tbody.querySelectorAll('tr');
         rows.forEach(row => {
@@ -397,7 +397,7 @@ window.toggleBannerEditing = async function(enabled) {
             console.error('Failed to save banner editing setting:', result.error);
             // Revert toggle on failure
             const toggle = document.getElementById('bannerEditingToggle');
-            if (toggle) toggle.checked = !enabled;
+            if (toggle) {toggle.checked = !enabled;}
         }
     } catch (error) {
         console.error('Error toggling banner editing:', error);

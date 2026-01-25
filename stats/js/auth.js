@@ -91,7 +91,7 @@ export async function logout() {
         console.error('Logout error:', error);
     }
 
-    if (state.refreshInterval) clearInterval(state.refreshInterval);
+    if (state.refreshInterval) {clearInterval(state.refreshInterval);}
     document.getElementById('loginContainer').classList.remove('hidden');
     document.getElementById('dashboard').classList.add('hidden');
 }

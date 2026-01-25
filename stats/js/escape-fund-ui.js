@@ -67,7 +67,7 @@ async function updateBannerPreview() {
     const textarea = document.getElementById('escapeFundBannerText');
     const preview = document.getElementById('escapeFundBannerPreview');
 
-    if (!textarea || !preview) return;
+    if (!textarea || !preview) {return;}
 
     const fund = await getEscapeFund();
     const previewText = replaceTemplateVariables(textarea.value, fund);
@@ -219,7 +219,7 @@ let iframeSettings = null;
  * Load iframe settings from database for test card helper text
  */
 async function loadIframeSettings() {
-    if (iframeSettings) return iframeSettings;
+    if (iframeSettings) {return iframeSettings;}
 
     try {
         const { data, error } = await state.supabase
@@ -407,7 +407,7 @@ export async function toggleEscapeFundBanner(enabled) {
             showStatus('Error updating banner toggle: ' + error.message, 'error');
             // Revert toggle
             const toggle = document.getElementById('escapeFundBannerToggle');
-            if (toggle) toggle.checked = !enabled;
+            if (toggle) {toggle.checked = !enabled;}
         } else {
             showStatus(`Escape Fund banner ${enabled ? 'enabled' : 'disabled'}`, 'success');
         }

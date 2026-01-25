@@ -10,7 +10,7 @@ import { StorageUtils } from '../../shared/utils.js';
  */
 export function initializeTableResizing(tableId, defaultWidths = []) {
     const table = document.getElementById(tableId);
-    if (!table) return;
+    if (!table) {return;}
 
     // Set table layout to fixed for better control
     table.style.tableLayout = 'fixed';
@@ -86,7 +86,7 @@ export function initializeTableResizing(tableId, defaultWidths = []) {
  */
 function saveColumnWidths(tableId) {
     const table = document.getElementById(tableId);
-    if (!table) return;
+    if (!table) {return;}
 
     const columns = table.querySelectorAll('th.table-resizable, th.analytics-table-th, th.analytics-table-th-center');
     const widths = {};
@@ -105,7 +105,7 @@ function saveColumnWidths(tableId) {
  */
 function restoreColumnWidths(tableId, defaultWidths = []) {
     const table = document.getElementById(tableId);
-    if (!table) return;
+    if (!table) {return;}
 
     const widths = StorageUtils.getItem(`${tableId}_columnWidths`, null);
     if (!widths) {
@@ -149,7 +149,7 @@ function restoreColumnWidths(tableId, defaultWidths = []) {
  */
 function setDefaultColumnWidths(tableId, defaultWidths = []) {
     const table = document.getElementById(tableId);
-    if (!table) return;
+    if (!table) {return;}
 
     const columns = table.querySelectorAll('th');
 
@@ -222,12 +222,12 @@ export class TableSorter {
             let bVal = this.getNestedValue(b, column);
 
             // Handle null/undefined values
-            if (aVal === null || aVal === undefined) aVal = '';
-            if (bVal === null || bVal === undefined) bVal = '';
+            if (aVal === null || aVal === undefined) {aVal = '';}
+            if (bVal === null || bVal === undefined) {bVal = '';}
 
             // Convert to lowercase for string comparison
-            if (typeof aVal === 'string') aVal = aVal.toLowerCase();
-            if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+            if (typeof aVal === 'string') {aVal = aVal.toLowerCase();}
+            if (typeof bVal === 'string') {bVal = bVal.toLowerCase();}
 
             // Handle date strings
             if (column.includes('_at') || column.includes('date') || column === 'firstVisit' || column === 'lastVisit') {

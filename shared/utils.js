@@ -7,7 +7,7 @@
 export const DateUtils = {
     // Format date with timezone support
     formatDateWithTimezone: (date, timezone = 'auto') => {
-        if (!date) return 'N/A';
+        if (!date) {return 'N/A';}
 
         const dateObj = new Date(date);
         const options = {
@@ -50,8 +50,8 @@ export const DateUtils = {
 
     // Format duration in seconds to readable string
     formatDuration: (seconds) => {
-        if (!seconds || seconds < 60) return `${Math.round(seconds)}s`;
-        if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+        if (!seconds || seconds < 60) {return `${Math.round(seconds)}s`;}
+        if (seconds < 3600) {return `${Math.round(seconds / 60)}m`;}
         return `${Math.round(seconds / 3600)}h ${Math.round((seconds % 3600) / 60)}m`;
     },
 
@@ -94,9 +94,9 @@ export const DOMUtils = {
 
     // Extract comment ID from URL hash (e.g., #comment-123 or #123)
     extractCommentIdFromUrl: (url) => {
-        if (!url) return null;
+        if (!url) {return null;}
         const match = url.match(/#comment-(\d+)|#(\d+)$/);
-        if (!match) return null;
+        if (!match) {return null;}
         return parseInt(match[1] || match[2]);
     }
 };
@@ -160,25 +160,25 @@ export const DeviceUtils = {
 
         // Parse browser
         let browser = 'Unknown';
-        if (ua.includes('Firefox/')) browser = 'Firefox ' + ua.split('Firefox/')[1].split(' ')[0];
-        else if (ua.includes('Edg/')) browser = 'Edge ' + ua.split('Edg/')[1].split(' ')[0];
-        else if (ua.includes('Chrome/')) browser = 'Chrome ' + ua.split('Chrome/')[1].split(' ')[0];
-        else if (ua.includes('Safari/') && !ua.includes('Chrome')) browser = 'Safari ' + (ua.split('Version/')[1]?.split(' ')[0] || '');
+        if (ua.includes('Firefox/')) {browser = 'Firefox ' + ua.split('Firefox/')[1].split(' ')[0];}
+        else if (ua.includes('Edg/')) {browser = 'Edge ' + ua.split('Edg/')[1].split(' ')[0];}
+        else if (ua.includes('Chrome/')) {browser = 'Chrome ' + ua.split('Chrome/')[1].split(' ')[0];}
+        else if (ua.includes('Safari/') && !ua.includes('Chrome')) {browser = 'Safari ' + (ua.split('Version/')[1]?.split(' ')[0] || '');}
 
         // Parse OS
         let os = 'Unknown';
-        if (ua.includes('Windows NT 10')) os = 'Windows 10/11';
-        else if (ua.includes('Windows')) os = 'Windows';
-        else if (ua.includes('Mac OS X')) os = 'macOS ' + ua.split('Mac OS X ')[1]?.split(')')[0]?.replace(/_/g, '.');
-        else if (ua.includes('iPhone')) os = 'iOS ' + ua.split('iPhone OS ')[1]?.split(' ')[0]?.replace(/_/g, '.');
-        else if (ua.includes('iPad')) os = 'iPadOS ' + ua.split('CPU OS ')[1]?.split(' ')[0]?.replace(/_/g, '.');
-        else if (ua.includes('Android')) os = 'Android ' + ua.split('Android ')[1]?.split(';')[0];
-        else if (ua.includes('Linux')) os = 'Linux';
+        if (ua.includes('Windows NT 10')) {os = 'Windows 10/11';}
+        else if (ua.includes('Windows')) {os = 'Windows';}
+        else if (ua.includes('Mac OS X')) {os = 'macOS ' + ua.split('Mac OS X ')[1]?.split(')')[0]?.replace(/_/g, '.');}
+        else if (ua.includes('iPhone')) {os = 'iOS ' + ua.split('iPhone OS ')[1]?.split(' ')[0]?.replace(/_/g, '.');}
+        else if (ua.includes('iPad')) {os = 'iPadOS ' + ua.split('CPU OS ')[1]?.split(' ')[0]?.replace(/_/g, '.');}
+        else if (ua.includes('Android')) {os = 'Android ' + ua.split('Android ')[1]?.split(';')[0];}
+        else if (ua.includes('Linux')) {os = 'Linux';}
 
         // Device type
         let deviceType = 'desktop';
-        if (/iPhone|Android.*Mobile|webOS|BlackBerry/i.test(ua)) deviceType = 'mobile';
-        else if (/iPad|Android(?!.*Mobile)|Tablet/i.test(ua)) deviceType = 'tablet';
+        if (/iPhone|Android.*Mobile|webOS|BlackBerry/i.test(ua)) {deviceType = 'mobile';}
+        else if (/iPad|Android(?!.*Mobile)|Tablet/i.test(ua)) {deviceType = 'tablet';}
 
         return {
             user_agent: ua,

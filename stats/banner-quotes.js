@@ -36,11 +36,11 @@ class BannerQuotes {
     calculateMaxChars() {
         const width = window.innerWidth;
         // Increased character counts to use ~90% of width (vs previous ~80%)
-        if (width < 400) return 45;   // Very small mobile
-        if (width < 640) return 65;   // Mobile
-        if (width < 768) return 85;   // Large mobile/small tablet
-        if (width < 1024) return 110; // Tablet
-        if (width < 1440) return 140; // Small desktop
+        if (width < 400) {return 45;}   // Very small mobile
+        if (width < 640) {return 65;}   // Mobile
+        if (width < 768) {return 85;}   // Large mobile/small tablet
+        if (width < 1024) {return 110;} // Tablet
+        if (width < 1440) {return 140;} // Small desktop
         return 170; // Large desktop
     }
 
@@ -129,7 +129,7 @@ class BannerQuotes {
      * Check if a quote is the escape fund template
      */
     isEscapeFundTemplate(quote) {
-        if (!quote) return false;
+        if (!quote) {return false;}
         return quote.type === 'notification' &&
             (quote.text?.includes('{{total_amount}}') || quote.text?.includes('{{cat_contribution}}'));
     }

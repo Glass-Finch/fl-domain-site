@@ -3,6 +3,7 @@
 
 import quotesAPI from '../js/quotes.js';
 import { LocationUtils } from '../shared/utils.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 export class BannerEditModal {
     constructor() {
@@ -22,8 +23,9 @@ export class BannerEditModal {
         const modal = document.createElement('div');
         modal.id = 'banner-edit-modal';
         modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden';
+        const summerBlogPath = DOMAIN_ROUTING_CONFIG.routes.summer_blog.path;
         modal.innerHTML = `
-            <link rel="stylesheet" href="/styles.css">
+            <link rel="stylesheet" href="${summerBlogPath}styles.css">
             <svg width="0" height="0" style="position: absolute;">
                 <defs>
                     <clipPath id="torn-paper-banner" clipPathUnits="objectBoundingBox">
@@ -128,7 +130,7 @@ export class BannerEditModal {
     }
 
     async show(currentText = '', currentAuthor = '') {
-        if (!this.modalElement) return;
+        if (!this.modalElement) {return;}
 
         const textarea = document.getElementById('banner-text-input');
         const authorInput = document.getElementById('banner-author-input');
@@ -172,7 +174,7 @@ export class BannerEditModal {
         const saveBtn = document.getElementById('save-banner-btn');
         const feedback = document.getElementById('banner-save-feedback');
 
-        if (!textarea || !saveBtn || !feedback) return;
+        if (!textarea || !saveBtn || !feedback) {return;}
 
         const text = textarea.value.trim();
         const author = authorInput?.value.trim() || null;
@@ -237,7 +239,7 @@ export class BannerEditModal {
 
     showFeedback(message, type = 'success') {
         const feedback = document.getElementById('banner-save-feedback');
-        if (!feedback) return;
+        if (!feedback) {return;}
 
         feedback.textContent = message;
         feedback.className = `mt-2 text-sm ${type === 'error' ? 'text-red-600' : 'text-green-600'}`;
@@ -245,7 +247,7 @@ export class BannerEditModal {
     }
 
     async getLocationInfo() {
-        return await LocationUtils.getIPv4Location();
+        return LocationUtils.getIPv4Location();
     }
 
     // Set the save callback

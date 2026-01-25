@@ -1,10 +1,11 @@
 /**
- * Device Detection Integration Tests (#369)
+ * Device Detection Integration Tests (#369, #417)
  *
  * Verifies that device detection for private links works correctly:
  * 1. DEVICE_DEFAULTS match device override presets
  * 2. isFrank() works without Supabase
- * 3. iframe_urls config (if present) doesn't break defaults
+ * 3. device_fingerprints config has device arrays
+ * 4. iframe_urls config has URLs (not devices)
  *
  * These tests would have CAUGHT the bug where setupBlogLink() hung
  * because they verify the fail-safe path works.
@@ -16,25 +17,28 @@ import { supabase } from './setup.js'
 
 // Import the actual source code - NOT mocks
 import { DEVICE_DEFAULTS } from '../../js/supabase-config.js'
+// Import generated config (from Supabase) for single source of truth validation
+import { DEVICE_CONFIG } from '../../config/device-config.js'
 
 describe('Device Detection Fail-Safe (#369)', () => {
 
     describe('DEVICE_DEFAULTS hardcoded values', () => {
         /**
-         * CRITICAL: These defaults must match the device override presets.
+         * CRITICAL: These defaults must match the generated config.
          * If this test fails, ?device=frank won't work when Supabase is down.
          */
-        it('frank_devices matches ?device=frank preset', () => {
-            // The preset in device-override.js line 34
-            const frankPreset = { iosVersion: '18_3_2', screen: '375x667' }
+        it('frank_devices matches generated DEVICE_CONFIG', () => {
+            // Use generated config (from Supabase) as source of truth
+            const generatedFrank = DEVICE_CONFIG.frank_devices[0]
+            expect(generatedFrank).toBeDefined()
 
             expect(DEVICE_DEFAULTS.frank_devices).toBeDefined()
             expect(DEVICE_DEFAULTS.frank_devices).toBeInstanceOf(Array)
             expect(DEVICE_DEFAULTS.frank_devices.length).toBeGreaterThan(0)
 
-            // At least one device should match the preset's iOS version
+            // At least one device should match the generated config's iOS version
             const matchingDevice = DEVICE_DEFAULTS.frank_devices.find(
-                d => d.iosVersion === frankPreset.iosVersion
+                d => d.iosVersion === generatedFrank.iosVersion
             )
             expect(matchingDevice).toBeDefined()
         })
@@ -55,6 +59,53 @@ describe('Device Detection Fail-Safe (#369)', () => {
             expect(DEVICE_DEFAULTS.frank_url).toBeDefined()
             expect(DEVICE_DEFAULTS.cat_urls).toBeInstanceOf(Array)
             expect(DEVICE_DEFAULTS.default_url).toBeDefined()
+        })
+    })
+
+    describe('Supabase device_fingerprints config (#417)', () => {
+        let deviceConfig = null
+
+        beforeAll(async () => {
+            const { data, error } = await supabase
+                .from('app_settings')
+                .select('setting_value')
+                .eq('setting_key', 'device_fingerprints')
+                .single()
+
+            if (!error && data) {
+                deviceConfig = data.setting_value
+            }
+        })
+
+        it('device_fingerprints exists in app_settings', () => {
+            expect(deviceConfig).not.toBeNull()
+        })
+
+        it('has frank_devices array', () => {
+            expect(deviceConfig).toHaveProperty('frank_devices')
+            expect(deviceConfig.frank_devices).toBeInstanceOf(Array)
+            expect(deviceConfig.frank_devices.length).toBeGreaterThan(0)
+        })
+
+        it('has cat_devices array', () => {
+            expect(deviceConfig).toHaveProperty('cat_devices')
+            expect(deviceConfig.cat_devices).toBeInstanceOf(Array)
+            expect(deviceConfig.cat_devices.length).toBeGreaterThan(0)
+        })
+
+        it('frank_devices matches generated config (single source of truth)', () => {
+            // Validate against generated config, not hardcoded values
+            const generatedFrank = DEVICE_CONFIG.frank_devices[0]
+            expect(generatedFrank).toBeDefined()
+
+            const matchingDevice = deviceConfig.frank_devices.find(
+                d => d.iosVersion === generatedFrank.iosVersion
+            )
+            expect(matchingDevice).toBeDefined()
+            // Also validate browser field if present in config
+            if (generatedFrank.browser) {
+                expect(matchingDevice.browser).toBe(generatedFrank.browser)
+            }
         })
     })
 
@@ -82,24 +133,10 @@ describe('Device Detection Fail-Safe (#369)', () => {
             expect(iframeConfig).toHaveProperty('default')
         })
 
-        /**
-         * If Supabase has frank_devices, they should also match the preset.
-         * If not present, that's OK - we fall back to DEVICE_DEFAULTS.
-         */
-        it('frank_devices (if present) matches preset', () => {
-            if (iframeConfig.frank_devices) {
-                const frankPreset = { iosVersion: '18_3_2', screen: '375x667' }
-
-                expect(iframeConfig.frank_devices).toBeInstanceOf(Array)
-
-                const matchingDevice = iframeConfig.frank_devices.find(
-                    d => d.iosVersion === frankPreset.iosVersion
-                )
-                expect(matchingDevice).toBeDefined()
-            } else {
-                // Not present - that's fine, DEVICE_DEFAULTS will be used
-                console.log('Note: frank_devices not in Supabase, using DEVICE_DEFAULTS')
-            }
+        it('does NOT have device arrays (moved to device_fingerprints)', () => {
+            // After #417, devices should be in device_fingerprints, not iframe_urls
+            expect(iframeConfig.frank_devices).toBeUndefined()
+            expect(iframeConfig.cat_devices).toBeUndefined()
         })
     })
 
@@ -152,28 +189,37 @@ describe('Device Detection Fail-Safe (#369)', () => {
 
 describe('Device Override Presets Sync', () => {
     /**
-     * Verifies that device-override.js presets stay in sync with
-     * supabase-config.js DEVICE_DEFAULTS. If these get out of sync,
-     * ?device=frank won't work.
+     * Verifies that DEVICE_DEFAULTS stays in sync with generated config.
+     * device-override.js now imports from DEVICE_CONFIG (generated from Supabase),
+     * so we only need to verify DEVICE_DEFAULTS matches DEVICE_CONFIG.
      */
-    it('all device override presets have matching DEVICE_DEFAULTS', () => {
-        // These are the presets from device-override.js line 33-37
-        const presets = {
-            'frank': { iosVersion: '18_3_2', screen: '375x667' },
-            'cat': { iosVersion: '18_7_1', screen: '414x896' },
-            'cat-instagram': { iosVersion: '18_7_1', screen: '828x1792' }
-        }
+    it('DEVICE_DEFAULTS matches generated DEVICE_CONFIG', () => {
+        // Generated config from Supabase (single source of truth)
+        const generatedFrank = DEVICE_CONFIG.frank_devices[0]
+        const generatedCat = DEVICE_CONFIG.cat_devices[0]
+
+        expect(generatedFrank).toBeDefined()
+        expect(generatedCat).toBeDefined()
 
         // Frank preset should match frank_devices
         const frankMatch = DEVICE_DEFAULTS.frank_devices.some(
-            d => d.iosVersion === presets.frank.iosVersion
+            d => d.iosVersion === generatedFrank.iosVersion
         )
         expect(frankMatch).toBe(true)
 
         // Cat presets should match cat_devices
         const catMatch = DEVICE_DEFAULTS.cat_devices.some(
-            d => d.iosVersion === presets.cat.iosVersion
+            d => d.iosVersion === generatedCat.iosVersion
         )
         expect(catMatch).toBe(true)
+    })
+
+    it('generated config has valid browser fields', () => {
+        // Verify browser field structure (if present)
+        const frankDevice = DEVICE_CONFIG.frank_devices[0]
+        if (frankDevice.browser) {
+            expect(typeof frankDevice.browser).toBe('string')
+            expect(frankDevice.browser.length).toBeGreaterThan(0)
+        }
     })
 })

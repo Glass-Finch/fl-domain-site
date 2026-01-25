@@ -108,7 +108,7 @@ export function getRedirectSummary(redirects) {
  */
 export function renderRedirectTable(containerId, redirects) {
     const container = document.getElementById(containerId);
-    if (!container) return;
+    if (!container) {return;}
 
     if (redirects.length === 0) {
         container.innerHTML = '<div class="text-dark-muted text-center p-4">No redirect data found</div>';

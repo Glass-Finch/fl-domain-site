@@ -389,8 +389,8 @@ describe('Device-Specific Redirect Logic (Issue #421)', () => {
         // Mock iframe element
         mockIframe = { src: null };
         vi.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'embedded-content') return mockIframe;
-            if (id === 'loading-overlay') return { classList: { add: vi.fn(), contains: vi.fn(() => false) } };
+            if (id === 'embedded-content') {return mockIframe;}
+            if (id === 'loading-overlay') {return { classList: { add: vi.fn(), contains: vi.fn(() => false) } };}
             return null;
         });
 

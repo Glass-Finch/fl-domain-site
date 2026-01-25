@@ -46,7 +46,7 @@ export async function initContacts(supabaseClient) {
  */
 async function loadContacts() {
     const contactList = document.getElementById('contact-list');
-    if (!contactList) return;
+    if (!contactList) {return;}
 
     contactList.innerHTML = '<div class="loading-indicator">Loading...</div>';
 
@@ -57,7 +57,7 @@ async function loadContacts() {
             .order('created_at', { ascending: false })
             .limit(100);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         contacts = data || [];
         renderContacts();
@@ -98,7 +98,7 @@ export function filterContacts(contactList, filter) {
  */
 function renderContacts() {
     const contactList = document.getElementById('contact-list');
-    if (!contactList) return;
+    if (!contactList) {return;}
 
     // Apply filter
     const filtered = filterContacts(contacts, currentFilter);
@@ -158,7 +158,7 @@ function renderContacts() {
  */
 async function handleContactAction(e) {
     const btn = e.target.closest('button[data-action]');
-    if (!btn) return;
+    if (!btn) {return;}
 
     const action = btn.dataset.action;
     const id = btn.dataset.id;
@@ -202,7 +202,7 @@ async function updateContact(id, updates) {
         .update(updates)
         .eq('id', id);
 
-    if (error) throw error;
+    if (error) {throw error;}
 
     // Update local state
     const contact = contacts.find(c => c.id === id);
@@ -223,7 +223,7 @@ async function loadNotificationConfig() {
             .eq('setting_key', 'portfolio_contact_config')
             .single();
 
-        if (error) throw error;
+        if (error) {throw error;}
         notificationConfig = data.setting_value;
     } catch (error) {
         console.error('Failed to load notification config:', error);
@@ -236,13 +236,13 @@ async function loadNotificationConfig() {
  */
 function setupReplyModal() {
     // Only set up listeners once to prevent memory leaks
-    if (modalListenersInitialized) return;
+    if (modalListenersInitialized) {return;}
 
     const modal = document.getElementById('reply-modal');
     const cancelBtn = document.getElementById('reply-cancel');
     const sendBtn = document.getElementById('reply-send');
 
-    if (!modal) return;
+    if (!modal) {return;}
 
     cancelBtn?.addEventListener('click', closeReplyModal);
     sendBtn?.addEventListener('click', sendReply);
@@ -269,7 +269,7 @@ function setupReplyModal() {
  */
 function openReplyModal(contactId) {
     const contact = contacts.find(c => c.id === contactId);
-    if (!contact || !contact.email) return;
+    if (!contact || !contact.email) {return;}
 
     currentReplyContact = contact;
 
@@ -279,7 +279,7 @@ function openReplyModal(contactId) {
     const messageInput = document.getElementById('reply-message');
     const sendBtn = document.getElementById('reply-send');
 
-    if (!modal) return;
+    if (!modal) {return;}
 
     // Pre-fill fields
     fromInput.value = notificationConfig?.from_email || CONTACT_EMAIL;
@@ -310,7 +310,7 @@ function closeReplyModal() {
  * Send reply via edge function
  */
 async function sendReply() {
-    if (!currentReplyContact) return;
+    if (!currentReplyContact) {return;}
 
     const fromInput = document.getElementById('reply-from');
     const messageInput = document.getElementById('reply-message');

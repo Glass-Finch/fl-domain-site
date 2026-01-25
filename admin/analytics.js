@@ -38,7 +38,7 @@ async function loadAnalytics() {
  */
 async function loadVisitorChart() {
     const container = document.getElementById('visitors-chart');
-    if (!container) return;
+    if (!container) {return;}
 
     try {
         // Get date range (last 7 days)
@@ -54,7 +54,7 @@ async function loadVisitorChart() {
             .lte('created_at', endDate.toISOString())
             .or(`landing_page.ilike.%${FRANK_PRIMARY}%,landing_page.ilike.%${FRANK_FULL_NAME}%`);
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Group by day
         const dailyCounts = {};
@@ -67,7 +67,7 @@ async function loadVisitorChart() {
 
         data.forEach(session => {
             // Skip sessions with null created_at
-            if (!session.created_at) return;
+            if (!session.created_at) {return;}
             const key = session.created_at.split('T')[0];
             if (dailyCounts[key] !== undefined) {
                 dailyCounts[key]++;
@@ -103,7 +103,7 @@ async function loadVisitorChart() {
  */
 async function loadReferralSources() {
     const container = document.getElementById('referral-sources');
-    if (!container) return;
+    if (!container) {return;}
 
     try {
         const startDate = new Date();
@@ -118,7 +118,7 @@ async function loadReferralSources() {
             .not('referrer', 'is', null)
             .not('referrer', 'eq', '');
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Count referrers
         const counts = {};
@@ -164,7 +164,7 @@ async function loadReferralSources() {
  */
 async function loadSearchTerms() {
     const container = document.getElementById('search-terms');
-    if (!container) return;
+    if (!container) {return;}
 
     try {
         const startDate = new Date();
@@ -177,7 +177,7 @@ async function loadSearchTerms() {
             .or(`landing_page.ilike.%${FRANK_PRIMARY}%,landing_page.ilike.%${FRANK_FULL_NAME}%`)
             .or('referrer.ilike.%google.%,referrer.ilike.%bing.%,referrer.ilike.%duckduckgo.%');
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Extract search terms from referrer URLs
         const terms = {};

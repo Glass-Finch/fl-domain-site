@@ -32,7 +32,6 @@ const FORCE_MEETS_OBJECT = DOMAIN_ROUTING_CONFIG.domains.force_meets_object;
 const ADMIN_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.admin;
 const RSVP_SUBDOMAIN = DOMAIN_ROUTING_CONFIG.subdomains.rsvp;
 
-const NOREPLY_EMAIL = DOMAIN_ROUTING_CONFIG.emails.noreply;
 const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
 
 // Full URLs from config (when available, prefer these over constructed URLs)

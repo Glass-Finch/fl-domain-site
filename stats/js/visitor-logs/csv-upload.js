@@ -117,7 +117,7 @@ export function showMappingModal(headers, autoMapping) {
     const modal = document.getElementById('field-mapping-modal');
     const container = document.getElementById('field-mapping-container');
 
-    if (!modal || !container) return;
+    if (!modal || !container) {return;}
 
     // Clear existing mappings
     container.innerHTML = '';
@@ -188,7 +188,7 @@ export function showMappingModal(headers, autoMapping) {
         const option = document.createElement('option');
         option.value = tz.value;
         option.textContent = tz.label;
-        if (tz.value === 'America/Chicago') option.selected = true; // Default to CT
+        if (tz.value === 'America/Chicago') {option.selected = true;} // Default to CT
         timezoneSelect.appendChild(option);
     });
 
@@ -211,7 +211,7 @@ export function closeMappingModal() {
 // Handle file selection
 export function handleFileSelect(event, state) {
     const file = event.target.files[0];
-    if (!file) return;
+    if (!file) {return;}
 
     state.currentFile = file;
 
@@ -224,7 +224,7 @@ export function handleFileSelect(event, state) {
 
 // Handle upload button click
 export async function handleUploadClick(state) {
-    if (!state.currentFile) return;
+    if (!state.currentFile) {return;}
 
     try {
         // Parse CSV
@@ -264,7 +264,7 @@ export async function processAndUpload(state, callbacks) {
 
     try {
         // Disable calculate analysis button during processing
-        if (disableCalculateButton) disableCalculateButton();
+        if (disableCalculateButton) {disableCalculateButton();}
 
         // Show loading state with spinner
         const uploadBtn = document.getElementById('upload-log-btn');
@@ -330,7 +330,7 @@ export async function processAndUpload(state, callbacks) {
             .select()
             .single();
 
-        if (snapshotError) throw snapshotError;
+        if (snapshotError) {throw snapshotError;}
 
         // Prepare events for insertion
         const eventsToInsert = eventsWithSessions.map(event => ({

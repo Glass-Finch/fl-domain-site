@@ -108,14 +108,14 @@ function renderAllArrays() {
  */
 function renderArray(key, cfg, expandIndex = -1) {
     const list = document.getElementById(cfg.listId);
-    if (!list) return;
+    if (!list) {return;}
 
     const items = getNestedValue(config, cfg.path) || [];
 
     // Update count badge
     if (cfg.countId) {
         const badge = document.getElementById(cfg.countId);
-        if (badge) badge.textContent = items.length;
+        if (badge) {badge.textContent = items.length;}
     }
 
     // Empty state
@@ -273,14 +273,14 @@ function toggleItem(item) {
  */
 function handleArrayInput(e) {
     const item = e.target.closest('.array-item');
-    if (!item) return;
+    if (!item) {return;}
 
     const key = item.dataset.array;
     const index = parseInt(item.dataset.index);
     const cfg = ARRAY_CONFIG[key];
 
     const items = getNestedValue(config, cfg.path);
-    if (!items) return; // Guard against undefined config path
+    if (!items) {return;} // Guard against undefined config path
 
     if (cfg.isSimple) {
         // Simple string array - input is the value
@@ -403,7 +403,7 @@ function showDeleteConfirmation() {
  */
 function handleDragStart(e) {
     const item = e.target.closest('.array-item.draggable');
-    if (!item) return;
+    if (!item) {return;}
 
     draggedItem = item;
     draggedKey = item.dataset.array;
@@ -422,10 +422,10 @@ function handleDragOver(e) {
     e.dataTransfer.dropEffect = 'move';
 
     const target = e.target.closest('.array-item.draggable');
-    if (!target || target === draggedItem) return;
+    if (!target || target === draggedItem) {return;}
 
     // Only allow drop in same array type
-    if (target.dataset.array !== draggedKey) return;
+    if (target.dataset.array !== draggedKey) {return;}
 
     // Show drop indicator
     const list = target.parentElement;

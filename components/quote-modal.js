@@ -2,6 +2,7 @@
 
 import { DOMUtils } from '../shared/utils.js';
 import { bannerEditModal } from './banner-edit-modal.js';
+import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
 export class QuoteModal {
     constructor() {
@@ -25,8 +26,9 @@ export class QuoteModal {
         const modal = document.createElement('div');
         modal.id = 'quote-modal';
         modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden';
+        const summerBlogPath = DOMAIN_ROUTING_CONFIG.routes.summer_blog.path;
         modal.innerHTML = `
-            <link rel="stylesheet" href="/styles.css">
+            <link rel="stylesheet" href="${summerBlogPath}styles.css">
             <svg width="0" height="0" style="position: absolute;">
                 <defs>
                     <clipPath id="torn-paper-quote" clipPathUnits="objectBoundingBox">
@@ -130,7 +132,7 @@ export class QuoteModal {
         // Close on any click within the modal (backdrop or content)
         this.modalElement.addEventListener('click', (e) => {
             // Don't close if clicking buttons
-            if (e.target.closest('button')) return;
+            if (e.target.closest('button')) {return;}
             this.hide();
         });
 
@@ -143,7 +145,7 @@ export class QuoteModal {
     }
 
     show(quote, isCatViewing = false, replacedText = null, editingEnabled = true) {
-        if (!this.modalElement || !quote) return;
+        if (!this.modalElement || !quote) {return;}
 
         // Store current quote for edit button
         this.currentQuote = quote;
@@ -201,16 +203,16 @@ export class QuoteModal {
         const refreshIcon = document.getElementById('refresh-icon');
         const refreshBtn = document.getElementById('refresh-quote-btn');
 
-        if (refreshIcon) refreshIcon.classList.add('spinning');
-        if (refreshBtn) refreshBtn.disabled = true;
+        if (refreshIcon) {refreshIcon.classList.add('spinning');}
+        if (refreshBtn) {refreshBtn.disabled = true;}
     }
 
     stopSpinner() {
         const refreshIcon = document.getElementById('refresh-icon');
         const refreshBtn = document.getElementById('refresh-quote-btn');
 
-        if (refreshIcon) refreshIcon.classList.remove('spinning');
-        if (refreshBtn) refreshBtn.disabled = false;
+        if (refreshIcon) {refreshIcon.classList.remove('spinning');}
+        if (refreshBtn) {refreshBtn.disabled = false;}
     }
 
     // Set the refresh callback

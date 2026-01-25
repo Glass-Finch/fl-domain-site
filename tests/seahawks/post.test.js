@@ -60,7 +60,7 @@ vi.mock('../../seahawks/utils.js', () => ({
         return `${minutes} min read`;
     },
     escapeHtml: (text) => {
-        if (!text) return '';
+        if (!text) {return '';}
         return text.replace(/[&<>"']/g, c => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));

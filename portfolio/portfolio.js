@@ -33,7 +33,7 @@ let supabaseClient = null;
  * Load Supabase library dynamically
  */
 async function ensureSupabaseLoaded() {
-    if (window.supabase) return;
+    if (window.supabase) {return;}
 
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
@@ -48,7 +48,7 @@ async function ensureSupabaseLoaded() {
  * Get Supabase client instance
  */
 async function getSupabase() {
-    if (supabaseClient) return supabaseClient;
+    if (supabaseClient) {return supabaseClient;}
 
     try {
         await ensureSupabaseLoaded();
@@ -135,7 +135,7 @@ function renderHeroContent() {
     const { hero } = PORTFOLIO_CONFIG;
 
     const heroContent = document.getElementById('hero-content');
-    if (!heroContent) return;
+    if (!heroContent) {return;}
 
     heroContent.innerHTML = `
         <div class="max-w-4xl mx-auto text-center">
@@ -169,13 +169,13 @@ function renderNavLinks(showAbout = true, showContact = true, showSocial = true)
     const { nav, privateLinks } = PORTFOLIO_CONFIG;
 
     const navContainer = document.getElementById('nav-links');
-    if (!navContainer) return;
+    if (!navContainer) {return;}
 
     // Filter out nav links for hidden sections
     const visibleLinks = nav.links.filter(link => {
-        if (link.href === '#about' && !showAbout) return false;
-        if (link.href === '#contact' && !showContact) return false;
-        if (link.href === '#social' && !showSocial) return false;
+        if (link.href === '#about' && !showAbout) {return false;}
+        if (link.href === '#contact' && !showContact) {return false;}
+        if (link.href === '#social' && !showSocial) {return false;}
         return true;
     });
 
@@ -213,7 +213,7 @@ function renderAboutSection() {
     const { about } = PORTFOLIO_CONFIG;
 
     const aboutContent = document.getElementById('about-content');
-    if (!aboutContent) return;
+    if (!aboutContent) {return;}
 
     // Work Experience HTML
     const workHtml = about.workExperience.jobs.map(job => `
@@ -336,7 +336,7 @@ function renderContactSection() {
     const { form } = contact;
 
     const contactContent = document.getElementById('contact-content');
-    if (!contactContent) return;
+    if (!contactContent) {return;}
 
     contactContent.innerHTML = `
         <span class="inline-block mb-4 text-xs font-medium tracking-[0.2em] uppercase text-white/80" data-preview="contact.sectionLabel">
@@ -413,7 +413,7 @@ function renderSocialSection() {
     const { social } = PORTFOLIO_CONFIG;
 
     const socialContent = document.getElementById('social-content');
-    if (!socialContent) return;
+    if (!socialContent) {return;}
 
     const linksHtml = social.links.map(link => `
         <a href="${link.url}" target="_blank" rel="noopener noreferrer"
@@ -447,7 +447,7 @@ function renderSocialSection() {
 function setupSocialTracking(container) {
     container.addEventListener('click', (e) => {
         const link = e.target.closest('a[href]');
-        if (!link) return;
+        if (!link) {return;}
 
         const url = link.getAttribute('href');
         const name = link.querySelector('span')?.textContent?.trim() || 'unknown';
@@ -466,7 +466,7 @@ function renderFooter() {
     const { footer } = PORTFOLIO_CONFIG;
 
     const footerContent = document.getElementById('footer-content');
-    if (!footerContent) return;
+    if (!footerContent) {return;}
 
     footerContent.innerHTML = `
         <p class="text-sm text-white" data-preview="footer.location">
@@ -483,7 +483,7 @@ function renderFooter() {
  */
 function setupContactForm() {
     const form = document.getElementById('contact-form');
-    if (!form) return;
+    if (!form) {return;}
 
     form.addEventListener('submit', handleContactSubmit);
 }
@@ -502,7 +502,7 @@ async function handleContactSubmit(event) {
     const emailInput = document.getElementById('contact-email');
     const messageInput = document.getElementById('contact-message');
 
-    if (!formEl || !submitBtn || !feedback) return;
+    if (!formEl || !submitBtn || !feedback) {return;}
 
     // Disable form during submission
     submitBtn.disabled = true;
@@ -525,7 +525,7 @@ async function handleContactSubmit(event) {
                 referrer: document.referrer || null
             });
 
-        if (error) throw error;
+        if (error) {throw error;}
 
         // Success - show message and reset form
         feedback.textContent = form.successMessage;
@@ -551,7 +551,7 @@ async function handleContactSubmit(event) {
  * Show Frank-only elements when Frank's device is detected
  */
 function setupBlogLink() {
-    if (!isFrank()) return;
+    if (!isFrank()) {return;}
 
     // Show private links section
     const privateLinksSection = document.getElementById('private-links-section');
@@ -568,7 +568,7 @@ function setupMenu() {
     const drawer = document.getElementById('menu-drawer');
     const overlay = document.getElementById('menu-overlay');
 
-    if (!toggle || !drawer) return;
+    if (!toggle || !drawer) {return;}
 
     // Toggle menu on button click
     toggle.addEventListener('click', () => {
@@ -699,7 +699,7 @@ function setupScrollEffects() {
  */
 function scrollToHash() {
     const hash = window.location.hash;
-    if (!hash) return;
+    if (!hash) {return;}
 
     // Small delay to ensure content is rendered
     requestAnimationFrame(() => {
@@ -728,8 +728,8 @@ if (window.parent !== window) {
 
     window.addEventListener('message', (e) => {
         // Verify origin for security
-        if (!ALLOWED_ORIGINS.includes(e.origin)) return;
-        if (e.data?.type !== 'config-update') return;
+        if (!ALLOWED_ORIGINS.includes(e.origin)) {return;}
+        if (e.data?.type !== 'config-update') {return;}
 
         const { path, value } = e.data;
         const element = document.querySelector(`[data-preview="${path}"]`);

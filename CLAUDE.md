@@ -116,15 +116,15 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 | `portfolio/index.html` | `portfolio/index.template.html` + Supabase configs |
 | `config/portfolio-config.js` | Supabase `portfolio_config` |
 | `config/rsvp-config.js` | Supabase `rsvp_config` |
-| `config/device-config.js` | Supabase `iframe_urls` |
+| `config/device-config.js` | Supabase `device_fingerprints` + `iframe_urls` |
 | `config/domain-routing-config.js` | Supabase `domain_routing_config` |
 | `vercel.json` | Supabase `domain_routing_config` (domains, mirrors, subdomains, vercel preview URLs) |
 | `config/trip-updates-config.js` | `/rsvp/updates/*.md` markdown files |
 | `config/seo-config.js` | Supabase `domain_routing_config` (portfolio SEO) |
 | `sitemap.xml`, `robots.txt` | Supabase `domain_routing_config` |
-| `updates/feed.xml` | Supabase `seahawks_posts` |
+| `seahawks/feed.xml` | Supabase `seahawks_posts` |
 | `blog/seo-config.js` | Supabase `domain_routing_config` |
-| `updates/index.html` | `updates/index.template.html` + config |
+| `seahawks/index.html` | `seahawks/index.template.html` + config |
 | `notfrank/index.html` | `notfrank/index.template.html` + config |
 | `blog/index.html` | `blog/index.template.html` + config |
 | `supabase/functions/_shared/domain-config.ts` | Supabase `domain_routing_config` |
@@ -135,6 +135,32 @@ These are overwritten by `npm run build`. Edit their sources, rebuild, then comm
 1. Update Supabase config (usually `app_settings`) or markdown files (`/rsvp/updates/`)
 2. Run `npm run build`
 3. Commit regenerated outputs (after approval)
+
+### 4.1 Single Source of Truth Pattern
+
+**All configuration flows from Supabase.** Never hardcode values that exist in Supabase.
+
+```
+Supabase (source) → build.js → config/*.js (generated) → runtime JS/tests
+```
+
+**Examples:**
+- Device presets: `device_fingerprints` → `device-config.js` → `device-override.js`
+- Domain paths: `domain_routing_config` → `domain-routing-config.js` → all JS modules
+- CSS paths: Use `DOMAIN_ROUTING_CONFIG.routes.*.path` not hardcoded `/styles.css`
+
+**When adding new config:**
+1. Store in Supabase `app_settings` (or appropriate table)
+2. Update `build.js` to fetch and generate config file
+3. Import from generated config in runtime code
+4. Tests should import from generated config to validate against real data
+
+**Never:**
+- Hardcode domain names, paths, or device fingerprints
+- Duplicate Supabase values in multiple places
+- Create "fallback" constants that could drift from Supabase
+
+---
 
 **Trip Updates Markdown Format (`/rsvp/updates/*.md`):**
 
@@ -272,9 +298,11 @@ deno test --allow-all supabase/functions/tests/
 **Config shorthand pattern:**
 
 ```js
-const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.frank_primary_domain;
-const SEAHAWKS = DOMAIN_ROUTING_CONFIG.seahawks_domain;
-const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.admin_email;
+const FRANK_PRIMARY = DOMAIN_ROUTING_CONFIG.domains.frank_primary;
+const SEAHAWKS = DOMAIN_ROUTING_CONFIG.domains.seahawks;
+const ADMIN_EMAIL = DOMAIN_ROUTING_CONFIG.emails.admin;
+const SEAHAWKS_PATH = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+const STYLIZED_DOMAIN = DOMAIN_ROUTING_CONFIG.stylized_domains[SEAHAWKS];
 ```
 
 ### 7.2 HTML/CSS
