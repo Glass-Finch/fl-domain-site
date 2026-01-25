@@ -43,6 +43,10 @@ serve(async (req) => {
     const corsResponse = handleCors(req)
     if (corsResponse) return corsResponse
 
+    // Check for force parameter
+    const url = new URL(req.url)
+    const force = url.searchParams.get('force') === 'true'
+
     try {
         const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
@@ -75,8 +79,11 @@ serve(async (req) => {
         }
 
         if (!events || events.length === 0) {
+            if (force) {
+                console.log('Force requested but notification queue is empty')
+            }
             return new Response(
-                JSON.stringify({ status: 'ok', processed: 0, batches_sent: 0 }),
+                JSON.stringify({ status: 'ok', processed: 0, batches_sent: 0, forced: force }),
                 { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
             )
         }
@@ -163,7 +170,8 @@ serve(async (req) => {
                 status: 'ok',
                 processed: events.length,
                 digest_sent: true,
-                deletion_failed: deletionFailed
+                deletion_failed: deletionFailed,
+                forced: force
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )

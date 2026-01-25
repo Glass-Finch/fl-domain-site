@@ -28,6 +28,10 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Check for force parameter to bypass time check
+    const url = new URL(req.url)
+    const force = url.searchParams.get('force') === 'true'
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -58,15 +62,20 @@ Deno.serve(async (req) => {
     const now = new Date()
     const hoursSinceUpdate = (now.getTime() - lastUpdated.getTime()) / (1000 * 60 * 60)
 
-    if (hoursSinceUpdate < 24) {
+    if (!force && hoursSinceUpdate < 24) {
       return new Response(
         JSON.stringify({
           status: 'skipped',
           message: 'Rotation not needed yet',
-          hours_remaining: Math.round((24 - hoursSinceUpdate) * 10) / 10
+          hours_remaining: Math.round((24 - hoursSinceUpdate) * 10) / 10,
+          hint: 'Use ?force=true to bypass'
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
+    }
+
+    if (force) {
+      console.log('Force rotation requested, bypassing 24h check')
     }
 
     // 2. Get last 7 rotations from history
@@ -173,7 +182,8 @@ Deno.serve(async (req) => {
           author: selectedQuote.author
         },
         previous_quote_id: settings.current_quote_id,
-        rotated_at: now.toISOString()
+        rotated_at: now.toISOString(),
+        forced: force
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
