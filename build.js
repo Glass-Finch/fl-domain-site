@@ -405,6 +405,27 @@ export function generateVercelJson(domainRouting) {
             destination: `/${getRouteDir('rsvp')}/$1`
         });
     }
+    if (subdomains.stats) {
+        rewrites.push({
+            source: '/(.*)',
+            has: [{ type: 'host', value: subdomains.stats }],
+            destination: `/${getRouteDir('stats')}/$1`
+        });
+    }
+    if (subdomains.blog) {
+        rewrites.push({
+            source: '/(.*)',
+            has: [{ type: 'host', value: subdomains.blog }],
+            destination: `/${getRouteDir('summer_blog')}/$1`
+        });
+    }
+    if (subdomains.seahawks) {
+        rewrites.push({
+            source: '/(.*)',
+            has: [{ type: 'host', value: subdomains.seahawks }],
+            destination: `/${getRouteDir('seahawks_blog')}/$1`
+        });
+    }
 
     // 2. Static path rewrites (no host condition) - from config
     const staticRewrites = domainRouting.static_rewrites || [];
@@ -1902,6 +1923,30 @@ export function generateSitemapXML(domainRouting) {
             priority: '0.4',
             changefreq: 'monthly',
             comment: `Admin subdomain: ${subdomains.admin}`
+        });
+    }
+    if (subdomains.stats) {
+        urlEntries.push({
+            loc: `https://${subdomains.stats}/`,
+            priority: '0.6',
+            changefreq: 'daily',
+            comment: `Stats subdomain: ${subdomains.stats}`
+        });
+    }
+    if (subdomains.blog) {
+        urlEntries.push({
+            loc: `https://${subdomains.blog}/`,
+            priority: '0.7',
+            changefreq: 'daily',
+            comment: `Blog subdomain: ${subdomains.blog}`
+        });
+    }
+    if (subdomains.seahawks) {
+        urlEntries.push({
+            loc: `https://${subdomains.seahawks}/`,
+            priority: '0.7',
+            changefreq: 'daily',
+            comment: `Seahawks subdomain: ${subdomains.seahawks}`
         });
     }
 

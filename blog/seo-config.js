@@ -26,6 +26,7 @@ const SEO_CONFIG = {
     domains: [
             "rsvp.franklisk.com",
             "admin.franklisk.com",
+            "stats.franklisk.com",
             "catmoodyisabusive.com",
             "notfranklisk.com",
             "franklisk.com",

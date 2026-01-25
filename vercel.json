@@ -25,6 +25,36 @@
       "destination": "/rsvp/$1"
     },
     {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "stats.franklisk.com"
+        }
+      ],
+      "destination": "/stats/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "blog.franklisk.com"
+        }
+      ],
+      "destination": "/blog/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "seahawks.franklisk.com"
+        }
+      ],
+      "destination": "/seahawks/$1"
+    },
+    {
       "source": "/stats",
       "destination": "/stats/index.html"
     },

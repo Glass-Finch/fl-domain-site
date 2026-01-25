@@ -29,6 +29,14 @@
             return;
         }
 
+        // stats.franklisk.com → /stats/ (handles Cat/Frank/Other logic there)
+        if (hostname.includes('stats.franklisk.com') && pathname === '/') {
+            const url = deviceParam ? `/stats/?device=${deviceParam}` : '/stats/';
+            sessionStorage.setItem('domain_redirect', JSON.stringify({ from: hostname, to: url }));
+            window.location.replace(url);
+            return;
+        }
+
         // catmoodyisabusive.com → /blog/ (handles Cat/Frank/Other logic there)
         if (hostname.includes('catmoodyisabusive.com') && pathname === '/') {
             const url = deviceParam ? `/blog/?device=${deviceParam}` : '/blog/';

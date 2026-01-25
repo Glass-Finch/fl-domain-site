@@ -28,8 +28,11 @@ export const DOMAIN_ROUTING_CONFIG = {
         "force_meets_object": "forcemeetsobject.com"
     },
     "subdomains": {
+        "blog": "blog.franklisk.com",
         "rsvp": "rsvp.franklisk.com",
-        "admin": "admin.franklisk.com"
+        "admin": "admin.franklisk.com",
+        "stats": "stats.franklisk.com",
+        "seahawks": "seahawks.franklisk.com"
     },
     "emails": {
         "admin": "makijurowski@gmail.com",
@@ -49,6 +52,11 @@ export const DOMAIN_ROUTING_CONFIG = {
             "dir": "admin",
             "path": "/admin/",
             "domain": "admin.franklisk.com"
+        },
+        "stats": {
+            "dir": "stats",
+            "path": "/stats/",
+            "domain": "stats.franklisk.com"
         },
         "cat_blog": {
             "dir": "blog",
