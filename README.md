@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/portfolio/2025-12-17_frank-portrait-background.png" alt="Frank, at sunset — the portrait on franklisk.com" width="480">
+  <img src="assets/images/portfolio/2025-12-17_frank-portrait-background.png" alt="Frank at sunset, the portrait on franklisk.com" width="480">
 </p>
 
 <h1 align="center">The Frank Network</h1>
@@ -36,9 +36,17 @@ Most companies need a team and a six-figure stack to run this much surface area.
 - **A blog that writes itself** (fucktheseahawks.com): an eight-step AI pipeline posts new content every six hours, remembers its own jokes so it never repeats them, and hard-rejects anything that breaks voice. More on that below, because it is the best part.
 - **A newsletter** (summersavefile.com), with AI-written summaries, open and click tracking, and real delivery.
 - **An analytics dashboard** that tracks sessions, clicks and patterns across every domain at once.
-- **A private RSVP page** and a handful of alias domains, all routed from the same config.
+- **A private RSVP page** (the Vashon Island Pajama Party) and a handful of alias domains, all routed from the same config.
+
+<p align="center">
+  <img src="assets/images/rsvp/Vashon-Island-Slumber-Party-Card.png" alt="The Vashon Island Pajama Party invite, drawn as a trading card" width="300">
+</p>
 
 ## The headline act: a blog that runs itself
+
+<p align="center">
+  <img src="seahawks/images/FuckTheSeahawks-1.png" alt="Fuck the Seahawks" width="440">
+</p>
 
 fucktheseahawks.com is not a blog someone updates. It is a blog that updates itself, in a specific voice, on a six-hour cron, through a pipeline that would not embarrass a newsroom:
 
@@ -51,7 +59,7 @@ fucktheseahawks.com is not a blog someone updates. It is a blog that updates its
 7. **GIF selection** (optional, via GIPHY)
 8. **Save**
 
-Seven of those steps are quality control. That is the difference between an AI content farm and a thing with a point of view. There is a public persona the world reads and a private layer only recognised devices reach, and the whole dual-mode system runs off the same device-aware router.
+Seven of those steps are quality control. That is the difference between an AI content farm and a thing with a point of view. There is a public persona the world reads and a second, device-aware mode the same router serves, previewable with `?device=frank`.
 
 ## Device-aware routing
 
@@ -60,6 +68,10 @@ The site knows which device is asking and serves the page that device should see
 ## Single source of truth
 
 Everything flows from Supabase. Config, domains, SEO, routing, banners, blog posts, newsletter: it all lives in the database, and `build.js` generates the static config and pages from it. Nothing is hardcoded in two places to drift apart. Change a value once, rebuild, ship. This is the discipline that lets one person run this many moving parts without it collapsing.
+
+## Message in a Bottle
+
+The thin strip across the top of every site is a banner with a stack of moods. On an ordinary day it rotates one literary quote from a hand-picked list, a new one each day, chosen by a weighted shuffle in the `rotate-daily-quote` function so the same line never comes back too soon. Tap the pencil and you can leave a **Message in a Bottle**: a note that rides the banner for everyone and then disappears after 24 hours. Pin a longer-lived notification over the top when something needs to stay put, and it steps aside on its own when it is taken down. Three layers, one strip, decided in priority order by a single database view. Safety-grade plumbing, run for the fun of it.
 
 ## It says as little as possible about where a real person is
 

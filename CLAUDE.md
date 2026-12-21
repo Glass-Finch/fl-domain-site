@@ -1,16 +1,14 @@
 # CLAUDE.md
 
-> ⛔ **STOP. READ BEFORE DOING ANYTHING.** ⛔
+> ✅ **HOW WE SHIP HERE** ✅
 >
-> **You MUST get explicit approval before committing, merging, or deploying.**
+> **Make the change, commit it, push it, open a PR, merge it. Do not stop to ask permission for each change — that is what reverts and clean PR history are for.**
 >
-> **NEVER push code to production without human review.**
+> **Always go through a branch and a pull request. Never push straight to `main`.**
 >
-> **Workflow:** Code → Show diff → **ASK "Ready to commit?"** → **WAIT** → Approval → Commit
+> **Workflow:** Code → branch → commit (clear message) → push → open PR → merge → close the issues it resolves.
 >
-> **Deployments (edge functions, Vercel, etc.) also require explicit approval.**
->
-> **Plan approval ≠ commit approval ≠ deploy approval. Ask and wait at each step.**
+> **Keep every change small enough and documented enough to revert on its own. Reverts over permission gates.**
 
 ---
 
@@ -44,36 +42,29 @@
 
 ### 2.1 Commit / Push / Merge rules
 
-**Commit approval is always required.**
+**Ship changes without a per-change permission gate.** Reverts and PR history are the safety net.
 
-**Standard workflow:** Issue → Code → Review → Approval → Commit (+ push rules)
+**Standard workflow:** Issue → Code → Self-review vs AC → Branch → Commit → Push → PR → Merge → Close issue
 
 1. Implement exactly the issue/ask
 2. Self-review vs acceptance criteria (AC)
-3. Show diff
-4. **ASK:** "Ready to commit?"
-5. **WAIT** for explicit "yes"
-6. Commit (and push depending on branch)
+3. Commit on a branch with a clear message
+4. Push and open a PR that references the issue
+5. Merge (squash) and close the issues it resolves
 
 **Branch rules:**
 
-- **Dev branches:** after approval, **commit + push** in one step.
-- **main/master:** separate approval required for **push**.
+- **Always branch.** Never commit straight to `main`.
+- **Every change lands through a PR**, even a one-line docs fix, so the history stays revertible.
 
-**NEVER:**
+**Still non-negotiable:**
 
-- Commit without explicit "yes"
-- Merge without explicit "yes"
-- Deploy to production without explicit "yes"
-- Push unreviewed code to production (edge functions, Vercel, etc.)
-- Announce committing ("Now I'll commit…") instead of asking and waiting
+- No direct pushes to `main` — branch and PR, always
+- Keep commits and PRs small and clearly messaged so any one is easy to revert
+- Document what changed (commit message, PR body, and the relevant issue)
+- Never commit secrets, and never touch untracked files (see 1.3)
 
-**Deployments require separate approval:**
-
-After committing, if deployment is needed (edge functions, Vercel rebuild, etc.):
-1. **ASK:** "Ready to deploy [function-name]?"
-2. **WAIT** for explicit "yes"
-3. Deploy
+**Production deploys (edge functions, Vercel rebuild):** these go out on merge. You do not need to ask first, but before merging anything that deploys, confirm `npm test` passes and, if Supabase was touched, `npm run test:integration`. If a deploy breaks something, revert and fix immediately (see section 9).
 
 ### 2.2 Pre-commit checklist
 
@@ -442,12 +433,10 @@ Both Seahawks and WordPress posts use ONE template (path from config):
 
 ---
 
-> ⛔ **FINAL REMINDER** ⛔
+> ✅ **FINAL REMINDER** ✅
 >
-> **NEVER push code to production without human review.**
+> **Branch → commit → push → PR → merge → close the issue. No per-change permission gate; reverts are the safety net.**
 >
-> **Before ANY commit:** show diff → ask **"Ready to commit?"** → wait for explicit "yes."
+> **Never push straight to `main`. Every change rides a PR, documented and revertible.**
 >
-> **Before ANY merge:** ask **"Ready to merge?"** → wait for explicit "yes."
->
-> **Before ANY deployment (edge functions, Vercel, etc.):** ask **"Ready to deploy?"** → wait for explicit "yes."
+> **Run the tests before a merge that deploys. If something breaks, revert and fix immediately.**
