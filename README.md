@@ -1,6 +1,10 @@
 # Multi-Domain Personal Website
 
-A sophisticated multi-domain web application featuring device-based access control, AI-powered content generation, and comprehensive analytics. The system enables secure, private communication channels while maintaining public-facing content—designed for scenarios requiring protection from digital surveillance and coercive monitoring.
+**One person, several addresses, one small codebase, and nothing in the middle.**
+
+This is a personal website that answers on several domains at once and shows each visitor the right page for the address they typed. Content, banners and settings are changed from an admin page, with a database behind it and no platform deciding what it looks like or who sees it.
+
+It is also built to say as little as possible about where a real person is.
 
 ## Who This Is For
 
@@ -393,3 +397,13 @@ See [`CLAUDE.md`](CLAUDE.md) for technical reference:
 - Database operations (migrations, raw SQL)
 - Edge function deployment and secrets
 - Commit workflow requirements
+
+## Who makes this
+
+**Maki Lisk** (King Maki Lisk) is a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. She is also an author, an artist, a mother of eight, and a write-in candidate for president. She designs and directs everything in this repository.
+
+**Glass Finch Development Studios** is her open-source studio. It builds privacy and safety tools for people who need them and gives them away under the MIT licence.
+
+**Cerebral Magic** is the company she founded in 2026. It is the home of her healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
+
+Everything she makes is in one place at [king-maki-lisk.vercel.app](https://king-maki-lisk.vercel.app).
