@@ -29,7 +29,7 @@ const ROOT = path.join(__dirname, '..');
 describe('extractSeoFromConfig', () => {
     test('extracts SEO title from config', () => {
         const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
-        expect(seo.title).toBe('Frank Lisk | Electrician & Artist | Cedar Rapids, Iowa');
+        expect(seo.title).toBe('Frank Lisk | Electrician & Artist');
     });
 
     test('extracts SEO description from config', () => {
@@ -40,7 +40,7 @@ describe('extractSeoFromConfig', () => {
     test('extracts SEO keywords from config', () => {
         const seo = extractSeoFromConfig(PORTFOLIO_CONFIG);
         expect(seo.keywords).toContain('Frank Lisk');
-        expect(seo.keywords).toContain('Cedar Rapids');
+        expect(seo.keywords).not.toContain('Cedar Rapids');
     });
 
     test('extracts canonical URL from config', () => {

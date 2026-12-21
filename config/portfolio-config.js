@@ -44,10 +44,10 @@ export const PORTFOLIO_CONFIG = {
             "siteName": "FrankLisk.com",
             "description": "Illuminating lives with line, light, and wire."
         },
-        "title": "Frank Lisk | Electrician & Artist | Cedar Rapids, Iowa",
+        "title": "Frank Lisk | Electrician & Artist",
         "author": "Frank Lisk",
-        "keywords": "Frank Lisk, Franklin Lisk, artist, electrician, industrial technician, Cedar Rapids, Iowa, drummer, creative professional",
-        "description": "Frank Lisk - Electrician, artist, industrial technician, drummer, and creative professional from Cedar Rapids, Iowa. Illuminating lives with line, light, and wire.",
+        "keywords": "Frank Lisk, Franklin Lisk, artist, electrician, industrial technician, drummer, creative professional",
+        "description": "Frank Lisk - Electrician, artist, industrial technician, drummer, and creative professional. Illuminating lives with line, light, and wire.",
         "canonicalUrl": "https://franklisk.com"
     },
     "hero": {
@@ -72,7 +72,7 @@ export const PORTFOLIO_CONFIG = {
             "heading": "Skills"
         },
         "fullName": "Franklin Gerald Lisk",
-        "location": "Cedar Rapids, Iowa",
+        "location": "",
         "projects": {
             "items": [
                 {
@@ -147,7 +147,7 @@ export const PORTFOLIO_CONFIG = {
         }
     },
     "footer": {
-        "location": "Cedar Rapids, Iowa",
+        "location": "",
         "copyright": "2026 Blue Bee Island Company",
         "copyrightUrl": "https://bluebeeisland.com/"
     },

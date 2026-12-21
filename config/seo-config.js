@@ -15,11 +15,6 @@ const SEO_CONFIG = {
     // Primary Information
     primaryName: "Frank Lisk",
     alternateName: "Franklin Lisk",
-    location: {
-        city: "Cedar Rapids",
-        state: "Iowa",
-        fullLocation: "Cedar Rapids, Iowa"
-    },
 
     // Contact Information (from domain_routing_config)
     email: "makijurowski@gmail.com",
@@ -58,22 +53,9 @@ const SEO_CONFIG = {
 
         // Long-tail keyword combinations
         keywords: [
-            "Frank Lisk artist Cedar Rapids Iowa",
-            "Franklin Lisk electrician Cedar Rapids",
-            "Frank Lisk drummer musician Iowa",
-            "Franklin Lisk artist Cedar Rapids",
-            "Frank Lisk electrical contractor Iowa",
             "Franklin Lisk creative professional",
-            "Frank Lisk viking enthusiast Cedar Rapids",
-            "Franklin Lisk Yugioh player Iowa",
             "Frank Lisk domain for sale",
             "Franklin Lisk contact information",
-            "Cedar Rapids artist Frank Lisk",
-            "Cedar Rapids electrician Franklin Lisk",
-            "Iowa drummer Frank Lisk",
-            "Iowa artist Franklin Lisk",
-            "Frank Lisk Cedar Rapids Iowa",
-            "Franklin Lisk Cedar Rapids Iowa"
         ],
 
         // Canonical URL - PORTFOLIO (root path)
@@ -107,23 +89,13 @@ const SEO_CONFIG = {
             "@type": "LocalBusiness",
             "name": "Frank Lisk Electrical Services",
             "alternateName": "Franklin Lisk Electrical Services",
-            "description": "Professional electrical services in Cedar Rapids, Iowa",
-            "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Cedar Rapids",
-                "addressRegion": "Iowa",
-                "addressCountry": "US"
-            },
+            "description": "Professional electrical services",
             "contactPoint": {
                 "@type": "ContactPoint",
                 "email": "makijurowski@gmail.com",
                 "contactType": "business inquiries"
             },
-            "priceRange": "$$",
-            "serviceArea": {
-                "@type": "City",
-                "name": "Cedar Rapids, Iowa"
-            }
+            "priceRange": "$$"
         },
 
         // Person Schema (for artist/musician identity)
@@ -132,15 +104,9 @@ const SEO_CONFIG = {
             "@type": "Person",
             "name": "Frank Lisk",
             "alternateName": "Franklin Lisk",
-            "description": "Artist, electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa",
+            "description": "Artist, electrician, drummer, viking enthusiast, and Yugioh player",
             "jobTitle": ["Artist", "Electrician", "Drummer"],
             "knowsAbout": ["Electrical Work", "Art", "Music", "Drumming", "Viking History", "Yugioh"],
-            "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Cedar Rapids",
-                "addressRegion": "Iowa",
-                "addressCountry": "US"
-            },
             "contactPoint": {
                 "@type": "ContactPoint",
                 "email": "makijurowski@gmail.com",
@@ -174,7 +140,7 @@ const SEO_CONFIG = {
                     "name": "Who is Frank Lisk?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Frank Lisk (also known as Franklin Lisk) is an artist, electrician, drummer, viking enthusiast, and Yugioh player from Cedar Rapids, Iowa."
+                        "text": "Frank Lisk (also known as Franklin Lisk) is an artist, electrician, drummer, viking enthusiast, and Yugioh player."
                     }
                 },
                 {
@@ -183,14 +149,6 @@ const SEO_CONFIG = {
                     "acceptedAnswer": {
                         "@type": "Answer",
                         "text": "You can contact the domain registrant at makijurowski@gmail.com for domain transfer inquiries."
-                    }
-                },
-                {
-                    "@type": "Question",
-                    "name": "Where is Frank Lisk located?",
-                    "acceptedAnswer": {
-                        "@type": "Answer",
-                        "text": "Frank Lisk is located in Cedar Rapids, Iowa."
                     }
                 }
             ]

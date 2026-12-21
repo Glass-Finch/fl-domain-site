@@ -41,7 +41,7 @@ describe('build output (integration)', () => {
         const output = fs.readFileSync(indexPath, 'utf8');
 
         // Check SEO meta tags
-        expect(output).toContain('<title>Frank Lisk | Electrician & Artist | Cedar Rapids, Iowa</title>');
+        expect(output).toContain('<title>Frank Lisk | Electrician & Artist</title>');
         expect(output).toContain('content="Frank Lisk - Electrician');
         expect(output).toContain('Illuminating lives with line, light, and wire');
     }, 30000);
