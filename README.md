@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/images/portfolio/2025-12-17_frank-portrait-background.png" alt="Frank, at sunset — the portrait on franklisk.com" width="480">
+</p>
+
 <h1 align="center">The Frank Network</h1>
 
 <p align="center">
@@ -5,12 +9,20 @@
 </p>
 
 <p align="center">
-  <img alt="Domains" src="https://img.shields.io/badge/live_domains-many-b6f24a?style=flat-square">
+  <a href="https://franklisk.com/?device=frank"><strong>franklisk.com</strong></a> &nbsp;·&nbsp;
+  <a href="https://fucktheseahawks.com/?device=frank">fucktheseahawks.com</a> &nbsp;·&nbsp;
+  <a href="https://summersavefile.com/?device=frank">summersavefile.com</a> &nbsp;·&nbsp;
+  <a href="https://rsvp.franklisk.com/?device=frank">the Vashon Island party</a>
+</p>
+
+<p align="center">
   <img alt="Tests" src="https://img.shields.io/badge/tests-649-5fe3d6?style=flat-square">
   <img alt="Edge functions" src="https://img.shields.io/badge/edge_functions-20-a78bfa?style=flat-square">
   <img alt="Platform in the middle" src="https://img.shields.io/badge/platform_in_the_middle-none-ff6fb5?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-ffd86b?style=flat-square">
 </p>
+
+<p align="center"><em>Every link above carries <code>?device=frank</code> so you get the full view, the one he sees.</em></p>
 
 ---
 

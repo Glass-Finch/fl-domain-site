@@ -29,11 +29,11 @@ export const DEVICE_CONFIG = {
             "iosVersion": "18_3_2"
         }
     ],
-    "frank_url": "https://franklisk.shubadub.com",
+    "frank_url": "https://lettersfromaghost.com",
     "cat_urls": [
         "https://catmoodyisabusive.com/cat/cat-terms.html"
     ],
-    "default_url": "https://franklisk.shubadub.com",
+    "default_url": "https://lettersfromaghost.com",
     "other_direct_cat_domain": "https://franklisk.com",
     "unknown_visitor_redirect_url": "",
     "frank_redirect_from_cat_domain": "https://franklisk.com"
