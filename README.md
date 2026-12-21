@@ -2,6 +2,22 @@
 
 A sophisticated multi-domain web application featuring device-based access control, AI-powered content generation, and comprehensive analytics. The system enables secure, private communication channels while maintaining public-facing content—designed for scenarios requiring protection from digital surveillance and coercive monitoring.
 
+## Who This Is For
+
+- **A visitor on any of the domains,** who should get the right page for the address they typed, quickly, on any device.
+- **The site owner,** who needs to change content, banners and settings from an admin page without touching code.
+- **A developer building a personal multi-domain site,** who wants a tested example of one codebase serving several domains with a database behind it.
+
+## Why Contribute
+
+- **Accessibility and performance** fixes help every page at once, because every domain shares the same build.
+- **Tests.** The build is covered by unit and integration tests; edge cases in the build step are the most valuable additions.
+- **Privacy review.** The site is built to say as little about a real person's whereabouts as possible. If you find a page or a tag that leaks more than it should, that is the most useful report you can make.
+
+## The Larger Idea
+
+One person, several domains, one small codebase, and no platform in the middle. It is a working example of owning your own corner of the internet, including the choice of what it does not say about you.
+
 ## Key Capabilities
 
 - **Device Fingerprinting**: Identifies visitors by iOS version + screen resolution, persisting across networks and IP changes
