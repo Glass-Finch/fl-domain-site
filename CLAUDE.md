@@ -66,6 +66,8 @@
 
 **Production deploys (edge functions, Vercel rebuild):** these go out on merge. You do not need to ask first, but before merging anything that deploys, confirm `npm test` passes and, if Supabase was touched, `npm run test:integration`. If a deploy breaks something, revert and fix immediately (see section 9).
 
+**One human check, for the load-bearing files.** Docs, content, README and template copy merge autonomously — a bad one is trivial to revert. But this repo controls nine live domains, `dropLocation()`, and sensitive domestic-violence routing, and its integration tests only run after merge while smoke tests only fire after the production deploy. So changes to **`build.js`, `vercel.json`, `supabase/sql/*` (schema and RLS), the edge functions, or anything touching domain routing, auth/RLS, or the sensitive domains (RSVP, the DV-routing domain, Private/Maki mode)** get one quick human diff glance or preview deploy before merge. A routing or data-access break here is only caught after a real user hits it. Speed for content; one look for production routing and data access.
+
 ### 2.2 Pre-commit checklist
 
 - [ ] `npm test` passes
