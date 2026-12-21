@@ -283,6 +283,17 @@ npm run test:watch        # Watch mode
 - Integration tests run on merge to main
 - **Smoke tests auto-run after Vercel production deploy** (emails on failure)
 
+## No Stated Location
+
+The site does not state where its subject currently lives. The location block, place keywords, address markup,
+service area and the "where is he located" FAQ entry were removed from the SEO config, the portfolio and the blog
+templates in December 2026. Cities inside dated work and education history are kept, because every entry there has
+an end date.
+
+The admin settings in Supabase may still hold an old location value. `dropLocation()` in `build.js` blanks it and
+strips place names from titles, keywords and descriptions at build time, so the stored value never reaches a page.
+Leave that function in place unless the stored settings are cleaned too.
+
 ## Deployment
 
 Deployed on Vercel with automatic deploys from `main` branch.
