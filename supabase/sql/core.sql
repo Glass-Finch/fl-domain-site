@@ -744,6 +744,10 @@ CREATE POLICY "Anon update sessions" ON visitor_sessions
 DROP POLICY IF EXISTS "Public read sessions" ON visitor_sessions;
 CREATE POLICY "Public read sessions" ON visitor_sessions
   FOR SELECT USING (true);
+-- The signed-in stats page can clear the data (its reset button).
+DROP POLICY IF EXISTS "Auth delete sessions" ON visitor_sessions;
+CREATE POLICY "Auth delete sessions" ON visitor_sessions
+  FOR DELETE TO authenticated USING (true);
 
 ALTER TABLE page_views ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anon insert page views" ON page_views;
@@ -755,6 +759,10 @@ CREATE POLICY "Anon update page views" ON page_views
 DROP POLICY IF EXISTS "Public read page views" ON page_views;
 CREATE POLICY "Public read page views" ON page_views
   FOR SELECT USING (true);
+-- The signed-in stats page can clear the data (its reset button).
+DROP POLICY IF EXISTS "Auth delete page views" ON page_views;
+CREATE POLICY "Auth delete page views" ON page_views
+  FOR DELETE TO authenticated USING (true);
 
 ALTER TABLE click_events ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anon insert clicks" ON click_events;
@@ -763,6 +771,10 @@ CREATE POLICY "Anon insert clicks" ON click_events
 DROP POLICY IF EXISTS "Public read clicks" ON click_events;
 CREATE POLICY "Public read clicks" ON click_events
   FOR SELECT USING (true);
+-- The signed-in stats page can clear the data (its reset button).
+DROP POLICY IF EXISTS "Auth delete clicks" ON click_events;
+CREATE POLICY "Auth delete clicks" ON click_events
+  FOR DELETE TO authenticated USING (true);
 
 -- Edge-config sync functions run from triggers only. The public key cannot call them.
 REVOKE EXECUTE ON FUNCTION sync_domain_to_edge_config() FROM PUBLIC, anon, authenticated;
