@@ -342,3 +342,9 @@ SELECT cron.schedule(
     '0 * * * *',
     $$SELECT invoke_notification_batch_processor()$$
 );
+
+-- Server-only since 2026-12-23: the public key cannot run these. Cron and the edge functions still can.
+REVOKE EXECUTE ON FUNCTION delete_newsletter_send(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION delete_newsletter_send(UUID) TO service_role;
+REVOKE EXECUTE ON FUNCTION invoke_notification_batch_processor() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION invoke_notification_batch_processor() TO service_role;

@@ -628,3 +628,9 @@ SELECT cron.schedule(
     '0,20,40 * * * *',
     $$SELECT invoke_wordpress_sync()$$
 );
+
+-- Server-only since 2026-12-23: the public key cannot run these. Cron and the edge functions still can.
+REVOKE EXECUTE ON FUNCTION invoke_seahawks_post_generation() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION invoke_seahawks_post_generation() TO service_role;
+REVOKE EXECUTE ON FUNCTION invoke_wordpress_sync() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION invoke_wordpress_sync() TO service_role;
