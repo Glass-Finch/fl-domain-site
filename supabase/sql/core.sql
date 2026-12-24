@@ -731,10 +731,61 @@ ON CONFLICT (source_name) DO NOTHING;
 -- 8. ROW LEVEL SECURITY
 -- ============================================================================
 
--- Analytics tables: RLS DISABLED (Issue #371 - anon inserts, no security benefit)
-ALTER TABLE visitor_sessions DISABLE ROW LEVEL SECURITY;
-ALTER TABLE page_views DISABLE ROW LEVEL SECURITY;
-ALTER TABLE click_events DISABLE ROW LEVEL SECURITY;
+-- Analytics tables: RLS ENABLED since 2026-12-23.
+-- The sites add rows and update their own session and page view, anyone can read,
+-- and nobody outside can delete. (Supersedes Issue #371, which left RLS off.)
+ALTER TABLE visitor_sessions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anon insert sessions" ON visitor_sessions;
+CREATE POLICY "Anon insert sessions" ON visitor_sessions
+  FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Anon update sessions" ON visitor_sessions;
+CREATE POLICY "Anon update sessions" ON visitor_sessions
+  FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Public read sessions" ON visitor_sessions;
+CREATE POLICY "Public read sessions" ON visitor_sessions
+  FOR SELECT USING (true);
+
+ALTER TABLE page_views ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anon insert page views" ON page_views;
+CREATE POLICY "Anon insert page views" ON page_views
+  FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Anon update page views" ON page_views;
+CREATE POLICY "Anon update page views" ON page_views
+  FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Public read page views" ON page_views;
+CREATE POLICY "Public read page views" ON page_views
+  FOR SELECT USING (true);
+
+ALTER TABLE click_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anon insert clicks" ON click_events;
+CREATE POLICY "Anon insert clicks" ON click_events
+  FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Public read clicks" ON click_events;
+CREATE POLICY "Public read clicks" ON click_events
+  FOR SELECT USING (true);
+
+-- Edge-config sync functions run from triggers only. The public key cannot call them.
+REVOKE EXECUTE ON FUNCTION sync_domain_to_edge_config() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION sync_new_domain_to_edge_config() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION sync_domain_to_edge_config() TO service_role;
+GRANT EXECUTE ON FUNCTION sync_new_domain_to_edge_config() TO service_role;
+
+-- King Maki Lisk email list (maki-lisk.vercel.app). The public can add a row and nothing else.
+CREATE TABLE IF NOT EXISTS maki_email_list (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  email TEXT NOT NULL CHECK (char_length(email) BETWEEN 5 AND 254 AND email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  name TEXT CHECK (name IS NULL OR char_length(name) <= 120),
+  agreed_never_leaving BOOLEAN NOT NULL CHECK (agreed_never_leaving),
+  source TEXT NOT NULL DEFAULT 'maki-lisk' CHECK (char_length(source) <= 80),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS maki_email_list_email_key ON maki_email_list (lower(email));
+ALTER TABLE maki_email_list ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "anyone can sign up" ON maki_email_list;
+CREATE POLICY "anyone can sign up" ON maki_email_list
+  FOR INSERT TO anon, authenticated WITH CHECK (true);
+REVOKE ALL ON maki_email_list FROM anon, authenticated;
+GRANT INSERT (email, name, agreed_never_leaving, source) ON maki_email_list TO anon, authenticated;
 
 -- Visitor log tables
 ALTER TABLE visitor_log_events ENABLE ROW LEVEL SECURITY;
