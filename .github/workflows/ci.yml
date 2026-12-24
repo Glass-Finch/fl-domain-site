@@ -25,6 +25,11 @@ jobs:
         run: npm ci
 
       - name: Run unit tests
+        # tests/seahawks/post.test.js loads the real Supabase client, so this job needs the same keys as the integration job.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: npm test
 
   # Run config verification - catches missing secrets before merge
