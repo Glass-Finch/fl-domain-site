@@ -44,6 +44,8 @@
 
 **Ship changes without a per-change permission gate.** Reverts and PR history are the safety net.
 
+**Claude may merge its own pull requests, without asking first, as long as an issue is attached to the PR.** No issue, no merge: open or find the issue first.
+
 **Standard workflow:** Issue → Code → Self-review vs AC → Branch → Commit → Push → PR → Merge → Close issue
 
 1. Implement exactly the issue/ask
