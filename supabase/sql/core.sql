@@ -799,6 +799,18 @@ CREATE POLICY "anyone can sign up" ON maki_email_list
 REVOKE ALL ON maki_email_list FROM anon, authenticated;
 GRANT INSERT (email, name, agreed_never_leaving, source) ON maki_email_list TO anon, authenticated;
 
+-- Every sign-up emails Maki through the notify-maki-signup edge function.
+DROP TRIGGER IF EXISTS on_maki_signup_inserted ON maki_email_list;
+CREATE TRIGGER on_maki_signup_inserted
+  AFTER INSERT ON maki_email_list
+  FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request(
+    'https://qgyxffmvtnjgwdnrpvaz.supabase.co/functions/v1/notify-maki-signup',
+    'POST',
+    '{"Content-type":"application/json"}',
+    '{}',
+    '5000'
+  );
+
 -- Visitor log tables
 ALTER TABLE visitor_log_events ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public read visitor log events" ON visitor_log_events;
