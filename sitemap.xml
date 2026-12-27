@@ -118,6 +118,13 @@
     <changefreq>monthly</changefreq>
   </url>
 
+  <!-- RSVP subdomain: rsvp.franklisk.com -->
+  <url>
+    <loc>https://rsvp.franklisk.com/</loc>
+    <priority>0.7</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
   <!-- Blog subdomain: blog.franklisk.com -->
   <url>
     <loc>https://blog.franklisk.com/</loc>

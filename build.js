@@ -1949,7 +1949,15 @@ export function generateSitemapXML(domainRouting, postSlugs = listSeahawksPostSl
         });
     }
 
-    // Subdomains. rsvp, admin and stats are private and stay out of the sitemap.
+    // Subdomains. admin and stats are private and stay out of the sitemap.
+    if (subdomains.rsvp) {
+        urlEntries.push({
+            loc: `https://${subdomains.rsvp}/`,
+            priority: '0.7',
+            changefreq: 'weekly',
+            comment: `RSVP subdomain: ${subdomains.rsvp}`
+        });
+    }
     if (subdomains.blog) {
         urlEntries.push({
             loc: `https://${subdomains.blog}/`,

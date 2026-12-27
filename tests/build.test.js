@@ -797,12 +797,18 @@ describe('generateSitemapXML', () => {
 });
 
 describe('generateSitemapXML public pages only', () => {
-    test('leaves out the private rsvp, admin and stats subdomains', () => {
+    test('leaves out the private admin and stats subdomains', () => {
         const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG, []);
 
-        for (const key of ['rsvp', 'admin', 'stats']) {
+        for (const key of ['admin', 'stats']) {
             expect(result).not.toContain(`https://${DOMAIN_ROUTING_CONFIG.subdomains[key]}/`);
         }
+    });
+
+    test('lists the public rsvp subdomain', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG, []);
+
+        expect(result).toContain(`<loc>https://${DOMAIN_ROUTING_CONFIG.subdomains.rsvp}/</loc>`);
     });
 
     test('lists each static Seahawks post at its canonical address', () => {
@@ -829,7 +835,7 @@ describe('generateSitemapXML public pages only', () => {
 });
 
 describe('public pages can be indexed', () => {
-    test.each(['portfolio/index.html', 'seahawks/index.html', 'notfrank/index.html', 'blog/index.html'])('%s carries no noindex', file => {
+    test.each(['portfolio/index.html', 'seahawks/index.html', 'notfrank/index.html', 'blog/index.html', 'rsvp/index.html'])('%s carries no noindex', file => {
         const html = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 
         expect(html).not.toMatch(/<meta[^>]+name=["']robots["'][^>]+noindex/i);
