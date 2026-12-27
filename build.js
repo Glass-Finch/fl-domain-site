@@ -1812,12 +1812,23 @@ export async function generateStaticWordPressPosts(domainRouting) {
 
 /**
  * Generate sitemap.xml from domain routing config
- * Includes ALL domains and subdomains for Wayback Machine archivability
+ * Lists every public page: each public domain, the public subdomains and the static Seahawks posts
  * @param {Object} domainRouting - Domain routing config from Supabase
  *
  * Routes are the source of truth. Domains/subdomains are derived if not provided.
  */
-export function generateSitemapXML(domainRouting) {
+export function listSeahawksPostSlugs(domainRouting) {
+    const seahawksPath = domainRouting.routes?.seahawks_blog?.path;
+    if (!seahawksPath) {return [];}
+    const postsDir = path.join(ROOT, seahawksPath, 'posts');
+    if (!fs.existsSync(postsDir)) {return [];}
+    return fs.readdirSync(postsDir)
+        .filter(name => name.endsWith('.html') && !name.startsWith('index.') && !name.includes('.template.'))
+        .map(name => name.slice(0, -'.html'.length))
+        .sort();
+}
+
+export function generateSitemapXML(domainRouting, postSlugs = listSeahawksPostSlugs(domainRouting)) {
     const routes = domainRouting.routes || {};
     // Derive domains and subdomains from routes (supports both old and new config structures)
     const domains = domainRouting.domains || deriveDomainsFromRoutes(routes);
@@ -1860,6 +1871,16 @@ export function generateSitemapXML(domainRouting) {
             changefreq: 'daily',
             comment: 'RSS Feed (archivable blog content)'
         });
+
+        // Static post pages, at the address each page names as its canonical
+        for (const slug of postSlugs) {
+            urlEntries.push({
+                loc: `https://${domains.seahawks}${seahawksPath}posts/${slug}`,
+                priority: '0.8',
+                changefreq: 'monthly',
+                comment: `Seahawks post: ${slug}`
+            });
+        }
     }
 
     // Summer Save domain (newsletter site)
@@ -1928,32 +1949,7 @@ export function generateSitemapXML(domainRouting) {
         });
     }
 
-    // Subdomains
-    if (subdomains.rsvp) {
-        urlEntries.push({
-            loc: `https://${subdomains.rsvp}/`,
-            priority: '0.7',
-            changefreq: 'weekly',
-            comment: `RSVP subdomain: ${subdomains.rsvp}`
-        });
-    }
-
-    if (subdomains.admin) {
-        urlEntries.push({
-            loc: `https://${subdomains.admin}/`,
-            priority: '0.4',
-            changefreq: 'monthly',
-            comment: `Admin subdomain: ${subdomains.admin}`
-        });
-    }
-    if (subdomains.stats) {
-        urlEntries.push({
-            loc: `https://${subdomains.stats}/`,
-            priority: '0.6',
-            changefreq: 'daily',
-            comment: `Stats subdomain: ${subdomains.stats}`
-        });
-    }
+    // Subdomains. rsvp, admin and stats are private and stay out of the sitemap.
     if (subdomains.blog) {
         urlEntries.push({
             loc: `https://${subdomains.blog}/`,

@@ -34,6 +34,41 @@
     <changefreq>daily</changefreq>
   </url>
 
+  <!-- Seahawks post: i-am-formally-suing-the-weather -->
+  <url>
+    <loc>https://fucktheseahawks.com/seahawks/posts/i-am-formally-suing-the-weather</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
+  <!-- Seahawks post: pete-carrolls-nepotism-nightmare-gemini -->
+  <url>
+    <loc>https://fucktheseahawks.com/seahawks/posts/pete-carrolls-nepotism-nightmare-gemini</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
+  <!-- Seahawks post: the-universes-sick-joke -->
+  <url>
+    <loc>https://fucktheseahawks.com/seahawks/posts/the-universes-sick-joke</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
+  <!-- Seahawks post: vegas-knows-something-terrible -->
+  <url>
+    <loc>https://fucktheseahawks.com/seahawks/posts/vegas-knows-something-terrible</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
+  <!-- Seahawks post: welcome-to-fuck-the-seahawks -->
+  <url>
+    <loc>https://fucktheseahawks.com/seahawks/posts/welcome-to-fuck-the-seahawks</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
   <!-- Summer Save: summersavefile.com -->
   <url>
     <loc>https://summersavefile.com/</loc>
@@ -81,27 +116,6 @@
     <loc>https://forcemeetsobject.com/</loc>
     <priority>0.6</priority>
     <changefreq>monthly</changefreq>
-  </url>
-
-  <!-- RSVP subdomain: rsvp.franklisk.com -->
-  <url>
-    <loc>https://rsvp.franklisk.com/</loc>
-    <priority>0.7</priority>
-    <changefreq>weekly</changefreq>
-  </url>
-
-  <!-- Admin subdomain: admin.franklisk.com -->
-  <url>
-    <loc>https://admin.franklisk.com/</loc>
-    <priority>0.4</priority>
-    <changefreq>monthly</changefreq>
-  </url>
-
-  <!-- Stats subdomain: stats.franklisk.com -->
-  <url>
-    <loc>https://stats.franklisk.com/</loc>
-    <priority>0.6</priority>
-    <changefreq>daily</changefreq>
   </url>
 
   <!-- Blog subdomain: blog.franklisk.com -->
