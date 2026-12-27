@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, generateRobotsTxt, generateBlogSeoConfigJS, generateSeahawksIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate, extractSlugFromUrl, buildCommentThread } from '../build.js';
+import { extractSeoFromConfig, generateDomainRoutingScript, generatePortfolioConfigJS, showDiff, checkForLocalChanges, generateTripUpdatesConfigJS, generateSitemapXML, listSeahawksPostSlugs, generateRobotsTxt, generateBlogSeoConfigJS, generateSeahawksIndexHTML, generateNotFrankHTML, generateBlogIndexHTML, generateStaticPostPages, escapeHTML, estimateReadTime, formatPostDate, extractSlugFromUrl, buildCommentThread } from '../build.js';
 import { PORTFOLIO_CONFIG } from '../config/portfolio-config.js';
 import { DOMAIN_ROUTING_CONFIG } from '../config/domain-routing-config.js';
 
@@ -793,6 +793,52 @@ describe('generateSitemapXML', () => {
         const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG);
 
         expect(result).toContain('feed.xml');
+    });
+});
+
+describe('generateSitemapXML public pages only', () => {
+    test('leaves out the private admin and stats subdomains', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG, []);
+
+        for (const key of ['admin', 'stats']) {
+            expect(result).not.toContain(`https://${DOMAIN_ROUTING_CONFIG.subdomains[key]}/`);
+        }
+    });
+
+    test('lists the public rsvp subdomain', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG, []);
+
+        expect(result).toContain(`<loc>https://${DOMAIN_ROUTING_CONFIG.subdomains.rsvp}/</loc>`);
+    });
+
+    test('lists each static Seahawks post at its canonical address', () => {
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG, ['a-post', 'b-post']);
+        const base = `https://${SEAHAWKS}${DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path}posts/`;
+
+        expect(result).toContain(`<loc>${base}a-post</loc>`);
+        expect(result).toContain(`<loc>${base}b-post</loc>`);
+    });
+
+    test('every post page on disk is in the sitemap and names that address as canonical', () => {
+        const slugs = listSeahawksPostSlugs(DOMAIN_ROUTING_CONFIG);
+        const result = generateSitemapXML(DOMAIN_ROUTING_CONFIG);
+        const seahawksPath = DOMAIN_ROUTING_CONFIG.routes.seahawks_blog.path;
+
+        expect(slugs.length).toBeGreaterThan(0);
+        for (const slug of slugs) {
+            const loc = `https://${SEAHAWKS}${seahawksPath}posts/${slug}`;
+            const html = fs.readFileSync(path.join(process.cwd(), seahawksPath, 'posts', `${slug}.html`), 'utf8');
+            expect(result).toContain(`<loc>${loc}</loc>`);
+            expect(html).toContain(`<link rel="canonical" href="${loc}">`);
+        }
+    });
+});
+
+describe('public pages can be indexed', () => {
+    test.each(['portfolio/index.html', 'seahawks/index.html', 'notfrank/index.html', 'blog/index.html', 'rsvp/index.html'])('%s carries no noindex', file => {
+        const html = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+
+        expect(html).not.toMatch(/<meta[^>]+name=["']robots["'][^>]+noindex/i);
     });
 });
 
