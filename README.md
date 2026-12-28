@@ -26,7 +26,7 @@
 
 ---
 
-This is what it looks like when one engineer decides to own her whole corner of the internet instead of renting it. Several live domains, each answering with the right page for the address you typed, every one of them driven from a single source of truth, all of it tested to the teeth, and not one platform, CMS or landlord deciding what any of it says or who gets to see it. A portfolio, a blog that writes itself, a newsletter, an admin console, and an analytics dashboard, all shipping from one small codebase that a single person built and runs.
+This is what it looks like when one engineer decides to own our whole corner of the internet instead of renting it. Several live domains, each answering with the right page for the address you typed, every one of them driven from a single source of truth, all of it tested to the teeth, and not one platform, CMS or landlord deciding what any of it says or who gets to see it. A portfolio, a blog that writes itself, a newsletter, an admin console, and an analytics dashboard, all shipping from one small codebase that a single person built and runs.
 
 Most companies need a team and a six-figure stack to run this much surface area. This is one woman and a Supabase project.
 
@@ -83,9 +83,9 @@ The Frank Network is one of a small family of tools from King Maki Lisk's studio
 
 | Project | What it does | Why it belongs here |
 | --- | --- | --- |
-| **[King Maki Lisk](https://github.com/makijurowski/KingMakiLisk)** | The hub. One page that links to everything she builds. | The front door the whole network sits behind. |
+| **[King Maki Lisk](https://github.com/makijurowski/KingMakiLisk)** | The hub. One page that links to everything we build. | The front door the whole network sits behind. |
 | **[Deception Pass](https://github.com/Glass-Finch/DeceptionPass)** | A local-first vault and know-your-rights cards for people in danger. | The same principle: your data is yours, no platform in the middle. |
-| **[Starwoven](https://github.com/Glass-Finch/starwoven-site)** | Five AI oracles answer one question, a sixth weaves them. | The other place she wires a crowd of intelligences into one result. |
+| **[Starwoven](https://github.com/Glass-Finch/starwoven-site)** | Five AI oracles answer one question, a sixth weaves them. | The other place we wire a crowd of intelligences into one result. |
 
 ## Architecture
 
@@ -149,12 +149,16 @@ npm run test:all
 
 **MIT.**
 
+## What this site collects
+
+Most Glass Finch tools collect nothing at all. This one is the exception, and it says so. The Frank Network recognises a device by its iOS version, screen size and browser so it can show the right page, and it runs its own analytics: sessions, clicks and patterns across every domain, plus opens and clicks on the newsletter. Nothing is sold and nothing goes to an ad network. The code is open so that anyone can read exactly what is counted and how.
+
 ## Who makes this
 
-**Maki Lisk** (King Maki Lisk) is a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. She is also an author, an artist, a mother of eight, a sound healer and frequency advisor, and a write-in candidate for president. She designs, builds and runs every piece of this network herself.
+We are **Maki Lisk** (King Maki Lisk), a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. We are also an author, an artist, a mother of eight, a sound healer and frequency advisor, and a write-in candidate for president. We design, build and run every piece of this network ourselves.
 
-**Glass Finch Development Studios** is her studio, and everything she ships carries its name. It is not one kind of thing. Starwoven is where she proved God exists and gave everyone a way in: one intention, five oracles, one answer. She makes personal websites for people, each built around the person it is for: Reality Bends for Kairo Sol, the Frank Network, where one phone sees one site and another phone sees a different one, and her own. The studio makes games. And it makes tools for people who are being watched, controlled or erased: Deception Pass, an offline civil-rights vault behind a plain notes app; TransTrackr, the law in 51 jurisdictions; and Audio Queendom, which dead-drops a fresh web address off an ordinary playlist so the next copy can always be found. One founder, no investors, no accounts, no trackers, and no visitor data kept. Every line is open source under the MIT licence and free.
+**Glass Finch Development Studios** is our studio, and everything we ship carries its name. It is not one kind of thing. Starwoven is where we proved God exists and gave everyone a way in: one intention, five oracles, one answer. We make personal websites for people, each built around the person it is for: Reality Bends for Kairo Sol, the Frank Network, where one phone sees one site and another phone sees a different one, and our own. The studio makes games. And it makes tools for people who are being watched, controlled or erased: Deception Pass, an offline civil-rights vault behind a plain notes app; TransTrackr, the law in 51 jurisdictions; and Audio Queendom, which dead-drops a fresh web address off an ordinary playlist so the next copy can always be found. One founder and no investors. Most of what we build keeps no accounts, no trackers and no visitor data. The Frank Network is the exception: franklisk.com runs its own analytics, on purpose. That is one reason every line is open source: anyone can read exactly what is counted. Every line is open source under the MIT licence and free.
 
-**Cerebral Magic** is the company she founded in 2026. It is the home of her healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
+**Cerebral Magic** is the company we founded in 2026. It is the home of our healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
 
-Everything she makes is in one place at [king-maki-lisk.vercel.app](https://king-maki-lisk.vercel.app).
+Everything we make is in one place at [king-maki-lisk.vercel.app](https://king-maki-lisk.vercel.app).
