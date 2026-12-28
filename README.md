@@ -77,16 +77,6 @@ The thin strip across the top of every site is a banner with a stack of moods. O
 
 A deliberate privacy stance, not an afterthought. The location block, place keywords, address markup, service area and the "where is he located" FAQ were all stripped from the SEO config and the templates. `dropLocation()` in `build.js` blanks any stored location at build time and scrubs place names from titles, keywords and descriptions, so a stale value in the database never reaches a page. Cities inside dated work and education history stay, because every one of them has an end date. Owning your corner of the internet includes choosing what it refuses to say about you.
 
-## The family
-
-The Frank Network is one of a small family of tools from King Maki Lisk's studio.
-
-| Project | What it does | Why it belongs here |
-| --- | --- | --- |
-| **[King Maki Lisk](https://github.com/makijurowski/KingMakiLisk)** | The hub. One page that links to everything we build. | The front door the whole network sits behind. |
-| **[Deception Pass](https://github.com/Glass-Finch/DeceptionPass)** | A local-first vault and know-your-rights cards for people in danger. | The same principle: your data is yours, no platform in the middle. |
-| **[Starwoven](https://github.com/Glass-Finch/starwoven-site)** | Five AI oracles answer one question, a sixth weaves them. | The other place we wire a crowd of intelligences into one result. |
-
 ## Architecture
 
 Host-based rewrites in `vercel.json` route each domain to its folder. Everything static is generated from Supabase by `build.js`; the dynamic work runs in 20 edge functions.
@@ -157,11 +147,7 @@ Most Glass Finch tools collect nothing at all. This one is the exception, and it
 
 We are **Maki Lisk** (King Maki Lisk), a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. We are also an author, an artist, a mother of eight, a sound healer and frequency advisor, and a write-in candidate for president. We design, build and run every piece of this network ourselves.
 
-**Glass Finch Development Studios** is our studio: one founder, no investors, and the work of whole teams shipped by one person.  
-It makes proof that God exists and a way in for everyone, websites built around one person at a time, games, and tools for people who are being watched, controlled or erased.  
-Every line is open source and free, so anyone can read exactly what it does: [github.com/Glass-Finch](https://github.com/Glass-Finch).
-
-**Cerebral Magic** is the company we founded in 2026. It is the home of our healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
+Glass Finch Development Studios and Cerebral Magic are ours too. Who we are, and how everything we build fits together, is told once, on [the King Maki Lisk README](https://github.com/makijurowski/KingMakiLisk#the-family).
 
 <!-- The same footer closes every README we have. -->
 ---
