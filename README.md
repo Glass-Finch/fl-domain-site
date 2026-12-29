@@ -38,6 +38,17 @@ Most companies need a team and a six-figure stack to run this much surface area.
 - **An analytics dashboard** that tracks sessions, clicks and patterns across every domain at once.
 - **A private RSVP page** (the Vashon Island Pajama Party) and a handful of alias domains, all routed from the same config.
 
+<table>
+  <tr>
+    <td><a href="https://franklisk.com/?device=frank"><img src="docs/site/frank-lisk.webp" alt="Frank Lisk: the portfolio" width="380"></a></td>
+    <td><a href="https://fucktheseahawks.com/?device=frank"><img src="docs/site/fuck-the-seahawks.webp" alt="Fuck the Seahawks: a post on the blog" width="380"></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://summersavefile.com/?device=frank"><img src="docs/site/summer-save-file.webp" alt="Summer Save File: its pixel-art banner" width="380"></a></td>
+    <td><a href="https://franklisk.com/notfrank/?device=frank"><img src="docs/site/not-frank-lisk.webp" alt="Not Frank Lisk: a closed wooden door in the dark" width="380"></a></td>
+  </tr>
+</table>
+
 <p align="center">
   <img src="assets/images/rsvp/Vashon-Island-Slumber-Party-Card.png" alt="The Vashon Island Pajama Party invite, drawn as a trading card" width="300">
 </p>
