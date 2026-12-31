@@ -108,17 +108,15 @@ Host-based rewrites in `vercel.json` route each domain to its folder. Everything
 
 ## Edge functions (the dynamic layer)
 
-| Function | Trigger | Purpose |
-| --- | --- | --- |
-| `generate-seahawks-post` | Cron (6h) | The eight-step AI blog pipeline |
-| `revise-seahawks-post` | API | Writer / Editor / QA pipeline controls |
-| `rotate-daily-quote` | Cron (hourly) | Banner quote rotation |
-| `send-newsletter` | API | Newsletter delivery via SendGrid |
-| `generate-newsletter-summary` | API | AI excerpt generation |
-| `newsletter-webhook` / `track-open` | Events | Click, bounce and open tracking |
-| `notify-comment` / `notify-portfolio-contact` / `notify-rsvp` | Webhook/API | Email notifications |
-| `sync-wordpress-posts` / `sync-wordpress-comments` | Manual | Import from external WordPress |
-| `check-function-health` | API | Health checks |
+- **`generate-seahawks-post`**: Trigger: Cron (6h) · Purpose: The eight-step AI blog pipeline
+- **`revise-seahawks-post`**: Trigger: API · Purpose: Writer / Editor / QA pipeline controls
+- **`rotate-daily-quote`**: Trigger: Cron (hourly) · Purpose: Banner quote rotation
+- **`send-newsletter`**: Trigger: API · Purpose: Newsletter delivery via SendGrid
+- **`generate-newsletter-summary`**: Trigger: API · Purpose: AI excerpt generation
+- **`newsletter-webhook` / `track-open`**: Trigger: Events · Purpose: Click, bounce and open tracking
+- **`notify-comment` / `notify-portfolio-contact` / `notify-rsvp`**: Trigger: Webhook/API · Purpose: Email notifications
+- **`sync-wordpress-posts` / `sync-wordpress-comments`**: Trigger: Manual · Purpose: Import from external WordPress
+- **`check-function-health`**: Trigger: API · Purpose: Health checks
 
 Plus batch QA, notification batching, mirror-domain sync and more: 20 in all, documented in `supabase/README.md`.
 
